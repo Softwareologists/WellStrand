@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/parsing/domain/ai_model_prompt_policy.dart';
 import 'package:phr/features/parsing/domain/local_model_models.dart';
@@ -84,6 +85,9 @@ class AiModelPromptController {
     if (saved is Failure<void>) failure = saved.error;
     if (decision != AiModelOnboardingDecision.continueWithoutAi) {
       try {
+        await _ref
+            .read(backgroundProcessingServiceProvider)
+            .requestNotificationPermission();
         final manager = await _ref.read(
           onDeviceAiModelManagerPortProvider.future,
         );

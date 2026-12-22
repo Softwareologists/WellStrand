@@ -29,6 +29,7 @@ class RecordsScreen extends StatefulWidget {
     required this.onOpenReport,
     required this.onImportPdf,
     required this.onRefresh,
+    this.pendingImportBanner,
   });
 
   final ProfileSummary? activeProfile;
@@ -44,6 +45,7 @@ class RecordsScreen extends StatefulWidget {
   final ValueChanged<String> onOpenReport;
   final VoidCallback onImportPdf;
   final VoidCallback onRefresh;
+  final Widget? pendingImportBanner;
 
   @override
   State<RecordsScreen> createState() => _RecordsScreenState();
@@ -235,6 +237,16 @@ class _RecordsScreenState extends State<RecordsScreen> {
       ),
       body: Column(
         children: [
+          if (widget.pendingImportBanner != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                layout.pageHorizontalPadding,
+                8,
+                layout.pageHorizontalPadding,
+                4,
+              ),
+              child: widget.pendingImportBanner!,
+            ),
           if (showControls) ...[
             Padding(
               padding: EdgeInsets.fromLTRB(

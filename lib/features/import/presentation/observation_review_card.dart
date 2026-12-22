@@ -20,6 +20,7 @@ class ObservationReviewCard extends StatefulWidget {
     required this.onAcceptMatch,
     required this.onKeepSeparate,
     this.displayLabel,
+    this.showAiProvenance = false,
   });
 
   final ExtractedObservationDraft observation;
@@ -30,6 +31,7 @@ class ObservationReviewCard extends StatefulWidget {
   final ValueChanged<MatchCandidate> onAcceptMatch;
   final VoidCallback onKeepSeparate;
   final String? displayLabel;
+  final bool showAiProvenance;
 
   @override
   State<ObservationReviewCard> createState() => _ObservationReviewCardState();
@@ -156,6 +158,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                   ),
               ],
             ),
+            if (widget.showAiProvenance) ...[
+              const SizedBox(height: 6),
+              AiProvenanceChip(status: observation.aiRefinementStatus),
+            ],
             if (selectedMatch != null) ...[
               const SizedBox(height: 8),
               MatchSuggestionLine(
@@ -371,6 +377,65 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
       return 'Ref: $raw';
     }
     return null;
+  }
+}
+
+class AiProvenanceChip extends StatelessWidget {
+  const AiProvenanceChip({super.key, required this.status});
+
+  final AiRefinementStatus status;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final (label, icon, bg, fg) = switch (status) {
+      AiRefinementStatus.aiVerified => (
+        'AI verified',
+        Icons.verified_outlined,
+        colors.secondaryContainer,
+        colors.onSecondaryContainer,
+      ),
+      AiRefinementStatus.aiRefined => (
+        'AI refined',
+        Icons.auto_awesome_outlined,
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+      ),
+      AiRefinementStatus.foundByAi => (
+        'Found by AI',
+        Icons.auto_awesome_rounded,
+        colors.tertiaryContainer,
+        colors.onTertiaryContainer,
+      ),
+      AiRefinementStatus.fastPass => (
+        'Fast pass',
+        Icons.bolt_outlined,
+        colors.surfaceContainerHighest,
+        colors.onSurfaceVariant,
+      ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 11, color: fg),
+          const SizedBox(width: 3),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: fg,
+              fontWeight: FontWeight.w600,
+              fontSize: 10.5,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
