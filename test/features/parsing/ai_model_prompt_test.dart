@@ -13,6 +13,8 @@ import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/drift_fhir_record_repository.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/notifications/background_processing_service.dart';
+import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/storage/attachment_blob_store.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -143,14 +145,14 @@ void main() {
   late _FailingSaveStore store;
   ProfileRepository? profilesOverride;
   var supported = true;
-  var ramMb = 8192;
+  var ramMb = 6144;
 
   setUpAll(verifyHostSqlCipher);
 
   setUp(() async {
     supported = true;
     profilesOverride = null;
-    ramMb = 8192;
+    ramMb = 6144;
     manager = _FakeManager();
 
     scheduler = _FakeScheduler();
@@ -208,6 +210,9 @@ void main() {
       ),
       onDeviceAiModelManagerPortProvider.overrideWith((ref) async => manager),
       onDeviceAiSchedulerPortProvider.overrideWithValue(scheduler),
+      backgroundProcessingServiceProvider.overrideWithValue(
+        const NoopBackgroundProcessingService(),
+      ),
     ],
     child: const PhrApp(),
   );

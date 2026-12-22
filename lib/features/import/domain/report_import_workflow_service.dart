@@ -18,14 +18,19 @@ import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
 import 'package:phr/features/ingestion/domain/pdf_ingestion_service.dart';
 import 'package:phr/features/ingestion/domain/pdf_retention_policy.dart';
+import 'package:phr/features/parsing/domain/byok_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/draft_to_fhir_mapper.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
+import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
 import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
+import 'package:phr/features/parsing/domain/llm_page_extraction_runner.dart';
+import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
+import 'package:phr/features/parsing/domain/report_extractor.dart';
 
 class ReportImportWorkflowService {
   const ReportImportWorkflowService({
@@ -142,6 +147,551 @@ class ReportImportWorkflowService {
           );
 
     return Success((document: effectiveDocument, draft: draft));
+  }
+
+  /// Runs OCR (when available) plus deterministic extractors (learned
+  /// templates and heuristics), remembered ranges, sectioning, deterministic
+  /// matching, and unit auditing. Returns the pages that still qualify for AI
+  /// refinement when an AI extractor is ready.
+  Future<Result<FastPassResult>> runFastPass({
+    required IngestedPdfDocument document,
+    required Uint8List pdfBytes,
+  }) async {
+    var effectiveDocument = document;
+    final ocrWarnings = <String>[];
+
+    final enricher = ocrDocumentEnricher;
+    if (effectiveDocument.hasScannedPages && enricher != null) {
+      final enriched = await enricher.enrichScannedPages(
+        document: effectiveDocument,
+        pdfBytes: pdfBytes,
+      );
+      if (enriched is Success<IngestedPdfDocument>) {
+        effectiveDocument = enriched.value;
+      } else if (enriched is Failure<IngestedPdfDocument>) {
+        ocrWarnings.add(
+          'Scanned page text recognition failed: ${enriched.error.message}',
+        );
+      }
+    }
+
+    final skipsScannedPages =
+        effectiveDocument.hasScannedPages && !canReadScannedPages;
+
+    final nonAiExtractors = <ReportExtractor>[
+      for (final e in parsingPipeline.extractors)
+        if (!_isAiExtractor(e)) e,
+    ];
+    final aiExtractor = await _firstReadyAiExtractor();
+
+    final coveredPages = <int>{};
+    final partialMatchedDrafts = <ParsedReportDraft>[];
+    final partialWarnings = <String>[];
+    final remainingExtractors = <ReportExtractor>[];
+
+    for (final extractor in nonAiExtractors) {
+      if (extractor is PartialPageExtractor && extractor.isAvailable) {
+        try {
+          final partialResult = await extractor.extractPartial(
+            effectiveDocument,
+          );
+          if (partialResult is Success<PartialExtractionResult>) {
+            final partial = partialResult.value;
+            partialWarnings.addAll(partial.warnings);
+            final matched = partial.matchedDraft;
+            if (matched != null &&
+                matched.observations.isNotEmpty &&
+                matched.overallConfidence >=
+                    parsingPipeline.minConfidenceThreshold) {
+              partialMatchedDrafts.add(matched);
+              final remainingSet = partial.remainingPageNumbers.toSet();
+              for (final page in effectiveDocument.pages) {
+                if (!remainingSet.contains(page.pageNumber)) {
+                  coveredPages.add(page.pageNumber);
+                }
+              }
+            }
+          }
+        } on Object catch (error) {
+          partialWarnings.add('${extractor.extractorId} threw: $error');
+        }
+      } else {
+        remainingExtractors.add(extractor);
+      }
+    }
+
+    final uncoveredPages = [
+      for (final page in effectiveDocument.pages)
+        if (!coveredPages.contains(page.pageNumber)) page,
+    ];
+
+    ParsedReportDraft? baseDraft;
+    if (uncoveredPages.isNotEmpty && remainingExtractors.isNotEmpty) {
+      final uncoveredDoc = IngestedPdfDocument(
+        fileName: effectiveDocument.fileName,
+        sha256: effectiveDocument.sha256,
+        sizeBytes: effectiveDocument.sizeBytes,
+        pages: uncoveredPages,
+      );
+      final fastPipeline = ParsingPipeline(
+        extractors: remainingExtractors,
+        minConfidenceThreshold: parsingPipeline.minConfidenceThreshold,
+      );
+      final extracted = await fastPipeline.extract(uncoveredDoc);
+      if (extracted is Success<ParsedReportDraft>) {
+        baseDraft = extracted.value;
+      } else if (extracted is Failure<ParsedReportDraft> &&
+          partialMatchedDrafts.isEmpty &&
+          aiExtractor == null) {
+        return Failure(
+          skipsScannedPages
+              ? const ParsingFailure(scannedPagesUnreadableWarning)
+              : extracted.error,
+        );
+      }
+    }
+
+    if (baseDraft == null &&
+        partialMatchedDrafts.isEmpty &&
+        aiExtractor == null) {
+      return Failure(
+        skipsScannedPages
+            ? const ParsingFailure(scannedPagesUnreadableWarning)
+            : const ParsingFailure('No readable lab results found in PDF.'),
+      );
+    }
+
+    final fallbackTitle = LlmExtractionJsonParser.defaultTitleFromFileName(
+      effectiveDocument.fileName,
+    );
+    final combinedObservations = <ExtractedObservationDraft>[
+      for (final d in partialMatchedDrafts) ...d.observations,
+      if (baseDraft != null) ...baseDraft.observations,
+    ];
+    final uniqueObservations = _dedupeIdsByPage(combinedObservations);
+    final templateDraft = partialMatchedDrafts.isNotEmpty
+        ? partialMatchedDrafts.first
+        : null;
+    final avgConfidence = uniqueObservations.isEmpty
+        ? 0.0
+        : uniqueObservations.fold<double>(0, (s, o) => s + o.confidence) /
+              uniqueObservations.length;
+
+    final mergedRaw = ParsedReportDraft(
+      reportTitle:
+          templateDraft?.reportTitle ?? baseDraft?.reportTitle ?? fallbackTitle,
+      vendorName:
+          templateDraft?.vendorName ?? baseDraft?.vendorName ?? 'Unknown Lab',
+      reportDate: templateDraft?.reportDate ?? baseDraft?.reportDate,
+      observations: uniqueObservations,
+      strategyUsed:
+          baseDraft?.strategyUsed ??
+          templateDraft?.strategyUsed ??
+          ExtractionStrategy.heuristic,
+      overallConfidence: double.parse(avgConfidence.toStringAsFixed(3)),
+      warnings: [
+        ...partialWarnings,
+        for (final d in partialMatchedDrafts) ...d.warnings,
+        if (baseDraft != null) ...baseDraft.warnings,
+      ],
+    );
+
+    final kb = await _loadKnowledgeBase();
+    final draft = await _finalizeDraft(
+      document: effectiveDocument,
+      rawDraft: mergedRaw,
+      kb: kb,
+      skipsScannedPages: skipsScannedPages,
+      ocrWarnings: ocrWarnings,
+    );
+
+    final aiCandidatePages = aiExtractor == null
+        ? const <int>[]
+        : [
+            for (final page in effectiveDocument.pages)
+              if (!coveredPages.contains(page.pageNumber) &&
+                  LlmExtractionJsonParser.extractPageText(page).isNotEmpty)
+                page.pageNumber,
+          ];
+
+    return Success(
+      FastPassResult(
+        document: effectiveDocument,
+        draft: draft,
+        aiCandidatePageNumbers: aiCandidatePages,
+      ),
+    );
+  }
+
+  /// Refines [aiCandidatePageNumbers] one page at a time using the first ready
+  /// AI extractor, keeping fast-pass results on any page that fails or is
+  /// skipped, then ranks pending match suggestions.
+  Future<ParsedReportDraft> refineDraftWithAi({
+    required IngestedPdfDocument document,
+    required ParsedReportDraft initialDraft,
+    required List<int> aiCandidatePageNumbers,
+    required LlmCancelToken cancelToken,
+    required void Function(
+      ParsedReportDraft draft,
+      ImportProcessingProgress progress,
+    )
+    onProgress,
+  }) async {
+    var currentDraft = initialDraft;
+    final kb = await _loadKnowledgeBase();
+    final completedPages = <int>{};
+    final failedPages = <int>{};
+    final aiExtractor = await _firstReadyAiExtractor();
+
+    ImportProcessingProgress buildProgress({
+      required ImportProcessingPhase phase,
+      int? currentAiPage,
+    }) {
+      var verified = 0;
+      var refined = 0;
+      var added = 0;
+      for (final obs in currentDraft.observations) {
+        switch (obs.aiRefinementStatus) {
+          case AiRefinementStatus.aiVerified:
+            verified++;
+          case AiRefinementStatus.aiRefined:
+            refined++;
+          case AiRefinementStatus.foundByAi:
+            added++;
+          case AiRefinementStatus.fastPass:
+            break;
+        }
+      }
+      return ImportProcessingProgress(
+        phase: phase,
+        totalPages: document.pages.length,
+        aiTargetPages: aiCandidatePageNumbers,
+        aiCompletedPages: Set.unmodifiable(completedPages),
+        currentAiPage: currentAiPage,
+        verifiedCount: verified,
+        refinedCount: refined,
+        addedCount: added,
+        failedPages: Set.unmodifiable(failedPages),
+      );
+    }
+
+    if (aiExtractor != null && aiCandidatePageNumbers.isNotEmpty) {
+      final pageByNumber = {for (final p in document.pages) p.pageNumber: p};
+      final fallbackTitle = LlmExtractionJsonParser.defaultTitleFromFileName(
+        document.fileName,
+      );
+
+      for (final pageNumber in aiCandidatePageNumbers) {
+        if (cancelToken.isCancelled) return currentDraft;
+        final page = pageByNumber[pageNumber];
+        if (page == null) {
+          completedPages.add(pageNumber);
+          continue;
+        }
+
+        onProgress(
+          currentDraft,
+          buildProgress(
+            phase: ImportProcessingPhase.refiningWithAi,
+            currentAiPage: pageNumber,
+          ),
+        );
+
+        final pageResult = await _extractSinglePageWithAi(
+          extractor: aiExtractor,
+          document: document,
+          page: page,
+          idOffset: currentDraft.observations.length,
+        );
+
+        if (cancelToken.isCancelled) return currentDraft;
+
+        if (pageResult is Failure<LlmPageExtractionOutput>) {
+          if (pageResult.error is CancelledFailure) return currentDraft;
+          failedPages.add(pageNumber);
+          completedPages.add(pageNumber);
+          currentDraft = currentDraft.copyWith(
+            warnings: [
+              ...currentDraft.warnings,
+              'AI couldn\'t finish page $pageNumber — showing fast-pass results for that page.',
+            ],
+          );
+          onProgress(
+            currentDraft,
+            buildProgress(phase: ImportProcessingPhase.refiningWithAi),
+          );
+          continue;
+        }
+
+        final output = (pageResult as Success<LlmPageExtractionOutput>).value;
+        if (output.lastFailure != null && output.observations.isEmpty) {
+          failedPages.add(pageNumber);
+          completedPages.add(pageNumber);
+          currentDraft = currentDraft.copyWith(
+            warnings: [
+              ...currentDraft.warnings,
+              'AI couldn\'t finish page $pageNumber — showing fast-pass results for that page.',
+            ],
+          );
+          onProgress(
+            currentDraft,
+            buildProgress(phase: ImportProcessingPhase.refiningWithAi),
+          );
+          continue;
+        }
+
+        final otherObservations = [
+          for (final obs in currentDraft.observations)
+            if (obs.sourcePage != pageNumber) obs,
+        ];
+        final mergedObservations = _dedupeIdsByPage([
+          ...otherObservations,
+          ...output.observations,
+        ]);
+        final avgConfidence = mergedObservations.isEmpty
+            ? 0.0
+            : mergedObservations.fold<double>(0, (s, o) => s + o.confidence) /
+                  mergedObservations.length;
+        final updatedTitle =
+            (currentDraft.reportTitle == fallbackTitle &&
+                output.reportTitle != null)
+            ? output.reportTitle!
+            : currentDraft.reportTitle;
+        final updatedVendor =
+            (currentDraft.vendorName == 'Unknown Lab' &&
+                output.vendorName != null)
+            ? output.vendorName!
+            : currentDraft.vendorName;
+        final updatedDate = currentDraft.reportDate ?? output.reportDate;
+
+        final rawUpdated = currentDraft.copyWith(
+          reportTitle: updatedTitle,
+          vendorName: updatedVendor,
+          reportDate: updatedDate,
+          observations: mergedObservations,
+          strategyUsed: aiExtractor.strategy,
+          overallConfidence: double.parse(avgConfidence.toStringAsFixed(3)),
+          warnings: _dedupeWarnings([
+            ...currentDraft.warnings,
+            ...output.warnings,
+          ]),
+        );
+
+        currentDraft = await _finalizeDraft(
+          document: document,
+          rawDraft: rawUpdated,
+          kb: kb,
+          skipsScannedPages: false,
+          ocrWarnings: const [],
+        );
+        completedPages.add(pageNumber);
+        onProgress(
+          currentDraft,
+          buildProgress(phase: ImportProcessingPhase.refiningWithAi),
+        );
+      }
+    }
+
+    if (cancelToken.isCancelled) return currentDraft;
+
+    if (currentDraft.observations.any((o) => o.matchPending)) {
+      onProgress(
+        currentDraft,
+        buildProgress(phase: ImportProcessingPhase.rankingMatches),
+      );
+      var answers = const <String, List<MatchCandidate>>{};
+      try {
+        answers = await suggestMatchesWithAi(currentDraft);
+      } on Object {
+        answers = const {};
+      }
+      if (cancelToken.isCancelled) return currentDraft;
+      currentDraft = currentDraft.copyWith(
+        observations: [
+          for (final obs in currentDraft.observations)
+            if (obs.matchPending)
+              obs.copyWith(
+                matchPending: false,
+                matchSuggestions: answers[obs.id]?.isNotEmpty ?? false
+                    ? answers[obs.id]
+                    : obs.matchSuggestions,
+                aiRanked: answers[obs.id]?.isNotEmpty ?? false,
+              )
+            else
+              obs,
+        ],
+      );
+    }
+
+    onProgress(
+      currentDraft,
+      buildProgress(phase: ImportProcessingPhase.refiningWithAi),
+    );
+    return currentDraft;
+  }
+
+  Future<ParsedReportDraft> _finalizeDraft({
+    required IngestedPdfDocument document,
+    required ParsedReportDraft rawDraft,
+    required LoincKnowledgeBase? kb,
+    required bool skipsScannedPages,
+    required List<String> ocrWarnings,
+  }) async {
+    final withRanges = await layoutTemplateLearner.applyRememberedRanges(
+      document: document,
+      draft: rawDraft,
+      reason: rememberedRangeReason,
+    );
+    final sectioned = _applySections(withRanges, document, kb);
+    final matched = await _applyMatching(sectioned, kb);
+    final audited = _auditDraftUnits(matched);
+    final extractorWarnings = skipsScannedPages
+        ? audited.warnings
+              .where((w) => w != scannedPagesIncompleteTextWarning)
+              .toList()
+        : audited.warnings;
+    final leadingWarnings = [
+      if (skipsScannedPages) scannedPagesUnreadableWarning,
+      ...ocrWarnings,
+    ];
+    return leadingWarnings.isEmpty
+        ? audited
+        : audited.copyWith(
+            warnings: [...leadingWarnings, ...extractorWarnings],
+          );
+  }
+
+  static bool _isAiExtractor(ReportExtractor extractor) =>
+      extractor.strategy == ExtractionStrategy.localLlm ||
+      extractor.strategy == ExtractionStrategy.byokLlm;
+
+  Future<ReportExtractor?> _firstReadyAiExtractor() async {
+    for (final extractor in parsingPipeline.extractors) {
+      if (!_isAiExtractor(extractor)) continue;
+      if (extractor is LocalLlmExtractor) await extractor.ensureReady();
+      final available = extractor is ByokLlmExtractor
+          ? await extractor.ensureReady()
+          : extractor.isAvailable;
+      if (available) return extractor;
+    }
+    return null;
+  }
+
+  Future<Result<LlmPageExtractionOutput>> _extractSinglePageWithAi({
+    required ReportExtractor extractor,
+    required IngestedPdfDocument document,
+    required IngestedPdfPage page,
+    required int idOffset,
+  }) async {
+    try {
+      if (extractor is LocalLlmExtractor) {
+        return await extractor.extractPage(
+          document,
+          page,
+          observationIdOffset: idOffset,
+        );
+      }
+      if (extractor is ByokLlmExtractor) {
+        return await extractor.extractPage(
+          document,
+          page,
+          observationIdOffset: idOffset,
+        );
+      }
+      final singlePageDoc = IngestedPdfDocument(
+        fileName: document.fileName,
+        sha256: document.sha256,
+        sizeBytes: document.sizeBytes,
+        pages: [page],
+      );
+      final extracted = await extractor.extract(singlePageDoc);
+      if (extracted is Failure<ParsedReportDraft>) {
+        return Failure(extracted.error);
+      }
+      final draft = (extracted as Success<ParsedReportDraft>).value;
+      return Success((
+        observations: [
+          for (final obs in draft.observations)
+            if (obs.sourcePage == page.pageNumber)
+              obs.copyWith(
+                aiRefinementStatus:
+                    obs.aiRefinementStatus == AiRefinementStatus.fastPass
+                    ? AiRefinementStatus.aiVerified
+                    : obs.aiRefinementStatus,
+              ),
+        ],
+        warnings: draft.warnings,
+        reportTitle: draft.reportTitle,
+        vendorName: draft.vendorName,
+        reportDate: draft.reportDate,
+        lastFailure: null,
+      ));
+    } on Object catch (error) {
+      return Failure(
+        ParsingFailure('Page ${page.pageNumber} AI extraction failed: $error'),
+      );
+    }
+  }
+
+  static List<ExtractedObservationDraft> _dedupeIdsByPage(
+    List<ExtractedObservationDraft> observations,
+  ) {
+    final indexed = [
+      for (var i = 0; i < observations.length; i++)
+        (order: i, obs: observations[i]),
+    ];
+    indexed.sort((a, b) {
+      final pageCmp = a.obs.sourcePage.compareTo(b.obs.sourcePage);
+      return pageCmp != 0 ? pageCmp : a.order.compareTo(b.order);
+    });
+    final seenIds = <String>{};
+    final result = <ExtractedObservationDraft>[];
+    for (var i = 0; i < indexed.length; i++) {
+      final obs = indexed[i].obs;
+      if (seenIds.add(obs.id)) {
+        result.add(obs);
+      } else {
+        final uniqueId = 'obs-p${obs.sourcePage}-${i + 1}';
+        seenIds.add(uniqueId);
+        result.add(
+          ExtractedObservationDraft(
+            id: uniqueId,
+            rawLabel: obs.rawLabel,
+            canonicalCode: obs.canonicalCode,
+            canonicalName: obs.canonicalName,
+            numericValue: obs.numericValue,
+            textValue: obs.textValue,
+            unit: obs.unit,
+            refLow: obs.refLow,
+            refHigh: obs.refHigh,
+            rawReferenceText: obs.rawReferenceText,
+            confidence: obs.confidence,
+            sourcePage: obs.sourcePage,
+            sourceSnippet: obs.sourceSnippet,
+            needsReview: obs.needsReview,
+            reviewReasons: obs.reviewReasons,
+            userConfirmed: obs.userConfirmed,
+            sectionHeading: obs.sectionHeading,
+            specimen: obs.specimen,
+            printedFlag: obs.printedFlag,
+            matchSuggestions: obs.matchSuggestions,
+            automaticMatch: obs.automaticMatch,
+            matchPending: obs.matchPending,
+            aiRanked: obs.aiRanked,
+            aiRefinementStatus: obs.aiRefinementStatus,
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
+  static List<String> _dedupeWarnings(List<String> input) {
+    final seen = <String>{};
+    return [
+      for (final w in input)
+        if (seen.add(w)) w,
+    ];
   }
 
   /// Gives every row the specimen of its printed section and re-resolves rows

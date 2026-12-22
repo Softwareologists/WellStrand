@@ -207,6 +207,7 @@ void main() {
         ((await manager.getActiveModelId()) as Success<String?>).value,
         spec.id,
       );
+      expect(await manager.setActiveModelId(spec.id), isA<Success<void>>());
     },
   );
 
@@ -277,7 +278,54 @@ void main() {
       freeStorageMb: 512,
       platform: 'android',
     );
-    expect(await manager.setActiveModelId(lightSpec.id), isA<Failure<void>>());
+    expect(await manager.setActiveModelId(lightSpec.id), isA<Success<void>>());
+
+    final largeSpec = LocalModelSpec(
+      id: 'qwen_large_test',
+      displayName: 'Qwen 3B',
+      fileName: 'qwen_3b.gguf',
+      downloadUrl: 'https://example.invalid/qwen_3b.gguf',
+      expectedSizeBytes: payload.length,
+      sha256: sha256.convert(payload).toString(),
+      minRamMb: 6144,
+      minAvailableRamMb: 2800,
+      minFreeStorageMb: 3584,
+      tier: ModelRamTier.balanced,
+      qualityRank: 40,
+    );
+    final storageManager = FileLocalModelManager(
+      modelsDir: modelsDir,
+      db: db,
+      catalog: [lightSpec, largeSpec],
+      capabilityService: capabilityService,
+    );
+    expect(
+      await storageManager.setActiveModelId(largeSpec.id),
+      isA<Failure<void>>(),
+    );
+
+    final uninstalledLight = LocalModelSpec(
+      id: 'qwen_uninstalled_test',
+      displayName: 'Qwen Uninstalled',
+      fileName: 'qwen_uninstalled.gguf',
+      downloadUrl: 'https://example.invalid/qwen_uninstalled.gguf',
+      expectedSizeBytes: payload.length,
+      sha256: sha256.convert(payload).toString(),
+      minRamMb: 4096,
+      minAvailableRamMb: 1600,
+      minFreeStorageMb: 2048,
+      tier: ModelRamTier.lightweight,
+    );
+    final lowStorageManager = FileLocalModelManager(
+      modelsDir: modelsDir,
+      db: db,
+      catalog: [uninstalledLight],
+      capabilityService: capabilityService,
+    );
+    expect(
+      await lowStorageManager.setActiveModelId(uninstalledLight.id),
+      isA<Failure<void>>(),
+    );
   });
 
   test('DeviceRamAdvisor selects appropriate model tier by RAM budget', () {
