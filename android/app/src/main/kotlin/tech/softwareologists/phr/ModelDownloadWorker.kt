@@ -1,7 +1,5 @@
 package tech.softwareologists.phr
 
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -36,7 +34,6 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) :
         const val KEY_TOTAL = "total"
         const val TAG = "model-download"
         private const val LOG_TAG = "PhrLlm"
-        private const val CHANNEL_ID = "model_download"
         private const val MAX_ATTEMPTS = 5
         private const val PROGRESS_INTERVAL_MS = 500L
     }
@@ -141,14 +138,9 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) :
     }
 
     private fun foregroundInfo(modelId: String, received: Long, total: Long): ForegroundInfo {
-        val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "Model downloads", NotificationManager.IMPORTANCE_LOW),
-            )
-        }
+        NotificationChannels.ensureAll(applicationContext)
         val percent = if (total > 0) (received * 100 / total).toInt() else 0
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(applicationContext, NotificationChannels.MODEL_DOWNLOAD)
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Downloading on-device AI model")
             .setOngoing(true)

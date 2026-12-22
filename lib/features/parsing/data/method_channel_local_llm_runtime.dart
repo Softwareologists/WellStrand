@@ -38,6 +38,7 @@ class MethodChannelLocalLlmRuntime
   bool _disposed = false;
   bool _inBackground = false;
   int _pendingGenerations = 0;
+  int _backgroundWorkCount = 0;
   Future<void> _queue = Future<void>.value();
 
   /// Completes when the startup restore of the active model has finished.
@@ -94,9 +95,36 @@ class MethodChannelLocalLlmRuntime
   /// idle timeout instead of unloading as soon as the queue drains.
   void enterForeground() => _inBackground = false;
 
+  /// Marks active background work (such as PDF AI refinement) so app pauses
+  /// do not unload the model mid-job.
+  void beginBackgroundWork() {
+    _idleTimer?.cancel();
+    _backgroundWorkCount++;
+  }
+
+  /// Releases a [beginBackgroundWork] lease and unloads if the app is
+  /// currently in the background with no remaining work.
+  Future<void> endBackgroundWork() {
+    if (_backgroundWorkCount > 0) _backgroundWorkCount--;
+    if (_inBackground &&
+        _pendingGenerations == 0 &&
+        _backgroundWorkCount == 0) {
+      return _enqueue(() => _unloadNow(LlmUnloadReason.background));
+    }
+    if (!_inBackground &&
+        _pendingGenerations == 0 &&
+        _backgroundWorkCount == 0) {
+      _scheduleIdleUnload();
+    }
+    return Future<void>.value();
+  }
+
   @override
   Future<void> unload(LlmUnloadReason reason) {
-    if (reason == LlmUnloadReason.background) _inBackground = true;
+    if (reason == LlmUnloadReason.background) {
+      _inBackground = true;
+      if (_backgroundWorkCount > 0) return Future<void>.value();
+    }
     _idleTimer?.cancel();
     return _enqueue(() => _unloadNow(reason));
   }
@@ -200,9 +228,11 @@ class MethodChannelLocalLlmRuntime
       } finally {
         stopListening?.call();
         _pendingGenerations--;
-        if (_inBackground && _pendingGenerations == 0) {
+        if (_inBackground &&
+            _pendingGenerations == 0 &&
+            _backgroundWorkCount == 0) {
           await _unloadNow(LlmUnloadReason.background);
-        } else if (!_inBackground) {
+        } else if (!_inBackground && _backgroundWorkCount == 0) {
           _scheduleIdleUnload();
         }
       }

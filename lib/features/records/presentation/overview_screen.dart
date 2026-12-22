@@ -20,6 +20,7 @@ class OverviewScreen extends StatelessWidget {
     this.onOpenMetric,
     required this.onImportPdf,
     this.visitPrepCard,
+    this.pendingImportBanner,
   });
 
   final ProfileSummary? activeProfile;
@@ -35,6 +36,7 @@ class OverviewScreen extends StatelessWidget {
   /// A card the app layer supplies for the visit preparation, shown after
   /// the metrics to watch.
   final Widget? visitPrepCard;
+  final Widget? pendingImportBanner;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +84,10 @@ class OverviewScreen extends StatelessWidget {
                 96,
               ),
               children: [
+                if (pendingImportBanner != null) ...[
+                  pendingImportBanner!,
+                  SizedBox(height: layout.sectionSpacing),
+                ],
                 ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
                 SizedBox(height: layout.sectionSpacing),
                 LatestReportCard(

@@ -4,6 +4,7 @@ import LocalAuthentication
 import Security
 import UIKit
 import UniformTypeIdentifiers
+import UserNotifications
 import os
 
 @main
@@ -16,11 +17,13 @@ import os
   private let healthKitChannelName = "tech.softwareologists.phr/health_kit"
   private let localLlmChannelName = "tech.softwareologists.phr/local_llm"
   private let modelDownloadChannelName = "tech.softwareologists.phr/model_download"
+  private let backgroundProcessingChannelName = "tech.softwareologists.phr/background_processing"
   private let keychainServiceName = "tech.softwareologists.phr.secure_storage"
   private lazy var healthStore = HKHealthStore()
   private let localLlm = LocalLlmBridge()
   private let modelDownload = ModelDownloadBridge()
   private var pendingPdfPickerResult: FlutterResult?
+  private var importBackgroundTask: UIBackgroundTaskIdentifier = .invalid
 
   override func application(
     _ application: UIApplication,
@@ -138,6 +141,18 @@ import os
       name: modelDownloadChannelName + "/events",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setStreamHandler(modelDownload)
+
+    let backgroundProcessingChannel = FlutterMethodChannel(
+      name: backgroundProcessingChannelName,
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    backgroundProcessingChannel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      self.handleBackgroundProcessingCall(method: call.method, arguments: call.arguments, result: result)
+    }
 
     let backupScopeChannel = FlutterMethodChannel(
       name: backupScopeChannelName,
@@ -900,6 +915,73 @@ import os
       return (type, HKQuantity(unit: HKUnit.count().unitDivided(by: .minute()), doubleValue: value))
     default:
       return nil
+    }
+  }
+
+  private func handleBackgroundProcessingCall(
+    method: String,
+    arguments: Any?,
+    result: @escaping FlutterResult
+  ) {
+    switch method {
+    case "requestNotificationPermission":
+      let center = UNUserNotificationCenter.current()
+      let categories: Set<UNNotificationCategory> = [
+        UNNotificationCategory(identifier: "model_download", actions: [], intentIdentifiers: [], options: []),
+        UNNotificationCategory(identifier: "report_processing", actions: [], intentIdentifiers: [], options: []),
+        UNNotificationCategory(identifier: "report_ready", actions: [], intentIdentifiers: [], options: []),
+      ]
+      center.setNotificationCategories(categories)
+      center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
+        DispatchQueue.main.async {
+          result(granted)
+        }
+      }
+    case "startImportForeground":
+      if importBackgroundTask == .invalid {
+        importBackgroundTask = UIApplication.shared.beginBackgroundTask(
+          withName: "LabReportAiRefinement"
+        ) { [weak self] in
+          self?.endImportBackgroundTask()
+        }
+      }
+      result(nil)
+    case "updateImportProgress":
+      result(nil)
+    case "stopImportForeground":
+      endImportBackgroundTask()
+      result(nil)
+    case "showImportReadyNotification":
+      let args = arguments as? [String: Any]
+      let title = (args?["title"] as? String) ?? "Lab report ready to review"
+      let body = (args?["body"] as? String) ?? "Tap to review and save your results."
+      let content = UNMutableNotificationContent()
+      content.title = title
+      content.body = body
+      content.categoryIdentifier = "report_ready"
+      content.sound = .default
+      let request = UNNotificationRequest(
+        identifier: "report_ready_import",
+        content: content,
+        trigger: nil
+      )
+      UNUserNotificationCenter.current().add(request) { _ in }
+      result(nil)
+    case "cancelImportNotifications":
+      endImportBackgroundTask()
+      let center = UNUserNotificationCenter.current()
+      center.removePendingNotificationRequests(withIdentifiers: ["report_ready_import"])
+      center.removeDeliveredNotifications(withIdentifiers: ["report_ready_import"])
+      result(nil)
+    default:
+      result(FlutterMethodNotImplemented)
+    }
+  }
+
+  private func endImportBackgroundTask() {
+    if importBackgroundTask != .invalid {
+      UIApplication.shared.endBackgroundTask(importBackgroundTask)
+      importBackgroundTask = .invalid
     }
   }
 }
