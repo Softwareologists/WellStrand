@@ -1,5 +1,24 @@
 # Changelog
 
+## [2.1.0](https://github.com/Softwareologists/WellStrand/compare/v2.0.0...v2.1.0) (2026-12-22)
+
+
+### Features
+
+* process PDF AI imports in background with live preview and notifications ([#48](https://github.com/Softwareologists/WellStrand/issues/48)) ([2fe70b5](https://github.com/Softwareologists/WellStrand/commit/2fe70b5aa09dc4b6bd8b04808292aa78d12b84de))
+
+
+### Bug Fixes
+
+* base AI model RAM suggestions on total RAM minus system usage ([#50](https://github.com/Softwareologists/WellStrand/issues/50)) ([85d9a4d](https://github.com/Softwareologists/WellStrand/commit/85d9a4db87fb94bde48dbde37a4c39475e008923))
+
+
+### Maintenance
+
+* **deps:** bump actions/setup-java from 5 to 6 ([#46](https://github.com/Softwareologists/WellStrand/issues/46)) ([582f98a](https://github.com/Softwareologists/WellStrand/commit/582f98a59128306a3998aca15f3304c25f304e97))
+* **deps:** bump androidx.work:work-runtime-ktx from 2.11.2 to 2.12.0 in /android in the android-compatible-updates group ([#45](https://github.com/Softwareologists/WellStrand/issues/45)) ([dc1c517](https://github.com/Softwareologists/WellStrand/commit/dc1c517e8263f84e0ea921d6ad0a0a75dc5aff2e))
+* **deps:** bump the flutter-compatible-updates group with 3 updates ([#47](https://github.com/Softwareologists/WellStrand/issues/47)) ([92b9e9f](https://github.com/Softwareologists/WellStrand/commit/92b9e9f3c5d8e25be2dd945ecb34672c618e64ba))
+
 ## [2.0.0](https://github.com/Softwareologists/WellStrand/compare/v1.5.0...v2.0.0) (2026-12-18)
 
 
