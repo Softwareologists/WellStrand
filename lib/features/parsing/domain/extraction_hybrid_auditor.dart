@@ -107,6 +107,19 @@ class ExtractionHybridAuditor {
       var updated = heur != null ? _backfillMetadata(obs, heur) : obs;
       final reasons = [...updated.reviewReasons];
 
+      if (heur == null) {
+        updated = updated.copyWith(
+          aiRefinementStatus: AiRefinementStatus.foundByAi,
+        );
+      } else {
+        final refined = _differsFromHeuristic(updated, heur);
+        updated = updated.copyWith(
+          aiRefinementStatus: refined
+              ? AiRefinementStatus.aiRefined
+              : AiRefinementStatus.aiVerified,
+        );
+      }
+
       if (heur != null &&
           updated.numericValue != null &&
           heur.numericValue != null &&
@@ -144,6 +157,7 @@ class ExtractionHybridAuditor {
             ...h.reviewReasons,
             'Recovered by spatial table heuristic',
           ],
+          aiRefinementStatus: AiRefinementStatus.fastPass,
         ),
       );
     }
@@ -175,6 +189,27 @@ class ExtractionHybridAuditor {
         isRepetitionLoop: repetition,
       ),
     );
+  }
+
+  static bool _differsFromHeuristic(
+    ExtractedObservationDraft ai,
+    ExtractedObservationDraft heuristic,
+  ) {
+    String norm(String? s) =>
+        (s ?? '').trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+    if (norm(ai.rawLabel) != norm(heuristic.rawLabel)) return true;
+    final numDiff =
+        (ai.numericValue == null) != (heuristic.numericValue == null) ||
+        (ai.numericValue != null &&
+            heuristic.numericValue != null &&
+            (ai.numericValue! - heuristic.numericValue!).abs() > 1e-3);
+    if (numDiff) return true;
+    if (norm(ai.textValue) != norm(heuristic.textValue)) return true;
+    if (norm(ai.unit) != norm(heuristic.unit)) return true;
+    if (ai.refLow != heuristic.refLow) return true;
+    if (ai.refHigh != heuristic.refHigh) return true;
+    return false;
   }
 
   static ExtractedObservationDraft _backfillMetadata(

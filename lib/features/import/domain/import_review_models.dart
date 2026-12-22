@@ -5,6 +5,99 @@ import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
+enum ImportProcessingPhase {
+  readingPdf,
+  runningOcr,
+  fastPass,
+  refiningWithAi,
+  rankingMatches,
+}
+
+class ImportProcessingProgress extends Equatable {
+  const ImportProcessingProgress({
+    required this.phase,
+    required this.totalPages,
+    this.aiTargetPages = const [],
+    this.aiCompletedPages = const {},
+    this.currentAiPage,
+    this.verifiedCount = 0,
+    this.refinedCount = 0,
+    this.addedCount = 0,
+    this.failedPages = const {},
+  });
+
+  final ImportProcessingPhase phase;
+  final int totalPages;
+  final List<int> aiTargetPages;
+  final Set<int> aiCompletedPages;
+  final int? currentAiPage;
+  final int verifiedCount;
+  final int refinedCount;
+  final int addedCount;
+  final Set<int> failedPages;
+
+  double? get fraction {
+    if (phase == ImportProcessingPhase.rankingMatches) return null;
+    if (aiTargetPages.isEmpty) return 1.0;
+    return (aiCompletedPages.length / aiTargetPages.length).clamp(0.0, 1.0);
+  }
+
+  int get doneCount => aiCompletedPages.length;
+  int get targetCount => aiTargetPages.length;
+
+  ImportProcessingProgress copyWith({
+    ImportProcessingPhase? phase,
+    int? totalPages,
+    List<int>? aiTargetPages,
+    Set<int>? aiCompletedPages,
+    int? currentAiPage,
+    bool clearCurrentAiPage = false,
+    int? verifiedCount,
+    int? refinedCount,
+    int? addedCount,
+    Set<int>? failedPages,
+  }) {
+    return ImportProcessingProgress(
+      phase: phase ?? this.phase,
+      totalPages: totalPages ?? this.totalPages,
+      aiTargetPages: aiTargetPages ?? this.aiTargetPages,
+      aiCompletedPages: aiCompletedPages ?? this.aiCompletedPages,
+      currentAiPage: clearCurrentAiPage
+          ? null
+          : (currentAiPage ?? this.currentAiPage),
+      verifiedCount: verifiedCount ?? this.verifiedCount,
+      refinedCount: refinedCount ?? this.refinedCount,
+      addedCount: addedCount ?? this.addedCount,
+      failedPages: failedPages ?? this.failedPages,
+    );
+  }
+
+  @override
+  List<Object?> get props => [
+    phase,
+    totalPages,
+    aiTargetPages,
+    aiCompletedPages,
+    currentAiPage,
+    verifiedCount,
+    refinedCount,
+    addedCount,
+    failedPages,
+  ];
+}
+
+class FastPassResult {
+  const FastPassResult({
+    required this.document,
+    required this.draft,
+    required this.aiCandidatePageNumbers,
+  });
+
+  final IngestedPdfDocument document;
+  final ParsedReportDraft draft;
+  final List<int> aiCandidatePageNumbers;
+}
+
 bool observationNeedsAttention(ExtractedObservationDraft obs) {
   if (obs.matchSuggestions.isNotEmpty) return true;
   if (obs.userConfirmed) return false;

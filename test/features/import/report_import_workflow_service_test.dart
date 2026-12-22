@@ -29,6 +29,8 @@ import 'package:phr/core/normalization/match_rule_service.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/notifications/background_processing_service.dart';
+import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/storage/attachment_blob_store.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -727,6 +729,9 @@ void main() {
           pdfFilePickerPortProvider.overrideWithValue(
             _FixedPdfFilePicker(pdfBytes),
           ),
+          backgroundProcessingServiceProvider.overrideWithValue(
+            const NoopBackgroundProcessingService(),
+          ),
           matchRuleServiceProvider.overrideWithValue(
             MatchRuleService(
               repository: MatchRuleRepository(db),
@@ -756,8 +761,9 @@ void main() {
       'a late answer from an earlier import never lands on the next one',
       () async {
         await open();
-        await controller.pickAndExtract();
-        await controller.pickAndExtract();
+        final first = controller.pickAndExtract();
+        await pumpEventQueue();
+        final second = controller.pickAndExtract();
         await pumpEventQueue();
         expect(replies, hasLength(2));
 
@@ -767,7 +773,8 @@ void main() {
         expect(row().matchPending, isTrue);
 
         replies.last.complete(answer);
-        await pumpEventQueue();
+        await second;
+        await first;
         expect(row().matchSuggestions.single.code, '2345-7');
         expect(row().aiRanked, isTrue);
       },
@@ -777,13 +784,13 @@ void main() {
       'a failed AI answer leaves the chips as they were, with no AI pick',
       () async {
         await open(kb: quorbiumKb(), lines: _quorbiumPdfLines);
-        await controller.pickAndExtract();
+        final run = controller.pickAndExtract();
         await pumpEventQueue();
         final before = row().matchSuggestions;
         expect(before, hasLength(3));
 
         replies.single.complete(const Failure(StorageFailure('model crashed')));
-        await pumpEventQueue();
+        await run;
 
         expect(row().matchSuggestions, before);
         expect(row().aiRanked, isFalse);
@@ -796,10 +803,10 @@ void main() {
         reindex: ({normalizedLabel}) async =>
             const Failure(StorageFailure('disk full')),
       );
-      await controller.pickAndExtract();
+      final run = controller.pickAndExtract();
       await pumpEventQueue();
       replies.single.complete(answer);
-      await pumpEventQueue();
+      await run;
       final suggestion = row().matchSuggestions.single;
 
       expect(await controller.acceptMatch(row().id, suggestion), isFalse);
@@ -1024,6 +1031,9 @@ void main() {
           ),
           pdfFilePickerPortProvider.overrideWithValue(
             _FixedPdfFilePicker(pdfBytes),
+          ),
+          backgroundProcessingServiceProvider.overrideWithValue(
+            const NoopBackgroundProcessingService(),
           ),
           matchRuleServiceProvider.overrideWithValue(
             MatchRuleService(

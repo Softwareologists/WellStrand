@@ -247,6 +247,12 @@ Future<List<Override>> createAppOverrides() async {
     qrScannerPortProvider.overrideWith(
       (ref) => ref.watch(qrScannerConcreteProvider),
     ),
+    importBackgroundWorkLeaseProvider.overrideWith(
+      (ref) => (
+        begin: () => ref.read(localLlmRuntimeProvider).beginBackgroundWork(),
+        end: () => ref.read(localLlmRuntimeProvider).endBackgroundWork(),
+      ),
+    ),
     reportImportWorkflowServicePortProvider.overrideWith(
       (ref) => ReportImportWorkflowService(
         pdfIngestionService: ref.watch(pdfIngestionServiceProvider),

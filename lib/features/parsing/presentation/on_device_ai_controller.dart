@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/local_model_models.dart';
@@ -161,6 +162,11 @@ class OnDeviceAiController extends AsyncNotifier<OnDeviceAiState> {
     LocalModelSpec spec,
     ModelDownloadChoice choice,
   ) async {
+    unawaited(
+      ref
+          .read(backgroundProcessingServiceProvider)
+          .requestNotificationPermission(),
+    );
     final manager = await ref.read(onDeviceAiModelManagerPortProvider.future);
     final before = state.value?.statuses[spec.id];
     final result = await ref
