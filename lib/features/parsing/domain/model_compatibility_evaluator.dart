@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:equatable/equatable.dart';
 import 'package:phr/core/feature_flags.dart';
 import 'package:phr/features/parsing/domain/device_capability.dart';
@@ -68,6 +70,20 @@ class ModelCompatibilityEvaluator {
   const ModelCompatibilityEvaluator();
 
   static const int minLocalProcessingRamMb = 4096;
+  static const int minSystemReservedRamMb = 2048;
+  static const double systemReservedRamFraction = 0.30;
+
+  static int estimatedSystemRamMb(int totalRamMb) => math.max(
+    minSystemReservedRamMb,
+    (totalRamMb * systemReservedRamFraction).round(),
+  );
+
+  /// Mobile OSes reclaim cached app RAM on demand, so model eligibility uses
+  /// total RAM minus baseline system usage rather than momentary free RAM.
+  static int estimatedUsableRamMb(DeviceCapability capability) => math.max(
+    0,
+    capability.totalRamMb - estimatedSystemRamMb(capability.totalRamMb),
+  );
 
   List<ModelCompatibilityAssessment> evaluateCatalog({
     required DeviceCapability capability,
@@ -168,7 +184,7 @@ class ModelCompatibilityEvaluator {
         profile: DeviceExtractionProfile.byokOnly,
         assessments: assessments,
         summaryMessage:
-            'On-device AI requires >= 4 GB RAM and sufficient free memory/storage.$_byokExtractionAdvice',
+            'On-device AI requires >= 4 GB RAM and sufficient usable memory and free storage.$_byokExtractionAdvice',
       );
     }
 
@@ -236,13 +252,18 @@ class ModelCompatibilityEvaluator {
       );
     }
 
-    if (capability.availableRamMb < spec.minAvailableRamMb) {
+    final usableRamMb = estimatedUsableRamMb(capability);
+    final requiredUsableRamMb = math.max(
+      spec.minAvailableRamMb,
+      spec.estimatedPeakRamMb,
+    );
+    if (usableRamMb < requiredUsableRamMb) {
       return ModelCompatibilityAssessment(
         spec: spec,
         status: ModelCompatibilityStatus.unsupported,
         reason: ModelIncompatibilityReason.insufficientAvailableRam,
         reasonMessage:
-            'Requires at least ${_formatGb(spec.minAvailableRamMb)} available RAM (${_formatGb(capability.availableRamMb)} currently free).',
+            'Requires at least ${_formatGb(requiredUsableRamMb)} usable RAM after system usage (about ${_formatGb(usableRamMb)} available on this device).',
       );
     }
 

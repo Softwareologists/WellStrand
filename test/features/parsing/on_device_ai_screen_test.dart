@@ -148,8 +148,8 @@ void main() {
 
   Future<void> openScreen(WidgetTester tester) async {
     const capability = DeviceCapability(
-      totalRamMb: 8192,
-      availableRamMb: 3000,
+      totalRamMb: 6144,
+      availableRamMb: 1500,
       freeStorageMb: 20000,
       cpuCores: 8,
     );
@@ -232,10 +232,7 @@ void main() {
     expect(key('model_download_$_small'), findsOneWidget);
     expect(key('model_download_$_medium'), findsOneWidget);
     expect(key('model_download_$_gemma'), findsNothing);
-    expect(
-      find.textContaining('Requires at least 4.5 GB available RAM'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Requires at least 8 GB RAM'), findsOneWidget);
   });
 
   testWidgets('Wait for Wi-Fi enqueues with unmeteredOnly', (tester) async {

@@ -145,14 +145,14 @@ void main() {
   late _FailingSaveStore store;
   ProfileRepository? profilesOverride;
   var supported = true;
-  var ramMb = 8192;
+  var ramMb = 6144;
 
   setUpAll(verifyHostSqlCipher);
 
   setUp(() async {
     supported = true;
     profilesOverride = null;
-    ramMb = 8192;
+    ramMb = 6144;
     manager = _FakeManager();
 
     scheduler = _FakeScheduler();
