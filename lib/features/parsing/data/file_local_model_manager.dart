@@ -50,15 +50,7 @@ class FileLocalModelManager implements LocalModelManager {
   }
 
   @override
-  Future<Result<void>> setActiveModelId(String? modelId) =>
-      _activate(modelId, ignoreAvailableRam: false);
-
-  /// Activation after an install skips the momentary free-RAM check: it would
-  /// leave a verified model inactive just because other apps are open now.
-  Future<Result<void>> _activate(
-    String? modelId, {
-    required bool ignoreAvailableRam,
-  }) async {
+  Future<Result<void>> setActiveModelId(String? modelId) async {
     try {
       if (modelId == null) {
         await (_db.delete(
@@ -75,7 +67,6 @@ class FileLocalModelManager implements LocalModelManager {
       final capabilityFailure = await _checkCompatibility(
         spec: spec,
         checkStorageWhenNotInstalled: true,
-        ignoreAvailableRam: ignoreAvailableRam,
       );
       if (capabilityFailure != null) {
         return Failure(capabilityFailure);
@@ -161,7 +152,7 @@ class FileLocalModelManager implements LocalModelManager {
 
       final active = await getActiveModelId();
       if (active is Success<String?> && active.value == null) {
-        final activation = await _activate(spec.id, ignoreAvailableRam: true);
+        final activation = await setActiveModelId(spec.id);
         if (activation is Failure<void>) {
           logLocalLlm('activation_failed', {
             'model': spec.id,
@@ -283,7 +274,6 @@ class FileLocalModelManager implements LocalModelManager {
   Future<AppFailure?> _checkCompatibility({
     required LocalModelSpec spec,
     required bool checkStorageWhenNotInstalled,
-    bool ignoreAvailableRam = false,
   }) async {
     final capabilityService = _capabilityService;
     if (capabilityService == null) return null;
@@ -303,11 +293,7 @@ class FileLocalModelManager implements LocalModelManager {
       catalog: _catalog,
       isAlreadyInstalled: isAlreadyInstalled,
     );
-    final onlyAvailableRamShort =
-        assessment.reason ==
-        ModelIncompatibilityReason.insufficientAvailableRam;
-    if (assessment.isUnsupported &&
-        !(ignoreAvailableRam && onlyAvailableRamShort)) {
+    if (assessment.isUnsupported) {
       return ValidationFailure(
         assessment.reasonMessage ??
             'Model ${spec.id} cannot safely run on this device.',

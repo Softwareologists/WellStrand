@@ -100,7 +100,7 @@ void main() {
       expect(profile.recommendedModel?.id, equals('qwen2_5_1_5b_q4'));
     });
 
-    test('6 GB balanced profile recommends Qwen 2.5 3B when healthy and downgrades under memory pressure', () {
+    test('6 GB balanced profile recommends Qwen 2.5 3B even when momentary free RAM is low', () {
       const healthySixGb = DeviceCapability(
         totalRamMb: 6144,
         availableRamMb: 3400,
@@ -130,32 +130,113 @@ void main() {
       expect(healthyProfile.profile, equals(DeviceExtractionProfile.balanced));
       expect(healthyProfile.recommendedModel?.id, equals('qwen2_5_3b_q4'));
 
-      const pressuredSixGb = DeviceCapability(
+      const lowFreeRamSixGb = DeviceCapability(
         totalRamMb: 6144,
-        availableRamMb: 2700,
+        availableRamMb: 1200,
         freeStorageMb: 8192,
         platform: 'ios',
       );
 
-      final pressured = {
-        for (final a in evaluator.evaluateCatalog(capability: pressuredSixGb))
+      final lowFreeRam = {
+        for (final a in evaluator.evaluateCatalog(capability: lowFreeRamSixGb))
           a.spec.id: a,
       };
       expect(
-        pressured['qwen2_5_1_5b_q4']?.status,
+        lowFreeRam['qwen2_5_3b_q4']?.status,
         equals(ModelCompatibilityStatus.recommended),
       );
       expect(
-        pressured['qwen2_5_3b_q4']?.reason,
-        equals(ModelIncompatibilityReason.insufficientAvailableRam),
+        lowFreeRam['qwen2_5_1_5b_q4']?.status,
+        equals(ModelCompatibilityStatus.supported),
       );
-      final pressuredProfile = evaluator.evaluateProfile(
-        capability: pressuredSixGb,
+      final lowFreeRamProfile = evaluator.evaluateProfile(
+        capability: lowFreeRamSixGb,
       );
       expect(
-        pressuredProfile.profile,
-        equals(DeviceExtractionProfile.lightweight),
+        lowFreeRamProfile.profile,
+        equals(DeviceExtractionProfile.balanced),
       );
+      expect(lowFreeRamProfile.recommendedModel?.id, equals('qwen2_5_3b_q4'));
+    });
+
+    test('8 GB flagship profile ignores momentary free RAM when storage is sufficient', () {
+      const eightGbLowFreeRam = DeviceCapability(
+        totalRamMb: 8192,
+        availableRamMb: 1500,
+        freeStorageMb: 12288,
+        platform: 'android',
+      );
+
+      final assessments = evaluator.evaluateCatalog(
+        capability: eightGbLowFreeRam,
+      );
+      expect(
+        assessments.firstWhere((a) => a.spec.id == 'gemma_3n_e4b_q4').status,
+        equals(ModelCompatibilityStatus.recommended),
+      );
+      expect(
+        evaluator.evaluateProfile(capability: eightGbLowFreeRam).profile,
+        equals(DeviceExtractionProfile.flagship),
+      );
+
+      const eightGbLowFreeRamAndStorage = DeviceCapability(
+        totalRamMb: 8192,
+        availableRamMb: 1500,
+        freeStorageMb: 3072,
+        platform: 'android',
+      );
+
+      final lowStorage = {
+        for (final a in evaluator.evaluateCatalog(
+          capability: eightGbLowFreeRamAndStorage,
+        ))
+          a.spec.id: a,
+      };
+      expect(
+        lowStorage['gemma_3n_e4b_q4']?.reason,
+        equals(ModelIncompatibilityReason.insufficientStorage),
+      );
+      expect(
+        lowStorage['qwen2_5_1_5b_q4']?.status,
+        equals(ModelCompatibilityStatus.recommended),
+      );
+    });
+
+    test('rejects models exceeding estimated usable RAM after system usage', () {
+      const fourGb = DeviceCapability(
+        totalRamMb: 4096,
+        availableRamMb: 3500,
+        freeStorageMb: 8192,
+        platform: 'android',
+      );
+      const oversizedSpec = LocalModelSpec(
+        id: 'oversized_test_model',
+        displayName: 'Oversized Test Model',
+        fileName: 'oversized.gguf',
+        downloadUrl: 'https://example.invalid/oversized.gguf',
+        expectedSizeBytes: 1024,
+        sha256:
+            '0000000000000000000000000000000000000000000000000000000000000000',
+        minRamMb: 4096,
+        minAvailableRamMb: 2400,
+        minFreeStorageMb: 1024,
+        tier: ModelRamTier.lightweight,
+      );
+
+      expect(ModelCompatibilityEvaluator.estimatedUsableRamMb(fourGb), 2048);
+
+      final assessment = evaluator.evaluateModel(
+        spec: oversizedSpec,
+        capability: fourGb,
+        catalog: const [oversizedSpec],
+      );
+      expect(assessment.isUnsupported, isTrue);
+      expect(
+        assessment.reason,
+        equals(ModelIncompatibilityReason.insufficientAvailableRam),
+      );
+      expect(assessment.reasonMessage, contains('system usage'));
+      expect(assessment.reasonMessage, isNot(contains('currently free')));
     });
 
     test('8 GB flagship profile recommends Gemma 3n E4B, enforces storage gate, and exempts installed models', () {
