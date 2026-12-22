@@ -4,13 +4,15 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/notifications/background_processing_service.dart';
+import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
 import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
-import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
 class _OnePdfPicker implements PdfFilePicker {
   @override
@@ -39,8 +41,7 @@ class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
   ));
 
   @override
-  Future<Result<({IngestedPdfDocument document, ParsedReportDraft draft})>>
-  runExtraction({
+  Future<Result<FastPassResult>> runFastPass({
     required IngestedPdfDocument document,
     required Uint8List pdfBytes,
   }) async {
@@ -60,6 +61,9 @@ void main() {
           overrides: [
             pdfFilePickerPortProvider.overrideWithValue(_OnePdfPicker()),
             reportImportWorkflowServicePortProvider.overrideWithValue(workflow),
+            backgroundProcessingServiceProvider.overrideWithValue(
+              const NoopBackgroundProcessingService(),
+            ),
           ],
         );
         addTearDown(container.dispose);

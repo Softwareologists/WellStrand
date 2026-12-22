@@ -38,6 +38,56 @@ class ByokLlmExtractor implements ReportExtractor {
     return settingsRepository.isReadyForExtraction;
   }
 
+  Future<Result<LlmPageExtractionOutput>> extractPage(
+    IngestedPdfDocument document,
+    IngestedPdfPage page, {
+    int observationIdOffset = 0,
+  }) async {
+    final configResult = await settingsRepository.loadConfig();
+    if (configResult is Failure<ByokConfig>) {
+      return Failure(configResult.error);
+    }
+    final config = (configResult as Success<ByokConfig>).value;
+    if (!config.isEnabled || !config.privacyConsentAccepted) {
+      return const Failure(
+        ValidationFailure(
+          'BYOK extraction is disabled or missing privacy opt-in consent.',
+        ),
+      );
+    }
+    final apiKeyResult = await settingsRepository.readApiKey(config.provider);
+    if (apiKeyResult is Failure<String?>) {
+      return Failure(apiKeyResult.error);
+    }
+    final apiKey = (apiKeyResult as Success<String?>).value;
+    final validationError = ByokConfigService.validateConfig(
+      config,
+      apiKey: apiKey,
+      requireEnabled: true,
+      requirePrivacyConsent: true,
+    );
+    if (validationError != null) {
+      return Failure(validationError);
+    }
+    return LlmPageExtractionRunner.runPage(
+      document: document,
+      page: page,
+      strategy: ExtractionStrategy.byokLlm,
+      jsonParser: jsonParser,
+      hybridAuditor: hybridAuditor,
+      observationIdOffset: observationIdOffset,
+      generate:
+          ({required systemPrompt, required userPrompt, required jsonSchema}) =>
+              client.generateStructuredJson(
+                config: config,
+                apiKey: apiKey!,
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                jsonSchema: jsonSchema,
+              ),
+    );
+  }
+
   @override
   Future<Result<ParsedReportDraft>> extract(
     IngestedPdfDocument document,

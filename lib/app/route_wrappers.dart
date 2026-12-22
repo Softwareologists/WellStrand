@@ -22,6 +22,8 @@ import 'package:phr/features/backup/presentation/cloud_backup_screen.dart';
 import 'package:phr/features/backup/presentation/restore_backup_screen.dart';
 import 'package:phr/features/health_sync/presentation/health_sync_screen.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
+import 'package:phr/features/import/presentation/pdf_import_controller.dart';
+import 'package:phr/features/import/presentation/pending_import_banner.dart';
 import 'package:phr/features/import/presentation/pdf_import_review_screen.dart';
 import 'package:phr/features/parsing/data/ocr_engine_factory.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_controller.dart';
@@ -94,7 +96,12 @@ void openExportShareSheetForProfile(
 }
 
 Future<void> launchPdfImport(BuildContext context, WidgetRef ref) async {
-  final activeProfile = ref.read(activeProfileProvider);
+  final importState = ref.read(pdfImportControllerProvider);
+  final activeProfile =
+      importState.stage != PdfImportStage.idle &&
+          importState.targetProfile != null
+      ? importState.targetProfile
+      : ref.read(activeProfileProvider);
   if (activeProfile == null) return;
 
   final committed = await context.push<CommittedReportImport?>(
@@ -272,6 +279,9 @@ class OverviewTab extends ConsumerWidget {
           context.push('/trends/metric/${Uri.encodeComponent(code)}'),
       onImportPdf: () => unawaited(launchPdfImport(context, ref)),
       visitPrepCard: VisitPrepCard(onTap: () => context.push('/visit')),
+      pendingImportBanner: PendingImportBanner(
+        onTap: () => unawaited(launchPdfImport(context, ref)),
+      ),
     );
   }
 }
@@ -325,6 +335,9 @@ class RecordsTab extends ConsumerWidget {
       onImportPdf: () => unawaited(launchPdfImport(context, ref)),
       onRefresh: () =>
           ref.invalidate(recordsTimelineEntriesProvider(profileId)),
+      pendingImportBanner: PendingImportBanner(
+        onTap: () => unawaited(launchPdfImport(context, ref)),
+      ),
     );
   }
 }

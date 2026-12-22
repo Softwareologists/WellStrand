@@ -19,6 +19,8 @@ import 'package:phr/core/normalization/match_rule_repository.dart';
 import 'package:phr/core/normalization/match_rule_service.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
+import 'package:phr/core/notifications/background_processing_service.dart';
+import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/storage/attachment_blob_store.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -183,6 +185,7 @@ void main() {
     ReportExtractor? extractor,
     MetricMatchAiAdvisor? matchAdvisor,
     LoincKnowledgeBase? kb,
+    bool waitForReview = true,
   }) async {
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1.0;
@@ -241,6 +244,9 @@ void main() {
           layoutTemplateRepositoryPortProvider.overrideWithValue(templateRepo),
           pdfRetentionRepositoryPortProvider.overrideWithValue(retentionRepo),
           pdfFilePickerPortProvider.overrideWithValue(picker),
+          backgroundProcessingServiceProvider.overrideWithValue(
+            const NoopBackgroundProcessingService(),
+          ),
           reportImportWorkflowServicePortProvider.overrideWithValue(
             flaggedWorkflow,
           ),
@@ -258,7 +264,19 @@ void main() {
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('Import PDF'));
-    await tester.pumpAndSettle();
+    if (waitForReview) {
+      await tester.pumpAndSettle();
+    } else {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < 10; i++) {
+        if (find.text('Processing Lab Report').evaluate().isNotEmpty) break;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+        await tester.pump();
+      }
+    }
   }
 
   Future<void> scrollToTop(WidgetTester tester) async {
@@ -941,6 +959,7 @@ void main() {
       extractor: _StubQuorbiumExtractor(),
       kb: quorbiumKb(),
       matchAdvisor: MetricMatchAiAdvisor(generator: () async => model),
+      waitForReview: false,
     );
     return replies;
   }
@@ -974,35 +993,54 @@ void main() {
       ).read(pdfImportControllerProvider).draft!.observations.single;
 
   testWidgets(
-    'a chip chosen on the card before the AI answers is the one Accept applies, and the AI pick is tagged',
+    'shows processing screen before review while AI ranks, then opens review with AI pick tag',
     (tester) async {
       final replies = await pumpQuorbiumImport(tester);
-      final shown = quorbiumRow(tester).matchSuggestions;
-      expect(shown, hasLength(3));
-      expect(find.textContaining('AI pick'), findsNothing);
+      expect(find.text('Processing Lab Report'), findsOneWidget);
+      expect(find.byType(ObservationReviewCard), findsNothing);
+      expect(find.text('Live preview (read-only)'), findsOneWidget);
 
-      await tapChip(tester, find.byType(ObservationReviewCard), shown[2]);
-      replies.single.complete(answerRanking([shown[0], shown[2]]));
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Processing Lab Report')),
+      );
+      final before = container
+          .read(pdfImportControllerProvider)
+          .draft!
+          .observations
+          .single
+          .matchSuggestions;
+      expect(before, hasLength(3));
+
+      replies.single.complete(answerRanking([before[0], before[2]]));
       await tester.pumpAndSettle();
 
+      expect(find.byType(ObservationReviewCard), findsOneWidget);
       expect(quorbiumRow(tester).matchSuggestions, [
-        shown[0],
-        shown[2],
-        shown[1],
+        before[0],
+        before[2],
+        before[1],
       ]);
       expect(find.textContaining('AI pick'), findsOneWidget);
+      await tapChip(tester, find.byType(ObservationReviewCard), before[2]);
       await tester.tap(find.byTooltip('Accept'));
       await tester.pumpAndSettle();
 
-      expect(quorbiumRow(tester).canonicalCode, shown[2].code);
+      expect(quorbiumRow(tester).canonicalCode, before[2].code);
     },
   );
 
   testWidgets(
-    'a chip the AI answer leaves out stays on the card and is the one Accept applies',
+    'skipping AI opens review immediately and ignores late AI answer',
     (tester) async {
       final replies = await pumpQuorbiumImport(tester);
+      expect(find.text('Processing Lab Report'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('skip_ai_review_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(ObservationReviewCard), findsOneWidget);
       final shown = quorbiumRow(tester).matchSuggestions;
+      expect(find.textContaining('AI pick'), findsNothing);
       final dropped = quorbiumCodes.firstWhere(
         (code) => !shown.any((c) => c.code == code),
       );
@@ -1013,15 +1051,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        quorbiumRow(tester).matchSuggestions.map((c) => c.code),
-        isNot(contains(shown[2].code)),
-      );
-      final chip = find.ancestor(
-        of: find.text(MatchSuggestionLine.candidateLabel(shown[2])),
-        matching: find.byType(ChoiceChip),
-      );
-      expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
+      expect(quorbiumRow(tester).matchSuggestions, shown);
       await tester.tap(find.byTooltip('Accept'));
       await tester.pumpAndSettle();
 
@@ -1030,9 +1060,12 @@ void main() {
   );
 
   testWidgets(
-    'a chip chosen on the Check page before the AI answers is the one Accept applies',
+    'a chip chosen on the Check page after skipping AI is the one Accept applies',
     (tester) async {
       final replies = await pumpQuorbiumImport(tester);
+      await tester.tap(find.byKey(const ValueKey('skip_ai_review_button')));
+      await tester.pumpAndSettle();
+
       final shown = quorbiumRow(tester).matchSuggestions;
       await tester.tap(checkButtonIn(cardFor('Quorbium')));
       await pumpUntilPageImage(tester);
@@ -1046,7 +1079,6 @@ void main() {
       replies.single.complete(answerRanking([shown[0], shown[2]]));
       await tester.pumpAndSettle();
 
-      expect(inCheckPage(find.textContaining('AI pick')), findsOneWidget);
       await tester.tap(inCheckPage(find.text('Accept')));
       await tester.pumpAndSettle();
 

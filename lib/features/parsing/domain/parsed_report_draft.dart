@@ -13,6 +13,8 @@ enum ExtractionStrategy {
   final String wireValue;
 }
 
+enum AiRefinementStatus { fastPass, aiVerified, aiRefined, foundByAi }
+
 class ExtractedObservationDraft extends Equatable {
   const ExtractedObservationDraft({
     required this.id,
@@ -38,6 +40,7 @@ class ExtractedObservationDraft extends Equatable {
     this.automaticMatch = const [],
     this.matchPending = false,
     this.aiRanked = false,
+    this.aiRefinementStatus = AiRefinementStatus.fastPass,
   });
 
   final String id;
@@ -76,6 +79,10 @@ class ExtractedObservationDraft extends Equatable {
   /// True when [matchSuggestions] are in the AI's order, best first.
   final bool aiRanked;
 
+  /// Tracks whether the on-device/cloud AI pass checked, changed, or
+  /// discovered this row relative to the fast heuristic pass.
+  final AiRefinementStatus aiRefinementStatus;
+
   bool get hasValue =>
       numericValue != null ||
       (textValue != null && textValue!.trim().isNotEmpty);
@@ -111,6 +118,7 @@ class ExtractedObservationDraft extends Equatable {
     List<MatchCandidate>? automaticMatch,
     bool? matchPending,
     bool? aiRanked,
+    AiRefinementStatus? aiRefinementStatus,
   }) {
     return ExtractedObservationDraft(
       id: id,
@@ -144,6 +152,7 @@ class ExtractedObservationDraft extends Equatable {
       automaticMatch: automaticMatch ?? this.automaticMatch,
       matchPending: matchPending ?? this.matchPending,
       aiRanked: aiRanked ?? this.aiRanked,
+      aiRefinementStatus: aiRefinementStatus ?? this.aiRefinementStatus,
     );
   }
 
@@ -172,6 +181,7 @@ class ExtractedObservationDraft extends Equatable {
     automaticMatch,
     matchPending,
     aiRanked,
+    aiRefinementStatus,
   ];
 }
 

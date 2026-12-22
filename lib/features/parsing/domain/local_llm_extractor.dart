@@ -51,6 +51,29 @@ class LocalLlmExtractor implements ReportExtractor {
     if (r is LocalLlmReadiness) await (r as LocalLlmReadiness).ready;
   }
 
+  Future<Result<LlmPageExtractionOutput>> extractPage(
+    IngestedPdfDocument document,
+    IngestedPdfPage page, {
+    int observationIdOffset = 0,
+  }) {
+    return LlmPageExtractionRunner.runPage(
+      document: document,
+      page: page,
+      strategy: ExtractionStrategy.localLlm,
+      jsonParser: jsonParser,
+      hybridAuditor: hybridAuditor,
+      observationIdOffset: observationIdOffset,
+      generate:
+          ({required systemPrompt, required userPrompt, required jsonSchema}) =>
+              runtime.generateStructuredJson(
+                systemPrompt: systemPrompt,
+                userPrompt: userPrompt,
+                jsonSchema: jsonSchema,
+              ),
+      isFatalFailure: (failure) => failure is CancelledFailure,
+    );
+  }
+
   @override
   Future<Result<ParsedReportDraft>> extract(IngestedPdfDocument document) {
     return LlmPageExtractionRunner.run(

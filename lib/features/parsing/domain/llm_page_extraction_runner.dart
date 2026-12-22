@@ -13,8 +13,188 @@ typedef LlmStructuredJsonGenerator = Future<Result<String>> Function({
   required String jsonSchema,
 });
 
+typedef LlmPageExtractionOutput = ({
+  List<ExtractedObservationDraft> observations,
+  List<String> warnings,
+  String? reportTitle,
+  String? vendorName,
+  DateTime? reportDate,
+  AppFailure? lastFailure,
+});
+
 class LlmPageExtractionRunner {
   const LlmPageExtractionRunner._();
+
+  static Future<Result<LlmPageExtractionOutput>> runPage({
+    required IngestedPdfDocument document,
+    required IngestedPdfPage page,
+    required ExtractionStrategy strategy,
+    required LlmExtractionJsonParser jsonParser,
+    required ExtractionHybridAuditor? hybridAuditor,
+    required LlmStructuredJsonGenerator generate,
+    int observationIdOffset = 0,
+    bool Function(AppFailure failure)? isFatalFailure,
+  }) async {
+    final fallbackTitle = LlmExtractionJsonParser.defaultTitleFromFileName(
+      document.fileName,
+    );
+    final warnings = <String>[];
+    String? vendorName;
+    String? reportTitle;
+    DateTime? reportDate;
+    AppFailure? lastFailure;
+
+    void captureDraftMetadata(ParsedReportDraft draft) {
+      warnings.addAll(draft.warnings);
+      if (vendorName == null && draft.vendorName != 'Unknown Lab') {
+        vendorName = draft.vendorName;
+      }
+      if (reportTitle == null && draft.reportTitle != fallbackTitle) {
+        reportTitle = draft.reportTitle;
+      }
+      reportDate ??= draft.reportDate;
+    }
+
+    final pageText = LlmExtractionJsonParser.extractPageText(page);
+    if (pageText.isEmpty) {
+      warnings.add('Skipped page ${page.pageNumber} with no readable text.');
+      return Success((
+        observations: const <ExtractedObservationDraft>[],
+        warnings: warnings,
+        reportTitle: null,
+        vendorName: null,
+        reportDate: null,
+        lastFailure: null,
+      ));
+    }
+
+    var pageObservations = <ExtractedObservationDraft>[];
+    var singlePassUsable = false;
+
+    final generated = await generate(
+      systemPrompt: LlmExtractionJsonParser.systemPrompt,
+      userPrompt: LlmExtractionJsonParser.buildPagePrompt(document, page),
+      jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
+    );
+
+    if (generated is Failure<String>) {
+      if (isFatalFailure?.call(generated.error) ?? false) {
+        return Failure(generated.error);
+      }
+      lastFailure = generated.error;
+      warnings.add(
+        'Page ${page.pageNumber} inference failed: ${generated.error.message}',
+      );
+    } else {
+      final rawOutput = (generated as Success<String>).value;
+      final parsed = jsonParser.parseResponse(
+        rawOutput: rawOutput,
+        strategy: strategy,
+        fallbackFileName: document.fileName,
+        defaultPage: page.pageNumber,
+        forceDefaultPage: true,
+        observationIdOffset: observationIdOffset,
+      );
+
+      parsed.when(
+        success: (pageDraft) {
+          singlePassUsable = true;
+          pageObservations = pageDraft.observations;
+          captureDraftMetadata(pageDraft);
+        },
+        failure: (error) {
+          lastFailure = error;
+          warnings.add(
+            'Page ${page.pageNumber} produced no usable observations: ${error.message}',
+          );
+        },
+      );
+    }
+
+    final repetitionDetected =
+        singlePassUsable &&
+        ExtractionHybridAuditor.isRepetitionLoop(page, pageObservations.length);
+    if (!singlePassUsable || repetitionDetected) {
+      final chunks = SpatialPageTextFormatter.splitPageIntoStickyChunks(
+        pageText,
+      );
+      if (chunks.length > 1) {
+        final chunkObservations = <ExtractedObservationDraft>[];
+        for (var i = 0; i < chunks.length; i++) {
+          final chunkGenerated = await generate(
+            systemPrompt: LlmExtractionJsonParser.systemPrompt,
+            userPrompt: LlmExtractionJsonParser.buildChunkPrompt(
+              document,
+              page,
+              chunkText: chunks[i],
+              chunkIndex: i + 1,
+              totalChunks: chunks.length,
+            ),
+            jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
+          );
+          if (chunkGenerated is Failure<String>) {
+            if (isFatalFailure?.call(chunkGenerated.error) ?? false) {
+              return Failure(chunkGenerated.error);
+            }
+            warnings.add(
+              'Page ${page.pageNumber} chunk ${i + 1} failed: ${chunkGenerated.error.message}',
+            );
+            continue;
+          }
+          final chunkParsed = jsonParser.parseResponse(
+            rawOutput: (chunkGenerated as Success<String>).value,
+            strategy: strategy,
+            fallbackFileName: document.fileName,
+            defaultPage: page.pageNumber,
+            forceDefaultPage: true,
+            observationIdOffset: observationIdOffset + chunkObservations.length,
+          );
+          chunkParsed.when(
+            success: (chunkDraft) {
+              chunkObservations.addAll(chunkDraft.observations);
+              captureDraftMetadata(chunkDraft);
+            },
+            failure: (error) {
+              warnings.add(
+                'Page ${page.pageNumber} chunk ${i + 1} produced no usable observations: ${error.message}',
+              );
+            },
+          );
+        }
+
+        if (chunkObservations.isNotEmpty) {
+          pageObservations = hybridAuditor != null
+              ? hybridAuditor.deduplicateObservations(chunkObservations)
+              : ExtractionHybridAuditor.deduplicateList(chunkObservations);
+        }
+      }
+    }
+
+    final List<ExtractedObservationDraft> finalObservations;
+    if (hybridAuditor != null) {
+      final mergeResult = hybridAuditor.mergeAndAuditPage(
+        page: page,
+        llmObservations: pageObservations,
+        idOffset: observationIdOffset,
+      );
+      finalObservations = mergeResult.observations;
+      warnings.addAll(mergeResult.warnings);
+    } else {
+      finalObservations = [
+        for (final obs in pageObservations)
+          obs.copyWith(aiRefinementStatus: AiRefinementStatus.aiVerified),
+      ];
+    }
+
+    return Success((
+      observations: finalObservations,
+      warnings: warnings,
+      reportTitle: reportTitle,
+      vendorName: vendorName,
+      reportDate: reportDate,
+      lastFailure: lastFailure,
+    ));
+  }
 
   static Future<Result<ParsedReportDraft>> run({
     required IngestedPdfDocument document,
@@ -41,141 +221,27 @@ class LlmPageExtractionRunner {
     DateTime? reportDate;
     AppFailure? lastFailure;
 
-    void captureDraftMetadata(ParsedReportDraft draft) {
-      warnings.addAll(draft.warnings);
-      if (vendorName == null && draft.vendorName != 'Unknown Lab') {
-        vendorName = draft.vendorName;
-      }
-      if (reportTitle == null && draft.reportTitle != fallbackTitle) {
-        reportTitle = draft.reportTitle;
-      }
-      reportDate ??= draft.reportDate;
-    }
-
     for (final page in document.pages) {
-      final pageText = LlmExtractionJsonParser.extractPageText(page);
-      if (pageText.isEmpty) {
-        warnings.add('Skipped page ${page.pageNumber} with no readable text.');
-        continue;
-      }
-
-      var pageObservations = <ExtractedObservationDraft>[];
-      var singlePassUsable = false;
-
-      final generated = await generate(
-        systemPrompt: LlmExtractionJsonParser.systemPrompt,
-        userPrompt: LlmExtractionJsonParser.buildPagePrompt(document, page),
-        jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
+      final pageResult = await runPage(
+        document: document,
+        page: page,
+        strategy: strategy,
+        jsonParser: jsonParser,
+        hybridAuditor: hybridAuditor,
+        generate: generate,
+        observationIdOffset: mergedObservations.length,
+        isFatalFailure: isFatalFailure,
       );
-
-      if (generated is Failure<String>) {
-        if (isFatalFailure?.call(generated.error) ?? false) {
-          return Failure(generated.error);
-        }
-        lastFailure = generated.error;
-        warnings.add(
-          'Page ${page.pageNumber} inference failed: ${generated.error.message}',
-        );
-      } else {
-        final rawOutput = (generated as Success<String>).value;
-        final parsed = jsonParser.parseResponse(
-          rawOutput: rawOutput,
-          strategy: strategy,
-          fallbackFileName: document.fileName,
-          defaultPage: page.pageNumber,
-          forceDefaultPage: true,
-          observationIdOffset: mergedObservations.length,
-        );
-
-        parsed.when(
-          success: (pageDraft) {
-            singlePassUsable = true;
-            pageObservations = pageDraft.observations;
-            captureDraftMetadata(pageDraft);
-          },
-          failure: (error) {
-            lastFailure = error;
-            warnings.add(
-              'Page ${page.pageNumber} produced no usable observations: ${error.message}',
-            );
-          },
-        );
+      if (pageResult is Failure<LlmPageExtractionOutput>) {
+        return Failure(pageResult.error);
       }
-
-      final repetitionDetected =
-          singlePassUsable &&
-          ExtractionHybridAuditor.isRepetitionLoop(
-            page,
-            pageObservations.length,
-          );
-      if (!singlePassUsable || repetitionDetected) {
-        final chunks = SpatialPageTextFormatter.splitPageIntoStickyChunks(
-          pageText,
-        );
-        if (chunks.length > 1) {
-          final chunkObservations = <ExtractedObservationDraft>[];
-          for (var i = 0; i < chunks.length; i++) {
-            final chunkGenerated = await generate(
-              systemPrompt: LlmExtractionJsonParser.systemPrompt,
-              userPrompt: LlmExtractionJsonParser.buildChunkPrompt(
-                document,
-                page,
-                chunkText: chunks[i],
-                chunkIndex: i + 1,
-                totalChunks: chunks.length,
-              ),
-              jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
-            );
-            if (chunkGenerated is Failure<String>) {
-              if (isFatalFailure?.call(chunkGenerated.error) ?? false) {
-                return Failure(chunkGenerated.error);
-              }
-              warnings.add(
-                'Page ${page.pageNumber} chunk ${i + 1} failed: ${chunkGenerated.error.message}',
-              );
-              continue;
-            }
-            final chunkParsed = jsonParser.parseResponse(
-              rawOutput: (chunkGenerated as Success<String>).value,
-              strategy: strategy,
-              fallbackFileName: document.fileName,
-              defaultPage: page.pageNumber,
-              forceDefaultPage: true,
-              observationIdOffset:
-                  mergedObservations.length + chunkObservations.length,
-            );
-            chunkParsed.when(
-              success: (chunkDraft) {
-                chunkObservations.addAll(chunkDraft.observations);
-                captureDraftMetadata(chunkDraft);
-              },
-              failure: (error) {
-                warnings.add(
-                  'Page ${page.pageNumber} chunk ${i + 1} produced no usable observations: ${error.message}',
-                );
-              },
-            );
-          }
-
-          if (chunkObservations.isNotEmpty) {
-            pageObservations = hybridAuditor != null
-                ? hybridAuditor.deduplicateObservations(chunkObservations)
-                : ExtractionHybridAuditor.deduplicateList(chunkObservations);
-          }
-        }
-      }
-
-      if (hybridAuditor != null) {
-        final mergeResult = hybridAuditor.mergeAndAuditPage(
-          page: page,
-          llmObservations: pageObservations,
-          idOffset: mergedObservations.length,
-        );
-        mergedObservations.addAll(mergeResult.observations);
-        warnings.addAll(mergeResult.warnings);
-      } else {
-        mergedObservations.addAll(pageObservations);
-      }
+      final output = (pageResult as Success<LlmPageExtractionOutput>).value;
+      mergedObservations.addAll(output.observations);
+      warnings.addAll(output.warnings);
+      vendorName ??= output.vendorName;
+      reportTitle ??= output.reportTitle;
+      reportDate ??= output.reportDate;
+      lastFailure = output.lastFailure ?? lastFailure;
     }
 
     if (mergedObservations.isEmpty) {
