@@ -1,0 +1,2 @@
+• Process PDF lab report imports with on-device AI in the background, with a live preview, progress notifications, and an option to skip AI and review immediately.
+• Improve on-device AI model recommendations by basing eligibility on total device RAM instead of momentary free memory.
