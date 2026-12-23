@@ -1,6 +1,5 @@
 package tech.softwareologists.phr
 
-import android.content.ComponentCallbacks2
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
@@ -9,6 +8,7 @@ import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
 internal object LlmNative {
@@ -52,6 +52,7 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
 
     private val handleLock = Any()
     private var liveHandle = 0L
+    private val backgroundWorkActive = AtomicBoolean(false)
     private val issued = AtomicLong()
     private val cancelledUpTo = AtomicLong()
 
@@ -73,6 +74,10 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
                 cancelGeneration()
                 result.success(null)
             }
+            "setBackgroundWorkActive" -> {
+                backgroundWorkActive.set(call.argument<Boolean>("active") ?: false)
+                result.success(null)
+            }
             "unloadModel" -> {
                 val reason = call.argument<String>("reason") ?: "requested"
                 runCatching(result, "INTERNAL") { unload(reason) }
@@ -81,9 +86,8 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
         }
     }
 
-    @Suppress("DEPRECATION")
     fun onTrimMemory(level: Int) {
-        if (level < ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) return
+        if (!LocalLlmMemoryTrimPolicy.shouldUnload(level, backgroundWorkActive.get())) return
         executor.execute { unload("trim_memory_$level") }
     }
 

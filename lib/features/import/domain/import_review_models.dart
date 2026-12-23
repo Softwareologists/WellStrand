@@ -45,6 +45,16 @@ class ImportProcessingProgress extends Equatable {
   int get doneCount => aiCompletedPages.length;
   int get targetCount => aiTargetPages.length;
 
+  int get currentStepNumber {
+    if (aiTargetPages.isEmpty) return 0;
+    final current = currentAiPage;
+    if (current != null) {
+      final index = aiTargetPages.indexOf(current);
+      if (index >= 0) return index + 1;
+    }
+    return (doneCount + 1).clamp(1, targetCount);
+  }
+
   ImportProcessingProgress copyWith({
     ImportProcessingPhase? phase,
     int? totalPages,

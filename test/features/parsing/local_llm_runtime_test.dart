@@ -337,7 +337,7 @@ void main() {
     runtime.dispose();
   });
 
-  test('beginBackgroundWork keeps model loaded across background pause until ended', () async {
+  test('beginBackgroundWork keeps model loaded across background pause and notifies native bridge', () async {
     final runtime = await ready();
     await json(runtime);
     runtime.beginBackgroundWork();
@@ -348,26 +348,10 @@ void main() {
     expect(calls.where((c) => c.method == 'unloadModel'), isEmpty);
 
     await runtime.endBackgroundWork();
-    expect(calls.where((c) => c.method == 'unloadModel'), hasLength(1));
-    expect(
-      (calls.singleWhere((c) => c.method == 'unloadModel').args
-          as Map)['reason'],
-      'background',
-    );
-    runtime.dispose();
-  });
-
-  test('beginBackgroundWork keeps model loaded across background pause until ended', () async {
-    final runtime = await ready();
-    await json(runtime);
-    runtime.beginBackgroundWork();
-    await runtime.unload(LlmUnloadReason.background);
-    expect(calls.where((c) => c.method == 'unloadModel'), isEmpty);
-
-    await json(runtime);
-    expect(calls.where((c) => c.method == 'unloadModel'), isEmpty);
-
-    await runtime.endBackgroundWork();
+    final leaseCalls = calls
+        .where((c) => c.method == 'setBackgroundWorkActive')
+        .toList();
+    expect(leaseCalls.map((c) => (c.args as Map)['active']), [true, false]);
     expect(calls.where((c) => c.method == 'unloadModel'), hasLength(1));
     expect(
       (calls.singleWhere((c) => c.method == 'unloadModel').args

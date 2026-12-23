@@ -20,6 +20,7 @@ typedef LlmPageExtractionOutput = ({
   String? vendorName,
   DateTime? reportDate,
   AppFailure? lastFailure,
+  bool llmSucceeded,
 });
 
 class LlmPageExtractionRunner {
@@ -34,6 +35,8 @@ class LlmPageExtractionRunner {
     required LlmStructuredJsonGenerator generate,
     int observationIdOffset = 0,
     bool Function(AppFailure failure)? isFatalFailure,
+    bool allowHeuristicRecoveryOnFailure = true,
+    int? preChunkHeuristicRowThreshold,
   }) async {
     final fallbackTitle = LlmExtractionJsonParser.defaultTitleFromFileName(
       document.fileName,
@@ -65,70 +68,107 @@ class LlmPageExtractionRunner {
         vendorName: null,
         reportDate: null,
         lastFailure: null,
+        llmSucceeded: true,
       ));
     }
 
+    final heuristicPageObs = hybridAuditor == null
+        ? const <ExtractedObservationDraft>[]
+        : hybridAuditor.heuristicExtractor.extractPageObservations(
+            page,
+            indexOffset: observationIdOffset,
+          );
+    final hasHeuristicRows = heuristicPageObs.isNotEmpty;
+    final stickyChunks = SpatialPageTextFormatter.splitPageIntoStickyChunks(
+      pageText,
+    );
+    final shouldPreChunk =
+        preChunkHeuristicRowThreshold != null &&
+        hybridAuditor != null &&
+        heuristicPageObs.length >= preChunkHeuristicRowThreshold &&
+        stickyChunks.length > 1;
+
     var pageObservations = <ExtractedObservationDraft>[];
     var singlePassUsable = false;
+    var llmSucceeded = false;
 
-    final generated = await generate(
-      systemPrompt: LlmExtractionJsonParser.systemPrompt,
-      userPrompt: LlmExtractionJsonParser.buildPagePrompt(document, page),
-      jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
-    );
+    if (!shouldPreChunk) {
+      final generated = await generate(
+        systemPrompt: LlmExtractionJsonParser.systemPrompt,
+        userPrompt: LlmExtractionJsonParser.buildPagePrompt(document, page),
+        jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
+      );
 
-    if (generated is Failure<String>) {
-      if (isFatalFailure?.call(generated.error) ?? false) {
-        return Failure(generated.error);
+      if (generated is Failure<String>) {
+        if (isFatalFailure?.call(generated.error) ?? false) {
+          return Failure(generated.error);
+        }
+        lastFailure = generated.error;
+        warnings.add(
+          'Page ${page.pageNumber} inference failed: ${generated.error.message}',
+        );
+      } else {
+        final rawOutput = (generated as Success<String>).value;
+        final parsed = jsonParser.parseResponse(
+          rawOutput: rawOutput,
+          strategy: strategy,
+          fallbackFileName: document.fileName,
+          defaultPage: page.pageNumber,
+          forceDefaultPage: true,
+          observationIdOffset: observationIdOffset,
+          allowEmptyObservations: true,
+        );
+
+        parsed.when(
+          success: (pageDraft) {
+            captureDraftMetadata(pageDraft);
+            if (pageDraft.observations.isNotEmpty) {
+              singlePassUsable = true;
+              llmSucceeded = true;
+              pageObservations = pageDraft.observations;
+              lastFailure = null;
+            } else if (!hasHeuristicRows) {
+              singlePassUsable = true;
+              llmSucceeded = true;
+              pageObservations = const [];
+              lastFailure = null;
+              warnings.add(
+                'Page ${page.pageNumber} contained no lab observations.',
+              );
+            } else {
+              lastFailure = const ParsingFailure(
+                'Model output contained zero valid observations.',
+              );
+              warnings.add(
+                'Page ${page.pageNumber} produced no usable observations: ${lastFailure!.message}',
+              );
+            }
+          },
+          failure: (error) {
+            lastFailure = error;
+            warnings.add(
+              'Page ${page.pageNumber} produced no usable observations: ${error.message}',
+            );
+          },
+        );
       }
-      lastFailure = generated.error;
-      warnings.add(
-        'Page ${page.pageNumber} inference failed: ${generated.error.message}',
-      );
-    } else {
-      final rawOutput = (generated as Success<String>).value;
-      final parsed = jsonParser.parseResponse(
-        rawOutput: rawOutput,
-        strategy: strategy,
-        fallbackFileName: document.fileName,
-        defaultPage: page.pageNumber,
-        forceDefaultPage: true,
-        observationIdOffset: observationIdOffset,
-      );
-
-      parsed.when(
-        success: (pageDraft) {
-          singlePassUsable = true;
-          pageObservations = pageDraft.observations;
-          captureDraftMetadata(pageDraft);
-        },
-        failure: (error) {
-          lastFailure = error;
-          warnings.add(
-            'Page ${page.pageNumber} produced no usable observations: ${error.message}',
-          );
-        },
-      );
     }
 
     final repetitionDetected =
         singlePassUsable &&
         ExtractionHybridAuditor.isRepetitionLoop(page, pageObservations.length);
     if (!singlePassUsable || repetitionDetected) {
-      final chunks = SpatialPageTextFormatter.splitPageIntoStickyChunks(
-        pageText,
-      );
-      if (chunks.length > 1) {
+      if (stickyChunks.length > 1) {
         final chunkObservations = <ExtractedObservationDraft>[];
-        for (var i = 0; i < chunks.length; i++) {
+        for (var i = 0; i < stickyChunks.length; i++) {
           final chunkGenerated = await generate(
             systemPrompt: LlmExtractionJsonParser.systemPrompt,
             userPrompt: LlmExtractionJsonParser.buildChunkPrompt(
               document,
               page,
-              chunkText: chunks[i],
+              chunkText: stickyChunks[i],
               chunkIndex: i + 1,
-              totalChunks: chunks.length,
+              totalChunks: stickyChunks.length,
             ),
             jsonSchema: LlmExtractionJsonParser.extractionJsonSchema,
           );
@@ -166,19 +206,41 @@ class LlmPageExtractionRunner {
           pageObservations = hybridAuditor != null
               ? hybridAuditor.deduplicateObservations(chunkObservations)
               : ExtractionHybridAuditor.deduplicateList(chunkObservations);
+          llmSucceeded = true;
+          lastFailure = null;
         }
       }
     }
 
+    if (!llmSucceeded && !allowHeuristicRecoveryOnFailure) {
+      return Success((
+        observations: const <ExtractedObservationDraft>[],
+        warnings: warnings,
+        reportTitle: reportTitle,
+        vendorName: vendorName,
+        reportDate: reportDate,
+        lastFailure:
+            lastFailure ??
+            const ParsingFailure(
+              'Model output contained zero valid observations.',
+            ),
+        llmSucceeded: false,
+      ));
+    }
+
     final List<ExtractedObservationDraft> finalObservations;
     if (hybridAuditor != null) {
-      final mergeResult = hybridAuditor.mergeAndAuditPage(
-        page: page,
-        llmObservations: pageObservations,
-        idOffset: observationIdOffset,
-      );
-      finalObservations = mergeResult.observations;
-      warnings.addAll(mergeResult.warnings);
+      if (llmSucceeded && pageObservations.isEmpty && !hasHeuristicRows) {
+        finalObservations = const <ExtractedObservationDraft>[];
+      } else {
+        final mergeResult = hybridAuditor.mergeAndAuditPage(
+          page: page,
+          llmObservations: pageObservations,
+          idOffset: observationIdOffset,
+        );
+        finalObservations = mergeResult.observations;
+        warnings.addAll(mergeResult.warnings);
+      }
     } else {
       finalObservations = [
         for (final obs in pageObservations)
@@ -193,6 +255,7 @@ class LlmPageExtractionRunner {
       vendorName: vendorName,
       reportDate: reportDate,
       lastFailure: lastFailure,
+      llmSucceeded: llmSucceeded,
     ));
   }
 

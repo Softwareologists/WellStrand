@@ -31,6 +31,7 @@ import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
+import 'package:phr/features/parsing/domain/report_text_utils.dart';
 
 class ReportImportWorkflowService {
   const ReportImportWorkflowService({
@@ -305,14 +306,24 @@ class ReportImportWorkflowService {
       ocrWarnings: ocrWarnings,
     );
 
-    final aiCandidatePages = aiExtractor == null
-        ? const <int>[]
-        : [
-            for (final page in effectiveDocument.pages)
-              if (!coveredPages.contains(page.pageNumber) &&
-                  LlmExtractionJsonParser.extractPageText(page).isNotEmpty)
-                page.pageNumber,
-          ];
+    final fastPassPages = {
+      for (final obs in draft.observations) obs.sourcePage,
+    };
+    final resultCandidatePages = <int>[];
+    final otherCandidatePages = <int>[];
+    if (aiExtractor != null) {
+      for (final page in effectiveDocument.pages) {
+        if (coveredPages.contains(page.pageNumber)) continue;
+        final text = LlmExtractionJsonParser.extractPageText(page);
+        if (text.isEmpty) continue;
+        if (fastPassPages.contains(page.pageNumber)) {
+          resultCandidatePages.add(page.pageNumber);
+        } else if (_pageMayContainObservations(text)) {
+          otherCandidatePages.add(page.pageNumber);
+        }
+      }
+    }
+    final aiCandidatePages = [...resultCandidatePages, ...otherCandidatePages];
 
     return Success(
       FastPassResult(
@@ -407,14 +418,37 @@ class ReportImportWorkflowService {
         if (cancelToken.isCancelled) return currentDraft;
 
         if (pageResult is Failure<LlmPageExtractionOutput>) {
-          if (pageResult.error is CancelledFailure) return currentDraft;
+          final error = pageResult.error;
+          if (error is CancelledFailure) return currentDraft;
+          if (error is PlatformFailure ||
+              error is AuthFailure ||
+              error is NetworkFailure ||
+              error is ValidationFailure) {
+            for (final remainingPage in aiCandidatePageNumbers) {
+              if (!completedPages.contains(remainingPage)) {
+                failedPages.add(remainingPage);
+                completedPages.add(remainingPage);
+              }
+            }
+            currentDraft = currentDraft.copyWith(
+              warnings: _dedupeWarnings([
+                ...currentDraft.warnings,
+                'AI refinement stopped (${error.message}) — showing fast-pass results.',
+              ]),
+            );
+            onProgress(
+              currentDraft,
+              buildProgress(phase: ImportProcessingPhase.refiningWithAi),
+            );
+            break;
+          }
           failedPages.add(pageNumber);
           completedPages.add(pageNumber);
           currentDraft = currentDraft.copyWith(
-            warnings: [
+            warnings: _dedupeWarnings([
               ...currentDraft.warnings,
               'AI couldn\'t finish page $pageNumber — showing fast-pass results for that page.',
-            ],
+            ]),
           );
           onProgress(
             currentDraft,
@@ -424,15 +458,41 @@ class ReportImportWorkflowService {
         }
 
         final output = (pageResult as Success<LlmPageExtractionOutput>).value;
-        if (output.lastFailure != null && output.observations.isEmpty) {
+        if (!output.llmSucceeded) {
           failedPages.add(pageNumber);
           completedPages.add(pageNumber);
           currentDraft = currentDraft.copyWith(
-            warnings: [
+            warnings: _dedupeWarnings([
               ...currentDraft.warnings,
               'AI couldn\'t finish page $pageNumber — showing fast-pass results for that page.',
-            ],
+            ]),
           );
+          onProgress(
+            currentDraft,
+            buildProgress(phase: ImportProcessingPhase.refiningWithAi),
+          );
+          continue;
+        }
+
+        final updatedTitle =
+            (currentDraft.reportTitle == fallbackTitle &&
+                output.reportTitle != null)
+            ? output.reportTitle!
+            : currentDraft.reportTitle;
+        final updatedVendor =
+            (currentDraft.vendorName == 'Unknown Lab' &&
+                output.vendorName != null)
+            ? output.vendorName!
+            : currentDraft.vendorName;
+        final updatedDate = currentDraft.reportDate ?? output.reportDate;
+
+        if (output.observations.isEmpty) {
+          currentDraft = currentDraft.copyWith(
+            reportTitle: updatedTitle,
+            vendorName: updatedVendor,
+            reportDate: updatedDate,
+          );
+          completedPages.add(pageNumber);
           onProgress(
             currentDraft,
             buildProgress(phase: ImportProcessingPhase.refiningWithAi),
@@ -452,24 +512,18 @@ class ReportImportWorkflowService {
             ? 0.0
             : mergedObservations.fold<double>(0, (s, o) => s + o.confidence) /
                   mergedObservations.length;
-        final updatedTitle =
-            (currentDraft.reportTitle == fallbackTitle &&
-                output.reportTitle != null)
-            ? output.reportTitle!
-            : currentDraft.reportTitle;
-        final updatedVendor =
-            (currentDraft.vendorName == 'Unknown Lab' &&
-                output.vendorName != null)
-            ? output.vendorName!
-            : currentDraft.vendorName;
-        final updatedDate = currentDraft.reportDate ?? output.reportDate;
+        final hasAiStatus = output.observations.any(
+          (o) => o.aiRefinementStatus != AiRefinementStatus.fastPass,
+        );
 
         final rawUpdated = currentDraft.copyWith(
           reportTitle: updatedTitle,
           vendorName: updatedVendor,
           reportDate: updatedDate,
           observations: mergedObservations,
-          strategyUsed: aiExtractor.strategy,
+          strategyUsed: hasAiStatus
+              ? aiExtractor.strategy
+              : currentDraft.strategyUsed,
           overallConfidence: double.parse(avgConfidence.toStringAsFixed(3)),
           warnings: _dedupeWarnings([
             ...currentDraft.warnings,
@@ -523,11 +577,20 @@ class ReportImportWorkflowService {
       );
     }
 
-    onProgress(
-      currentDraft,
-      buildProgress(phase: ImportProcessingPhase.refiningWithAi),
-    );
     return currentDraft;
+  }
+
+  static final RegExp _digitRegex = RegExp(r'\d');
+  static final RegExp _wordSplitRegex = RegExp(r'[^A-Za-z0-9+]+');
+
+  static bool _pageMayContainObservations(String pageText) {
+    if (_digitRegex.hasMatch(pageText)) return true;
+    for (final token in pageText.split(_wordSplitRegex)) {
+      if (token.isNotEmpty && ReportTextUtils.isStatusText(token)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   Future<ParsedReportDraft> _finalizeDraft({
@@ -625,6 +688,7 @@ class ReportImportWorkflowService {
         vendorName: draft.vendorName,
         reportDate: draft.reportDate,
         lastFailure: null,
+        llmSucceeded: true,
       ));
     } on Object catch (error) {
       return Failure(

@@ -233,10 +233,7 @@ class ImportProcessingView extends StatelessWidget {
         return 'Ranking test name matches...';
       case ImportProcessingPhase.refiningWithAi:
         if (progress.targetCount > 0) {
-          final current =
-              progress.currentAiPage ??
-              (progress.doneCount + 1).clamp(1, progress.targetCount);
-          return 'Refining with AI · Page $current of ${progress.targetCount}';
+          return 'Refining with AI · Page ${progress.currentStepNumber} of ${progress.targetCount}';
         }
         return 'Refining with on-device AI...';
     }

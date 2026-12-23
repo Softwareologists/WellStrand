@@ -618,9 +618,13 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
       if (added > 0) '$added found by AI',
       if (fastPass > 0) '$fastPass fast pass',
     ];
-    final failedPages = state.processingProgress?.failedPages ?? const <int>{};
+    final failedPages =
+        (state.processingProgress?.failedPages ?? const <int>{}).toList()
+          ..sort();
     final message = state.aiRefinementSkipped
         ? 'AI stopped early — showing completed AI checks and fast-pass results.'
+        : failedPages.isNotEmpty && parts.isNotEmpty
+        ? '${parts.join(' · ')} · AI couldn\'t finish page(s) ${failedPages.join(', ')}'
         : failedPages.isNotEmpty
         ? 'AI couldn\'t finish page(s) ${failedPages.join(', ')} — showing fast-pass results there.'
         : parts.isEmpty

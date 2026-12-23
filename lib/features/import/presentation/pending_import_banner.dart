@@ -36,10 +36,8 @@ class PendingImportBanner extends ConsumerWidget {
       title = 'Ranking test name matches';
       subtitle = fileName;
     } else if (progress != null && progress.targetCount > 0) {
-      final page =
-          progress.currentAiPage ??
-          (progress.doneCount + 1).clamp(1, progress.targetCount);
-      title = 'Processing lab report · Page $page of ${progress.targetCount}';
+      title =
+          'Processing lab report · Page ${progress.currentStepNumber} of ${progress.targetCount}';
       subtitle = fileName;
     } else {
       title = state.statusMessage ?? 'Processing lab report';

@@ -121,6 +121,7 @@ class LlmExtractionJsonParser {
     int defaultPage = 1,
     bool forceDefaultPage = false,
     int observationIdOffset = 0,
+    bool allowEmptyObservations = false,
   }) {
     final jsonMap = _decodeJsonObject(rawOutput);
     if (jsonMap == null) {
@@ -169,8 +170,24 @@ class LlmExtractionJsonParser {
     }
 
     if (observations.isEmpty) {
-      return const Failure(
-        ParsingFailure('Model output contained zero valid observations.'),
+      if (!allowEmptyObservations) {
+        return const Failure(
+          ParsingFailure('Model output contained zero valid observations.'),
+        );
+      }
+      final rawVendor = _nonEmptyString(jsonMap['vendorName']);
+      final rawTitle = _nonEmptyString(jsonMap['reportTitle']);
+      final reportDate = _parseIsoDate(jsonMap['reportDate']);
+      return Success(
+        ParsedReportDraft(
+          reportTitle: rawTitle ?? defaultTitleFromFileName(fallbackFileName),
+          vendorName: rawVendor ?? 'Unknown Lab',
+          reportDate: reportDate,
+          observations: const [],
+          strategyUsed: strategy,
+          overallConfidence: 0.0,
+          warnings: warnings,
+        ),
       );
     }
 
