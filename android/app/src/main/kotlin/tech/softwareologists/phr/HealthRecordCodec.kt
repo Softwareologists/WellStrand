@@ -168,9 +168,11 @@ internal object HealthRecordCodec {
                     require(number >= 0 && number < Long.MAX_VALUE.toDouble() && number % 1.0 == 0.0) {
                         "Steps and heart rate require nonnegative whole values."
                     }
-                    if (key == "Steps") StepsRecord(instant, null, end, null, number.toLong(), meta)
-                    else HeartRateRecord(instant, null, end, null,
-                        listOf(HeartRateRecord.Sample(instant, number.toLong())), meta)
+                    val record: Record =
+                        if (key == "Steps") StepsRecord(instant, null, end, null, number.toLong(), meta)
+                        else HeartRateRecord(instant, null, end, null,
+                            listOf(HeartRateRecord.Sample(instant, number.toLong())), meta)
+                    record
                 }
                 else -> throw IllegalArgumentException("Unsupported platformKey: $key")
             }
