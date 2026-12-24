@@ -99,24 +99,42 @@ class MethodChannelLocalLlmRuntime
   /// do not unload the model mid-job.
   void beginBackgroundWork() {
     _idleTimer?.cancel();
+    final wasInactive = _backgroundWorkCount == 0;
     _backgroundWorkCount++;
+    if (wasInactive) {
+      unawaited(_setNativeBackgroundWorkActive(true));
+    }
   }
 
   /// Releases a [beginBackgroundWork] lease and unloads if the app is
   /// currently in the background with no remaining work.
-  Future<void> endBackgroundWork() {
+  Future<void> endBackgroundWork() async {
+    final becameInactive = _backgroundWorkCount == 1;
     if (_backgroundWorkCount > 0) _backgroundWorkCount--;
+    if (becameInactive) {
+      await _setNativeBackgroundWorkActive(false);
+    }
     if (_inBackground &&
         _pendingGenerations == 0 &&
         _backgroundWorkCount == 0) {
-      return _enqueue(() => _unloadNow(LlmUnloadReason.background));
-    }
-    if (!_inBackground &&
+      await _enqueue(() => _unloadNow(LlmUnloadReason.background));
+    } else if (!_inBackground &&
         _pendingGenerations == 0 &&
         _backgroundWorkCount == 0) {
       _scheduleIdleUnload();
     }
-    return Future<void>.value();
+  }
+
+  Future<void> _setNativeBackgroundWorkActive(bool active) async {
+    try {
+      await _channel.invokeMethod<void>('setBackgroundWorkActive', {
+        'active': active,
+      });
+    } on MissingPluginException {
+      // Platform has no native LLM background lease hook.
+    } on PlatformException {
+      // Best-effort hint to native memory trim handling.
+    }
   }
 
   @override

@@ -70,7 +70,9 @@ class LocalLlmExtractor implements ReportExtractor {
                 userPrompt: userPrompt,
                 jsonSchema: jsonSchema,
               ),
-      isFatalFailure: (failure) => failure is CancelledFailure,
+      isFatalFailure: _isFatalFailure,
+      allowHeuristicRecoveryOnFailure: false,
+      preChunkHeuristicRowThreshold: 18,
     );
   }
 
@@ -90,7 +92,15 @@ class LocalLlmExtractor implements ReportExtractor {
               ),
       zeroObservationsMessage:
           'Local LLM extracted zero valid observations across all pages.',
-      isFatalFailure: (failure) => failure is CancelledFailure,
+      isFatalFailure: _isFatalFailure,
     );
+  }
+
+  static bool _isFatalFailure(AppFailure failure) {
+    if (failure is CancelledFailure) return true;
+    if (failure is PlatformFailure) {
+      return !failure.message.startsWith('Local LLM inference failed:');
+    }
+    return false;
   }
 }

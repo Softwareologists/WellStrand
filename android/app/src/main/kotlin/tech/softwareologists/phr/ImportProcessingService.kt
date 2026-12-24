@@ -1,5 +1,6 @@
 package tech.softwareologists.phr
 
+import android.Manifest
 import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationManager
@@ -7,12 +8,15 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
 import android.os.PowerManager
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.core.content.ContextCompat
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Keeps the process alive with a partial wake lock and an ongoing notification while
@@ -33,7 +37,11 @@ class ImportProcessingService : Service() {
         private const val WAKE_LOCK_TAG = "WellStrand:ImportAiProcessing"
         private const val WAKE_LOCK_TIMEOUT_MS = 15L * 60L * 1000L
 
+        private val running = AtomicBoolean(false)
+        @Volatile private var activeInstance: ImportProcessingService? = null
+
         fun start(context: Context, title: String, body: String, current: Int, total: Int) {
+            running.set(true)
             val intent = Intent(context, ImportProcessingService::class.java).apply {
                 action = ACTION_START
                 putExtra(EXTRA_TITLE, title)
@@ -48,11 +56,22 @@ class ImportProcessingService : Service() {
                     context.startService(intent)
                 }
             } catch (error: Exception) {
+                running.set(false)
                 Log.w(LOG_TAG, "Unable to start foreground service: ${error.javaClass.simpleName}")
             }
         }
 
         fun update(context: Context, title: String, body: String, current: Int, total: Int) {
+            if (!running.get()) return
+            activeInstance?.renewWakeLock()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
             val manager =
                 context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                     ?: return
@@ -64,11 +83,15 @@ class ImportProcessingService : Service() {
         }
 
         fun stop(context: Context) {
+            running.set(false)
             try {
                 context.stopService(Intent(context, ImportProcessingService::class.java))
             } catch (error: Exception) {
                 Log.w(LOG_TAG, "Unable to stop foreground service: ${error.javaClass.simpleName}")
             }
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            manager?.cancel(NotificationChannels.IMPORT_PROCESSING_NOTIFICATION_ID)
         }
 
         private fun buildNotification(
@@ -107,16 +130,36 @@ class ImportProcessingService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    override fun onCreate() {
+        super.onCreate()
+        activeInstance = this
+        NotificationChannels.ensureAll(this)
+        promoteToForeground(
+            buildNotification(
+                this,
+                "Processing lab report",
+                "Refining results on device...",
+                0,
+                0,
+            ),
+        )
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         NotificationChannels.ensureAll(this)
         when (intent?.action) {
             ACTION_STOP -> {
+                running.set(false)
                 releaseWakeLock()
                 stopForegroundCompat()
                 stopSelf()
                 return START_NOT_STICKY
             }
             ACTION_START, ACTION_UPDATE -> {
+                if (!running.get() && intent.action == ACTION_UPDATE) {
+                    stopSelf()
+                    return START_NOT_STICKY
+                }
                 val title = intent.getStringExtra(EXTRA_TITLE) ?: "Processing lab report"
                 val body = intent.getStringExtra(EXTRA_BODY) ?: "Refining results on device..."
                 val current = intent.getIntExtra(EXTRA_CURRENT, 0)
@@ -124,6 +167,7 @@ class ImportProcessingService : Service() {
                 acquireWakeLock()
                 val notification = buildNotification(this, title, body, current, total)
                 if (!promoteToForeground(notification)) {
+                    running.set(false)
                     releaseWakeLock()
                     stopSelf()
                     return START_NOT_STICKY
@@ -133,7 +177,16 @@ class ImportProcessingService : Service() {
         return START_NOT_STICKY
     }
 
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        running.set(false)
+        releaseWakeLock()
+        stopForegroundCompat()
+        stopSelf()
+    }
+
     override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
+        running.set(false)
         releaseWakeLock()
         stopForegroundCompat()
         super.onDestroy()
@@ -178,6 +231,7 @@ class ImportProcessingService : Service() {
         }
     }
 
+    @Synchronized
     private fun acquireWakeLock() {
         val current = wakeLock
         if (current != null && current.isHeld) return
@@ -189,6 +243,21 @@ class ImportProcessingService : Service() {
         wakeLock = lock
     }
 
+    @Synchronized
+    private fun renewWakeLock() {
+        val current = wakeLock
+        if (current != null) {
+            current.acquire(WAKE_LOCK_TIMEOUT_MS)
+            return
+        }
+        val manager = getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+        wakeLock = manager.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, WAKE_LOCK_TAG).apply {
+            setReferenceCounted(false)
+            acquire(WAKE_LOCK_TIMEOUT_MS)
+        }
+    }
+
+    @Synchronized
     private fun releaseWakeLock() {
         val lock = wakeLock ?: return
         if (lock.isHeld) {

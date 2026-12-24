@@ -31,6 +31,8 @@ import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
+import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
+import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
@@ -323,11 +325,13 @@ class _TwoPassWorkflow extends Fake implements ReportImportWorkflowService {
   }) async {
     onProgress(
       initialDraft,
-      const ImportProcessingProgress(
+      ImportProcessingProgress(
         phase: ImportProcessingPhase.refiningWithAi,
-        totalPages: 1,
-        aiTargetPages: [1],
-        currentAiPage: 1,
+        totalPages: document.pages.length,
+        aiTargetPages: aiCandidatePageNumbers,
+        currentAiPage: aiCandidatePageNumbers.isEmpty
+            ? null
+            : aiCandidatePageNumbers.first,
       ),
     );
     await finishAi.future;
@@ -348,11 +352,11 @@ class _TwoPassWorkflow extends Fake implements ReportImportWorkflowService {
     );
     onProgress(
       refined,
-      const ImportProcessingProgress(
+      ImportProcessingProgress(
         phase: ImportProcessingPhase.refiningWithAi,
-        totalPages: 1,
-        aiTargetPages: [1],
-        aiCompletedPages: {1},
+        totalPages: document.pages.length,
+        aiTargetPages: aiCandidatePageNumbers,
+        aiCompletedPages: aiCandidatePageNumbers.toSet(),
         refinedCount: 1,
       ),
     );
@@ -790,6 +794,465 @@ void main() {
     await tester.pump();
     expect(find.text('Lab report ready to review'), findsOneWidget);
   });
+
+  test('multi-page report skips pure cover, prioritizes result pages, avoids chunk retries on empty non-result pages, and pre-chunks dense CBC page', () async {
+    final normalizer = MetricNormalizer();
+    final prompts = <String>[];
+    final runtime = _CallbackLocalLlmRuntime((userPrompt) async {
+      prompts.add(userPrompt);
+      if (userPrompt.contains('--- PAGE 3 ---') ||
+          userPrompt.contains('--- PAGE 5 ---')) {
+        return const Success(
+          '{"vendorName":"PharmEasy Labs","reportTitle":"Health Check","reportDate":"2026-02-06","observations":[]}',
+        );
+      }
+      if (userPrompt.contains('--- PAGE 4 CHUNK')) {
+        return const Success(
+          '{"vendorName":"PharmEasy Labs","reportTitle":"CBC","reportDate":"2026-02-06","observations":['
+          '{"label":"HEMOGLOBIN","numericValue":14.1,"unit":"g/dL","refLow":13.0,"refHigh":17.0}'
+          ']}',
+        );
+      }
+      return const Success(
+        '{"vendorName":"PharmEasy Labs","reportTitle":"Lipid","reportDate":"2026-02-06","observations":['
+        '{"label":"TRIGLYCERIDES","numericValue":184,"unit":"mg/dL","refHigh":150}'
+        ']}',
+      );
+    });
+    final service = _realWorkflowService(normalizer, runtime);
+
+    final denseRows = [
+      'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.',
+      for (var i = 1; i <= 24; i++) 'Marker$i   ${10 + i}   mg/dL   5 - 50',
+      'HEMOGLOBIN   14.1   g/dL   13.0 - 17.0',
+    ].join('\n');
+    final summaryLines = [
+      'Report Availability Summary',
+      for (var i = 1; i <= 24; i++) 'Panel $i details line $i',
+    ].join('\n');
+    final disclaimerLines = [
+      'CONDITIONS OF REPORTING',
+      for (var i = 1; i <= 24; i++) 'Condition clause number $i for lab report',
+    ].join('\n');
+
+    final doc = IngestedPdfDocument(
+      fileName: 'multi_real.pdf',
+      sha256: 'hash-real',
+      sizeBytes: 2048,
+      pages: [
+        _page(1, 'MediBuddy\nLAB REPORTS'),
+        _page(
+          2,
+          'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.\nTRIGLYCERIDES   184   mg/dL   < 150',
+        ),
+        _page(3, summaryLines),
+        _page(4, denseRows),
+        _page(5, disclaimerLines),
+      ],
+    );
+
+    final fastResult = await service.runFastPass(
+      document: doc,
+      pdfBytes: Uint8List.fromList([1]),
+    );
+    expect(fastResult, isA<Success<FastPassResult>>());
+    final fast = (fastResult as Success<FastPassResult>).value;
+    expect(fast.aiCandidatePageNumbers, [2, 4, 3, 5]);
+
+    final progressEvents = <ImportProcessingProgress>[];
+    final refined = await service.refineDraftWithAi(
+      document: fast.document,
+      initialDraft: fast.draft,
+      aiCandidatePageNumbers: fast.aiCandidatePageNumbers,
+      cancelToken: LlmCancelToken(),
+      onProgress: (_, p) => progressEvents.add(p),
+    );
+
+    expect(progressEvents.last.failedPages, isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 1 ---')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 3 ---')), hasLength(1));
+    expect(prompts.where((p) => p.contains('--- PAGE 3 CHUNK')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 5 ---')), hasLength(1));
+    expect(prompts.where((p) => p.contains('--- PAGE 5 CHUNK')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 4 ---')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 4 CHUNK')), isNotEmpty);
+    expect(refined.reportDate, DateTime.utc(2026, 2, 6));
+    expect(
+      refined.warnings.any((w) => w.contains('contained no lab observations')),
+      isFalse,
+    );
+  });
+
+  test('single-page LLM failure with real ExtractionHybridAuditor keeps all fast-pass rows intact', () async {
+    final normalizer = MetricNormalizer();
+    final runtime = _CallbackLocalLlmRuntime(
+      (_) async => const Success('not valid json'),
+    );
+    final service = _realWorkflowService(normalizer, runtime);
+
+    final doc = IngestedPdfDocument(
+      fileName: 'lab.pdf',
+      sha256: 'hash-fail',
+      sizeBytes: 512,
+      pages: [
+        _page(
+          1,
+          'Test Name   Value   Units   Reference Range\n'
+          'Hemoglobin   14.1   g/dL   13.0 - 17.0\n'
+          'Custom Obscure Marker   7.2   mg/dL   1.0 - 10.0',
+        ),
+      ],
+    );
+
+    final fast = (await service.runFastPass(
+      document: doc,
+      pdfBytes: Uint8List.fromList([1]),
+    ) as Success<FastPassResult>).value;
+    expect(fast.draft.observations, hasLength(2));
+
+    final progressEvents = <ImportProcessingProgress>[];
+    final refined = await service.refineDraftWithAi(
+      document: fast.document,
+      initialDraft: fast.draft,
+      aiCandidatePageNumbers: fast.aiCandidatePageNumbers,
+      cancelToken: LlmCancelToken(),
+      onProgress: (_, p) => progressEvents.add(p),
+    );
+
+    expect(progressEvents.last.failedPages, {1});
+    expect(refined.strategyUsed, ExtractionStrategy.heuristic);
+    expect(
+      refined.observations.map((o) => o.rawLabel),
+      containsAll(['Hemoglobin', 'Custom Obscure Marker']),
+    );
+    expect(
+      refined.observations.any(
+        (o) =>
+            o.reviewReasons.any((r) => r.contains('spatial table heuristic')),
+      ),
+      isFalse,
+    );
+  });
+
+  test('fatal PlatformFailure stops remaining pages without chunk retries and keeps fast-pass rows', () async {
+    final normalizer = MetricNormalizer();
+    var calls = 0;
+    final runtime = _CallbackLocalLlmRuntime((_) async {
+      calls++;
+      return const Failure(
+        PlatformFailure('Failed to load local LLM: out of memory'),
+      );
+    });
+    final service = _realWorkflowService(normalizer, runtime);
+
+    final doc = IngestedPdfDocument(
+      fileName: 'multi.pdf',
+      sha256: 'hash-oom',
+      sizeBytes: 512,
+      pages: [
+        _page(1, 'Hemoglobin   14.1   g/dL   13.0 - 17.0'),
+        _page(2, 'Glucose   95   mg/dL   70 - 99'),
+        _page(3, 'Sodium   140   mmol/L   136 - 145'),
+      ],
+    );
+
+    final fast = (await service.runFastPass(
+      document: doc,
+      pdfBytes: Uint8List.fromList([1]),
+    ) as Success<FastPassResult>).value;
+    final progressEvents = <ImportProcessingProgress>[];
+    final refined = await service.refineDraftWithAi(
+      document: fast.document,
+      initialDraft: fast.draft,
+      aiCandidatePageNumbers: fast.aiCandidatePageNumbers,
+      cancelToken: LlmCancelToken(),
+      onProgress: (_, p) => progressEvents.add(p),
+    );
+
+    expect(calls, 1);
+    expect(progressEvents.last.failedPages, {1, 2, 3});
+    expect(progressEvents.last.aiCompletedPages, {1, 2, 3});
+    expect(refined.observations, hasLength(fast.draft.observations.length));
+    expect(
+      refined.warnings.any((w) => w.contains('AI refinement stopped')),
+      isTrue,
+    );
+  });
+
+  test('controller awaits permission before starting foreground, clears matchPending on skip, and guards stale finally', () async {
+    final permissionGate = Completer<bool>();
+    final events = <String>[];
+    final notifications = _SequencedNotifications(
+      eventsRef: events,
+      permissionGate: permissionGate,
+    );
+    final workflow = _PendingMatchWorkflow();
+    final container = ProviderContainer(
+      overrides: [
+        pdfFilePickerPortProvider.overrideWithValue(_FakePdfPicker()),
+        reportImportWorkflowServicePortProvider.overrideWithValue(workflow),
+        backgroundProcessingServiceProvider.overrideWithValue(notifications),
+      ],
+    );
+    addTearDown(container.dispose);
+
+    final controller = container.read(pdfImportControllerProvider.notifier);
+    final run1 = controller.pickAndExtract();
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(events, ['requestPermission']);
+
+    permissionGate.complete(true);
+    await Future<void>.delayed(Duration.zero);
+    await Future<void>.delayed(Duration.zero);
+    expect(events.take(2), ['requestPermission', 'startForeground']);
+
+    final run2 = controller.pickAndExtract();
+    while (workflow.refineGates.length < 2) {
+      await Future<void>.delayed(Duration.zero);
+    }
+    workflow.refineGates[0].complete();
+    await run1;
+    expect(events.where((e) => e == 'stopForeground'), isEmpty);
+
+    controller.skipAiAndReview();
+    final state = container.read(pdfImportControllerProvider);
+    expect(state.stage, PdfImportStage.reviewing);
+    expect(state.draft!.observations.any((o) => o.matchPending), isFalse);
+    expect(events.contains('stopForeground'), isTrue);
+    workflow.refineGates[1].complete();
+    await run2;
+  });
+
+  testWidgets(
+    'ImportProcessingView and PendingImportBanner show 1-based step index instead of raw PDF page number',
+    (tester) async {
+      const progress = ImportProcessingProgress(
+        phase: ImportProcessingPhase.refiningWithAi,
+        totalPages: 20,
+        aiTargetPages: [4, 5],
+        currentAiPage: 4,
+      );
+      await tester.pumpWidget(
+        PhRProviderScopeTestHelper.wrap(
+          overrides: [
+            pdfFilePickerPortProvider.overrideWithValue(_FakePdfPicker()),
+            reportImportWorkflowServicePortProvider.overrideWithValue(
+              _StepIndexWorkflow(),
+            ),
+            backgroundProcessingServiceProvider.overrideWithValue(
+              const NoopBackgroundProcessingService(),
+            ),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            home: Scaffold(
+              body: Column(
+                children: [
+                  Expanded(
+                    child: ImportProcessingView(
+                      fileName: 'lab.pdf',
+                      draft: null,
+                      progress: progress,
+                      onContinueInBackground: () {},
+                      onSkipAndReview: () {},
+                    ),
+                  ),
+                  Consumer(
+                    builder: (context, ref, _) => Column(
+                      children: [
+                        ElevatedButton(
+                          onPressed: () => unawaited(
+                            ref
+                                .read(pdfImportControllerProvider.notifier)
+                                .pickAndExtract(),
+                          ),
+                          child: const Text('Start'),
+                        ),
+                        PendingImportBanner(onTap: () {}),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Refining with AI · Page 1 of 2'), findsOneWidget);
+      await tester.tap(find.text('Start'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Processing lab report · Page 1 of 2'), findsOneWidget);
+    },
+  );
+}
+
+ReportImportWorkflowService _realWorkflowService(
+  MetricNormalizer normalizer,
+  LocalLlmRuntime runtime,
+) {
+  final heuristic = HeuristicReportExtractor(normalizer);
+  final localLlm = LocalLlmExtractor(
+    runtime: runtime,
+    jsonParser: LlmExtractionJsonParser(normalizer),
+    hybridAuditor: ExtractionHybridAuditor(
+      normalizer: normalizer,
+      heuristicExtractor: heuristic,
+    ),
+  );
+  return ReportImportWorkflowService(
+    pdfIngestionService: _FakePdfIngestionService(),
+    parsingPipeline: ParsingPipeline(extractors: [localLlm, heuristic]),
+    draftToFhirMapper: DraftToFhirMapper(normalizer),
+    layoutTemplateLearner: LayoutTemplateLearner(
+      fingerprinter: const LayoutFingerprinter(),
+      repository: _EmptyTemplateRepo(),
+    ),
+    retentionSettingsRepository: _InMemoryRetentionRepo(),
+    metricNormalizer: normalizer,
+  );
+}
+
+class _CallbackLocalLlmRuntime implements LocalLlmRuntime {
+  _CallbackLocalLlmRuntime(this._handler);
+
+  final Future<Result<String>> Function(String userPrompt) _handler;
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<Result<String>> generateStructuredJson({
+    required String systemPrompt,
+    required String userPrompt,
+    required String jsonSchema,
+  }) => _handler(userPrompt);
+
+  @override
+  Future<void> unload(LlmUnloadReason reason) async {}
+}
+
+class _SequencedNotifications extends _RecordingNotifications {
+  _SequencedNotifications({
+    required this.eventsRef,
+    required this.permissionGate,
+  });
+
+  final List<String> eventsRef;
+  final Completer<bool> permissionGate;
+
+  @override
+  Future<bool> requestNotificationPermission() {
+    eventsRef.add('requestPermission');
+    return permissionGate.future;
+  }
+
+  @override
+  Future<void> startImportForeground({
+    required String title,
+    required String body,
+    required int current,
+    required int total,
+  }) async {
+    eventsRef.add('startForeground');
+  }
+
+  @override
+  Future<void> stopImportForeground() async {
+    eventsRef.add('stopForeground');
+  }
+}
+
+class _PendingMatchWorkflow extends _TwoPassWorkflow {
+  final List<Completer<void>> refineGates = [];
+
+  @override
+  Future<Result<FastPassResult>> runFastPass({
+    required IngestedPdfDocument document,
+    required Uint8List pdfBytes,
+  }) async => Success(
+    FastPassResult(
+      document: document,
+      draft: const ParsedReportDraft(
+        reportTitle: 'Lab',
+        vendorName: 'Lab',
+        strategyUsed: ExtractionStrategy.heuristic,
+        overallConfidence: 0.72,
+        observations: [
+          ExtractedObservationDraft(
+            id: 'h-1',
+            rawLabel: 'Sodium',
+            numericValue: 140,
+            unit: 'mmol/L',
+            confidence: 0.72,
+            sourcePage: 1,
+            matchPending: true,
+          ),
+        ],
+      ),
+      aiCandidatePageNumbers: const [1],
+    ),
+  );
+
+  @override
+  Future<ParsedReportDraft> refineDraftWithAi({
+    required IngestedPdfDocument document,
+    required ParsedReportDraft initialDraft,
+    required List<int> aiCandidatePageNumbers,
+    required LlmCancelToken cancelToken,
+    required void Function(
+      ParsedReportDraft draft,
+      ImportProcessingProgress progress,
+    )
+    onProgress,
+  }) async {
+    final gate = Completer<void>();
+    refineGates.add(gate);
+    onProgress(
+      initialDraft,
+      ImportProcessingProgress(
+        phase: ImportProcessingPhase.refiningWithAi,
+        totalPages: document.pages.length,
+        aiTargetPages: aiCandidatePageNumbers,
+        currentAiPage: aiCandidatePageNumbers.isEmpty
+            ? null
+            : aiCandidatePageNumbers.first,
+      ),
+    );
+    await gate.future;
+    return initialDraft;
+  }
+}
+
+class _StepIndexWorkflow extends _TwoPassWorkflow {
+  @override
+  Future<Result<FastPassResult>> runFastPass({
+    required IngestedPdfDocument document,
+    required Uint8List pdfBytes,
+  }) async => Success(
+    FastPassResult(
+      document: document,
+      draft: const ParsedReportDraft(
+        reportTitle: 'Lab',
+        vendorName: 'Lab',
+        strategyUsed: ExtractionStrategy.heuristic,
+        overallConfidence: 0.72,
+        observations: [
+          ExtractedObservationDraft(
+            id: 'h-1',
+            rawLabel: 'Sodium',
+            numericValue: 140,
+            unit: 'mmol/L',
+            confidence: 0.72,
+            sourcePage: 4,
+          ),
+        ],
+      ),
+      aiCandidatePageNumbers: const [4, 5],
+    ),
+  );
 }
 
 class PhRProviderScopeTestHelper {

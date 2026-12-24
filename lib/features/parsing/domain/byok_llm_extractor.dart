@@ -85,6 +85,8 @@ class ByokLlmExtractor implements ReportExtractor {
                 userPrompt: userPrompt,
                 jsonSchema: jsonSchema,
               ),
+      isFatalFailure: _isFatalTransportOrAuthFailure,
+      allowHeuristicRecoveryOnFailure: false,
     );
   }
 

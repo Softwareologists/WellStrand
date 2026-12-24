@@ -335,18 +335,31 @@ class PdfImportController extends Notifier<PdfImportState> {
 
     final notifications = ref.read(backgroundProcessingServiceProvider);
     final backgroundLease = ref.read(importBackgroundWorkLeaseProvider);
-    unawaited(notifications.requestNotificationPermission());
     backgroundLease.begin();
-    unawaited(
-      notifications.startImportForeground(
+    var foregroundStarted = false;
+
+    try {
+      await notifications.requestNotificationPermission();
+      if (_disposed ||
+          generation != _importGeneration ||
+          cancelToken.isCancelled ||
+          state.stage != PdfImportStage.processingAi) {
+        return true;
+      }
+      await notifications.startImportForeground(
         title: 'Processing lab report',
         body: _progressBody(initialProgress),
         current: initialProgress.doneCount,
         total: initialProgress.targetCount,
-      ),
-    );
+      );
+      foregroundStarted = true;
+      if (_disposed ||
+          generation != _importGeneration ||
+          cancelToken.isCancelled ||
+          state.stage != PdfImportStage.processingAi) {
+        return true;
+      }
 
-    try {
       final refinedDraft = await cancelToken.run(
         () => workflow.refineDraftWithAi(
           document: fastPass.document,
@@ -399,7 +412,9 @@ class PdfImportController extends Notifier<PdfImportState> {
         );
       }
     } finally {
-      await notifications.stopImportForeground();
+      if (foregroundStarted && generation == _importGeneration) {
+        await notifications.stopImportForeground();
+      }
       await backgroundLease.end();
     }
     return true;
@@ -413,8 +428,20 @@ class PdfImportController extends Notifier<PdfImportState> {
     unawaited(
       ref.read(backgroundProcessingServiceProvider).stopImportForeground(),
     );
+    final currentDraft = state.draft;
+    final settledDraft =
+        currentDraft != null &&
+            currentDraft.observations.any((o) => o.matchPending)
+        ? currentDraft.copyWith(
+            observations: [
+              for (final obs in currentDraft.observations)
+                obs.matchPending ? obs.copyWith(matchPending: false) : obs,
+            ],
+          )
+        : currentDraft;
     state = state.copyWith(
       stage: PdfImportStage.reviewing,
+      draft: settledDraft,
       aiRefinementAttempted: true,
       aiRefinementSkipped: true,
       clearStatusMessage: true,
@@ -427,10 +454,7 @@ class PdfImportController extends Notifier<PdfImportState> {
       return 'Ranking test name matches...';
     }
     if (progress.targetCount > 0) {
-      final page =
-          progress.currentAiPage ??
-          (progress.doneCount + 1).clamp(1, progress.targetCount);
-      return 'Page $page of ${progress.targetCount}';
+      return 'Page ${progress.currentStepNumber} of ${progress.targetCount}';
     }
     return 'Refining results on device...';
   }

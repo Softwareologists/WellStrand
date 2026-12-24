@@ -17,6 +17,11 @@ final class LocalLlmBridge {
 
   private let queue = DispatchQueue(label: "tech.softwareologists.phr.local_llm")
 
+  private let cancelLock = NSLock()
+  private var liveModel: OpaquePointer?
+  private var issued: Int64 = 0
+  private var cancelledUpTo: Int64 = 0
+
   // Touched only on `queue`.
   private var model: OpaquePointer?
   private var loadedPath: String?
@@ -39,6 +44,11 @@ final class LocalLlmBridge {
       }
     case "generateJson":
       generate(args, result: result, schema: args?["jsonSchema"] as? String, requiresSchema: true)
+    case "cancelGeneration":
+      cancelGeneration()
+      result(nil)
+    case "setBackgroundWorkActive":
+      result(nil)
     case "unloadModel":
       let reason = (args?["reason"] as? String) ?? "requested"
       perform(result, failureCode: "INTERNAL") {
@@ -52,6 +62,16 @@ final class LocalLlmBridge {
 
   func unloadForMemoryWarning() {
     queue.async { self.unload(reason: "memory_warning") }
+  }
+
+  private func cancelGeneration() {
+    cancelLock.lock()
+    cancelledUpTo = issued
+    let current = liveModel
+    cancelLock.unlock()
+    if let current = current {
+      vl_cancel(current)
+    }
   }
 
   private func generate(
@@ -68,7 +88,18 @@ final class LocalLlmBridge {
       result(FlutterError(code: "GENERATE_FAILED", message: "Missing generate arguments.", details: nil))
       return
     }
+    cancelLock.lock()
+    issued += 1
+    let ticket = issued
+    cancelLock.unlock()
     perform(result, failureCode: "GENERATE_FAILED") {
+      if let m = self.model { vl_reset_cancel(m) }
+      self.cancelLock.lock()
+      let isCancelled = ticket <= self.cancelledUpTo
+      self.cancelLock.unlock()
+      if isCancelled {
+        throw LlmError(code: "CANCELLED", message: "cancelled")
+      }
       guard let model = self.model else {
         throw LlmError(code: "NOT_LOADED", message: "No model is loaded.")
       }
@@ -101,6 +132,9 @@ final class LocalLlmBridge {
     let grammar = schema != nil ? "yes" : "no"
     guard let output = output else {
       let message = String(cString: errorBuffer)
+      if message == "cancelled" {
+        throw LlmError(code: "CANCELLED", message: message)
+      }
       Self.logger.error(
         "generate failed model=\(name, privacy: .public) grammar=\(grammar, privacy: .public)")
       throw LlmError(code: "GENERATE_FAILED", message: message.isEmpty ? "Generation failed." : message)
@@ -129,6 +163,9 @@ final class LocalLlmBridge {
       throw LlmError(code: "LOAD_FAILED", message: message.isEmpty ? "Model load failed." : message)
     }
     model = loaded
+    cancelLock.lock()
+    liveModel = loaded
+    cancelLock.unlock()
     loadedPath = path
     Self.logger.info(
       "load model=\(name, privacy: .public) contextTokens=\(contextTokens, privacy: .public) threads=\(threads, privacy: .public) durationMs=\(durationMs, privacy: .public)"
@@ -138,6 +175,9 @@ final class LocalLlmBridge {
   private func unload(reason: String) {
     guard let current = model else { return }
     let name = Self.fileName(loadedPath)
+    cancelLock.lock()
+    liveModel = nil
+    cancelLock.unlock()
     vl_unload(current)
     model = nil
     loadedPath = nil

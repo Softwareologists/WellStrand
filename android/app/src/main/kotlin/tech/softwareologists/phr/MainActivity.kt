@@ -26,6 +26,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.EventChannel
@@ -242,6 +243,10 @@ class MainActivity : FlutterFragmentActivity() {
             return
         }
         if (pendingNotificationPermissionResult != null) {
+            result.success(false)
+            return
+        }
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
             result.success(false)
             return
         }
@@ -747,6 +752,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        pendingNotificationPermissionResult?.success(false)
+        pendingNotificationPermissionResult = null
         healthConnectBridge.close()
         localLlmBridge.close()
         super.onDestroy()
