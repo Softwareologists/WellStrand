@@ -1,0 +1,4 @@
+• Redesign the UI with Material 3 Expressive styling, Archivo typography, high-contrast themes, and adaptive tablet and foldable layouts.
+• Block screenshots by default (configurable in App Lock settings), add an offline privacy policy, and strengthen biometric security.
+• Improve accessibility with keyboard PIN entry, clearer status indicators, and larger touch targets.
+• Keep background on-device AI imports reliable across multi-page PDF lab reports.
