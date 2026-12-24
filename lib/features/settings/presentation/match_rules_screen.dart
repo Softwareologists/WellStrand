@@ -6,6 +6,7 @@ import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 
 /// Lists the test name matches the user saved during import and lets them
 /// remove each one.
@@ -18,7 +19,7 @@ class MatchRulesScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Test name matches')),
       body: rulesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -53,25 +54,30 @@ class MatchRulesScreen extends ConsumerWidget {
               ),
             );
           }
-          return ListView.separated(
-            padding: EdgeInsets.only(
-              bottom: MediaQuery.paddingOf(context).bottom,
+          return ListView(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              16,
+              16,
+              16 + MediaQuery.paddingOf(context).bottom,
             ),
-            itemCount: rules.length,
-            separatorBuilder: (_, _) => const Divider(height: 1),
-            itemBuilder: (context, index) {
-              final rule = rules[index];
-              return ListTile(
-                key: ValueKey('match_rule_${rule.id}'),
-                title: Text(rule.printedLabel ?? rule.normalizedLabel),
-                subtitle: Text(_subtitle(rule)),
-                trailing: IconButton(
-                  icon: const Icon(Icons.delete_outline_rounded),
-                  tooltip: 'Remove',
-                  onPressed: () => _confirmRemove(context, ref, rule),
-                ),
-              );
-            },
+            children: [
+              SegmentedListGroup(
+                children: [
+                  for (final rule in rules)
+                    ListTile(
+                      key: ValueKey('match_rule_${rule.id}'),
+                      title: Text(rule.printedLabel ?? rule.normalizedLabel),
+                      subtitle: Text(_subtitle(rule)),
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        tooltip: 'Remove',
+                        onPressed: () => _confirmRemove(context, ref, rule),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           );
         },
       ),

@@ -376,7 +376,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const CircularProgressIndicator(),
+                const LoadingIndicator.contained(),
                 const SizedBox(height: 18),
                 Text(
                   state.statusMessage ?? 'Preparing PDF...',
@@ -811,7 +811,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               children: [
                 Expanded(
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => _pickReportDate(draft.reportDate),
                     child: Container(
                       constraints: BoxConstraints(

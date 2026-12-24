@@ -52,7 +52,7 @@ class _ReportExplanationSectionState
                     loading: () => const Center(
                       child: Padding(
                         padding: EdgeInsets.all(8),
-                        child: CircularProgressIndicator(),
+                        child: LoadingIndicator(),
                       ),
                     ),
                     error: (_, _) => Column(

@@ -31,7 +31,7 @@ class _AiModelPromptGate extends ConsumerWidget {
         ref.watch(profilesControllerProvider).value?.profiles.isNotEmpty ??
         false;
     if (!hasProfiles) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: Center(child: LoadingIndicator()));
     }
     return const AiModelPromptScreen();
   }

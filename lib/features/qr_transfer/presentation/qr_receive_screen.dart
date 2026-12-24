@@ -347,7 +347,7 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
           ],
           if (_decoding) ...[
             const SizedBox(height: 24),
-            const Center(child: CircularProgressIndicator()),
+            const Center(child: LoadingIndicator()),
           ],
           if (_decodedBundle != null) ...[
             const SizedBox(height: 16),

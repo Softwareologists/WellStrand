@@ -5,6 +5,7 @@ import 'package:phr/core/brand.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/core/widgets/section_header.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/ingestion/domain/pdf_retention_policy.dart';
@@ -205,25 +206,20 @@ class SettingsScreen extends StatelessWidget {
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
-                    SegmentedButton<UnitSystem>(
+                    ConnectedButtonGroup<UnitSystem>(
                       key: const ValueKey('settings_unit_system_segmented'),
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment<UnitSystem>(
+                      options: const [
+                        ConnectedButtonOption<UnitSystem>(
                           value: UnitSystem.conventional,
-                          label: Text('Conventional'),
+                          label: 'Conventional',
                         ),
-                        ButtonSegment<UnitSystem>(
+                        ConnectedButtonOption<UnitSystem>(
                           value: UnitSystem.si,
-                          label: Text('SI (Metric)'),
+                          label: 'SI (Metric)',
                         ),
                       ],
-                      selected: {unitPreferences.defaultSystem},
-                      onSelectionChanged: (selection) {
-                        if (selection.isNotEmpty) {
-                          onUnitSystemChanged(selection.first);
-                        }
-                      },
+                      selected: unitPreferences.defaultSystem,
+                      onSelected: onUnitSystemChanged,
                     ),
                   ],
                 ),
@@ -247,7 +243,9 @@ class SettingsScreen extends StatelessWidget {
           SegmentedListGroup(
             children: [
               _SettingsRow(
-                icon: Icons.ios_share_rounded,
+                icon: defaultTargetPlatform == TargetPlatform.iOS
+                    ? Icons.ios_share_rounded
+                    : Icons.share_rounded,
                 title: 'Export & Share',
                 subtitle: 'Doctor PDF, Dynamic QR, or Health File',
                 onTap: onOpenExport,

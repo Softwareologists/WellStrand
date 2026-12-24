@@ -194,9 +194,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           ],
         ),
         body: _deleting
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: LoadingIndicator())
             : detailAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: LoadingIndicator()),
                 error: (error, _) {
                   final message = error is AppFailure
                       ? error.message

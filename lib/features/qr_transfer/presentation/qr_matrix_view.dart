@@ -33,7 +33,9 @@ class QrMatrixView extends StatelessWidget {
         decoration: BoxDecoration(
           color: highContrastBackground,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
         ),
         child: SizedBox(
           width: size,

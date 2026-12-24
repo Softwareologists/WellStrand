@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/formatters.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/core/widgets/section_header.dart';
 import 'package:phr/core/widgets/status_banner.dart';
 import 'package:phr/features/pdf_report/domain/pdf_report_models.dart';
@@ -64,7 +67,7 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Doctor Summary PDF')),
       body: stateAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -110,24 +113,18 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
               ),
               const SizedBox(height: 16),
               const SectionHeader(title: 'Report Format'),
-              SegmentedButton<PdfReportMode>(
+              ConnectedButtonGroup<PdfReportMode>(
                 key: const ValueKey('pdf_report_mode_segmented'),
-                showSelectedIcon: false,
-                segments: [
+                enabled: !ui.isGenerating,
+                options: [
                   for (final mode in PdfReportMode.values)
-                    ButtonSegment<PdfReportMode>(
+                    ConnectedButtonOption<PdfReportMode>(
                       value: mode,
-                      label: Text(mode.label),
+                      label: mode.label,
                     ),
                 ],
-                selected: {filter.mode},
-                onSelectionChanged: ui.isGenerating
-                    ? null
-                    : (selection) {
-                        if (selection.isNotEmpty) {
-                          controller.setMode(selection.first);
-                        }
-                      },
+                selected: filter.mode,
+                onSelected: controller.setMode,
               ),
               const SizedBox(height: 18),
               const SectionHeader(title: 'Date Range'),
@@ -310,7 +307,11 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                                 onPressed: !shareAvailable || ui.isSharing
                                     ? null
                                     : controller.sharePdf,
-                                icon: const Icon(Icons.ios_share_rounded),
+                                icon: Icon(
+                                  defaultTargetPlatform == TargetPlatform.iOS
+                                      ? Icons.ios_share_rounded
+                                      : Icons.share_rounded,
+                                ),
                                 label: const Text('Share PDF'),
                               ),
                             ),

@@ -54,7 +54,7 @@ class _AiModelPromptScreenState extends ConsumerState<AiModelPromptScreen> {
       child: Scaffold(
         body: SafeArea(
           child: spec == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(child: LoadingIndicator())
               : Center(
                   child: SingleChildScrollView(
                     padding: const EdgeInsets.all(24),

@@ -26,9 +26,9 @@ class ProfileAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(borderRadius),
+        shape: MaterialShapeBorder(shape: MaterialShapes.square),
       ),
       child: Padding(
         padding: const EdgeInsets.all(6),
@@ -36,7 +36,7 @@ class ProfileAvatar extends StatelessWidget {
           fit: BoxFit.scaleDown,
           child: Text(
             initials,
-            style: Theme.of(context).textTheme.titleMedium
+            style: Theme.of(context).textTheme.titleMediumEmphasized
                 ?.copyWith(color: fg, fontWeight: FontWeight.w800),
           ),
         ),

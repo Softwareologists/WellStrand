@@ -79,15 +79,14 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
       title: Brand.name,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      scrollBehavior: const _PhrScrollBehavior(),
+      highContrastTheme: AppTheme.highContrastLight(),
+      highContrastDarkTheme: AppTheme.highContrastDark(),
       routerConfig: router,
       builder: (context, child) {
         final lockService = ref.watch(appLockServicePortProvider);
         final lockAsync = ref.watch(appLockControllerProvider);
         if (lockService != null && lockAsync.isLoading) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const Scaffold(body: Center(child: LoadingIndicator()));
         }
         final locked = lockAsync.value?.isLocked == true;
         return Stack(
@@ -108,18 +107,5 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
         );
       },
     );
-  }
-}
-
-class _PhrScrollBehavior extends MaterialScrollBehavior {
-  const _PhrScrollBehavior();
-
-  @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    return child;
   }
 }

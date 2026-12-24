@@ -21,7 +21,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('App Lock')),
       body: lockAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -182,7 +182,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
                     ),
                     title: Text(
                       'Turn Off App Lock',
-                      style: TextStyle(
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                         color: Theme.of(context).colorScheme.error,
                         fontWeight: FontWeight.w600,
                       ),
@@ -235,18 +235,21 @@ class AppLockSettingsScreen extends ConsumerWidget {
   ) async {
     final selected = await showModalBottomSheet<AutoLockTimeout>(
       context: context,
+      showDragHandle: true,
       builder: (sheetContext) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Auto-Lock Timeout',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    style: Theme.of(sheetContext)
+                        .textTheme
+                        .titleMediumEmphasized,
                   ),
                 ),
               ),

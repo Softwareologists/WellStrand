@@ -11,6 +11,7 @@ import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/core/widgets/status_banner.dart';
 import 'package:phr/core/widgets/text_input_dialog.dart';
 import 'package:phr/features/backup/domain/backup_file_port.dart';
@@ -509,31 +510,25 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                     style: theme.textTheme.bodySmall,
                   ),
                   const SizedBox(height: 12),
-                  SegmentedButton<BackupRestoreMode>(
+                  ConnectedButtonGroup<BackupRestoreMode>(
                     key: const ValueKey('backup_restore_mode_segmented'),
-                    showSelectedIcon: false,
-                    segments: const [
-                      ButtonSegment(
+                    enabled: !_busy,
+                    options: const [
+                      ConnectedButtonOption(
                         value: BackupRestoreMode.mergeKeepExisting,
-                        label: Text('Merge'),
+                        label: 'Merge',
                       ),
-                      ButtonSegment(
+                      ConnectedButtonOption(
                         value: BackupRestoreMode.mergeOverwrite,
-                        label: Text('Overwrite'),
+                        label: 'Overwrite',
                       ),
-                      ButtonSegment(
+                      ConnectedButtonOption(
                         value: BackupRestoreMode.replaceAll,
-                        label: Text('Replace All'),
+                        label: 'Replace All',
                       ),
                     ],
-                    selected: {_restoreMode},
-                    onSelectionChanged: _busy
-                        ? null
-                        : (selection) {
-                            if (selection.isNotEmpty) {
-                              setState(() => _restoreMode = selection.first);
-                            }
-                          },
+                    selected: _restoreMode,
+                    onSelected: (mode) => setState(() => _restoreMode = mode),
                   ),
                   const SizedBox(height: 12),
                   TextField(

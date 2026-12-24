@@ -420,19 +420,19 @@ class AiProvenanceChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: fg),
-          const SizedBox(width: 3),
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 4),
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: fg,
               fontWeight: FontWeight.w600,
-              fontSize: 10.5,
+              fontSize: 12,
             ),
           ),
         ],

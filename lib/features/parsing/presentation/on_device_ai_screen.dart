@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/parsing/domain/local_model_models.dart';
 import 'package:phr/features/parsing/domain/model_compatibility_evaluator.dart';
 import 'package:phr/features/parsing/domain/model_download.dart';
@@ -17,7 +18,7 @@ class OnDeviceAiScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('On-device AI')),
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -64,8 +65,12 @@ class OnDeviceAiScreen extends ConsumerWidget {
               ),
             ),
             const SizedBox(height: 12),
-            for (final assessment in state.assessments)
-              _ModelRow(assessment: assessment, state: state),
+            SegmentedListGroup(
+              children: [
+                for (final assessment in state.assessments)
+                  _ModelRow(assessment: assessment, state: state),
+              ],
+            ),
           ],
         ),
       ),

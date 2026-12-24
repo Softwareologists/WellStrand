@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/core/widgets/status_banner.dart';
 import 'package:phr/features/backup/domain/auto_backup_files.dart';
 import 'package:phr/features/backup/domain/auto_backup_service.dart';
@@ -381,25 +382,23 @@ class _RestoreDialogState extends State<_RestoreDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            SegmentedButton<BackupRestoreMode>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(
+            ConnectedButtonGroup<BackupRestoreMode>(
+              options: const [
+                ConnectedButtonOption(
                   value: BackupRestoreMode.mergeKeepExisting,
-                  label: Text('Merge'),
+                  label: 'Merge',
                 ),
-                ButtonSegment(
+                ConnectedButtonOption(
                   value: BackupRestoreMode.mergeOverwrite,
-                  label: Text('Overwrite'),
+                  label: 'Overwrite',
                 ),
-                ButtonSegment(
+                ConnectedButtonOption(
                   value: BackupRestoreMode.replaceAll,
-                  label: Text('Replace All'),
+                  label: 'Replace All',
                 ),
               ],
-              selected: {_mode},
-              onSelectionChanged: (selection) =>
-                  setState(() => _mode = selection.first),
+              selected: _mode,
+              onSelected: (mode) => setState(() => _mode = mode),
             ),
           ],
         ),

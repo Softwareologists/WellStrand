@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/theme/motion_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/features/trends/domain/trend_models.dart';
 
@@ -472,7 +473,10 @@ class MetricTrendChart extends StatelessWidget {
                     : const [],
                 lineBarsData: bars,
               ),
-              duration: const Duration(milliseconds: 200),
+              duration: MotionTokens.durationOrZero(
+                context,
+                const Duration(milliseconds: 200),
+              ),
             ),
           ),
         ),

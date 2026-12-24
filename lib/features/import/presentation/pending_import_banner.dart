@@ -115,7 +115,9 @@ class PendingImportBanner extends ConsumerWidget {
               if (isRunning) ...[
                 const SizedBox(height: 8),
                 ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
+                  borderRadius: BorderRadius.circular(
+                    context.layoutTokens.chipRadius,
+                  ),
                   child: LinearProgressIndicator(
                     value: progress?.fraction,
                     minHeight: 4,

@@ -25,7 +25,7 @@ class ManageProfilesScreen extends ConsumerWidget {
         label: const Text('Add Profile'),
       ),
       body: snapshotAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) {
           final message = error is AppFailure
               ? error.message

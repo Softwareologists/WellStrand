@@ -60,7 +60,7 @@ class TrendsScreen extends StatelessWidget {
         ),
       ),
       body: overviewAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) {
           final message = error is AppFailure
               ? error.message

@@ -136,7 +136,7 @@ class _ProfileFormState extends State<ProfileForm> {
                               ? 'Date of Birth, ${formatShortDate(_birthDate!)}'
                               : 'Date of Birth, Select date',
                           child: InkWell(
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius: BorderRadius.circular(16),
                             onTap: _pickBirthDate,
                             child: Container(
                               constraints: BoxConstraints(

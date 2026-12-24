@@ -61,9 +61,29 @@ void main() {
       expect(colors.tertiary, isNot(colors.primary));
       expect(theme.textTheme.bodyMedium?.fontFamily, 'Archivo');
       expect(theme.textTheme.headlineSmall?.fontFamily, 'Archivo');
-      expect(theme.navigationBarTheme.height, 68);
+      expect(theme.textTheme.labelMediumEmphasized?.fontFamily, 'Archivo');
+      expect(theme.textTheme.titleMediumEmphasized?.fontFamily, 'Archivo');
+      expect(theme.navigationBarTheme.height, 64);
+      expect(theme.navigationRailTheme.minWidth, 88);
       expect(theme.chipTheme.side, BorderSide.none);
-      expect(theme.chipTheme.shape, isA<StadiumBorder>());
+      final chipShape = theme.chipTheme.shape! as WidgetStateOutlinedBorder;
+      expect(chipShape.resolve({}), isA<RoundedRectangleBorder>());
+      expect(chipShape.resolve({WidgetState.selected}), isA<StadiumBorder>());
+      expect(theme.filledButtonTheme.variant, StyleVariant.material3Expressive);
+      expect(
+        theme.outlinedButtonTheme.variant,
+        StyleVariant.material3Expressive,
+      );
+      expect(theme.textButtonTheme.variant, StyleVariant.material3Expressive);
+      expect(
+        theme.elevatedButtonTheme.variant,
+        StyleVariant.material3Expressive,
+      );
+      expect(theme.iconButtonTheme.variant, StyleVariant.material3Expressive);
+      expect(
+        theme.floatingActionButtonTheme.variant,
+        StyleVariant.material3Expressive,
+      );
 
       final cardShape = theme.cardTheme.shape! as RoundedRectangleBorder;
       expect(cardShape.side, BorderSide.none);
@@ -87,6 +107,10 @@ void main() {
     for (final theme in [AppTheme.light(), AppTheme.dark()]) {
       final colors = theme.colorScheme;
       final clinical = theme.extension<AppClinicalColors>()!;
+      expect(
+        contrastRatio(colors.outline, colors.surface),
+        greaterThanOrEqualTo(3.0),
+      );
       expect(
         contrastRatio(colors.onPrimary, colors.primary),
         greaterThanOrEqualTo(4.5),
@@ -114,6 +138,38 @@ void main() {
       expect(
         contrastRatio(colors.tertiary, clinical.normalBg),
         greaterThanOrEqualTo(4.5),
+      );
+    }
+
+    for (final theme in [
+      AppTheme.highContrastLight(),
+      AppTheme.highContrastDark(),
+    ]) {
+      final colors = theme.colorScheme;
+      final clinical = theme.extension<AppClinicalColors>()!;
+      expect(
+        contrastRatio(colors.onSurface, colors.surface),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        contrastRatio(colors.onPrimary, colors.primary),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        contrastRatio(colors.onTertiaryContainer, colors.tertiaryContainer),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        contrastRatio(clinical.normalFg, clinical.normalBg),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        contrastRatio(clinical.reviewFg, clinical.reviewBg),
+        greaterThanOrEqualTo(7.0),
+      );
+      expect(
+        contrastRatio(clinical.alertFg, clinical.alertBg),
+        greaterThanOrEqualTo(7.0),
       );
     }
   });

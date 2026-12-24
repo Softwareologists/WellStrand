@@ -1,6 +1,11 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/app/route_wrappers.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/app_shell_scope.dart';
 
 class AppDestination {
   const AppDestination({
@@ -37,15 +42,22 @@ const List<AppDestination> kAppDestinations = [
   ),
 ];
 
-class AppShell extends StatelessWidget {
+class AppShell extends ConsumerStatefulWidget {
   const AppShell({super.key, required this.navigationShell});
 
   final StatefulNavigationShell navigationShell;
 
+  @override
+  ConsumerState<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends ConsumerState<AppShell> {
+  bool? _railExtendedOverride;
+
   void _onSelectBranch(int index) {
-    navigationShell.goBranch(
+    widget.navigationShell.goBranch(
       index,
-      initialLocation: index == navigationShell.currentIndex,
+      initialLocation: index == widget.navigationShell.currentIndex,
     );
   }
 
@@ -57,20 +69,67 @@ class AppShell extends StatelessWidget {
       builder: (context, constraints) {
         final useRail = constraints.maxWidth >= layout.railBreakpoint;
         if (useRail) {
-          final extended =
+          final defaultExtended =
               constraints.maxWidth >= layout.extendedRailBreakpoint;
+          final extended = _railExtendedOverride ?? defaultExtended;
           return Scaffold(
             body: Row(
               children: [
                 SafeArea(
                   right: false,
                   child: NavigationRail(
-                    selectedIndex: navigationShell.currentIndex,
+                    selectedIndex: widget.navigationShell.currentIndex,
                     onDestinationSelected: _onSelectBranch,
                     extended: extended,
                     labelType: extended
                         ? NavigationRailLabelType.none
                         : NavigationRailLabelType.all,
+                    leading: Padding(
+                      padding: const EdgeInsets.only(top: 8, bottom: 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: extended
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.center,
+                        children: [
+                          IconButton(
+                            key: const ValueKey('shell_rail_toggle_button'),
+                            tooltip: extended
+                                ? 'Collapse navigation'
+                                : 'Expand navigation',
+                            onPressed: () {
+                              setState(() {
+                                _railExtendedOverride = !extended;
+                              });
+                            },
+                            icon: Icon(
+                              extended
+                                  ? Icons.menu_open_rounded
+                                  : Icons.menu_rounded,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          if (extended)
+                            FloatingActionButton.extended(
+                              key: const ValueKey('shell_rail_import_pdf_fab'),
+                              heroTag: 'shell_rail_import_pdf_fab',
+                              onPressed: () =>
+                                  unawaited(launchPdfImport(context, ref)),
+                              icon: const Icon(Icons.add_rounded),
+                              label: const Text('Import PDF'),
+                            )
+                          else
+                            FloatingActionButton(
+                              key: const ValueKey('shell_rail_import_pdf_fab'),
+                              heroTag: 'shell_rail_import_pdf_fab',
+                              tooltip: 'Import PDF',
+                              onPressed: () =>
+                                  unawaited(launchPdfImport(context, ref)),
+                              child: const Icon(Icons.add_rounded),
+                            ),
+                        ],
+                      ),
+                    ),
                     destinations: [
                       for (final dest in kAppDestinations)
                         NavigationRailDestination(
@@ -85,16 +144,24 @@ class AppShell extends StatelessWidget {
                   width: 1,
                   color: Theme.of(context).colorScheme.outlineVariant,
                 ),
-                Expanded(child: navigationShell),
+                Expanded(
+                  child: AppShellScope(
+                    hasRailImportFab: true,
+                    child: widget.navigationShell,
+                  ),
+                ),
               ],
             ),
           );
         }
 
         return Scaffold(
-          body: navigationShell,
+          body: AppShellScope(
+            hasRailImportFab: false,
+            child: widget.navigationShell,
+          ),
           bottomNavigationBar: NavigationBar(
-            selectedIndex: navigationShell.currentIndex,
+            selectedIndex: widget.navigationShell.currentIndex,
             onDestinationSelected: _onSelectBranch,
             destinations: [
               for (final dest in kAppDestinations)

@@ -341,7 +341,9 @@ class _ObservationRangeBar extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(999),
+                      borderRadius: BorderRadius.circular(
+                        context.layoutTokens.chipRadius,
+                      ),
                     ),
                   ),
                   Positioned(
@@ -355,7 +357,9 @@ class _ObservationRangeBar extends StatelessWidget {
                               ? 0.34
                               : 0.24,
                         ),
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(
+                          context.layoutTokens.chipRadius,
+                        ),
                       ),
                     ),
                   ),

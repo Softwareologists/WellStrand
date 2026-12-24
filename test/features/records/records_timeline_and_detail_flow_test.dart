@@ -768,7 +768,7 @@ void main() {
 Future<void> _waitForDecodedImage(WidgetTester tester) async {
   for (var i = 0; i < 40; i++) {
     if (find.byType(RawImage).evaluate().isNotEmpty &&
-        find.byType(CircularProgressIndicator).evaluate().isEmpty) {
+        find.byType(LoadingIndicator).evaluate().isEmpty) {
       return;
     }
     await tester.runAsync(

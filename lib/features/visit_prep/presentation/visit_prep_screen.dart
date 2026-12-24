@@ -5,6 +5,7 @@ import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
@@ -52,7 +53,7 @@ class VisitPrepScreen extends ConsumerWidget {
             ),
           ),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const Center(child: LoadingIndicator()),
       },
     );
   }
@@ -551,15 +552,20 @@ class _QuestionsSection extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
-        const SizedBox(height: 4),
-        for (var i = 0; i < questions.length; i++) ...[
-          if (i > 0) const Divider(height: 1),
-          _QuestionTile(
-            key: ValueKey('question_${questions[i].id}'),
-            question: questions[i],
-            controller: controller,
-          ),
-        ],
+        const SizedBox(height: 8),
+        SegmentedListGroup(
+          children: [
+            for (final question in questions)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: _QuestionTile(
+                  key: ValueKey('question_${question.id}'),
+                  question: question,
+                  controller: controller,
+                ),
+              ),
+          ],
+        ),
         const SizedBox(height: 12),
         Row(
           children: [

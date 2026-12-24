@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/theme/motion_tokens.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 
 class PinEntryView extends StatelessWidget {
@@ -148,7 +149,10 @@ class PinEntryView extends StatelessWidget {
                               final filled = index < enteredLength;
                               return AnimatedContainer(
                                 key: ValueKey('pin_dot_$index'),
-                                duration: const Duration(milliseconds: 120),
+                                duration: MotionTokens.durationOrZero(
+                                  context,
+                                  const Duration(milliseconds: 120),
+                                ),
                                 margin: const EdgeInsets.symmetric(
                                   horizontal: 8,
                                 ),

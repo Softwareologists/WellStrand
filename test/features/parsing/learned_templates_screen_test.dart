@@ -75,7 +75,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
 
       expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(LoadingIndicator), findsNothing);
       expect(find.text('Corrupt Labs'), findsNothing);
     },
   );
@@ -179,7 +179,7 @@ void main() {
       // Reset LabCorp vendor via its Reset vendor button.
       await tester.tap(
         find.descendant(
-          of: find.widgetWithText(Card, 'LabCorp'),
+          of: find.widgetWithText(ListTile, 'LabCorp'),
           matching: find.byTooltip('Reset vendor'),
         ),
       );

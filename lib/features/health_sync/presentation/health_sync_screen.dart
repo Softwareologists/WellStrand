@@ -180,7 +180,7 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Health Sync')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: LoadingIndicator())
           : state == null
           ? _UnavailableFallbackCard(
               message: _statusMessage,

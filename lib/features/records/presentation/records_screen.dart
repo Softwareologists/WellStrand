@@ -8,6 +8,7 @@ import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/widgets/app_shell_scope.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
@@ -232,12 +233,14 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'records_import_pdf_fab',
-        onPressed: widget.onImportPdf,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Import PDF'),
-      ),
+      floatingActionButton: AppShellScope.hasRailFab(context)
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'records_import_pdf_fab',
+              onPressed: widget.onImportPdf,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Import PDF'),
+            ),
       body: Column(
         children: [
           if (widget.pendingImportBanner != null)
@@ -258,34 +261,25 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 layout.pageHorizontalPadding,
                 8,
               ),
-              child: TextField(
+              child: SearchBar(
                 key: const ValueKey('records_search_field'),
                 controller: _searchController,
                 onChanged: widget.onQueryChanged,
                 textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  hintText: 'Search tests, aliases (FBS, A1c), labs...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: colors.primary, width: 1.5),
-                  ),
-                  suffixIcon: widget.filter.query.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () => widget.onQueryChanged(''),
-                          icon: const Icon(Icons.close_rounded),
-                        )
-                      : null,
+                hintText: 'Search tests, aliases (FBS, A1c), labs...',
+                leading: const Icon(Icons.search_rounded),
+                elevation: const WidgetStatePropertyAll(0),
+                backgroundColor: WidgetStatePropertyAll(
+                  colors.surfaceContainerHigh,
                 ),
+                trailing: [
+                  if (widget.filter.query.isNotEmpty)
+                    IconButton(
+                      tooltip: 'Clear search',
+                      onPressed: () => widget.onQueryChanged(''),
+                      icon: const Icon(Icons.close_rounded),
+                    ),
+                ],
               ),
             ),
             SingleChildScrollView(
@@ -335,7 +329,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
           ],
           Expanded(
             child: widget.filteredGroupsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: LoadingIndicator()),
               error: (error, _) {
                 final message = error is AppFailure
                     ? error.message

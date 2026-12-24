@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/app_shell_scope.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/records/presentation/active_profile_card.dart';
@@ -74,20 +77,27 @@ class OverviewScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 onPressed: onExport,
-                icon: const Icon(Icons.ios_share_rounded, size: 17),
+                icon: Icon(
+                  defaultTargetPlatform == TargetPlatform.iOS
+                      ? Icons.ios_share_rounded
+                      : Icons.share_rounded,
+                  size: 17,
+                ),
                 label: const Text('Export'),
               ),
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'overview_import_pdf_fab',
-        onPressed: onImportPdf,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Import PDF'),
-      ),
+      floatingActionButton: AppShellScope.hasRailFab(context)
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'overview_import_pdf_fab',
+              onPressed: onImportPdf,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Import PDF'),
+            ),
       body: profile == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const Center(child: LoadingIndicator())
           : ListView(
               padding: EdgeInsets.fromLTRB(
                 layout.pageHorizontalPadding,

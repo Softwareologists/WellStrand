@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_controller.dart';
 
@@ -26,7 +27,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
         ],
       ),
       body: vendorsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) {
           final message = error is AppFailure
               ? error.message
@@ -52,27 +53,24 @@ class LearnedTemplatesScreen extends ConsumerWidget {
         },
         data: (items) {
           if (items.isEmpty) {
-            return const Center(
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    PhrIllustration(
+                    const PhrIllustration(
                       kind: PhrIllustrationKind.emptyTemplates,
                       height: 132,
                       semanticsLabel: 'No learned lab templates yet',
                     ),
-                    SizedBox(height: 12),
+                    const SizedBox(height: 12),
                     Text(
                       'No learned lab templates yet',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
+                      style: Theme.of(context).textTheme.titleMediumEmphasized,
                     ),
-                    SizedBox(height: 6),
-                    Text(
+                    const SizedBox(height: 6),
+                    const Text(
                       'Confirming a parsed lab report saves its layout here for instant future parsing.',
                       textAlign: TextAlign.center,
                     ),
@@ -98,46 +96,51 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                   ? '1 page layout'
                   : '$pageCount page layouts';
 
-              return Card(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    ListTile(
-                      title: Text(vendor.vendorName),
-                      subtitle: Text(
-                        '$layoutLabel • Confirmed ${vendor.confirmedCount}x',
-                      ),
-                      trailing: IconButton(
-                        tooltip: 'Reset vendor',
-                        icon: const Icon(Icons.delete_outline),
-                        onPressed: () =>
-                            _confirmDeleteVendor(context, ref, vendor),
-                      ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                    title: Text(
+                      vendor.vendorName,
+                      style: Theme.of(context).textTheme.titleMedium,
                     ),
-                    const Divider(height: 1),
-                    for (final pt in vendor.templatesList)
-                      ListTile(
-                        title: Text(
-                          pt.headerColumns.isNotEmpty
-                              ? pt.headerColumns.join(' | ')
-                              : '${pt.delimiter.wireValue} (${pt.expectedColumnCount} cols)',
-                        ),
-                        subtitle: Text(
-                          'Confirmed ${pt.confirmedCount}x • #${_shortHash(pt.pageLayoutHash)}',
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Remove page layout',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => _confirmDeletePageTemplate(
-                            context,
-                            ref,
-                            vendor: vendor,
-                            pageTemplate: pt,
+                    subtitle: Text(
+                      '$layoutLabel • Confirmed ${vendor.confirmedCount}x',
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'Reset vendor',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () =>
+                          _confirmDeleteVendor(context, ref, vendor),
+                    ),
+                  ),
+                  SegmentedListGroup(
+                    children: [
+                      for (final pt in vendor.templatesList)
+                        ListTile(
+                          title: Text(
+                            pt.headerColumns.isNotEmpty
+                                ? pt.headerColumns.join(' | ')
+                                : '${pt.delimiter.wireValue} (${pt.expectedColumnCount} cols)',
+                          ),
+                          subtitle: Text(
+                            'Confirmed ${pt.confirmedCount}x • #${_shortHash(pt.pageLayoutHash)}',
+                          ),
+                          trailing: IconButton(
+                            tooltip: 'Remove page layout',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => _confirmDeletePageTemplate(
+                              context,
+                              ref,
+                              vendor: vendor,
+                              pageTemplate: pt,
+                            ),
                           ),
                         ),
-                      ),
-                  ],
-                ),
+                    ],
+                  ),
+                ],
               );
             },
           );

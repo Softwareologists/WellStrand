@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/qr_transfer/domain/qr_transfer_models.dart';
@@ -213,7 +214,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
           if (_loading)
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 64),
-              child: Center(child: CircularProgressIndicator()),
+              child: Center(child: LoadingIndicator()),
             )
           else if (_errorMessage != null)
             Container(
@@ -322,19 +323,17 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                       ],
                     ),
                     const SizedBox(height: 14),
-                    SegmentedButton<QrPlaybackSpeed>(
+                    ConnectedButtonGroup<QrPlaybackSpeed>(
                       key: const ValueKey('qr_send_speed_segmented'),
-                      showSelectedIcon: false,
-                      segments: [
+                      options: [
                         for (final speed in QrPlaybackSpeed.values)
-                          ButtonSegment(value: speed, label: Text(speed.label)),
+                          ConnectedButtonOption(
+                            value: speed,
+                            label: speed.label,
+                          ),
                       ],
-                      selected: {_speed},
-                      onSelectionChanged: (selection) {
-                        if (selection.isNotEmpty) {
-                          _setSpeed(selection.first);
-                        }
-                      },
+                      selected: _speed,
+                      onSelected: _setSpeed,
                     ),
                   ],
                 ),

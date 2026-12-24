@@ -117,7 +117,7 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
         value: overlayStyle,
         child: const PopScope(
           canPop: false,
-          child: Scaffold(body: Center(child: CircularProgressIndicator())),
+          child: Scaffold(body: Center(child: LoadingIndicator())),
         ),
       );
     }
