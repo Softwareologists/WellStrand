@@ -31,7 +31,7 @@ Builds:
       - apt-get install -y tcl make gcc libc6-dev perl unzip curl git python3
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
-      - flutter@3.50.3
+      - flutter@3.50.4
     rm:
       - ios
       - third_party/llama.cpp/docs/development/llama-star/idea-arch.key

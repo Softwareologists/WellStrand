@@ -24,8 +24,9 @@ import android.view.View
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.AuthenticationRequest
 import androidx.biometric.BiometricManager
-import androidx.biometric.BiometricPrompt
+import androidx.biometric.registerForAuthenticationResult
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -41,7 +42,6 @@ import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.security.ProviderException
-import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
@@ -90,6 +90,13 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingFileSaveResult: MethodChannel.Result? = null
     private var pendingSaveBytes: ByteArray? = null
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+    private var pendingBiometricAuthResult: MethodChannel.Result? = null
+
+    private val biometricAuthLauncher = registerForAuthenticationResult { authResult ->
+        val callback = pendingBiometricAuthResult ?: return@registerForAuthenticationResult
+        pendingBiometricAuthResult = null
+        callback.success(BiometricAuthOutcome.fromResult(authResult))
+    }
 
     private val pdfPickerLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -609,50 +616,22 @@ class MainActivity : FlutterFragmentActivity() {
             result.success("notAvailable")
             return
         }
-        val replied = AtomicBoolean(false)
-        fun replyOnce(outcome: String) {
-            if (replied.compareAndSet(false, true)) {
-                runOnUiThread { result.success(outcome) }
-            }
+        if (pendingBiometricAuthResult != null) {
+            result.success("cancelled")
+            return
         }
-
-        val executor = ContextCompat.getMainExecutor(this)
-        val prompt = BiometricPrompt(
-            this,
-            executor,
-            object : BiometricPrompt.AuthenticationCallback() {
-                override fun onAuthenticationSucceeded(
-                    authResult: BiometricPrompt.AuthenticationResult,
-                ) {
-                    replyOnce("authenticated")
-                }
-
-                override fun onAuthenticationError(
-                    errorCode: Int,
-                    errString: CharSequence,
-                ) {
-                    val outcome = when (errorCode) {
-                        BiometricPrompt.ERROR_CANCELED,
-                        BiometricPrompt.ERROR_USER_CANCELED,
-                        BiometricPrompt.ERROR_NEGATIVE_BUTTON -> "cancelled"
-                        BiometricPrompt.ERROR_LOCKOUT,
-                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "lockedOut"
-                        BiometricPrompt.ERROR_NO_BIOMETRICS,
-                        BiometricPrompt.ERROR_HW_NOT_PRESENT,
-                        BiometricPrompt.ERROR_HW_UNAVAILABLE -> "notAvailable"
-                        else -> "failed"
-                    }
-                    replyOnce(outcome)
-                }
-            },
-        )
-        val promptInfo = BiometricPrompt.PromptInfo.Builder()
-            .setTitle("Unlock WellStrand")
-            .setSubtitle(reason)
-            .setNegativeButtonText("Use PIN")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
-            .build()
-        prompt.authenticate(promptInfo)
+        pendingBiometricAuthResult = result
+        val request = AuthenticationRequest.biometricRequest(
+            title = "Unlock WellStrand",
+            AuthenticationRequest.Biometric.Fallback.CustomOption(
+                text = "Use PIN",
+                iconType = AuthenticationRequest.Biometric.Fallback.ICON_TYPE_PASSWORD,
+            ),
+        ) {
+            setSubtitle(reason)
+            setMinStrength(AuthenticationRequest.Biometric.Strength.Class3())
+        }
+        biometricAuthLauncher.launch(request)
     }
 
     private fun handleBackupFilesCall(call: MethodCall, result: MethodChannel.Result) {
@@ -896,6 +875,8 @@ class MainActivity : FlutterFragmentActivity() {
         activityScope.cancel()
         pendingNotificationPermissionResult?.success(false)
         pendingNotificationPermissionResult = null
+        pendingBiometricAuthResult?.success("cancelled")
+        pendingBiometricAuthResult = null
         healthConnectBridge.close()
         localLlmBridge.close()
         super.onDestroy()

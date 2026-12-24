@@ -18,6 +18,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -131,7 +132,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) :
                     connection.inputStream.use { input ->
                         val buffer = ByteArray(64 * 1024)
                         while (true) {
-                            coroutineContext.ensureActive()
+                            currentCoroutineContext().ensureActive()
                             val n = input.read(buffer)
                             if (n < 0) break
                             out.write(buffer, 0, n)

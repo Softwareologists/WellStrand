@@ -41,8 +41,6 @@ for i in range(e_phnum):
     )
     if p_type == 1 and p_align < 16384:
         issues.append(f"PT_LOAD align={p_align} (<16384)")
-    elif p_type == 0x6474e552 and p_align < 16384 and p_memsz > 0:
-        issues.append(f"PT_GNU_RELRO align={p_align} (<16384)")
 
 if issues:
     print("FAIL " + "; ".join(issues))

@@ -80,7 +80,7 @@ old = "    sqlite3:\n      source: sqlcipher\n"
 new = (
     "    sqlite3:\n"
     "      source:\n"
-    "        android: test-sqlcipher\n"
+    "        android: test-sqlcipher4\n"
     "        default: sqlcipher\n"
     f"      directory: {sys.argv[1]}/\n"
 )
@@ -125,7 +125,7 @@ build_sqlcipher() {
     "$dart" run tool/compile/build_sqlite.dart android
   )
   mkdir -p "$native_dir/sqlcipher-out"
-  cp "$src"/sqlite-compiled/libsqlcipher.*.android.so "$native_dir/sqlcipher-out/"
+  cp "$src"/sqlite-compiled/libsqlcipher4.*.android.so "$native_dir/sqlcipher-out/"
 }
 
 build_pdfium() {
