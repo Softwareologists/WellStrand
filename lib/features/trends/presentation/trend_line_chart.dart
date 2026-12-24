@@ -68,7 +68,7 @@ class TrendSparkline extends StatelessWidget {
           stepDirection: LineChartStepData.stepDirectionForward,
         ),
         color: colors.primary,
-        barWidth: 1.8,
+        barWidth: 2.2,
         isStrokeCapRound: true,
         isStrokeJoinRound: true,
         dotData: FlDotData(
@@ -79,11 +79,11 @@ class TrendSparkline extends StatelessWidget {
             final status = points.last.status;
             return _ClinicalMarkerDotPainter(
               status: status,
-              normalColor: colors.primary,
+              normalColor: colors.tertiary,
               alertColor: clinical.alertFg,
               noRangeColor: colors.onSurfaceVariant,
-              strokeColor: colors.surface,
-              radius: 3.5,
+              strokeColor: colors.surfaceContainerLow,
+              radius: 4.2,
               selected: false,
             );
           },
@@ -91,32 +91,35 @@ class TrendSparkline extends StatelessWidget {
       ),
     ];
 
-    return SizedBox(
-      width: 96,
-      height: 38,
-      child: LineChart(
-        LineChartData(
-          minX: 0,
-          maxX: (points.length - 1).toDouble(),
-          minY: minY,
-          maxY: maxY,
-          clipData: const FlClipData.all(),
-          gridData: const FlGridData(show: false),
-          borderData: FlBorderData(show: false),
-          titlesData: const FlTitlesData(show: false),
-          lineTouchData: const LineTouchData(enabled: false),
-          betweenBarsData: hasBand
-              ? [
-                  BetweenBarsData(
-                    fromIndex: 0,
-                    toIndex: 1,
-                    color: clinical.normalFg.withValues(alpha: 0.14),
-                  ),
-                ]
-              : const [],
-          lineBarsData: bars,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+      child: SizedBox(
+        width: 96,
+        height: 38,
+        child: LineChart(
+          LineChartData(
+            minX: -0.15,
+            maxX: (points.length - 1) + 0.35,
+            minY: minY,
+            maxY: maxY,
+            clipData: const FlClipData.none(),
+            gridData: const FlGridData(show: false),
+            borderData: FlBorderData(show: false),
+            titlesData: const FlTitlesData(show: false),
+            lineTouchData: const LineTouchData(enabled: false),
+            betweenBarsData: hasBand
+                ? [
+                    BetweenBarsData(
+                      fromIndex: 0,
+                      toIndex: 1,
+                      color: clinical.normalFg.withValues(alpha: 0.14),
+                    ),
+                  ]
+                : const [],
+            lineBarsData: bars,
+          ),
+          duration: Duration.zero,
         ),
-        duration: Duration.zero,
       ),
     );
   }
@@ -246,7 +249,7 @@ class MetricTrendChart extends StatelessWidget {
               normalColor: colors.primary,
               alertColor: clinical.alertFg,
               noRangeColor: colors.onSurfaceVariant,
-              strokeColor: colors.surface,
+              strokeColor: colors.surfaceContainerLow,
               radius: selectedIndex == index ? 6.0 : 4.5,
               selected: selectedIndex == index,
             );

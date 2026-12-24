@@ -183,7 +183,6 @@ class _ManageProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
@@ -266,7 +265,6 @@ class _ManageProfileCard extends StatelessWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: clinical.alertFg,
-                    side: BorderSide(color: colors.outlineVariant),
                   ),
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline_rounded, size: 17),

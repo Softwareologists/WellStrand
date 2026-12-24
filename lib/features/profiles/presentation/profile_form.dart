@@ -139,9 +139,8 @@ class _ProfileFormState extends State<ProfileForm> {
                               vertical: 12,
                             ),
                             decoration: BoxDecoration(
-                              color: clinical.tonalCard,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: colors.outlineVariant),
+                              color: colors.surfaceContainerHigh,
+                              borderRadius: BorderRadius.circular(16),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.spaceBetween,

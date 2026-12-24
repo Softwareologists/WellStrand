@@ -33,9 +33,11 @@ sqlcipher_version=$(gh_file simolus3/sqlite3.dart tool/compile/download_sqlite.d
 openssl_version=$(gh_file simolus3/sqlite3.dart tool/openssl_version "$sqlite3_tag" | tr -d '[:space:]')
 
 cp "$out/medlineplus.txt" "$work/medlineplus.txt"
+cp "$out/archivo.txt" "$work/archivo.txt"
 rm -rf "$out"
 mkdir -p "$out"
 cp "$work/medlineplus.txt" "$out/medlineplus.txt"
+cp "$work/archivo.txt" "$out/archivo.txt"
 cp "$repo_root/third_party/llama.cpp/LICENSE" "$out/llama_cpp.txt"
 cp "$repo_root/third_party/llama.cpp/licenses/LICENSE-jsonhpp" "$out/nlohmann_json.txt"
 gh_file sqlcipher/sqlcipher LICENSE.md "v$sqlcipher_version" > "$out/sqlcipher.txt"
@@ -153,6 +155,7 @@ index = [
     {'package': 'Android libraries', 'file': 'android_protobuf.txt'},
     {'package': 'Android libraries', 'file': 'android_checker_qual.txt'},
     {'package': 'MedlinePlus', 'title': 'MedlinePlus medical test information (public domain)', 'file': 'medlineplus.txt'},
+    {'package': 'Archivo', 'title': 'Archivo font family (SIL Open Font License 1.1)', 'file': 'archivo.txt'},
 ]
 with open(f'{out}/index.json', 'w') as f:
     json.dump(index, f, indent=2)

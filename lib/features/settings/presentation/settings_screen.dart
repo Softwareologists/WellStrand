@@ -2,10 +2,11 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/section_header.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/ingestion/domain/pdf_retention_policy.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -60,7 +61,6 @@ class SettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     final profileBadge = profileCount == 1
@@ -85,16 +85,18 @@ class SettingsScreen extends StatelessWidget {
             title: 'Family',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: _SettingsRow(
-              icon: Icons.group_outlined,
-              title: 'Manage Profiles',
-              subtitle: 'Add, edit, switch, or remove family profiles',
-              badgeText: profileBadge,
-              badgeBg: colors.primaryContainer,
-              badgeFg: colors.onPrimaryContainer,
-              onTap: onManageProfiles,
-            ),
+          SegmentedListGroup(
+            children: [
+              _SettingsRow(
+                icon: Icons.group_outlined,
+                title: 'Manage Profiles',
+                subtitle: 'Add, edit, switch, or remove family profiles',
+                badgeText: profileBadge,
+                badgeBg: colors.primaryContainer,
+                badgeFg: colors.onPrimaryContainer,
+                onTap: onManageProfiles,
+              ),
+            ],
           ),
           if (onOpenCloudBackup != null) ...[
             const SizedBox(height: 18),
@@ -102,23 +104,25 @@ class SettingsScreen extends StatelessWidget {
               title: 'Cloud Backup',
               padding: EdgeInsets.only(left: 4, bottom: 8),
             ),
-            Card(
-              child: _SettingsRow(
-                key: const ValueKey('settings_cloud_backup_row'),
-                icon: Icons.cloud_outlined,
-                title: 'Cloud Backup',
-                subtitle: defaultTargetPlatform == TargetPlatform.iOS
-                    ? 'Automatic backup to iCloud'
-                    : 'Automatic backup to your Google account',
-                badgeText: cloudBackupBadge,
-                badgeBg: cloudBackupBadge == 'Not set up'
-                    ? clinical.tonalCard
-                    : colors.primaryContainer,
-                badgeFg: cloudBackupBadge == 'Not set up'
-                    ? colors.onSurfaceVariant
-                    : colors.onPrimaryContainer,
-                onTap: onOpenCloudBackup!,
-              ),
+            SegmentedListGroup(
+              children: [
+                _SettingsRow(
+                  key: const ValueKey('settings_cloud_backup_row'),
+                  icon: Icons.cloud_outlined,
+                  title: 'Cloud Backup',
+                  subtitle: defaultTargetPlatform == TargetPlatform.iOS
+                      ? 'Automatic backup to iCloud'
+                      : 'Automatic backup to your Google account',
+                  badgeText: cloudBackupBadge,
+                  badgeBg: cloudBackupBadge == 'Not set up'
+                      ? colors.surfaceContainerHigh
+                      : colors.primaryContainer,
+                  badgeFg: cloudBackupBadge == 'Not set up'
+                      ? colors.onSurfaceVariant
+                      : colors.onPrimaryContainer,
+                  onTap: onOpenCloudBackup!,
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 18),
@@ -126,222 +130,209 @@ class SettingsScreen extends StatelessWidget {
             title: 'Lab Import',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: Column(
-              children: [
+          SegmentedListGroup(
+            children: [
+              _SettingsRow(
+                icon: Icons.table_chart_outlined,
+                title: 'Learned Lab Formats',
+                subtitle: 'Saved lab report layouts for faster imports',
+                onTap: onOpenLearnedTemplates,
+              ),
+              if (onOpenOnDeviceAi != null)
                 _SettingsRow(
-                  icon: Icons.table_chart_outlined,
-                  title: 'Learned Lab Formats',
-                  subtitle: 'Saved lab report layouts for faster imports',
-                  onTap: onOpenLearnedTemplates,
+                  key: const ValueKey('settings_on_device_ai_row'),
+                  icon: Icons.memory_outlined,
+                  title: 'On-device AI',
+                  subtitle: 'Download and manage the model that reads reports',
+                  onTap: onOpenOnDeviceAi!,
                 ),
-                if (onOpenOnDeviceAi != null) ...[
-                  Divider(height: 1, color: colors.outlineVariant),
-                  _SettingsRow(
-                    key: const ValueKey('settings_on_device_ai_row'),
-                    icon: Icons.memory_outlined,
-                    title: 'On-device AI',
-                    subtitle:
-                        'Download and manage the model that reads reports',
-                    onTap: onOpenOnDeviceAi!,
-                  ),
-                ],
-                Divider(height: 1, color: colors.outlineVariant),
-                SwitchListTile.adaptive(
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 6,
-                  ),
-                  secondary: Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: clinical.tonalCard,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(
-                      Icons.picture_as_pdf_outlined,
-                      color: colors.primary,
-                      size: 20,
-                    ),
-                  ),
-                  title: Text(
-                    'Keep Original PDFs',
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: Text(
-                    'Save original PDF files after import',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  value: keepOriginalPdfs,
-                  onChanged: retentionMode == null ? null : onToggleKeepPdfs,
+              SwitchListTile.adaptive(
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
                 ),
-              ],
-            ),
+                secondary: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: colors.surfaceContainerHigh,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    Icons.picture_as_pdf_outlined,
+                    color: colors.primary,
+                    size: 20,
+                  ),
+                ),
+                title: Text(
+                  'Keep Original PDFs',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  'Save original PDF files after import',
+                  style: theme.textTheme.bodySmall,
+                ),
+                value: keepOriginalPdfs,
+                onChanged: retentionMode == null ? null : onToggleKeepPdfs,
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           const SectionHeader(
             title: 'Display & Units',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Preferred Unit System',
-                        style: theme.textTheme.bodyLarge?.copyWith(
-                          fontWeight: FontWeight.w600,
+          SegmentedListGroup(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Preferred Unit System',
+                      style: theme.textTheme.bodyLarge?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'US conventional (mg/dL) or international SI (mmol/L)',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    SegmentedButton<UnitSystem>(
+                      key: const ValueKey('settings_unit_system_segmented'),
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment<UnitSystem>(
+                          value: UnitSystem.conventional,
+                          label: Text('Conventional'),
                         ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'US conventional (mg/dL) or international SI (mmol/L)',
-                        style: theme.textTheme.bodySmall,
-                      ),
-                      const SizedBox(height: 12),
-                      SegmentedButton<UnitSystem>(
-                        key: const ValueKey('settings_unit_system_segmented'),
-                        showSelectedIcon: false,
-                        segments: const [
-                          ButtonSegment<UnitSystem>(
-                            value: UnitSystem.conventional,
-                            label: Text('Conventional'),
-                          ),
-                          ButtonSegment<UnitSystem>(
-                            value: UnitSystem.si,
-                            label: Text('SI (Metric)'),
-                          ),
-                        ],
-                        selected: {unitPreferences.defaultSystem},
-                        onSelectionChanged: (selection) {
-                          if (selection.isNotEmpty) {
-                            onUnitSystemChanged(selection.first);
-                          }
-                        },
-                      ),
-                    ],
-                  ),
+                        ButtonSegment<UnitSystem>(
+                          value: UnitSystem.si,
+                          label: Text('SI (Metric)'),
+                        ),
+                      ],
+                      selected: {unitPreferences.defaultSystem},
+                      onSelectionChanged: (selection) {
+                        if (selection.isNotEmpty) {
+                          onUnitSystemChanged(selection.first);
+                        }
+                      },
+                    ),
+                  ],
                 ),
-                if (unitPreferences.metricUnitOverrides.isNotEmpty) ...[
-                  Divider(height: 1, color: colors.outlineVariant),
-                  _SettingsRow(
-                    key: const ValueKey('settings_reset_custom_units'),
-                    icon: Icons.restart_alt_rounded,
-                    title:
-                        'Reset custom units (${unitPreferences.metricUnitOverrides.length})',
-                    subtitle: 'Use preferred unit system for all metrics',
-                    onTap: onClearUnitOverrides,
-                  ),
-                ],
-              ],
-            ),
+              ),
+              if (unitPreferences.metricUnitOverrides.isNotEmpty)
+                _SettingsRow(
+                  key: const ValueKey('settings_reset_custom_units'),
+                  icon: Icons.restart_alt_rounded,
+                  title:
+                      'Reset custom units (${unitPreferences.metricUnitOverrides.length})',
+                  subtitle: 'Use preferred unit system for all metrics',
+                  onTap: onClearUnitOverrides,
+                ),
+            ],
           ),
           const SizedBox(height: 18),
           const SectionHeader(
             title: 'Sharing & Data',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: Column(
-              children: [
-                _SettingsRow(
-                  icon: Icons.ios_share_rounded,
-                  title: 'Export & Share',
-                  subtitle: 'Doctor PDF, Dynamic QR, or Health File',
-                  onTap: onOpenExport,
-                ),
-                Divider(height: 1, color: colors.outlineVariant),
-                _SettingsRow(
-                  key: const ValueKey('settings_local_backup_row'),
-                  icon: Icons.save_alt_rounded,
-                  title: 'Local Backup & Restore',
-                  subtitle: 'Encrypted backup files and FHIR R4 portability',
-                  onTap: onOpenLocalBackup ?? () {},
-                ),
-              ],
-            ),
+          SegmentedListGroup(
+            children: [
+              _SettingsRow(
+                icon: Icons.ios_share_rounded,
+                title: 'Export & Share',
+                subtitle: 'Doctor PDF, Dynamic QR, or Health File',
+                onTap: onOpenExport,
+              ),
+              _SettingsRow(
+                key: const ValueKey('settings_local_backup_row'),
+                icon: Icons.save_alt_rounded,
+                title: 'Local Backup & Restore',
+                subtitle: 'Encrypted backup files and FHIR R4 portability',
+                onTap: onOpenLocalBackup ?? () {},
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           const SectionHeader(
             title: 'Health Sync',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: _SettingsRow(
-              key: const ValueKey('settings_health_sync_row'),
-              icon: Icons.sync_rounded,
-              title: 'Health Sync',
-              subtitle: 'Sync vitals and activity with Health Connect or Apple Health',
-              badgeText: healthSyncBadge,
-              badgeBg: clinical.tonalCard,
-              badgeFg: colors.onSurfaceVariant,
-              onTap: onOpenHealthSync ?? () {},
-            ),
+          SegmentedListGroup(
+            children: [
+              _SettingsRow(
+                key: const ValueKey('settings_health_sync_row'),
+                icon: Icons.sync_rounded,
+                title: 'Health Sync',
+                subtitle: 'Sync vitals and activity with Health Connect or Apple Health',
+                badgeText: healthSyncBadge,
+                badgeBg: colors.surfaceContainerHigh,
+                badgeFg: colors.onSurfaceVariant,
+                onTap: onOpenHealthSync ?? () {},
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           const SectionHeader(
             title: 'Security',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: _SettingsRow(
-              key: const ValueKey('settings_app_lock_row'),
-              icon: Icons.lock_outline_rounded,
-              title: 'App Lock',
-              subtitle: 'PIN and biometric protection for your health records',
-              badgeText: appLockEnabled ? 'On' : 'Off',
-              badgeBg: appLockEnabled
-                  ? colors.primaryContainer
-                  : clinical.tonalCard,
-              badgeFg: appLockEnabled
-                  ? colors.onPrimaryContainer
-                  : colors.onSurfaceVariant,
-              onTap: onOpenAppLock ?? () {},
-            ),
+          SegmentedListGroup(
+            children: [
+              _SettingsRow(
+                key: const ValueKey('settings_app_lock_row'),
+                icon: Icons.lock_outline_rounded,
+                title: 'App Lock',
+                subtitle:
+                    'PIN and biometric protection for your health records',
+                badgeText: appLockEnabled ? 'On' : 'Off',
+                badgeBg: appLockEnabled
+                    ? colors.primaryContainer
+                    : colors.surfaceContainerHigh,
+                badgeFg: appLockEnabled
+                    ? colors.onPrimaryContainer
+                    : colors.onSurfaceVariant,
+                onTap: onOpenAppLock ?? () {},
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           const SectionHeader(
             title: 'About',
             padding: EdgeInsets.only(left: 4, bottom: 8),
           ),
-          Card(
-            child: _SettingsRow(
-              key: const ValueKey('settings_match_rules_row'),
-              icon: Icons.compare_arrows_rounded,
-              title: 'Test name matches',
-              subtitle: 'Names you joined or kept apart',
-              onTap: onOpenMatchRules ?? () {},
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: _SettingsRow(
-              key: const ValueKey('settings_loinc_row'),
-              icon: Icons.menu_book_outlined,
-              title: 'Lab test terminology',
-              subtitle: loincVersion != null
-                  ? 'LOINC $loincVersion'
-                  : 'LOINC data not bundled',
-              onTap: onOpenLoincNotice ?? () {},
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: _SettingsRow(
-              key: const ValueKey('settings_licenses_row'),
-              icon: Icons.article_outlined,
-              title: 'Open source licences',
-              subtitle: 'Software ${Brand.name} is built with',
-              onTap: onOpenLicenses ?? () {},
-            ),
+          SegmentedListGroup(
+            children: [
+              _SettingsRow(
+                key: const ValueKey('settings_match_rules_row'),
+                icon: Icons.compare_arrows_rounded,
+                title: 'Test name matches',
+                subtitle: 'Names you joined or kept apart',
+                onTap: onOpenMatchRules ?? () {},
+              ),
+              _SettingsRow(
+                key: const ValueKey('settings_loinc_row'),
+                icon: Icons.menu_book_outlined,
+                title: 'Lab test terminology',
+                subtitle: loincVersion != null
+                    ? 'LOINC $loincVersion'
+                    : 'LOINC data not bundled',
+                onTap: onOpenLoincNotice ?? () {},
+              ),
+              _SettingsRow(
+                key: const ValueKey('settings_licenses_row'),
+                icon: Icons.article_outlined,
+                title: 'Open source licences',
+                subtitle: 'Software ${Brand.name} is built with',
+                onTap: onOpenLicenses ?? () {},
+              ),
+            ],
           ),
           const SizedBox(height: 28),
           Center(
@@ -386,11 +377,9 @@ class _SettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(layout.cardRadius),
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 64),
@@ -402,7 +391,7 @@ class _SettingsRow extends StatelessWidget {
                 width: 40,
                 height: 40,
                 decoration: BoxDecoration(
-                  color: clinical.tonalCard,
+                  color: colors.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(icon, color: colors.primary, size: 20),

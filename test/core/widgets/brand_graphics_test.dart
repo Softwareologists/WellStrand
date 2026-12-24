@@ -75,7 +75,7 @@ void main() {
       final darkStroke = await resolveMappedStroke(AppTheme.dark());
 
       expect(lightStroke, const Color(0xFF1B4D89));
-      expect(darkStroke, const Color(0xFF8EAED6));
+      expect(darkStroke, const Color(0xFF8AB8FF));
       expect(darkStroke, isNot(lightStroke));
     },
   );

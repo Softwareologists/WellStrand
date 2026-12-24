@@ -102,7 +102,7 @@ class ReportDetailPanelCard extends StatelessWidget {
           ),
           if (!collapsed)
             for (var i = 0; i < panel.observations.length; i++) ...[
-              Divider(height: 1, color: colors.outlineVariant),
+              Container(height: 2, color: colors.surface),
               _ObservationRow(
                 item: panel.observations[i],
                 detail: detail,
@@ -341,7 +341,7 @@ class _ObservationRangeBar extends StatelessWidget {
                   Container(
                     height: 8,
                     decoration: BoxDecoration(
-                      color: clinical.tonalCard,
+                      color: theme.colorScheme.surfaceContainerHighest,
                       borderRadius: BorderRadius.circular(999),
                     ),
                   ),
@@ -351,9 +351,12 @@ class _ObservationRangeBar extends StatelessWidget {
                     child: Container(
                       height: 8,
                       decoration: BoxDecoration(
-                        color: clinical.normalBg,
+                        color: clinical.normalFg.withValues(
+                          alpha: theme.brightness == Brightness.dark
+                              ? 0.34
+                              : 0.24,
+                        ),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: clinical.normalFg, width: 1),
                       ),
                     ),
                   ),
@@ -369,7 +372,7 @@ class _ObservationRangeBar extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: abnormal ? clinical.alertFg : clinical.normalFg,
                         border: Border.all(
-                          color: theme.colorScheme.surface,
+                          color: theme.colorScheme.surfaceContainerLow,
                           width: 2,
                         ),
                       ),

@@ -748,7 +748,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     return Card(
@@ -788,9 +787,8 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                         vertical: 12,
                       ),
                       decoration: BoxDecoration(
-                        color: clinical.tonalCard,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: colors.outlineVariant),
+                        color: colors.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(16),
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -844,10 +842,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     final layout = context.layoutTokens;
 
     return Container(
-      decoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(top: BorderSide(color: colors.outlineVariant)),
-      ),
+      color: colors.surfaceContainerLow,
       child: SafeArea(
         top: false,
         child: Padding(

@@ -10,6 +10,7 @@ import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/records/domain/records_models.dart';
 
@@ -263,6 +264,18 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 decoration: InputDecoration(
                   hintText: 'Search tests, aliases (FBS, A1c), labs...',
                   prefixIcon: const Icon(Icons.search_rounded),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide.none,
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide.none,
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(999),
+                    borderSide: BorderSide(color: colors.primary, width: 1.5),
+                  ),
                   suffixIcon: widget.filter.query.isNotEmpty
                       ? IconButton(
                           tooltip: 'Clear search',
@@ -441,18 +454,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
                               ),
                             ),
                           ),
-                          for (var i = 0; i < group.entries.length; i++) ...[
-                            if (i > 0) const SizedBox(height: 12),
-                            _TimelineReportCard(
-                              entry: group.entries[i],
-                              hasSearchQuery: widget.filter.query
-                                  .trim()
-                                  .isNotEmpty,
-                              onTap: () => widget.onOpenReport(
-                                group.entries[i].report.id,
-                              ),
-                            ),
-                          ],
+                          SegmentedListGroup(
+                            children: [
+                              for (final entry in group.entries)
+                                _TimelineReportCard(
+                                  entry: entry,
+                                  hasSearchQuery: widget.filter.query
+                                      .trim()
+                                      .isNotEmpty,
+                                  onTap: () =>
+                                      widget.onOpenReport(entry.report.id),
+                                ),
+                            ],
+                          ),
                         ],
                       ),
                     );
@@ -502,139 +516,136 @@ class _TimelineReportCard extends StatelessWidget {
         ? entry.matchedObservations.first
         : null;
 
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: ValueKey('report_card_${report.id}'),
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.all(layout.cardPadding),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: clinical.tonalCard,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(
-                  _sourceIcon(
-                    report.provenance.sourceType,
-                    hasRetainedPdf: entry.hasRetainedPdf,
-                  ),
-                  color: colors.primary,
-                ),
+    return InkWell(
+      key: ValueKey('report_card_${report.id}'),
+      onTap: onTap,
+      child: Padding(
+        padding: EdgeInsets.all(layout.cardPadding),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(14),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            report.title,
-                            style: theme.textTheme.titleMedium,
-                          ),
+              child: Icon(
+                _sourceIcon(
+                  report.provenance.sourceType,
+                  hasRetainedPdf: entry.hasRetainedPdf,
+                ),
+                color: colors.primary,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          report.title,
+                          style: theme.textTheme.titleMedium,
                         ),
-                        if (entry.hasRetainedPdf) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.primaryContainer,
-                              borderRadius: BorderRadius.circular(
-                                layout.chipRadius,
-                              ),
-                            ),
-                            child: Text(
-                              'PDF',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: colors.onPrimaryContainer,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
+                      if (entry.hasRetainedPdf) ...[
+                        const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 8,
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: clinical.tonalCard,
+                            color: colors.primaryContainer,
                             borderRadius: BorderRadius.circular(
                               layout.chipRadius,
                             ),
                           ),
                           child: Text(
-                            recordSourceTypeLabel(report.provenance.sourceType),
+                            'PDF',
                             style: theme.textTheme.labelMedium?.copyWith(
-                              color: colors.onSurfaceVariant,
+                              color: colors.onPrimaryContainer,
                             ),
-                          ),
-                        ),
-                        Text(
-                          obsLabel,
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            color: colors.primary,
-                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       ],
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                    if (entry.normalCount > 0 || entry.abnormalCount > 0) ...[
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          if (entry.normalCount > 0)
-                            ClinicalStatusBadge.normal(
-                              colors: clinical,
-                              label: '${entry.normalCount} Normal',
-                            ),
-                          if (entry.abnormalCount > 0)
-                            ClinicalStatusBadge.alert(
-                              colors: clinical,
-                              label: '${entry.abnormalCount} Out of Range',
-                            ),
-                        ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: clinical.tonalCard,
+                          borderRadius: BorderRadius.circular(
+                            layout.chipRadius,
+                          ),
+                        ),
+                        child: Text(
+                          recordSourceTypeLabel(report.provenance.sourceType),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        obsLabel,
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: colors.primary,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                     ],
-                    if (previewObs != null) ...[
-                      const SizedBox(height: 10),
-                      _MatchedMetricPreviewStrip(
-                        previewObs: previewObs,
-                        clinical: clinical,
-                      ),
-                    ],
+                  ),
+                  if (entry.normalCount > 0 || entry.abnormalCount > 0) ...[
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        if (entry.normalCount > 0)
+                          ClinicalStatusBadge.normal(
+                            colors: clinical,
+                            label: '${entry.normalCount} Normal',
+                          ),
+                        if (entry.abnormalCount > 0)
+                          ClinicalStatusBadge.alert(
+                            colors: clinical,
+                            label: '${entry.abnormalCount} Out of Range',
+                          ),
+                      ],
+                    ),
                   ],
-                ),
+                  if (previewObs != null) ...[
+                    const SizedBox(height: 10),
+                    _MatchedMetricPreviewStrip(
+                      previewObs: previewObs,
+                      clinical: clinical,
+                    ),
+                  ],
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -661,6 +661,8 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(licencesRow);
+    await tester.pumpAndSettle();
     await tester.tap(licencesRow);
     await pumpUntilFound(tester, find.text('SQLCipher'));
 

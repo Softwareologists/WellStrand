@@ -259,8 +259,7 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
             const SizedBox(height: 14),
             OutlinedButton.icon(
               style: OutlinedButton.styleFrom(
-                backgroundColor: clinical.tonalCard,
-                side: BorderSide(color: colors.outlineVariant),
+                backgroundColor: colors.surfaceContainerHigh,
               ),
               onPressed: widget.onScanQrToReceive == null
                   ? null
@@ -276,9 +275,8 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: clinical.tonalCard,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: colors.outlineVariant),
+                  color: colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(14),
                 ),
                 child: Text(_statusMessage!, style: theme.textTheme.bodyMedium),
               ),
@@ -321,14 +319,9 @@ class _ExportOptionCard extends StatelessWidget {
     final layout = context.layoutTokens;
 
     return Material(
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(layout.cardRadius),
-        side: BorderSide(
-          color: highlighted ? colors.primary : colors.outlineVariant,
-          width: highlighted ? 1.5 : 1,
-        ),
-      ),
+      color: highlighted ? colors.primaryContainer : colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(layout.cardRadius),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(layout.cardRadius),
         onTap: onTap,
@@ -342,8 +335,8 @@ class _ExportOptionCard extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: highlighted
-                      ? colors.primaryContainer
-                      : clinical.tonalCard,
+                      ? colors.surfaceContainerLow
+                      : colors.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: Icon(

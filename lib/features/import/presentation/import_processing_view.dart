@@ -301,7 +301,6 @@ class _ReadOnlyPreviewTile extends StatelessWidget {
       color: colors.surfaceContainerLow,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(layout.cardRadius),
-        side: BorderSide(color: colors.outlineVariant.withValues(alpha: 0.7)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

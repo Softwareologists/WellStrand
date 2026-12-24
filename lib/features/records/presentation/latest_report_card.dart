@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
+import 'package:phr/core/widgets/strand_motifs.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 
 class LatestReportCard extends StatelessWidget {
@@ -45,37 +46,72 @@ class LatestReportCard extends StatelessWidget {
                     ),
                   ),
                   if (hasReport)
-                    TextButton(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 36),
+                    FilledButton.tonal(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: colors.surfaceContainer,
+                        foregroundColor: colors.primary,
+                        shape: const StadiumBorder(),
+                        minimumSize: const Size(0, 34),
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
+                          horizontal: 12,
                           vertical: 4,
+                        ),
+                        textStyle: theme.textTheme.labelMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       onPressed: onSeeAll,
                       child: const Text('See all ›'),
+                    )
+                  else
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: colors.tertiary,
+                        shape: BoxShape.circle,
+                      ),
                     ),
                 ],
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               if (!hasReport) ...[
+                const StrandEmptyGraphic(),
+                const SizedBox(height: 10),
                 Text(
-                  'No lab reports yet for ${profile.displayName}',
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: FontWeight.w600,
+                  'Start your health strand',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Use Import PDF below to add blood tests, prescriptions, or diagnostic panels.',
+                  'Import a lab report PDF for ${profile.displayName} to track blood tests, prescriptions, and trends over time.',
                   style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: colors.tertiaryContainer,
+                    borderRadius: BorderRadius.circular(layout.chipRadius),
+                  ),
+                  child: Text(
+                    'On-device · Private',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.tertiary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
               ] else ...[
                 Text(
                   profile.latestReportTitle!,
                   style: theme.textTheme.bodyLarge?.copyWith(
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -111,8 +147,6 @@ class LatestReportCard extends StatelessWidget {
                   ),
                 ],
               ],
-              if (!hasReport && colors.outlineVariant != Colors.transparent)
-                const SizedBox.shrink(),
             ],
           ),
         ),

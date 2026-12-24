@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
+import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/records/presentation/active_profile_card.dart';
 import 'package:phr/features/records/presentation/latest_report_card.dart';
@@ -40,22 +41,38 @@ class OverviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
     final layout = context.layoutTokens;
     final profile = activeProfile;
     final metrics = metricsAsync.value ?? const <ProfileMetricOverview>[];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Overview'),
+        titleSpacing: 16,
+        title: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            PhrMark(size: 22, semanticsLabel: null),
+            SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                'Overview',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
         actions: [
           if (profile != null)
             Padding(
               padding: const EdgeInsets.only(right: 12),
-              child: OutlinedButton.icon(
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.surface,
+              child: FilledButton.tonalIcon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: colors.surfaceContainerHigh,
+                  foregroundColor: colors.onSurface,
                   shape: const StadiumBorder(),
-                  minimumSize: const Size(0, 44),
+                  minimumSize: const Size(0, 40),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 8,
