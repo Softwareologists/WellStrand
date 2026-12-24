@@ -1,11 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
+import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 
 class MetricsToWatchCard extends ConsumerWidget {
   const MetricsToWatchCard({
@@ -50,9 +51,9 @@ class MetricsToWatchCard extends ConsumerWidget {
                 ),
                 TextButton(
                   style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 36),
+                    minimumSize: const Size(0, 34),
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
+                      horizontal: 10,
                       vertical: 4,
                     ),
                   ),
@@ -61,23 +62,25 @@ class MetricsToWatchCard extends ConsumerWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 6),
-            for (var i = 0; i < watchItems.length; i++) ...[
-              if (i > 0) ...[
-                const SizedBox(height: 10),
-                Divider(height: 1, color: colors.outlineVariant),
-                const SizedBox(height: 10),
+            const SizedBox(height: 8),
+            SegmentedListGroup(
+              itemColor: colors.surfaceContainer,
+              outerRadius: 16,
+              innerRadius: 6,
+              gap: 4,
+              children: [
+                for (final item in watchItems)
+                  _WatchMetricRow(
+                    item: item,
+                    clinical: clinical,
+                    unitPreferences: unitPreferences,
+                    formatter: formatter,
+                    onTap: onOpenMetric != null
+                        ? () => onOpenMetric!(item.canonicalCode)
+                        : null,
+                  ),
               ],
-              _WatchMetricRow(
-                item: watchItems[i],
-                clinical: clinical,
-                unitPreferences: unitPreferences,
-                formatter: formatter,
-                onTap: onOpenMetric != null
-                    ? () => onOpenMetric!(watchItems[i].canonicalCode)
-                    : null,
-              ),
-            ],
+            ),
           ],
         ),
       ),
@@ -128,9 +131,8 @@ class _WatchMetricRow extends StatelessWidget {
     return InkWell(
       key: ValueKey('watch_metric_row_${item.canonicalCode}'),
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Row(
           children: [
             Expanded(
@@ -140,7 +142,7 @@ class _WatchMetricRow extends StatelessWidget {
                   Text(
                     item.displayName,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -162,7 +164,7 @@ class _WatchMetricRow extends StatelessWidget {
                 RichText(
                   text: TextSpan(
                     style: theme.textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                     children: [

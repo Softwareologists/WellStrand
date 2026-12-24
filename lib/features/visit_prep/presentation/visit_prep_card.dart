@@ -10,6 +10,7 @@ class VisitPrepCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -19,7 +20,19 @@ class VisitPrepCard extends StatelessWidget {
           padding: EdgeInsets.all(context.layoutTokens.cardPadding),
           child: Row(
             children: [
-              Icon(Icons.event_note_outlined, color: theme.colorScheme.primary),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: colors.tertiaryContainer,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  Icons.event_note_outlined,
+                  color: colors.tertiary,
+                  size: 20,
+                ),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -29,16 +42,17 @@ class VisitPrepCard extends StatelessWidget {
                       'Prepare for a visit',
                       style: theme.textTheme.titleMedium,
                     ),
+                    const SizedBox(height: 1),
                     Text(
                       'What changed and questions for your doctor',
                       style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                        color: colors.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded),
+              Icon(Icons.chevron_right_rounded, color: colors.onSurfaceVariant),
             ],
           ),
         ),

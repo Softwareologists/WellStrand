@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
 import 'package:phr/features/security/presentation/pin_entry_view.dart';
@@ -77,92 +78,74 @@ class AppLockSettingsScreen extends ConsumerWidget {
               24 + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
-              Card(
-                child: Column(
-                  children: [
-                    SwitchListTile.adaptive(
-                      key: const ValueKey('biometric_unlock_switch'),
-                      title: const Text('Biometric Unlock'),
-                      subtitle: Text(
-                        lockState.biometricsAvailable
-                            ? 'Unlock with Face ID or fingerprint'
-                            : 'Unavailable on this device',
-                      ),
-                      value: lockState.biometricsEnabled,
-                      onChanged: lockState.biometricsAvailable
-                          ? (enabled) => unawaited(
-                              _toggleBiometrics(context, ref, enabled),
-                            )
-                          : null,
+              SegmentedListGroup(
+                children: [
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('biometric_unlock_switch'),
+                    title: const Text('Biometric Unlock'),
+                    subtitle: Text(
+                      lockState.biometricsAvailable
+                          ? 'Unlock with Face ID or fingerprint'
+                          : 'Unavailable on this device',
                     ),
-                    Divider(
-                      height: 1,
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                    ListTile(
-                      key: const ValueKey('auto_lock_timeout_tile'),
-                      leading: const Icon(Icons.timer_outlined),
-                      title: const Text('Auto-Lock'),
-                      subtitle: Text(lockState.autoLockTimeout.label),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => unawaited(
-                        _pickAutoLockTimeout(
-                          context,
-                          ref,
-                          lockState.autoLockTimeout,
-                        ),
+                    value: lockState.biometricsEnabled,
+                    onChanged: lockState.biometricsAvailable
+                        ? (enabled) => unawaited(
+                            _toggleBiometrics(context, ref, enabled),
+                          )
+                        : null,
+                  ),
+                  ListTile(
+                    key: const ValueKey('auto_lock_timeout_tile'),
+                    leading: const Icon(Icons.timer_outlined),
+                    title: const Text('Auto-Lock'),
+                    subtitle: Text(lockState.autoLockTimeout.label),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => unawaited(
+                      _pickAutoLockTimeout(
+                        context,
+                        ref,
+                        lockState.autoLockTimeout,
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
-              Card(
-                child: Column(
-                  children: [
-                    ListTile(
-                      key: const ValueKey('change_pin_tile'),
-                      leading: const Icon(Icons.pin_outlined),
-                      title: const Text('Change PIN'),
-                      subtitle: const Text('Update your 6-digit unlock PIN'),
-                      trailing: const Icon(Icons.chevron_right_rounded),
-                      onTap: () => unawaited(_startRotatePinFlow(context, ref)),
+              SegmentedListGroup(
+                children: [
+                  ListTile(
+                    key: const ValueKey('change_pin_tile'),
+                    leading: const Icon(Icons.pin_outlined),
+                    title: const Text('Change PIN'),
+                    subtitle: const Text('Update your 6-digit unlock PIN'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => unawaited(_startRotatePinFlow(context, ref)),
+                  ),
+                  ListTile(
+                    key: const ValueKey('lock_now_tile'),
+                    leading: const Icon(Icons.lock_clock_outlined),
+                    title: const Text('Lock Now'),
+                    subtitle: const Text('Immediately require unlock'),
+                    onTap: () =>
+                        ref.read(appLockControllerProvider.notifier).lockNow(),
+                  ),
+                  ListTile(
+                    key: const ValueKey('turn_off_app_lock_tile'),
+                    leading: Icon(
+                      Icons.lock_open_rounded,
+                      color: Theme.of(context).colorScheme.error,
                     ),
-                    Divider(
-                      height: 1,
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                    ListTile(
-                      key: const ValueKey('lock_now_tile'),
-                      leading: const Icon(Icons.lock_clock_outlined),
-                      title: const Text('Lock Now'),
-                      subtitle: const Text('Immediately require unlock'),
-                      onTap: () => ref
-                          .read(appLockControllerProvider.notifier)
-                          .lockNow(),
-                    ),
-                    Divider(
-                      height: 1,
-                      color: Theme.of(context).colorScheme.outlineVariant,
-                    ),
-                    ListTile(
-                      key: const ValueKey('turn_off_app_lock_tile'),
-                      leading: Icon(
-                        Icons.lock_open_rounded,
+                    title: Text(
+                      'Turn Off App Lock',
+                      style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
+                        fontWeight: FontWeight.w600,
                       ),
-                      title: Text(
-                        'Turn Off App Lock',
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      onTap: () =>
-                          unawaited(_startDisablePinFlow(context, ref)),
                     ),
-                  ],
-                ),
+                    onTap: () => unawaited(_startDisablePinFlow(context, ref)),
+                  ),
+                ],
               ),
             ],
           );

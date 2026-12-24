@@ -84,10 +84,12 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     return Card(
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(layout.cardRadius),
-        side: BorderSide(
-          color: needsAttention ? clinical.reviewFg : colors.outlineVariant,
-          width: needsAttention ? 1.5 : 1,
-        ),
+        side: needsAttention
+            ? BorderSide(
+                color: clinical.reviewFg.withValues(alpha: 0.55),
+                width: 1.2,
+              )
+            : BorderSide.none,
       ),
       child: Padding(
         padding: EdgeInsets.all(layout.cardPadding),

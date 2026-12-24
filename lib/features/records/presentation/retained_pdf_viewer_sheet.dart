@@ -169,7 +169,6 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     final doc = _document;
@@ -242,9 +241,8 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
             Expanded(
               child: Container(
                 decoration: BoxDecoration(
-                  color: clinical.tonalCard,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: colors.outlineVariant),
+                  color: colors.surfaceContainer,
+                  borderRadius: BorderRadius.circular(18),
                 ),
                 clipBehavior: Clip.antiAlias,
                 child: PdfPageImageViewport(

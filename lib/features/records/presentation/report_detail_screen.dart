@@ -462,9 +462,8 @@ class _AttachmentBanner extends StatelessWidget {
       key: const ValueKey('discarded_pdf_notice'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: clinical.tonalCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.outlineVariant),
+        color: colors.surfaceContainer,
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

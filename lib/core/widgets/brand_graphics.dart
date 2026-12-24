@@ -29,11 +29,12 @@ class PhrLogo extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final clinical = context.clinicalColors;
+    final colors = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final beacon = isDark ? clinical.normalFg : const Color(0xFF5DD39E);
+    final beacon = colors.tertiary;
     final iceAccent = isDark
-        ? const Color(0xFFD7E2F0)
-        : const Color(0xFFD8E7FA);
+        ? colors.onPrimaryContainer
+        : colors.primaryContainer;
 
     return SvgPicture.asset(
       'assets/branding/phr_logo.svg',
@@ -201,7 +202,6 @@ class _ThemeSvgColorMapper extends ColorMapper {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
-    final isDark = theme.brightness == Brightness.dark;
 
     return _ThemeSvgColorMapper(
       primary: colors.primary,
@@ -209,14 +209,14 @@ class _ThemeSvgColorMapper extends ColorMapper {
       primaryActionBg: clinical.primaryActionBg,
       primaryContainer: colors.primaryContainer,
       secondaryContainer: colors.secondaryContainer,
-      surface: colors.surface,
+      surface: colors.surfaceContainerLow,
       tonalCard: clinical.tonalCard,
       outline: colors.outline,
       onSurfaceVariant: colors.onSurfaceVariant,
       normalFg: clinical.normalFg,
       normalBg: clinical.normalBg,
       reviewFg: clinical.reviewFg,
-      beacon: isDark ? clinical.normalFg : const Color(0xFF5DD39E),
+      beacon: colors.tertiary,
     );
   }
 

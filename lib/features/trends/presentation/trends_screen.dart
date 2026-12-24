@@ -246,6 +246,8 @@ class _TrendMetricCard extends StatelessWidget {
                     RichText(
                       text: TextSpan(
                         style: theme.textTheme.headlineSmall?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                         children: [
@@ -299,23 +301,28 @@ class _TrendMetricCard extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (var i = 0; i < metric.qualitativeChips.length; i++) ...[
-            if (i > 0) const SizedBox(width: 4),
+            if (i > 0) const SizedBox(width: 5),
             Tooltip(
               message: metric.qualitativeChips[i].label,
               child: Container(
-                width: 14,
-                height: 14,
+                width: 16,
+                height: 16,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
                   color: metric.qualitativeChips[i].isFlagged
-                      ? clinical.reviewBg
-                      : clinical.normalBg,
-                  border: Border.all(
+                      ? clinical.reviewFg.withValues(alpha: 0.24)
+                      : clinical.normalFg.withValues(alpha: 0.24),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Container(
+                  width: 6,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
                     color: metric.qualitativeChips[i].isFlagged
                         ? clinical.reviewFg
                         : clinical.normalFg,
-                    width: 1.5,
                   ),
-                  borderRadius: BorderRadius.circular(4),
                 ),
               ),
             ),

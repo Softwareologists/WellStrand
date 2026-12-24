@@ -36,7 +36,6 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
     final activeId = snapshot?.activeProfile?.id;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     return SafeArea(
@@ -96,8 +95,7 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
             const SizedBox(height: 8),
             OutlinedButton(
               style: OutlinedButton.styleFrom(
-                backgroundColor: clinical.tonalCard,
-                side: BorderSide(color: colors.outlineVariant),
+                backgroundColor: colors.surfaceContainerHigh,
               ),
               onPressed: onManageAllProfiles,
               child: const Text('Manage All Profiles'),
@@ -132,15 +130,9 @@ class _SwitcherProfileTile extends StatelessWidget {
     final meta = _buildMeta(profile);
 
     return Material(
-      color: isActive ? colors.primaryContainer : clinical.tonalCard,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(layout.cardRadius),
-        side: BorderSide(
-          color: isActive
-              ? colors.primary.withValues(alpha: 0.5)
-              : colors.outlineVariant,
-        ),
-      ),
+      color: isActive ? colors.primaryContainer : colors.surfaceContainer,
+      borderRadius: BorderRadius.circular(layout.cardRadius),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         borderRadius: BorderRadius.circular(layout.cardRadius),
         onTap: isActive ? null : onSelect,
@@ -216,7 +208,7 @@ class _SwitcherProfileTile extends StatelessWidget {
                 const SizedBox(height: 10),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
-                    backgroundColor: colors.surface,
+                    backgroundColor: colors.surfaceContainerLow,
                     minimumSize: const Size(0, 40),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 14,
