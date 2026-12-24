@@ -116,8 +116,35 @@ class _ModelRow extends ConsumerWidget {
                 _showFailure(messenger, await controller.activate(spec));
       trailing = TextButton(
         key: ValueKey('model_delete_${spec.id}'),
-        onPressed: () async =>
-            _showFailure(messenger, await controller.delete(spec)),
+        onPressed: () async {
+          final confirmed = await showDialog<bool>(
+            context: context,
+            builder: (dialogContext) => AlertDialog(
+              title: Text('Delete ${userFacingModelName(spec)}?'),
+              content: const Text(
+                'You can download this model again later. Saved lab reports are not affected.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                    foregroundColor: Theme.of(dialogContext)
+                        .colorScheme
+                        .onError,
+                  ),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('Delete'),
+                ),
+              ],
+            ),
+          );
+          if (confirmed != true) return;
+          _showFailure(messenger, await controller.delete(spec));
+        },
         child: const Text('Delete'),
       );
     } else if (inFlight) {

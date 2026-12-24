@@ -113,7 +113,7 @@ class ImportProcessingService : Service() {
             val safeTotal = total.coerceAtLeast(0)
             val safeCurrent = if (safeTotal > 0) current.coerceIn(0, safeTotal) else 0
             return NotificationCompat.Builder(context, NotificationChannels.REPORT_PROCESSING)
-                .setSmallIcon(android.R.drawable.stat_notify_sync)
+                .setSmallIcon(R.drawable.ic_stat_wellstrand)
                 .setContentTitle(title)
                 .setContentText(body)
                 .setCategory(NotificationCompat.CATEGORY_PROGRESS)

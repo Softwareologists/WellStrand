@@ -182,7 +182,10 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : state == null
-          ? _UnavailableFallbackCard(message: _statusMessage)
+          ? _UnavailableFallbackCard(
+              message: _statusMessage,
+              onRetry: _loadState,
+            )
           : SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 layout.pageHorizontalPadding,
@@ -289,9 +292,10 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
 }
 
 class _UnavailableFallbackCard extends StatelessWidget {
-  const _UnavailableFallbackCard({this.message});
+  const _UnavailableFallbackCard({this.message, this.onRetry});
 
   final String? message;
+  final VoidCallback? onRetry;
 
   @override
   Widget build(BuildContext context) {
@@ -301,9 +305,22 @@ class _UnavailableFallbackCard extends StatelessWidget {
       child: Card(
         child: Padding(
           padding: const EdgeInsets.all(20),
-          child: Text(
-            message ?? 'Health Sync is not configured on this device.',
-            style: Theme.of(context).textTheme.bodyMedium,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                message ?? 'Health Sync is not configured on this device.',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              if (onRetry != null) ...[
+                const SizedBox(height: 12),
+                FilledButton.tonal(
+                  onPressed: onRetry,
+                  child: const Text('Retry'),
+                ),
+              ],
+            ],
           ),
         ),
       ),
@@ -609,7 +626,7 @@ class _MetricSyncTile extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
               decoration: BoxDecoration(
                 color: clinical.reviewBg,
-                borderRadius: BorderRadius.circular(layout.chipRadius),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
                 'No new data from Apple Health. If you expected some, check '
@@ -622,37 +639,31 @@ class _MetricSyncTile extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          Row(
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: _SwitchChip(
-                  switchKey: ValueKey('health_sync_import_${type.platformKey}'),
-                  label: 'Import',
-                  value: type.importEnabled,
-                  onChanged: busy ? null : onToggleImport,
+              _SwitchChip(
+                switchKey: ValueKey('health_sync_import_${type.platformKey}'),
+                label: 'Import',
+                value: type.importEnabled,
+                onChanged: busy ? null : onToggleImport,
+              ),
+              if (type.supportsExport)
+                _SwitchChip(
+                  switchKey: ValueKey('health_sync_export_${type.platformKey}'),
+                  label: 'Export',
+                  value: type.exportEnabled,
+                  onChanged: busy ? null : onToggleExport,
+                )
+              else
+                Text(
+                  'Import only',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: type.supportsExport
-                    ? _SwitchChip(
-                        switchKey: ValueKey(
-                          'health_sync_export_${type.platformKey}',
-                        ),
-                        label: 'Export',
-                        value: type.exportEnabled,
-                        onChanged: busy ? null : onToggleExport,
-                      )
-                    : Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Import only',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: colors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-              ),
             ],
           ),
           if (type.platformKey == 'Menstruation') ...[
@@ -754,12 +765,29 @@ class _SwitchChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Text(label, style: Theme.of(context).textTheme.bodyMedium),
-        const Spacer(),
-        Switch.adaptive(key: switchKey, value: value, onChanged: onChanged),
-      ],
+    return MergeSemantics(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onChanged == null ? null : () => onChanged!(!value),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: Theme.of(context).textTheme.bodyMedium),
+                const SizedBox(width: 8),
+                Switch.adaptive(
+                  key: switchKey,
+                  value: value,
+                  onChanged: onChanged,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

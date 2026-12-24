@@ -50,13 +50,6 @@ class MetricsToWatchCard extends ConsumerWidget {
                   ),
                 ),
                 TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(0, 34),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                  ),
                   onPressed: onSeeTrends,
                   child: const Text('Trends ›'),
                 ),
@@ -161,8 +154,8 @@ class _WatchMetricRow extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                RichText(
-                  text: TextSpan(
+                Text.rich(
+                  TextSpan(
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w800,
                       fontFeatures: const [FontFeature.tabularFigures()],

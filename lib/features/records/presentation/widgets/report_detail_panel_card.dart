@@ -208,7 +208,6 @@ class _ObservationRow extends StatelessWidget {
                 IconButton(
                   key: ValueKey('observation_details_${obs.id}'),
                   tooltip: expanded ? 'Hide details' : 'Show details',
-                  visualDensity: VisualDensity.compact,
                   onPressed: onToggleDetails,
                   icon: Icon(
                     expanded

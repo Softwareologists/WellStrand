@@ -258,30 +258,61 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
                       runSpacing: 6,
                       children: [
                         for (var i = 1; i <= total; i++)
-                          Container(
-                            width: 28,
-                            height: 28,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color:
-                                  (progress?.receivedIndices.contains(i) ??
-                                      false)
-                                  ? clinical.normalBg
-                                  : clinical.tonalCard,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: colors.outlineVariant),
-                            ),
-                            child: Text(
-                              '$i',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color:
-                                    (progress?.receivedIndices.contains(i) ??
-                                        false)
-                                    ? clinical.normalFg
-                                    : colors.onSurfaceVariant,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
+                          Builder(
+                            builder: (context) {
+                              final receivedFrame =
+                                  progress?.receivedIndices.contains(i) ??
+                                  false;
+                              return Semantics(
+                                label: receivedFrame
+                                    ? 'Frame $i received'
+                                    : 'Frame $i pending',
+                                child: Container(
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: receivedFrame
+                                        ? clinical.normalBg
+                                        : clinical.tonalCard,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: Border.all(
+                                      color: receivedFrame
+                                          ? clinical.normalFg
+                                          : colors.outlineVariant,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      if (receivedFrame) ...[
+                                        Icon(
+                                          Icons.check_rounded,
+                                          size: 12,
+                                          color: clinical.normalFg,
+                                        ),
+                                        const SizedBox(width: 2),
+                                      ],
+                                      Text(
+                                        '$i',
+                                        style: theme.textTheme.labelSmall
+                                            ?.copyWith(
+                                              color: receivedFrame
+                                                  ? clinical.normalFg
+                                                  : colors.onSurfaceVariant,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
                           ),
                       ],
                     ),

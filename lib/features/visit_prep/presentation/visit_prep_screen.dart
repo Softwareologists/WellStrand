@@ -673,20 +673,23 @@ class _QuestionTileState extends State<_QuestionTile> {
       child: InkWell(
         onTap: _toggle,
         onLongPress: _startEditing,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 12),
-          child: SizedBox(
-            width: double.infinity,
-            child: Text(
-              widget.question.text,
-              style: included
-                  ? style
-                  : style?.copyWith(
-                      decoration: TextDecoration.lineThrough,
-                      color: theme.colorScheme.onSurfaceVariant.withValues(
-                        alpha: 0.6,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: SizedBox(
+              width: double.infinity,
+              child: Text(
+                widget.question.text,
+                style: included
+                    ? style
+                    : style?.copyWith(
+                        decoration: TextDecoration.lineThrough,
+                        color: theme.colorScheme.onSurfaceVariant.withValues(
+                          alpha: 0.6,
+                        ),
                       ),
-                    ),
+              ),
             ),
           ),
         ),

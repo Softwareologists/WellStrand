@@ -84,6 +84,28 @@ class EncryptedBackupService {
     );
   }
 
+  Future<Uint8List?> _decryptInBackground({
+    required String passphrase,
+    required Uint8List salt,
+    required Uint8List nonce,
+    required int iterations,
+    required Uint8List aad,
+    required Uint8List ciphertext,
+    required Uint8List tag,
+  }) {
+    return _heavy(
+      () => _decryptArchive(
+        passphrase: passphrase,
+        salt: salt,
+        nonce: nonce,
+        iterations: iterations,
+        aad: aad,
+        ciphertext: ciphertext,
+        tag: tag,
+      ),
+    );
+  }
+
   Result<BackupArchiveHeader> inspectHeader(Uint8List archiveBytes) {
     if (archiveBytes.length < _headerLength + _tagLength) {
       return const Failure(
@@ -315,19 +337,20 @@ class EncryptedBackupService {
     );
     final tag = Uint8List.sublistView(archiveBytes, tagStart);
 
-    final key = pbkdf2HmacSha256(
-      password: utf8.encode(passphrase),
-      salt: header.salt,
-      iterations: header.iterations,
-      derivedKeyLength: Aes256Gcm.keyLengthBytes,
-    );
-
-    final compressedPayload = const Aes256Gcm().decrypt(
-      key: key,
-      nonce: header.nonce,
-      ciphertext: ciphertext,
-      tag: tag,
-      aad: header.headerBytes,
+    final salt = Uint8List.fromList(header.salt);
+    final nonce = Uint8List.fromList(header.nonce);
+    final aad = Uint8List.fromList(header.headerBytes);
+    final ciphertextCopy = Uint8List.fromList(ciphertext);
+    final tagCopy = Uint8List.fromList(tag);
+    final iterations = header.iterations;
+    final compressedPayload = await _decryptInBackground(
+      passphrase: passphrase,
+      salt: salt,
+      nonce: nonce,
+      iterations: iterations,
+      aad: aad,
+      ciphertext: ciphertextCopy,
+      tag: tagCopy,
     );
     if (compressedPayload == null) {
       return const Failure(
@@ -643,6 +666,30 @@ Uint8List _encryptArchive({
     encrypted.tag,
   );
   return archive;
+}
+
+Uint8List? _decryptArchive({
+  required String passphrase,
+  required Uint8List salt,
+  required Uint8List nonce,
+  required int iterations,
+  required Uint8List aad,
+  required Uint8List ciphertext,
+  required Uint8List tag,
+}) {
+  final key = pbkdf2HmacSha256(
+    password: utf8.encode(passphrase),
+    salt: salt,
+    iterations: iterations,
+    derivedKeyLength: Aes256Gcm.keyLengthBytes,
+  );
+  return const Aes256Gcm().decrypt(
+    key: key,
+    nonce: nonce,
+    ciphertext: ciphertext,
+    tag: tag,
+    aad: aad,
+  );
 }
 
 /// Aborts the restore transaction so every write made so far rolls back.

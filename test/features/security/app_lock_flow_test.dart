@@ -69,7 +69,7 @@ void main() {
       repository: SecureAppLockRepository(keyStore),
       vaultKeyManager: vaultKeyManager,
       biometricAuthClient: biometricClient,
-      pinCrypto: PinCrypto(iterations: 1500),
+      pinCrypto: PinCrypto(iterations: 1500, useIsolate: false),
       screenSecurity: screenSecurity,
       now: () => currentNow,
     );

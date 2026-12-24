@@ -1,6 +1,6 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
@@ -152,6 +152,34 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
       return;
     }
 
+    if (_restoreMode == BackupRestoreMode.replaceAll) {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Replace all existing records?'),
+          content: const Text(
+            'Replace All deletes every profile, report, and reading currently '
+            'on this device and replaces them with the backup file.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Replace All'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true || !mounted) return;
+    }
+
     setState(() {
       _busy = true;
       _statusMessage = null;
@@ -259,10 +287,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
           if (handled) return;
         }
 
-        await Clipboard.setData(ClipboardData(text: jsonText));
-        if (!mounted) return;
         _setStatus(
-          'Copied FHIR R4 file ($reportCount reports, $obsCount metrics) to clipboard.',
+          'Unable to export FHIR R4 file on this device.',
+          isError: true,
         );
       },
       failure: (error) async {
@@ -427,6 +454,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       helperText: 'At least 8 characters',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
+                        tooltip: _obscureBackupPassphrase
+                            ? 'Show passphrase'
+                            : 'Hide passphrase',
                         onPressed: () => setState(
                           () => _obscureBackupPassphrase =
                               !_obscureBackupPassphrase,
@@ -515,6 +545,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       labelText: 'Backup passphrase',
                       border: const OutlineInputBorder(),
                       suffixIcon: IconButton(
+                        tooltip: _obscureRestorePassphrase
+                            ? 'Show passphrase'
+                            : 'Hide passphrase',
                         onPressed: () => setState(
                           () => _obscureRestorePassphrase =
                               !_obscureRestorePassphrase,

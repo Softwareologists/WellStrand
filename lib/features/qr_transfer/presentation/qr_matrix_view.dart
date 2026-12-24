@@ -24,21 +24,25 @@ class QrMatrixView extends StatelessWidget {
     );
     final qrImage = QrImage(qrCode);
 
-    return Container(
-      key: const ValueKey('qr_high_contrast_card'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: highContrastBackground,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _QrCodePainter(
-            qrImage: qrImage,
-            quietZoneModules: quietZoneModules,
+    return Semantics(
+      image: true,
+      label: 'QR code for offline record transfer',
+      child: Container(
+        key: const ValueKey('qr_high_contrast_card'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: highContrastBackground,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: CustomPaint(
+            painter: _QrCodePainter(
+              qrImage: qrImage,
+              quietZoneModules: quietZoneModules,
+            ),
           ),
         ),
       ),

@@ -68,7 +68,21 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text('Unable to load report options: $error'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Unable to load report options: $error',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () =>
+                      ref.invalidate(pdfReportControllerProvider(_args)),
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
         ),
         data: (ui) {

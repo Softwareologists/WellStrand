@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
@@ -100,12 +101,24 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final overlayStyle =
+        (Theme.of(context).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarContrastEnforced: false,
+            );
     final lockAsync = ref.watch(appLockControllerProvider);
     final lockState = lockAsync.value;
     if (lockState == null) {
-      return const PopScope(
-        canPop: false,
-        child: Scaffold(body: Center(child: CircularProgressIndicator())),
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: overlayStyle,
+        child: const PopScope(
+          canPop: false,
+          child: Scaffold(body: Center(child: CircularProgressIndicator())),
+        ),
       );
     }
 
@@ -122,32 +135,35 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
           'Too many failed attempts. Try again in ${remainingSeconds}s.';
     }
 
-    return PopScope(
-      canPop: false,
-      child: Scaffold(
-        body: SafeArea(
-          child: PinEntryView(
-            header: const PhrIllustration(
-              kind: PhrIllustrationKind.vaultLock,
-              height: 108,
-              semanticsLabel: '${Brand.name} vault locked',
-            ),
-            title: '${Brand.name} Locked',
-            subtitle: isLockedOut
-                ? 'Unlock temporarily paused'
-                : 'Enter your 6-digit PIN to view your health records',
-            enteredLength: _enteredPin.length,
-            errorMessage: displayError,
-            isBusy: _isSubmitting,
-            isDisabled: isLockedOut,
-            showBiometricButton:
-                lockState.biometricsEnabled && lockState.biometricsAvailable,
-            onDigitPressed: (digit) => unawaited(_handleDigitPressed(digit)),
-            onBackspacePressed: _handleBackspacePressed,
-            onBiometricPressed: () => unawaited(
-              ref
-                  .read(appLockControllerProvider.notifier)
-                  .authenticateWithBiometrics(),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: PopScope(
+        canPop: false,
+        child: Scaffold(
+          body: SafeArea(
+            child: PinEntryView(
+              header: const PhrIllustration(
+                kind: PhrIllustrationKind.vaultLock,
+                height: 108,
+                semanticsLabel: '${Brand.name} vault locked',
+              ),
+              title: '${Brand.name} Locked',
+              subtitle: isLockedOut
+                  ? 'Unlock temporarily paused'
+                  : 'Enter your 6-digit PIN to view your health records',
+              enteredLength: _enteredPin.length,
+              errorMessage: displayError,
+              isBusy: _isSubmitting,
+              isDisabled: isLockedOut,
+              showBiometricButton:
+                  lockState.biometricsEnabled && lockState.biometricsAvailable,
+              onDigitPressed: (digit) => unawaited(_handleDigitPressed(digit)),
+              onBackspacePressed: _handleBackspacePressed,
+              onBiometricPressed: () => unawaited(
+                ref
+                    .read(appLockControllerProvider.notifier)
+                    .authenticateWithBiometrics(),
+              ),
             ),
           ),
         ),

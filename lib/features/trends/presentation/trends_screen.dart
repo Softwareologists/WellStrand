@@ -48,9 +48,14 @@ class TrendsScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Trends'),
+            const Text('Trends', maxLines: 1, overflow: TextOverflow.ellipsis),
             if (subtitleText != null)
-              Text(subtitleText, style: theme.textTheme.bodySmall),
+              Text(
+                subtitleText,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.bodySmall,
+              ),
           ],
         ),
       ),
@@ -243,8 +248,8 @@ class _TrendMetricCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 4),
-                    RichText(
-                      text: TextSpan(
+                    Text.rich(
+                      TextSpan(
                         style: theme.textTheme.headlineSmall?.copyWith(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
@@ -302,23 +307,27 @@ class _TrendMetricCard extends StatelessWidget {
         children: [
           for (var i = 0; i < metric.qualitativeChips.length; i++) ...[
             if (i > 0) const SizedBox(width: 5),
-            Tooltip(
-              message: metric.qualitativeChips[i].label,
-              child: Container(
-                width: 16,
-                height: 16,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: metric.qualitativeChips[i].isFlagged
-                      ? clinical.reviewFg.withValues(alpha: 0.24)
-                      : clinical.normalFg.withValues(alpha: 0.24),
-                  borderRadius: BorderRadius.circular(6),
-                ),
+            Semantics(
+              label: metric.qualitativeChips[i].isFlagged
+                  ? '${metric.qualitativeChips[i].label}, flagged'
+                  : metric.qualitativeChips[i].label,
+              child: Tooltip(
+                message: metric.qualitativeChips[i].label,
                 child: Container(
-                  width: 6,
-                  height: 6,
+                  width: 18,
+                  height: 18,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
+                    color: metric.qualitativeChips[i].isFlagged
+                        ? clinical.reviewFg.withValues(alpha: 0.24)
+                        : clinical.normalFg.withValues(alpha: 0.24),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Icon(
+                    metric.qualitativeChips[i].isFlagged
+                        ? Icons.priority_high_rounded
+                        : Icons.check_rounded,
+                    size: 12,
                     color: metric.qualitativeChips[i].isFlagged
                         ? clinical.reviewFg
                         : clinical.normalFg,

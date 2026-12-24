@@ -80,7 +80,7 @@ class SettingsScreen extends StatelessWidget {
           layout.pageHorizontalPadding,
           8,
           layout.pageHorizontalPadding,
-          24,
+          24 + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
           const SectionHeader(
@@ -235,7 +235,7 @@ class SettingsScreen extends StatelessWidget {
                   title:
                       'Reset custom units (${unitPreferences.metricUnitOverrides.length})',
                   subtitle: 'Use preferred unit system for all metrics',
-                  onTap: onClearUnitOverrides,
+                  onTap: () => _confirmClearUnitOverrides(context),
                 ),
             ],
           ),
@@ -257,7 +257,7 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.save_alt_rounded,
                 title: 'Local Backup & Restore',
                 subtitle: 'Encrypted backup files and FHIR R4 portability',
-                onTap: onOpenLocalBackup ?? () {},
+                onTap: onOpenLocalBackup,
               ),
             ],
           ),
@@ -272,11 +272,13 @@ class SettingsScreen extends StatelessWidget {
                 key: const ValueKey('settings_health_sync_row'),
                 icon: Icons.sync_rounded,
                 title: 'Health Sync',
-                subtitle: 'Sync vitals and activity with Health Connect or Apple Health',
+                subtitle: defaultTargetPlatform == TargetPlatform.iOS
+                    ? 'Sync vitals and activity with Apple Health'
+                    : 'Sync vitals and activity with Health Connect',
                 badgeText: healthSyncBadge,
                 badgeBg: colors.surfaceContainerHigh,
                 badgeFg: colors.onSurfaceVariant,
-                onTap: onOpenHealthSync ?? () {},
+                onTap: onOpenHealthSync,
               ),
             ],
           ),
@@ -300,7 +302,7 @@ class SettingsScreen extends StatelessWidget {
                 badgeFg: appLockEnabled
                     ? colors.onPrimaryContainer
                     : colors.onSurfaceVariant,
-                onTap: onOpenAppLock ?? () {},
+                onTap: onOpenAppLock,
               ),
             ],
           ),
@@ -316,7 +318,7 @@ class SettingsScreen extends StatelessWidget {
                 icon: Icons.compare_arrows_rounded,
                 title: 'Test name matches',
                 subtitle: 'Names you joined or kept apart',
-                onTap: onOpenMatchRules ?? () {},
+                onTap: onOpenMatchRules,
               ),
               _SettingsRow(
                 key: const ValueKey('settings_loinc_row'),
@@ -325,21 +327,21 @@ class SettingsScreen extends StatelessWidget {
                 subtitle: loincVersion != null
                     ? 'LOINC $loincVersion'
                     : 'LOINC data not bundled',
-                onTap: onOpenLoincNotice ?? () {},
+                onTap: onOpenLoincNotice,
               ),
               _SettingsRow(
                 key: const ValueKey('settings_privacy_policy_row'),
                 icon: Icons.privacy_tip_outlined,
                 title: 'Privacy Policy',
                 subtitle: 'How ${Brand.name} keeps your records private',
-                onTap: onOpenPrivacyPolicy ?? () {},
+                onTap: onOpenPrivacyPolicy,
               ),
               _SettingsRow(
                 key: const ValueKey('settings_licenses_row'),
                 icon: Icons.article_outlined,
                 title: 'Open source licences',
                 subtitle: 'Software ${Brand.name} is built with',
-                onTap: onOpenLicenses ?? () {},
+                onTap: onOpenLicenses,
               ),
             ],
           ),
@@ -360,6 +362,31 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
   }
+
+  Future<void> _confirmClearUnitOverrides(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Reset custom units?'),
+        content: const Text(
+          'All metrics will return to your preferred unit system.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Reset'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      onClearUnitOverrides();
+    }
+  }
 }
 
 class _SettingsRow extends StatelessWidget {
@@ -377,7 +404,7 @@ class _SettingsRow extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
   final String? badgeText;
   final Color? badgeBg;
   final Color? badgeFg;
@@ -403,7 +430,13 @@ class _SettingsRow extends StatelessWidget {
                   color: colors.surfaceContainerHigh,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Icon(icon, color: colors.primary, size: 20),
+                child: Icon(
+                  icon,
+                  color: onTap == null
+                      ? colors.onSurfaceVariant
+                      : colors.primary,
+                  size: 20,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -414,6 +447,7 @@ class _SettingsRow extends StatelessWidget {
                       title,
                       style: theme.textTheme.bodyLarge?.copyWith(
                         fontWeight: FontWeight.w600,
+                        color: onTap == null ? colors.onSurfaceVariant : null,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -439,7 +473,7 @@ class _SettingsRow extends StatelessWidget {
                     ),
                   ),
                 )
-              else
+              else if (onTap != null)
                 Icon(
                   Icons.chevron_right_rounded,
                   color: colors.onSurfaceVariant,

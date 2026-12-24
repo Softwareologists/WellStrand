@@ -55,9 +55,20 @@ class _ReportExplanationSectionState
                         child: CircularProgressIndicator(),
                       ),
                     ),
-                    error: (_, _) => Text(
-                      'Unable to explain this report right now.',
-                      style: theme.textTheme.bodyMedium,
+                    error: (_, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Unable to explain this report right now.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.tonal(
+                          onPressed: () =>
+                              ref.invalidate(reportSummaryProvider(args)),
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
                     data: (summary) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

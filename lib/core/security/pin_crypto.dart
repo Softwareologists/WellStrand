@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -55,24 +56,62 @@ class PinEnvelope extends Equatable {
 }
 
 class PinCrypto {
-  PinCrypto({this.iterations = defaultIterations, Random? random})
-    : assert(iterations > 0, 'PBKDF2 iterations must be positive.'),
-      _random = random ?? Random.secure();
+  PinCrypto({
+    this.iterations = defaultIterations,
+    this._random,
+    this.useIsolate = true,
+  }) : assert(iterations > 0, 'PBKDF2 iterations must be positive.');
 
   static const int defaultIterations = 60000;
   static const int _saltLengthBytes = 16;
   static const int _macLengthBytes = 32;
 
   final int iterations;
-  final Random _random;
+  final Random? _random;
+  final bool useIsolate;
+
+  Future<PinEnvelope> wrapDatabaseKeyAsync({
+    required String pin,
+    required String databaseKey,
+  }) {
+    if (!useIsolate || _random != null) {
+      return Future<PinEnvelope>.value(
+        wrapDatabaseKey(pin: pin, databaseKey: databaseKey),
+      );
+    }
+    final iter = iterations;
+    return Isolate.run(
+      () =>
+          PinCrypto(iterations: iter)
+              .wrapDatabaseKey(pin: pin, databaseKey: databaseKey),
+    );
+  }
+
+  Future<String?> unwrapDatabaseKeyAsync({
+    required String pin,
+    required PinEnvelope envelope,
+  }) {
+    if (!useIsolate || _random != null) {
+      return Future<String?>.value(
+        unwrapDatabaseKey(pin: pin, envelope: envelope),
+      );
+    }
+    final iter = iterations;
+    return Isolate.run(
+      () =>
+          PinCrypto(iterations: iter)
+              .unwrapDatabaseKey(pin: pin, envelope: envelope),
+    );
+  }
 
   PinEnvelope wrapDatabaseKey({
     required String pin,
     required String databaseKey,
   }) {
+    final random = _random ?? Random.secure();
     final dekBytes = Uint8List.fromList(utf8.encode(databaseKey));
     final salt = Uint8List.fromList(
-      List<int>.generate(_saltLengthBytes, (_) => _random.nextInt(256)),
+      List<int>.generate(_saltLengthBytes, (_) => random.nextInt(256)),
     );
     final dk = pbkdf2HmacSha256(
       password: utf8.encode(pin),

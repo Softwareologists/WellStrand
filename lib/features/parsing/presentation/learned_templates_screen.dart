@@ -117,7 +117,6 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                     const Divider(height: 1),
                     for (final pt in vendor.templatesList)
                       ListTile(
-                        dense: true,
                         title: Text(
                           pt.headerColumns.isNotEmpty
                               ? pt.headerColumns.join(' | ')

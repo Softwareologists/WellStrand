@@ -4,6 +4,7 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.AlertDialog
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
@@ -25,10 +26,12 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.view.View
 import android.view.WindowManager
+import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -43,6 +46,12 @@ import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
@@ -66,6 +75,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val SAVE_BACKUP_FILE_REQUEST_CODE = 10412
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 10413
         private const val BYTES_PER_MIB = 1024L * 1024L
+        private const val SHARED_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val MASTER_KEY_ALIAS = "tech.softwareologists.phr.secure_storage.master_key"
         private const val SECURE_PREFS_NAME = "phr_secure_prefs"
@@ -73,6 +83,7 @@ class MainActivity : FlutterFragmentActivity() {
         private const val GCM_TAG_LENGTH_BITS = 128
     }
 
+    private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val healthConnectBridge = HealthConnectBridge(this)
     private val localLlmBridge = LocalLlmBridge(this)
     private var modelDownloadBridge: ModelDownloadBridge? = null
@@ -84,10 +95,26 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         val blockScreenshots = getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE)
             .getBoolean(KEY_BLOCK_SCREENSHOTS, true)
         applySecureFlag(blockScreenshots)
+        activityScope.launch(Dispatchers.IO) {
+            sweepStaleSharedCache()
+        }
+    }
+
+    private fun sweepStaleSharedCache() {
+        val sharedDir = File(cacheDir, "shared")
+        if (!sharedDir.isDirectory) return
+        val cutoff = System.currentTimeMillis() - SHARED_CACHE_MAX_AGE_MS
+        sharedDir.listFiles()?.forEach { file ->
+            if (file.isFile && file.lastModified() < cutoff) {
+                file.delete()
+            }
+        }
     }
 
     private fun applySecureFlag(enabled: Boolean) {
@@ -118,7 +145,10 @@ class MainActivity : FlutterFragmentActivity() {
             DEVICE_CAPABILITY_CHANNEL,
         ).setMethodCallHandler { call, result ->
             if (call.method == "getDeviceCapabilities") {
-                result.success(readDeviceCapabilities())
+                activityScope.launch {
+                    val caps = withContext(Dispatchers.IO) { readDeviceCapabilities() }
+                    result.success(caps)
+                }
             } else {
                 result.notImplemented()
             }
@@ -295,6 +325,34 @@ class MainActivity : FlutterFragmentActivity() {
             result.success(false)
             return
         }
+        if (ActivityCompat.shouldShowRequestPermissionRationale(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS,
+            )
+        ) {
+            AlertDialog.Builder(this)
+                .setTitle("Notifications for lab imports")
+                .setMessage(
+                    "WellStrand uses notifications to show progress while reading a lab report " +
+                        "and tell you when it is ready to review. Notification text never " +
+                        "includes lab names, test names, or values.",
+                )
+                .setNegativeButton("Not now") { _, _ -> result.success(false) }
+                .setPositiveButton("Continue") { _, _ ->
+                    launchNotificationPermissionRequest(result)
+                }
+                .setOnCancelListener { result.success(false) }
+                .show()
+            return
+        }
+        launchNotificationPermissionRequest(result)
+    }
+
+    private fun launchNotificationPermissionRequest(result: MethodChannel.Result) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            result.success(true)
+            return
+        }
         pendingNotificationPermissionResult = result
         ActivityCompat.requestPermissions(
             this,
@@ -341,7 +399,7 @@ class MainActivity : FlutterFragmentActivity() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         val notification = NotificationCompat.Builder(this, NotificationChannels.REPORT_READY)
-            .setSmallIcon(android.R.drawable.stat_notify_sync_noanim)
+            .setSmallIcon(R.drawable.ic_stat_wellstrand)
             .setContentTitle(title)
             .setContentText(body)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
@@ -388,42 +446,53 @@ class MainActivity : FlutterFragmentActivity() {
             result.error("INVALID_ARGUMENTS", "Storage key is required.", null)
             return
         }
-        val prefs = getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE)
-        try {
-            when (method) {
-                "read" -> {
-                    val encoded = prefs.getString(key, null)
-                    if (encoded == null) {
+        val value = args["value"] as? String
+        if (method == "write" && value == null) {
+            result.error("INVALID_ARGUMENTS", "Storage value is required.", null)
+            return
+        }
+        activityScope.launch {
+            try {
+                when (method) {
+                    "read" -> {
+                        val plain = withContext(Dispatchers.IO) {
+                            val prefs = getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE)
+                            val encoded = prefs.getString(key, null)
+                            encoded?.let { decryptString(it) }
+                        }
+                        result.success(plain)
+                    }
+                    "write" -> {
+                        withContext(Dispatchers.IO) {
+                            val prefs = getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE)
+                            val encrypted = encryptString(value!!)
+                            prefs.edit().putString(key, encrypted).apply()
+                        }
                         result.success(null)
-                    } else {
-                        result.success(decryptString(encoded))
                     }
-                }
-                "write" -> {
-                    val value = args["value"] as? String
-                    if (value == null) {
-                        result.error("INVALID_ARGUMENTS", "Storage value is required.", null)
-                        return
+                    "delete" -> {
+                        withContext(Dispatchers.IO) {
+                            getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE)
+                                .edit().remove(key).apply()
+                        }
+                        result.success(null)
                     }
-                    val encrypted = encryptString(value)
-                    prefs.edit().putString(key, encrypted).apply()
-                    result.success(null)
+                    "containsKey" -> {
+                        val exists = withContext(Dispatchers.IO) {
+                            getSharedPreferences(SECURE_PREFS_NAME, Context.MODE_PRIVATE)
+                                .contains(key)
+                        }
+                        result.success(exists)
+                    }
+                    else -> result.notImplemented()
                 }
-                "delete" -> {
-                    prefs.edit().remove(key).apply()
-                    result.success(null)
-                }
-                "containsKey" -> {
-                    result.success(prefs.contains(key))
-                }
-                else -> result.notImplemented()
+            } catch (error: Exception) {
+                result.error(
+                    "KEYSTORE_ERROR",
+                    error.message ?: "Secure storage operation failed.",
+                    null,
+                )
             }
-        } catch (error: Exception) {
-            result.error(
-                "KEYSTORE_ERROR",
-                error.message ?: "Secure storage operation failed.",
-                null,
-            )
         }
     }
 
@@ -601,35 +670,40 @@ class MainActivity : FlutterFragmentActivity() {
             result.error("INVALID_ARGS", "Missing fileName or bytes.", null)
             return
         }
-        try {
-            val safeName = File(rawFileName).name.replace("..", "_").ifBlank { "shared-file" }
-            val sharedDir = File(cacheDir, "shared").apply { mkdirs() }
-            val outFile = File(sharedDir, safeName)
-            outFile.writeBytes(bytes)
-            val contentUri = FileProvider.getUriForFile(
-                this,
-                "$packageName.fileprovider",
-                outFile,
-            )
-            val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                type = mimeType
-                putExtra(Intent.EXTRA_STREAM, contentUri)
-                if (!subject.isNullOrBlank()) {
-                    putExtra(Intent.EXTRA_SUBJECT, subject)
+        activityScope.launch {
+            try {
+                val (safeName, contentUri) = withContext(Dispatchers.IO) {
+                    val name = File(rawFileName).name.replace("..", "_").ifBlank { "shared-file" }
+                    val sharedDir = File(cacheDir, "shared").apply { mkdirs() }
+                    val outFile = File(sharedDir, name)
+                    outFile.writeBytes(bytes)
+                    val uri = FileProvider.getUriForFile(
+                        this@MainActivity,
+                        "$packageName.fileprovider",
+                        outFile,
+                    )
+                    name to uri
                 }
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = mimeType
+                    putExtra(Intent.EXTRA_STREAM, contentUri)
+                    if (!subject.isNullOrBlank()) {
+                        putExtra(Intent.EXTRA_SUBJECT, subject)
+                    }
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                val chooser = Intent.createChooser(shareIntent, subject ?: safeName).apply {
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(chooser)
+                result.success(true)
+            } catch (error: Exception) {
+                result.error(
+                    "SHARE_ERROR",
+                    error.message ?: "Unable to share file.",
+                    null,
+                )
             }
-            val chooser = Intent.createChooser(shareIntent, subject ?: safeName).apply {
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
-            startActivity(chooser)
-            result.success(true)
-        } catch (error: Exception) {
-            result.error(
-                "SHARE_ERROR",
-                error.message ?: "Unable to share file.",
-                null,
-            )
         }
     }
 
@@ -683,25 +757,26 @@ class MainActivity : FlutterFragmentActivity() {
             callback.success(null)
             return
         }
-        try {
-            val fileName = resolveDisplayName(uri)
-            val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            if (bytes == null) {
-                callback.error(errorCode, "Unable to open selected $label.", null)
-                return
+        activityScope.launch {
+            try {
+                val payload = withContext(Dispatchers.IO) {
+                    val fileName = resolveDisplayName(uri)
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                        ?: return@withContext null
+                    mapOf("fileName" to fileName, "bytes" to bytes)
+                }
+                if (payload == null) {
+                    callback.error(errorCode, "Unable to open selected $label.", null)
+                } else {
+                    callback.success(payload)
+                }
+            } catch (error: Exception) {
+                callback.error(
+                    errorCode,
+                    error.message ?: "Failed to read selected $label.",
+                    null,
+                )
             }
-            callback.success(
-                mapOf(
-                    "fileName" to fileName,
-                    "bytes" to bytes,
-                ),
-            )
-        } catch (error: Exception) {
-            callback.error(
-                errorCode,
-                error.message ?: "Failed to read selected $label.",
-                null,
-            )
         }
     }
 
@@ -716,21 +791,27 @@ class MainActivity : FlutterFragmentActivity() {
             callback.success(null)
             return
         }
-        try {
-            val stream = contentResolver.openOutputStream(uri, "wt")
-                ?: contentResolver.openOutputStream(uri)
-            if (stream == null) {
-                callback.error("FILE_SAVE_ERROR", "Unable to open destination file.", null)
-                return
+        activityScope.launch {
+            try {
+                val savedName = withContext(Dispatchers.IO) {
+                    val stream = contentResolver.openOutputStream(uri, "wt")
+                        ?: contentResolver.openOutputStream(uri)
+                        ?: return@withContext null
+                    stream.use { it.write(bytes) }
+                    resolveDisplayName(uri)
+                }
+                if (savedName == null) {
+                    callback.error("FILE_SAVE_ERROR", "Unable to open destination file.", null)
+                } else {
+                    callback.success(savedName)
+                }
+            } catch (error: Exception) {
+                callback.error(
+                    "FILE_SAVE_ERROR",
+                    error.message ?: "Failed to write destination file.",
+                    null,
+                )
             }
-            stream.use { it.write(bytes) }
-            callback.success(resolveDisplayName(uri))
-        } catch (error: Exception) {
-            callback.error(
-                "FILE_SAVE_ERROR",
-                error.message ?: "Failed to write destination file.",
-                null,
-            )
         }
     }
 
@@ -797,6 +878,7 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        activityScope.cancel()
         pendingNotificationPermissionResult?.success(false)
         pendingNotificationPermissionResult = null
         healthConnectBridge.close()

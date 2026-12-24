@@ -504,6 +504,13 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(resetCustomUnits);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(resetCustomUnits, findsOneWidget);
+      await tester.tap(resetCustomUnits);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
+      await tester.pumpAndSettle();
 
       await tester.tap(find.text('Records').last);
       await tester.pumpAndSettle();

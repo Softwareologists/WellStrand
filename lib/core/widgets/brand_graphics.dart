@@ -67,6 +67,7 @@ class PhrMark extends StatelessWidget {
       width: size,
       height: size,
       semanticsLabel: semanticsLabel,
+      excludeFromSemantics: semanticsLabel == null,
       colorMapper: _ThemeSvgColorMapper.fromContext(context),
     );
   }

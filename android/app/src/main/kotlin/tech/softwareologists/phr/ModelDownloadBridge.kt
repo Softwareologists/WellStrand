@@ -21,6 +21,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
+import kotlinx.coroutines.withContext
+
 /** Final download states that outlive the work record, so a launch days later can still read them. */
 internal class ModelDownloadStore(context: Context) {
     companion object {
@@ -29,7 +31,7 @@ internal class ModelDownloadStore(context: Context) {
         private const val PREFS = "phr_model_download"
     }
 
-    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    private val prefs by lazy { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
 
     fun putState(modelId: String, state: String, received: Long, total: Long, error: String?) {
         prefs.edit()
@@ -38,6 +40,16 @@ internal class ModelDownloadStore(context: Context) {
             .putLong("$modelId.total", total)
             .putString("$modelId.error", error)
             .apply()
+    }
+
+    fun putValidator(modelId: String, validator: String) {
+        prefs.edit().putString("$modelId.validator", validator).apply()
+    }
+
+    fun validator(modelId: String): String? = prefs.getString("$modelId.validator", null)
+
+    fun clearValidator(modelId: String) {
+        prefs.edit().remove("$modelId.validator").apply()
     }
 
     fun state(modelId: String): String? = prefs.getString("$modelId.state", null)
@@ -54,6 +66,7 @@ internal class ModelDownloadStore(context: Context) {
             .remove("$modelId.received")
             .remove("$modelId.total")
             .remove("$modelId.error")
+            .remove("$modelId.validator")
             .apply()
     }
 }
@@ -65,7 +78,7 @@ internal class ModelDownloadStore(context: Context) {
  */
 internal class ModelDownloadBridge(private val context: Context) : EventChannel.StreamHandler {
     private val store = ModelDownloadStore(context)
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var watcher: Job? = null
 
     private fun workName(modelId: String) = "model-$modelId"
@@ -86,14 +99,28 @@ internal class ModelDownloadBridge(private val context: Context) : EventChannel.
                     result.error("BAD_ARGS", "url and partPath are required", null)
                     return
                 }
+                if (!url.startsWith("https://", ignoreCase = true)) {
+                    result.error("BAD_ARGS", "HTTPS URL is required", null)
+                    return
+                }
                 val unmeteredOnly = call.argument<Boolean>("unmeteredOnly") ?: true
-                enqueue(modelId, url, partPath, unmeteredOnly)
-                result.success(statusMap(modelId, WorkInfo.State.ENQUEUED, 0, 0))
+                scope.launch {
+                    val status = withContext(Dispatchers.IO) {
+                        enqueue(modelId, url, partPath, unmeteredOnly)
+                        statusMap(modelId, WorkInfo.State.ENQUEUED, 0, 0)
+                    }
+                    result.success(status)
+                }
             }
             "cancel" -> {
-                WorkManager.getInstance(context).cancelUniqueWork(workName(modelId))
-                store.clear(modelId)
-                result.success(statusMap(modelId, null, 0, 0))
+                scope.launch {
+                    val status = withContext(Dispatchers.IO) {
+                        WorkManager.getInstance(context).cancelUniqueWork(workName(modelId))
+                        store.clear(modelId)
+                        statusMap(modelId, null, 0, 0)
+                    }
+                    result.success(status)
+                }
             }
             "status" -> {
                 val infos = WorkManager.getInstance(context).getWorkInfosForUniqueWork(workName(modelId))
@@ -103,14 +130,17 @@ internal class ModelDownloadBridge(private val context: Context) : EventChannel.
                     } catch (_: Exception) {
                         null
                     }
-                    result.success(
-                        statusMap(
-                            modelId,
-                            info?.state,
-                            info?.progress?.getLong(ModelDownloadWorker.KEY_RECEIVED, 0L) ?: 0L,
-                            info?.progress?.getLong(ModelDownloadWorker.KEY_TOTAL, 0L) ?: 0L,
-                        ),
-                    )
+                    scope.launch {
+                        val status = withContext(Dispatchers.IO) {
+                            statusMap(
+                                modelId,
+                                info?.state,
+                                info?.progress?.getLong(ModelDownloadWorker.KEY_RECEIVED, 0L) ?: 0L,
+                                info?.progress?.getLong(ModelDownloadWorker.KEY_TOTAL, 0L) ?: 0L,
+                            )
+                        }
+                        result.success(status)
+                    }
                 }, ContextCompat.getMainExecutor(context))
             }
             else -> result.notImplemented()
@@ -173,14 +203,15 @@ internal class ModelDownloadBridge(private val context: Context) : EventChannel.
                 for (info in infos) {
                     val modelId = info.tags.firstOrNull { it.startsWith("model:") }?.removePrefix("model:")
                         ?: continue
-                    events.success(
+                    val status = withContext(Dispatchers.IO) {
                         statusMap(
                             modelId,
                             info.state,
                             info.progress.getLong(ModelDownloadWorker.KEY_RECEIVED, 0L),
                             info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, 0L),
-                        ),
-                    )
+                        )
+                    }
+                    events.success(status)
                 }
             }
         }

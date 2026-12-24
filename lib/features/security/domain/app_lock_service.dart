@@ -89,7 +89,10 @@ class AppLockService {
     }
     final dbKey = (dbKeyResult as Success<String>).value;
 
-    final envelope = _pinCrypto.wrapDatabaseKey(pin: pin, databaseKey: dbKey);
+    final envelope = await _pinCrypto.wrapDatabaseKeyAsync(
+      pin: pin,
+      databaseKey: dbKey,
+    );
     final saveEnvelopeResult = await _repository.savePinEnvelope(envelope);
     if (saveEnvelopeResult is Failure<void>) {
       return Failure(saveEnvelopeResult.error);
@@ -173,7 +176,7 @@ class AppLockService {
     }
     final dbKey = (verifyResult as Success<String>).value;
 
-    final updatedEnvelope = _pinCrypto.wrapDatabaseKey(
+    final updatedEnvelope = await _pinCrypto.wrapDatabaseKeyAsync(
       pin: newPin,
       databaseKey: dbKey,
     );
@@ -251,7 +254,7 @@ class AppLockService {
       );
     }
 
-    final unwrappedKey = _pinCrypto.unwrapDatabaseKey(
+    final unwrappedKey = await _pinCrypto.unwrapDatabaseKeyAsync(
       pin: pin,
       envelope: envelope,
     );

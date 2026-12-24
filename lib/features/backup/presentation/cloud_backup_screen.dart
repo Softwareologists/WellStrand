@@ -118,9 +118,17 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _guarded(
-      () => ref.read(autoBackupControllerProvider.notifier).deleteCurrent(),
-    );
+    await _guarded(() async {
+      try {
+        await ref.read(autoBackupControllerProvider.notifier).deleteCurrent();
+      } catch (error) {
+        if (!mounted) return;
+        _show(
+          error is AppFailure ? error.message : 'Unable to delete backup.',
+          isError: true,
+        );
+      }
+    });
   }
 
   Future<void> _deleteEarlier(AutoBackupEntry entry) async {
@@ -143,10 +151,19 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    await _guarded(
-      () =>
-          ref.read(autoBackupControllerProvider.notifier).deleteEarlier(entry),
-    );
+    await _guarded(() async {
+      try {
+        await ref
+            .read(autoBackupControllerProvider.notifier)
+            .deleteEarlier(entry);
+      } catch (error) {
+        if (!mounted) return;
+        _show(
+          error is AppFailure ? error.message : 'Unable to delete backup.',
+          isError: true,
+        );
+      }
+    });
   }
 
   Future<void> _restoreEarlier(AutoBackupEntry entry) async {
@@ -189,7 +206,12 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Cloud Backup')),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          16,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
           if (_busy) const LinearProgressIndicator(),
           Text(
@@ -346,39 +368,41 @@ class _RestoreDialogState extends State<_RestoreDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Restore your records from an earlier backup?'),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TextField(
-            key: const ValueKey('auto_backup_restore_passphrase'),
-            controller: _passphrase,
-            obscureText: true,
-            decoration: const InputDecoration(
-              labelText: "This backup's passphrase",
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('auto_backup_restore_passphrase'),
+              controller: _passphrase,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: "This backup's passphrase",
+              ),
             ),
-          ),
-          const SizedBox(height: 12),
-          SegmentedButton<BackupRestoreMode>(
-            showSelectedIcon: false,
-            segments: const [
-              ButtonSegment(
-                value: BackupRestoreMode.mergeKeepExisting,
-                label: Text('Merge'),
-              ),
-              ButtonSegment(
-                value: BackupRestoreMode.mergeOverwrite,
-                label: Text('Overwrite'),
-              ),
-              ButtonSegment(
-                value: BackupRestoreMode.replaceAll,
-                label: Text('Replace All'),
-              ),
-            ],
-            selected: {_mode},
-            onSelectionChanged: (selection) =>
-                setState(() => _mode = selection.first),
-          ),
-        ],
+            const SizedBox(height: 12),
+            SegmentedButton<BackupRestoreMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: BackupRestoreMode.mergeKeepExisting,
+                  label: Text('Merge'),
+                ),
+                ButtonSegment(
+                  value: BackupRestoreMode.mergeOverwrite,
+                  label: Text('Overwrite'),
+                ),
+                ButtonSegment(
+                  value: BackupRestoreMode.replaceAll,
+                  label: Text('Replace All'),
+                ),
+              ],
+              selected: {_mode},
+              onSelectionChanged: (selection) =>
+                  setState(() => _mode = selection.first),
+            ),
+          ],
+        ),
       ),
       actions: [
         TextButton(

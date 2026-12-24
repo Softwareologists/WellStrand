@@ -347,6 +347,14 @@ void main() {
     await openScreen(tester);
     await tester.tap(key('model_delete_$_medium'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(manager.installed, {_medium});
+
+    await tester.tap(key('model_delete_$_medium'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.pumpAndSettle();
 
     expect(manager.installed, isEmpty);
     expect(manager.active, isNull);
@@ -403,6 +411,8 @@ void main() {
     await openScreen(tester);
     failRecommendation = true;
     await tester.tap(key('model_delete_$_medium'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
     await tester.pumpAndSettle();
 
     expect(key('model_delete_$_medium'), findsOneWidget);

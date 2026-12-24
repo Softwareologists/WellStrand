@@ -22,11 +22,21 @@ class MatchRulesScreen extends ConsumerWidget {
         error: (error, _) => Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Text(
-              error is AppFailure
-                  ? error.message
-                  : 'Failed to load test name matches: $error',
-              textAlign: TextAlign.center,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  error is AppFailure
+                      ? error.message
+                      : 'Failed to load test name matches: $error',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 16),
+                FilledButton(
+                  onPressed: () => ref.invalidate(matchRulesProvider),
+                  child: const Text('Retry'),
+                ),
+              ],
             ),
           ),
         ),
@@ -44,6 +54,9 @@ class MatchRulesScreen extends ConsumerWidget {
             );
           }
           return ListView.separated(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.paddingOf(context).bottom,
+            ),
             itemCount: rules.length,
             separatorBuilder: (_, _) => const Divider(height: 1),
             itemBuilder: (context, index) {

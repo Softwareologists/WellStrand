@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <include domain="file" path="auto-backup/" />
+    <include domain="file" path="auto-backup/" requireFlags="clientSideEncryption" />
 </full-backup-content>

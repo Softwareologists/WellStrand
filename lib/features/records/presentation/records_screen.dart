@@ -208,10 +208,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Records'),
+            const Text('Records', maxLines: 1, overflow: TextOverflow.ellipsis),
             if (widget.activeProfile != null)
               Text(
                 widget.activeProfile!.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall,
               ),
           ],
@@ -286,53 +288,47 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 ),
               ),
             ),
-            SizedBox(
-              height: 44,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(
-                  horizontal: layout.pageHorizontalPadding,
-                ),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      key: const ValueKey('records_filter_flagged'),
-                      label: const Text('Flagged only'),
-                      selected: widget.filter.flaggedOnly,
-                      onSelected: (_) => widget.onToggleFlaggedOnly(),
-                    ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(
+                horizontal: layout.pageHorizontalPadding,
+              ),
+              child: Row(
+                children: [
+                  FilterChip(
+                    key: const ValueKey('records_filter_flagged'),
+                    label: const Text('Flagged only'),
+                    selected: widget.filter.flaggedOnly,
+                    onSelected: (_) => widget.onToggleFlaggedOnly(),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    key: const ValueKey('records_source_all'),
+                    label: const Text('All sources'),
+                    selected: widget.filter.sourceType == null,
+                    onSelected: (_) => widget.onSourceTypeChanged(null),
+                  ),
+                  for (final sourceType in sourceOptions) ...[
                     const SizedBox(width: 8),
                     ChoiceChip(
-                      key: const ValueKey('records_source_all'),
-                      label: const Text('All sources'),
-                      selected: widget.filter.sourceType == null,
-                      onSelected: (_) => widget.onSourceTypeChanged(null),
-                    ),
-                    for (final sourceType in sourceOptions) ...[
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        key: ValueKey('records_source_${sourceType.wireValue}'),
-                        label: Text(recordSourceTypeLabel(sourceType)),
-                        selected: widget.filter.sourceType == sourceType,
-                        onSelected: (_) => widget.onSourceTypeChanged(
-                          widget.filter.sourceType == sourceType
-                              ? null
-                              : sourceType,
-                        ),
+                      key: ValueKey('records_source_${sourceType.wireValue}'),
+                      label: Text(recordSourceTypeLabel(sourceType)),
+                      selected: widget.filter.sourceType == sourceType,
+                      onSelected: (_) => widget.onSourceTypeChanged(
+                        widget.filter.sourceType == sourceType
+                            ? null
+                            : sourceType,
                       ),
-                    ],
-                    const SizedBox(width: 8),
-                    ActionChip(
-                      key: const ValueKey('records_filter_date'),
-                      avatar: const Icon(
-                        Icons.calendar_today_outlined,
-                        size: 16,
-                      ),
-                      label: Text(_dateChipLabel()),
-                      onPressed: () => unawaited(_openDateRangeSheet()),
                     ),
                   ],
-                ),
+                  const SizedBox(width: 8),
+                  ActionChip(
+                    key: const ValueKey('records_filter_date'),
+                    avatar: const Icon(Icons.calendar_today_outlined, size: 16),
+                    label: Text(_dateChipLabel()),
+                    onPressed: () => unawaited(_openDateRangeSheet()),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 6),
@@ -723,6 +719,18 @@ class _MatchedMetricPreviewStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          if (abnormal ||
+              previewObs.interpretation ==
+                  ObservationInterpretation.normal) ...[
+            Icon(
+              abnormal
+                  ? Icons.priority_high_rounded
+                  : Icons.check_circle_outline_rounded,
+              size: 14,
+              color: abnormal ? clinical.alertFg : clinical.normalFg,
+            ),
+            const SizedBox(width: 3),
+          ],
           Text(
             valueText,
             style: theme.textTheme.labelMedium?.copyWith(

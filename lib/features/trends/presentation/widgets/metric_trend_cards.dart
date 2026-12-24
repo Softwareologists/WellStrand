@@ -68,8 +68,8 @@ class MetricLatestSummaryCard extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: 4),
-                      RichText(
-                        text: TextSpan(
+                      Text.rich(
+                        TextSpan(
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -187,7 +187,6 @@ class MetricChartSectionCard extends StatelessWidget {
                         ChoiceChip(
                           key: ValueKey('trend_range_${r.label}'),
                           label: Text(r.label),
-                          visualDensity: VisualDensity.compact,
                           selected: range == r,
                           onSelected: (_) => onRangeChanged(r),
                         ),
@@ -197,10 +196,6 @@ class MetricChartSectionCard extends StatelessWidget {
                     SegmentedButton<String>(
                       key: const ValueKey('trend_unit_segmented'),
                       showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
                       segments: [
                         for (final u in detail.availableUnits)
                           ButtonSegment<String>(
@@ -385,13 +380,28 @@ class MetricQualitativeTimelineView extends StatelessWidget {
                                 : clinical.normalBg,
                             borderRadius: BorderRadius.circular(999),
                           ),
-                          child: Text(
-                            readings[i].valueText,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: readings[i].isFlagged
-                                  ? clinical.reviewFg
-                                  : clinical.normalFg,
-                            ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                readings[i].isFlagged
+                                    ? Icons.priority_high_rounded
+                                    : Icons.check_rounded,
+                                size: 12,
+                                color: readings[i].isFlagged
+                                    ? clinical.reviewFg
+                                    : clinical.normalFg,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                readings[i].valueText,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: readings[i].isFlagged
+                                      ? clinical.reviewFg
+                                      : clinical.normalFg,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -489,8 +499,8 @@ class MetricReadingsListCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        RichText(
-                          text: TextSpan(
+                        Text.rich(
+                          TextSpan(
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),

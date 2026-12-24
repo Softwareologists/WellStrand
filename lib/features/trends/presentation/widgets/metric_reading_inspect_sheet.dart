@@ -41,7 +41,7 @@ class MetricReadingInspectSheet extends StatelessWidget {
     final clinical = context.clinicalColors;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -61,8 +61,8 @@ class MetricReadingInspectSheet extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      RichText(
-                        text: TextSpan(
+                      Text.rich(
+                        TextSpan(
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),

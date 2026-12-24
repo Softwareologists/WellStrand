@@ -222,11 +222,21 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                 color: colors.errorContainer,
                 borderRadius: BorderRadius.circular(layout.cardRadius),
               ),
-              child: Text(
-                _errorMessage!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onErrorContainer,
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _errorMessage!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onErrorContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.tonal(
+                    onPressed: () => unawaited(_encodeForScope(_scope)),
+                    child: const Text('Retry'),
+                  ),
+                ],
               ),
             )
           else if (currentFrame != null && packet != null) ...[

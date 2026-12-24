@@ -62,21 +62,24 @@ class AppShell extends StatelessWidget {
           return Scaffold(
             body: Row(
               children: [
-                NavigationRail(
-                  selectedIndex: navigationShell.currentIndex,
-                  onDestinationSelected: _onSelectBranch,
-                  extended: extended,
-                  labelType: extended
-                      ? NavigationRailLabelType.none
-                      : NavigationRailLabelType.all,
-                  destinations: [
-                    for (final dest in kAppDestinations)
-                      NavigationRailDestination(
-                        icon: Icon(dest.icon),
-                        selectedIcon: Icon(dest.selectedIcon),
-                        label: Text(dest.label),
-                      ),
-                  ],
+                SafeArea(
+                  right: false,
+                  child: NavigationRail(
+                    selectedIndex: navigationShell.currentIndex,
+                    onDestinationSelected: _onSelectBranch,
+                    extended: extended,
+                    labelType: extended
+                        ? NavigationRailLabelType.none
+                        : NavigationRailLabelType.all,
+                    destinations: [
+                      for (final dest in kAppDestinations)
+                        NavigationRailDestination(
+                          icon: Icon(dest.icon),
+                          selectedIcon: Icon(dest.selectedIcon),
+                          label: Text(dest.label),
+                        ),
+                    ],
+                  ),
                 ),
                 VerticalDivider(
                   width: 1,

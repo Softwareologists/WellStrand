@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
@@ -99,48 +100,61 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
         ? 'Restore your records from an earlier backup?'
         : 'Restore your records from ${formatShortDate(createdAt)}?';
 
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 520),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(layout.pageHorizontalPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(prompt, style: theme.textTheme.headlineSmall),
-                  const SizedBox(height: 16),
-                  TextField(
-                    key: const ValueKey('restore_backup_passphrase'),
-                    controller: _passphrase,
-                    obscureText: true,
-                    enabled: !_busy,
-                    decoration: InputDecoration(
-                      labelText: 'Backup passphrase',
-                      errorText: _error,
+    final overlayStyle =
+        (theme.brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                : SystemUiOverlayStyle.dark)
+            .copyWith(
+              statusBarColor: Colors.transparent,
+              systemNavigationBarColor: Colors.transparent,
+              systemNavigationBarContrastEnforced: false,
+            );
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: overlayStyle,
+      child: Scaffold(
+        body: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 520),
+              child: SingleChildScrollView(
+                padding: EdgeInsets.all(layout.pageHorizontalPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(prompt, style: theme.textTheme.headlineSmall),
+                    const SizedBox(height: 16),
+                    TextField(
+                      key: const ValueKey('restore_backup_passphrase'),
+                      controller: _passphrase,
+                      obscureText: true,
+                      enabled: !_busy,
+                      decoration: InputDecoration(
+                        labelText: 'Backup passphrase',
+                        errorText: _error,
+                      ),
+                      onSubmitted: (_) => _restore(),
                     ),
-                    onSubmitted: (_) => _restore(),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    key: const ValueKey('restore_backup_restore'),
-                    onPressed: _busy ? null : _restore,
-                    child: _busy
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Text('Restore'),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    key: const ValueKey('restore_backup_start_fresh'),
-                    onPressed: _busy ? null : _startFresh,
-                    child: const Text('Start fresh'),
-                  ),
-                ],
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      key: const ValueKey('restore_backup_restore'),
+                      onPressed: _busy ? null : _restore,
+                      child: _busy
+                          ? const SizedBox(
+                              height: 20,
+                              width: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text('Restore'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const ValueKey('restore_backup_start_fresh'),
+                      onPressed: _busy ? null : _startFresh,
+                      child: const Text('Start fresh'),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

@@ -71,12 +71,7 @@ class OverviewScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.surfaceContainerHigh,
                   foregroundColor: colors.onSurface,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 onPressed: onExport,
                 icon: const Icon(Icons.ios_share_rounded, size: 17),
