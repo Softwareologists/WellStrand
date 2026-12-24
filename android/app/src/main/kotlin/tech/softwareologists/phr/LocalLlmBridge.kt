@@ -52,6 +52,7 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
 
     private val handleLock = Any()
     private var liveHandle = 0L
+    private val closed = AtomicBoolean(false)
     private val backgroundWorkActive = AtomicBoolean(false)
     private val issued = AtomicLong()
     private val cancelledUpTo = AtomicLong()
@@ -87,15 +88,25 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
     }
 
     fun onTrimMemory(level: Int) {
-        if (!LocalLlmMemoryTrimPolicy.shouldUnload(level, backgroundWorkActive.get())) return
-        executor.execute { unload("trim_memory_$level") }
+        if (closed.get() || !LocalLlmMemoryTrimPolicy.shouldUnload(level, backgroundWorkActive.get())) return
+        safeExecute { unload("trim_memory_$level") }
     }
 
     /** Unloads the model and stops the executor; the Activity calls it from onDestroy. */
     fun close() {
+        if (!closed.compareAndSet(false, true)) return
         cancelGeneration()
-        executor.execute { unload("closed") }
+        safeExecute { unload("closed") }
         executor.shutdown()
+    }
+
+    private fun safeExecute(task: () -> Unit): Boolean {
+        return try {
+            executor.execute(task)
+            true
+        } catch (_: java.util.concurrent.RejectedExecutionException) {
+            false
+        }
     }
 
     /**
@@ -121,7 +132,7 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
             return
         }
         val ticket = issued.incrementAndGet()
-        executor.execute {
+        val submitted = safeExecute {
             val outcome = try {
                 if (handle != 0L) LlmNative.resetCancel(handle)
                 if (ticket <= cancelledUpTo.get()) {
@@ -136,6 +147,9 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
                 Outcome.Failure(if (message == "cancelled") "CANCELLED" else "GENERATE_FAILED", message)
             }
             post(result, outcome)
+        }
+        if (!submitted) {
+            post(result, Outcome.Failure("CANCELLED", "cancelled"))
         }
     }
 
@@ -189,21 +203,27 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
     }
 
     private fun run(result: MethodChannel.Result, block: () -> Any?) {
-        executor.execute {
+        val submitted = safeExecute {
             post(result, try { Outcome.Success(block()) } catch (error: Throwable) {
                 Outcome.Failure("INTERNAL", error.message ?: "Local LLM call failed.")
             })
         }
+        if (!submitted) {
+            post(result, Outcome.Failure("CANCELLED", "Bridge closed."))
+        }
     }
 
     private fun runCatching(result: MethodChannel.Result, code: String, block: () -> Unit) {
-        executor.execute {
+        val submitted = safeExecute {
             post(result, try {
                 block()
                 Outcome.Success(null)
             } catch (error: Throwable) {
                 Outcome.Failure(code, error.message ?: "Local LLM call failed.")
             })
+        }
+        if (!submitted) {
+            post(result, Outcome.Failure("CANCELLED", "Bridge closed."))
         }
     }
 

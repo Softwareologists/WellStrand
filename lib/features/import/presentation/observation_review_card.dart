@@ -6,6 +6,9 @@ import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
+final Map<(String, double?, FontWeight?, String?, double?, double), double>
+_actionLabelWidthCache = {};
+
 /// One result of the import review list. A result the matcher could not
 /// settle shows its suggested metrics with Accept and Keep separate in place of
 /// Approve, and a result still being matched shows a Checking hint.
@@ -316,6 +319,16 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     final textTheme = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     double labelWidth(String text, TextStyle? style) {
+      final key = (
+        text,
+        style?.fontSize,
+        style?.fontWeight,
+        style?.fontFamily,
+        style?.letterSpacing,
+        scaler.scale(14),
+      );
+      final cached = _actionLabelWidthCache[key];
+      if (cached != null) return cached;
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
         textDirection: TextDirection.ltr,
@@ -324,6 +337,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
       )..layout();
       final width = painter.width;
       painter.dispose();
+      if (_actionLabelWidthCache.length >= 128) {
+        _actionLabelWidthCache.clear();
+      }
+      _actionLabelWidthCache[key] = width;
       return width;
     }
 
@@ -392,7 +409,7 @@ class AiProvenanceChip extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final (label, icon, bg, fg) = switch (status) {
       AiRefinementStatus.aiVerified => (
-        'AI verified',
+        'Checked by AI',
         Icons.verified_outlined,
         colors.secondaryContainer,
         colors.onSecondaryContainer,
@@ -420,19 +437,19 @@ class AiProvenanceChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 11, color: fg),
-          const SizedBox(width: 3),
+          Icon(icon, size: 12, color: fg),
+          const SizedBox(width: 4),
           Text(
             label,
             style: Theme.of(context).textTheme.labelSmall?.copyWith(
               color: fg,
               fontWeight: FontWeight.w600,
-              fontSize: 10.5,
+              fontSize: 12,
             ),
           ),
         ],

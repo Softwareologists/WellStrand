@@ -52,12 +52,23 @@ class _ReportExplanationSectionState
                     loading: () => const Center(
                       child: Padding(
                         padding: EdgeInsets.all(8),
-                        child: CircularProgressIndicator(),
+                        child: LoadingIndicator(),
                       ),
                     ),
-                    error: (_, _) => Text(
-                      'Unable to explain this report right now.',
-                      style: theme.textTheme.bodyMedium,
+                    error: (_, _) => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Unable to explain this report right now.',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                        const SizedBox(height: 8),
+                        FilledButton.tonal(
+                          onPressed: () =>
+                              ref.invalidate(reportSummaryProvider(args)),
+                          child: const Text('Retry'),
+                        ),
+                      ],
                     ),
                     data: (summary) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,

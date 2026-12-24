@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/qr_transfer/domain/qr_transfer_models.dart';
 import 'package:phr/features/qr_transfer/presentation/qr_matrix_view.dart';
 import 'package:phr/features/qr_transfer/presentation/qr_transfer_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 enum QrPlaybackSpeed {
   slow('Slow', Duration(milliseconds: 650)),
@@ -173,165 +175,179 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Dynamic QR Transfer')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          layout.pageHorizontalPadding,
-          12,
-          layout.pageHorizontalPadding,
-          28 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          Text(
-            'Sharing ${widget.profile.displayName}\'s health records offline',
-            style: theme.textTheme.titleMedium,
+      body: ReadableWidthContainer(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            layout.pageHorizontalPadding,
+            12,
+            layout.pageHorizontalPadding,
+            28 + MediaQuery.paddingOf(context).bottom,
           ),
-          const SizedBox(height: 4),
-          Text(
-            'Point the receiving phone camera at this screen until all frames complete.',
-            style: theme.textTheme.bodySmall,
-          ),
-          const SizedBox(height: 12),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final scope in ExportScope.values)
-                ChoiceChip(
-                  label: Text(scope.label),
-                  selected: _scope == scope,
-                  onSelected: _loading
-                      ? null
-                      : (_) {
-                          if (_scope != scope) {
-                            unawaited(_encodeForScope(scope));
-                          }
-                        },
-                ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 64),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (_errorMessage != null)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: colors.errorContainer,
-                borderRadius: BorderRadius.circular(layout.cardRadius),
-              ),
-              child: Text(
-                _errorMessage!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onErrorContainer,
-                ),
-              ),
-            )
-          else if (currentFrame != null && packet != null) ...[
-            Center(
-              child: QrMatrixView(data: currentFrame.rawWireText, size: 260),
+          children: [
+            Text(
+              'Sharing ${widget.profile.displayName}\'s health records offline',
+              style: theme.textTheme.titleMedium,
             ),
-            const SizedBox(height: 16),
-            Card(
-              child: Padding(
-                padding: EdgeInsets.all(layout.cardPadding),
+            const SizedBox(height: 4),
+            Text(
+              'Point the receiving phone camera at this screen until all frames complete.',
+              style: theme.textTheme.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final scope in ExportScope.values)
+                  ChoiceChip(
+                    label: Text(scope.label),
+                    selected: _scope == scope,
+                    onSelected: _loading
+                        ? null
+                        : (_) {
+                            if (_scope != scope) {
+                              unawaited(_encodeForScope(scope));
+                            }
+                          },
+                  ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 64),
+                child: Center(child: LoadingIndicator()),
+              )
+            else if (_errorMessage != null)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(layout.cardRadius),
+                ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        Text(
-                          'Frame ${_currentIndex + 1} of $totalFrames',
-                          key: const ValueKey('qr_send_frame_counter'),
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: clinical.normalBg,
-                            borderRadius: BorderRadius.circular(
-                              layout.chipRadius,
-                            ),
-                          ),
-                          child: Text(
-                            'Compressed · ${packet.compressedBytes} B',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: clinical.normalFg,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
+                    Text(
+                      _errorMessage!,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: colors.onErrorContainer,
+                      ),
                     ),
-                    const SizedBox(height: 10),
-                    LinearProgressIndicator(
-                      value: totalFrames > 0
-                          ? (_currentIndex + 1) / totalFrames
-                          : 0,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        IconButton.outlined(
-                          key: const ValueKey('qr_send_prev_button'),
-                          tooltip: 'Previous frame',
-                          onPressed: totalFrames > 1 ? _stepPrevious : null,
-                          icon: const Icon(Icons.skip_previous_rounded),
-                        ),
-                        const SizedBox(width: 12),
-                        FilledButton.icon(
-                          key: const ValueKey('qr_send_play_pause_button'),
-                          onPressed: totalFrames > 1 ? _togglePlayPause : null,
-                          icon: Icon(
-                            _isPlaying
-                                ? Icons.pause_rounded
-                                : Icons.play_arrow_rounded,
-                          ),
-                          label: Text(_isPlaying ? 'Pause' : 'Play'),
-                        ),
-                        const SizedBox(width: 12),
-                        IconButton.outlined(
-                          key: const ValueKey('qr_send_next_button'),
-                          tooltip: 'Next frame',
-                          onPressed: totalFrames > 1 ? _stepNext : null,
-                          icon: const Icon(Icons.skip_next_rounded),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    SegmentedButton<QrPlaybackSpeed>(
-                      key: const ValueKey('qr_send_speed_segmented'),
-                      showSelectedIcon: false,
-                      segments: [
-                        for (final speed in QrPlaybackSpeed.values)
-                          ButtonSegment(value: speed, label: Text(speed.label)),
-                      ],
-                      selected: {_speed},
-                      onSelectionChanged: (selection) {
-                        if (selection.isNotEmpty) {
-                          _setSpeed(selection.first);
-                        }
-                      },
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () => unawaited(_encodeForScope(_scope)),
+                      child: const Text('Retry'),
                     ),
                   ],
                 ),
+              )
+            else if (currentFrame != null && packet != null) ...[
+              Center(
+                child: QrMatrixView(data: currentFrame.rawWireText, size: 260),
               ),
-            ),
+              const SizedBox(height: 16),
+              Card(
+                child: Padding(
+                  padding: EdgeInsets.all(layout.cardPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          Text(
+                            'Frame ${_currentIndex + 1} of $totalFrames',
+                            key: const ValueKey('qr_send_frame_counter'),
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: clinical.normalBg,
+                              borderRadius: BorderRadius.circular(
+                                layout.chipRadius,
+                              ),
+                            ),
+                            child: Text(
+                              'Compressed · ${packet.compressedBytes} B',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: clinical.normalFg,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      LinearProgressIndicator(
+                        value: totalFrames > 0
+                            ? (_currentIndex + 1) / totalFrames
+                            : 0,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          IconButton.outlined(
+                            key: const ValueKey('qr_send_prev_button'),
+                            tooltip: 'Previous frame',
+                            onPressed: totalFrames > 1 ? _stepPrevious : null,
+                            icon: const Icon(Icons.skip_previous_rounded),
+                          ),
+                          const SizedBox(width: 12),
+                          FilledButton.icon(
+                            key: const ValueKey('qr_send_play_pause_button'),
+                            onPressed: totalFrames > 1
+                                ? _togglePlayPause
+                                : null,
+                            icon: Icon(
+                              _isPlaying
+                                  ? Icons.pause_rounded
+                                  : Icons.play_arrow_rounded,
+                            ),
+                            label: Text(_isPlaying ? 'Pause' : 'Play'),
+                          ),
+                          const SizedBox(width: 12),
+                          IconButton.outlined(
+                            key: const ValueKey('qr_send_next_button'),
+                            tooltip: 'Next frame',
+                            onPressed: totalFrames > 1 ? _stepNext : null,
+                            icon: const Icon(Icons.skip_next_rounded),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                      ConnectedButtonGroup<QrPlaybackSpeed>(
+                        key: const ValueKey('qr_send_speed_segmented'),
+                        options: [
+                          for (final speed in QrPlaybackSpeed.values)
+                            ConnectedButtonOption(
+                              value: speed,
+                              label: speed.label,
+                            ),
+                        ],
+                        selected: _speed,
+                        onSelected: _setSpeed,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

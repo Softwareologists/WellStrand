@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, TargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/app_shell_scope.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/records/presentation/active_profile_card.dart';
@@ -71,58 +74,126 @@ class OverviewScreen extends StatelessWidget {
                 style: FilledButton.styleFrom(
                   backgroundColor: colors.surfaceContainerHigh,
                   foregroundColor: colors.onSurface,
-                  shape: const StadiumBorder(),
-                  minimumSize: const Size(0, 40),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 onPressed: onExport,
-                icon: const Icon(Icons.ios_share_rounded, size: 17),
+                icon: Icon(
+                  defaultTargetPlatform == TargetPlatform.iOS
+                      ? Icons.ios_share_rounded
+                      : Icons.share_rounded,
+                  size: 17,
+                ),
                 label: const Text('Export'),
               ),
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'overview_import_pdf_fab',
-        onPressed: onImportPdf,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Import PDF'),
-      ),
+      floatingActionButton: AppShellScope.hasRailFab(context)
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'overview_import_pdf_fab',
+              onPressed: onImportPdf,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Import PDF'),
+            ),
       body: profile == null
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                layout.pageHorizontalPadding,
-                8,
-                layout.pageHorizontalPadding,
-                96,
-              ),
-              children: [
-                if (pendingImportBanner != null) ...[
-                  pendingImportBanner!,
-                  SizedBox(height: layout.sectionSpacing),
-                ],
-                ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
-                SizedBox(height: layout.sectionSpacing),
-                LatestReportCard(
-                  profile: profile,
-                  onSeeAll: onSeeAllRecords,
-                  onOpenReport: onOpenLatestReport,
-                ),
-                SizedBox(height: layout.sectionSpacing),
-                MetricsToWatchCard(
-                  metrics: metrics,
-                  onSeeTrends: onSeeTrends,
-                  onOpenMetric: onOpenMetric,
-                ),
-                if (visitPrepCard != null) ...[
-                  SizedBox(height: layout.sectionSpacing),
-                  visitPrepCard!,
-                ],
-              ],
+          ? const Center(child: LoadingIndicator())
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 840;
+                if (wide) {
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      8,
+                      layout.pageHorizontalPadding,
+                      96,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (pendingImportBanner != null) ...[
+                              pendingImportBanner!,
+                              SizedBox(height: layout.sectionSpacing),
+                            ],
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      ActiveProfileCard(
+                                        profile: profile,
+                                        onTap: onSwitchProfile,
+                                      ),
+                                      SizedBox(height: layout.sectionSpacing),
+                                      LatestReportCard(
+                                        profile: profile,
+                                        onSeeAll: onSeeAllRecords,
+                                        onOpenReport: onOpenLatestReport,
+                                      ),
+                                      if (visitPrepCard != null) ...[
+                                        SizedBox(height: layout.sectionSpacing),
+                                        visitPrepCard!,
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(width: layout.sectionSpacing),
+                                Expanded(
+                                  child: MetricsToWatchCard(
+                                    metrics: metrics,
+                                    onSeeTrends: onSeeTrends,
+                                    onOpenMetric: onOpenMetric,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    layout.pageHorizontalPadding,
+                    8,
+                    layout.pageHorizontalPadding,
+                    96,
+                  ),
+                  children: [
+                    if (pendingImportBanner != null) ...[
+                      pendingImportBanner!,
+                      SizedBox(height: layout.sectionSpacing),
+                    ],
+                    ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
+                    SizedBox(height: layout.sectionSpacing),
+                    LatestReportCard(
+                      profile: profile,
+                      onSeeAll: onSeeAllRecords,
+                      onOpenReport: onOpenLatestReport,
+                    ),
+                    SizedBox(height: layout.sectionSpacing),
+                    MetricsToWatchCard(
+                      metrics: metrics,
+                      onSeeTrends: onSeeTrends,
+                      onOpenMetric: onOpenMetric,
+                    ),
+                    if (visitPrepCard != null) ...[
+                      SizedBox(height: layout.sectionSpacing),
+                      visitPrepCard!,
+                    ],
+                  ],
+                );
+              },
             ),
     );
   }

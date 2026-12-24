@@ -209,11 +209,7 @@ class _SwitcherProfileTile extends StatelessWidget {
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
                     backgroundColor: colors.surfaceContainerLow,
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
                   ),
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 16),

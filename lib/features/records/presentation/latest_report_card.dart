@@ -50,12 +50,7 @@ class LatestReportCard extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: colors.surfaceContainer,
                         foregroundColor: colors.primary,
-                        shape: const StadiumBorder(),
-                        minimumSize: const Size(0, 34),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         textStyle: theme.textTheme.labelMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                         ),
@@ -102,7 +97,7 @@ class LatestReportCard extends StatelessWidget {
                   child: Text(
                     'On-device · Private',
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.tertiary,
+                      color: colors.onTertiaryContainer,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

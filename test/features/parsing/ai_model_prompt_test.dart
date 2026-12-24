@@ -440,7 +440,7 @@ void main() {
       profilesOverride = _FailingProfiles();
       await launch(tester);
 
-      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(LoadingIndicator), findsNothing);
       expect(location(tester), '/overview');
     },
   );

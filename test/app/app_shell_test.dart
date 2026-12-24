@@ -177,7 +177,7 @@ void main() {
       expect(find.text('SQLCipher'), findsNothing);
       expect(find.text('AES-256'), findsNothing);
       expect(find.text('Encrypted on this device'), findsNothing);
-      expect(find.byType(StretchingOverscrollIndicator), findsNothing);
+      expect(find.byType(StretchingOverscrollIndicator), findsOneWidget);
 
       // Seed a second family profile + distinct reports/observations per profile.
       final service = ProfileService(repository: profileRepo);
@@ -640,7 +640,7 @@ void main() {
     });
   });
 
-  testWidgets('settings opens the open source licences page', (tester) async {
+  testWidgets('settings opens the open source licenses page', (tester) async {
     tester.view.physicalSize = const Size(384, 832);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);

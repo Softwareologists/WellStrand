@@ -6,7 +6,7 @@ import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
 import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
-import 'package:phr/features/parsing/domain/local_llm_log.dart';
+import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/features/parsing/domain/local_model_models.dart';
 
 /// Drives the native llama.cpp runtime. Loads the active model lazily, runs

@@ -29,6 +29,7 @@ import 'package:phr/features/profiles/presentation/profiles_controller.dart';
 import 'package:phr/features/security/data/secure_app_lock_repository.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 import 'package:phr/features/security/domain/app_lock_service.dart';
+import 'package:phr/features/security/domain/screen_security_port.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
 import 'package:path/path.dart' as p;
 
@@ -45,6 +46,7 @@ void main() {
   late DriftPdfRetentionSettingsRepository retentionRepo;
   late _InMemorySecureKeyStore keyStore;
   late _StubBiometricAuthClient biometricClient;
+  late _RecordingScreenSecurityPort screenSecurity;
   late VaultKeyManager vaultKeyManager;
   late DateTime currentNow;
   late AppLockService lockService;
@@ -57,6 +59,7 @@ void main() {
     dbFile = File(p.join(tempDir.path, 'records.db'));
     keyStore = _InMemorySecureKeyStore();
     biometricClient = _StubBiometricAuthClient();
+    screenSecurity = _RecordingScreenSecurityPort();
     vaultKeyManager = VaultKeyManager(keyStore: keyStore);
     dbKey = (await vaultKeyManager.getOrCreateDatabaseKey() as Success<String>)
         .value;
@@ -66,7 +69,8 @@ void main() {
       repository: SecureAppLockRepository(keyStore),
       vaultKeyManager: vaultKeyManager,
       biometricAuthClient: biometricClient,
-      pinCrypto: PinCrypto(iterations: 1500),
+      pinCrypto: PinCrypto(iterations: 1500, useIsolate: false),
+      screenSecurity: screenSecurity,
       now: () => currentNow,
     );
 
@@ -324,6 +328,59 @@ void main() {
       );
     },
   );
+
+  testWidgets(
+    'intercepts system Back while locked and toggles screenshot blocking from App Lock settings',
+    (tester) async {
+      tester.view.physicalSize = const Size(384, 832);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await lockService.enablePinLock(pin: '135790');
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+
+      expect(find.text('${Brand.name} Locked'), findsOneWidget);
+      final popped = await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(popped, isTrue);
+      expect(find.text('${Brand.name} Locked'), findsOneWidget);
+      expect(find.text('Priya Sharma'), findsNothing);
+
+      await enterPin(tester, '135790');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Settings').last);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('settings_app_lock_row')),
+        200,
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('settings_app_lock_row')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('settings_app_lock_row')));
+      await tester.pumpAndSettle();
+
+      final toggle = find.byKey(const ValueKey('block_screenshots_switch'));
+      expect(toggle, findsOneWidget);
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(screenSecurity.calls.last, isFalse);
+    },
+  );
+}
+
+class _RecordingScreenSecurityPort implements ScreenSecurityPort {
+  final List<bool> calls = <bool>[];
+
+  @override
+  Future<Result<void>> setBlockScreenshots(bool enabled) async {
+    calls.add(enabled);
+    return const Success(null);
+  }
 }
 
 class _InMemorySecureKeyStore implements SecureKeyStore {

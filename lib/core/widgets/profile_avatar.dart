@@ -26,14 +26,20 @@ class ProfileAvatar extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(borderRadius),
+        shape: MaterialShapeBorder(shape: MaterialShapes.square),
       ),
-      child: Text(
-        initials,
-        style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(color: fg, fontWeight: FontWeight.w800),
+      child: Padding(
+        padding: const EdgeInsets.all(6),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            initials,
+            style: Theme.of(context).textTheme.titleMediumEmphasized
+                ?.copyWith(color: fg, fontWeight: FontWeight.w800),
+          ),
+        ),
       ),
     );
   }

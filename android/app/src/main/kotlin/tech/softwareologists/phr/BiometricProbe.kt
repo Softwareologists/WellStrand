@@ -1,18 +1,12 @@
 package tech.softwareologists.phr
 
-/** The biometric availability check that exists on a given Android SDK level. */
+/** The androidx.biometric strong-authenticator probe policy by Android SDK level. */
 enum class BiometricProbe {
     NONE,
-    FINGERPRINT_FEATURE,
-    CAN_AUTHENTICATE,
-    CAN_AUTHENTICATE_WEAK;
+    BIOMETRIC_STRONG;
 
     companion object {
-        fun forSdk(sdkInt: Int): BiometricProbe = when {
-            sdkInt >= 30 -> CAN_AUTHENTICATE_WEAK
-            sdkInt >= 29 -> CAN_AUTHENTICATE
-            sdkInt >= 28 -> FINGERPRINT_FEATURE
-            else -> NONE
-        }
+        fun forSdk(sdkInt: Int): BiometricProbe =
+            if (sdkInt >= 23) BIOMETRIC_STRONG else NONE
     }
 }

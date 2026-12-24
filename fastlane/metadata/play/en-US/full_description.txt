@@ -1,0 +1,20 @@
+WellStrand keeps your health records in an encrypted vault on your phone. Nothing leaves the device unless you export it.
+
+What it does:
+- Imports lab reports from PDF files, including scanned pages using on-device Google ML Kit text recognition. You review every extracted result before it is saved.
+- Offers an optional on-device AI model downloaded from Hugging Face to help parse lab reports locally. No report text is sent anywhere.
+- Normalizes lab units and charts each test over time.
+- Explains each test in plain language, with reference text from MedlinePlus.
+- Prepares questions and notes for a doctor visit from your results.
+- Keeps separate profiles, for example for family members.
+- Stores records as HL7 FHIR R4 and imports and exports FHIR bundles.
+- Creates PDF summaries to share with a doctor.
+- Moves records between phones with offline QR codes.
+- Creates encrypted backup files.
+- Syncs vitals, steps, sleep, activity, and blood glucose with Health Connect when you grant permission, and displays lab results alongside that data.
+
+Privacy:
+The vault is encrypted with SQLCipher and stays on your device. There are no accounts, ads, analytics, or tracking. Scanned pages are processed on-device by Google ML Kit; report text and images are not sent to Google.
+
+Medical disclaimer:
+WellStrand is not a medical device and does not diagnose, treat, cure, or prevent any medical condition. Information, lab explanations, and visit summaries are for personal record-keeping and educational purposes only, not medical advice. Automated text extraction and optional on-device AI can make errors; always review extracted values against your original lab report. Always consult a qualified healthcare professional regarding any medical questions or decisions.

@@ -67,6 +67,7 @@ class PhrMark extends StatelessWidget {
       width: size,
       height: size,
       semanticsLabel: semanticsLabel,
+      excludeFromSemantics: semanticsLabel == null,
       colorMapper: _ThemeSvgColorMapper.fromContext(context),
     );
   }
@@ -81,7 +82,7 @@ class PhrWordmark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final baseStyle = TextStyle(
+    final baseStyle = Theme.of(context).textTheme.titleLarge?.copyWith(
       fontSize: fontSize,
       fontWeight: FontWeight.w700,
       letterSpacing: -0.3,

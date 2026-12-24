@@ -3,8 +3,9 @@ AntiFeatures:
     en-US: Bundles a subset of the LOINC lab test database, which is free to use
       but may not be modified.
   NonFreeNet:
-    en-US: Optional lab report extraction can use the OpenAI or Google Gemini 
-      API with the user's own key.
+    en-US: Optional on-device AI lab report parsing downloads model files from
+      Hugging Face when you choose to enable it. No health records or report
+      text are uploaded.
 Categories:
   - Health Manager
 License: Apache-2.0

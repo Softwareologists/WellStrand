@@ -52,6 +52,27 @@ class _SourcePageViewState extends State<SourcePageView> {
   bool _loadingImage = false;
   String? _imageError;
   ui.Image? _decodedImage;
+  (int, int, String?, String?)? _cachedHighlightKey;
+  NormalizedHighlightBox? _cachedHighlight;
+
+  NormalizedHighlightBox? _highlightFor(IngestedPdfPage page) {
+    if (_currentPage != widget.initialPage) return null;
+    final key = (
+      _currentPage,
+      page.pageNumber,
+      widget.highlightSnippet,
+      widget.highlightLabel,
+    );
+    if (_cachedHighlightKey == key) return _cachedHighlight;
+    final box = SourceHighlightLocator.locateHighlight(
+      page: page,
+      snippet: widget.highlightSnippet,
+      label: widget.highlightLabel,
+    );
+    _cachedHighlightKey = key;
+    _cachedHighlight = box;
+    return box;
+  }
 
   @override
   void initState() {
@@ -59,6 +80,18 @@ class _SourcePageViewState extends State<SourcePageView> {
     final pageCount = widget.document.pages.length;
     _currentPage = widget.initialPage.clamp(1, pageCount < 1 ? 1 : pageCount);
     unawaited(_loadPageImage(_currentPage));
+  }
+
+  @override
+  void didUpdateWidget(SourcePageView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.document != widget.document ||
+        oldWidget.initialPage != widget.initialPage ||
+        oldWidget.highlightSnippet != widget.highlightSnippet ||
+        oldWidget.highlightLabel != widget.highlightLabel) {
+      _cachedHighlightKey = null;
+      _cachedHighlight = null;
+    }
   }
 
   @override
@@ -163,13 +196,7 @@ class _SourcePageViewState extends State<SourcePageView> {
       (p) => p.pageNumber == _currentPage,
       orElse: () => widget.document.pages.first,
     );
-    final highlightBox = _currentPage == widget.initialPage
-        ? SourceHighlightLocator.locateHighlight(
-            page: currentPageObj,
-            snippet: widget.highlightSnippet,
-            label: widget.highlightLabel,
-          )
-        : null;
+    final highlightBox = _highlightFor(currentPageObj);
 
     return LayoutBuilder(
       builder: (context, constraints) => Column(

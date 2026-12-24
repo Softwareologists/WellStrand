@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
@@ -8,6 +9,7 @@ import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/widgets/app_shell_scope.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
@@ -54,6 +56,7 @@ class RecordsScreen extends StatefulWidget {
 
 class _RecordsScreenState extends State<RecordsScreen> {
   late final TextEditingController _searchController;
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -74,6 +77,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -208,10 +212,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Records'),
+            const Text('Records', maxLines: 1, overflow: TextOverflow.ellipsis),
             if (widget.activeProfile != null)
               Text(
                 widget.activeProfile!.displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodySmall,
               ),
           ],
@@ -230,12 +236,14 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        heroTag: 'records_import_pdf_fab',
-        onPressed: widget.onImportPdf,
-        icon: const Icon(Icons.add_rounded),
-        label: const Text('Import PDF'),
-      ),
+      floatingActionButton: AppShellScope.hasRailFab(context)
+          ? null
+          : FloatingActionButton.extended(
+              heroTag: 'records_import_pdf_fab',
+              onPressed: widget.onImportPdf,
+              icon: const Icon(Icons.add_rounded),
+              label: const Text('Import PDF'),
+            ),
       body: Column(
         children: [
           if (widget.pendingImportBanner != null)
@@ -256,90 +264,86 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 layout.pageHorizontalPadding,
                 8,
               ),
-              child: TextField(
-                key: const ValueKey('records_search_field'),
-                controller: _searchController,
-                onChanged: widget.onQueryChanged,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): () {
+                    if (widget.filter.query.isNotEmpty) {
+                      widget.onQueryChanged('');
+                    }
+                    _searchFocusNode.unfocus();
+                  },
+                },
+                child: SearchBar(
+                  key: const ValueKey('records_search_field'),
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  onChanged: widget.onQueryChanged,
+                  textInputAction: TextInputAction.search,
                   hintText: 'Search tests, aliases (FBS, A1c), labs...',
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
+                  leading: const Icon(Icons.search_rounded),
+                  elevation: const WidgetStatePropertyAll(0),
+                  backgroundColor: WidgetStatePropertyAll(
+                    colors.surfaceContainerHigh,
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide.none,
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(999),
-                    borderSide: BorderSide(color: colors.primary, width: 1.5),
-                  ),
-                  suffixIcon: widget.filter.query.isNotEmpty
-                      ? IconButton(
-                          tooltip: 'Clear search',
-                          onPressed: () => widget.onQueryChanged(''),
-                          icon: const Icon(Icons.close_rounded),
-                        )
-                      : null,
+                  trailing: [
+                    if (widget.filter.query.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () => widget.onQueryChanged(''),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                  ],
                 ),
               ),
             ),
-            SizedBox(
-              height: 44,
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(
-                  horizontal: layout.pageHorizontalPadding,
-                ),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      key: const ValueKey('records_filter_flagged'),
-                      label: const Text('Flagged only'),
-                      selected: widget.filter.flaggedOnly,
-                      onSelected: (_) => widget.onToggleFlaggedOnly(),
-                    ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(
+                horizontal: layout.pageHorizontalPadding,
+              ),
+              child: Row(
+                children: [
+                  FilterChip(
+                    key: const ValueKey('records_filter_flagged'),
+                    label: const Text('Flagged only'),
+                    selected: widget.filter.flaggedOnly,
+                    onSelected: (_) => widget.onToggleFlaggedOnly(),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoiceChip(
+                    key: const ValueKey('records_source_all'),
+                    label: const Text('All sources'),
+                    selected: widget.filter.sourceType == null,
+                    onSelected: (_) => widget.onSourceTypeChanged(null),
+                  ),
+                  for (final sourceType in sourceOptions) ...[
                     const SizedBox(width: 8),
                     ChoiceChip(
-                      key: const ValueKey('records_source_all'),
-                      label: const Text('All sources'),
-                      selected: widget.filter.sourceType == null,
-                      onSelected: (_) => widget.onSourceTypeChanged(null),
-                    ),
-                    for (final sourceType in sourceOptions) ...[
-                      const SizedBox(width: 8),
-                      ChoiceChip(
-                        key: ValueKey('records_source_${sourceType.wireValue}'),
-                        label: Text(recordSourceTypeLabel(sourceType)),
-                        selected: widget.filter.sourceType == sourceType,
-                        onSelected: (_) => widget.onSourceTypeChanged(
-                          widget.filter.sourceType == sourceType
-                              ? null
-                              : sourceType,
-                        ),
+                      key: ValueKey('records_source_${sourceType.wireValue}'),
+                      label: Text(recordSourceTypeLabel(sourceType)),
+                      selected: widget.filter.sourceType == sourceType,
+                      onSelected: (_) => widget.onSourceTypeChanged(
+                        widget.filter.sourceType == sourceType
+                            ? null
+                            : sourceType,
                       ),
-                    ],
-                    const SizedBox(width: 8),
-                    ActionChip(
-                      key: const ValueKey('records_filter_date'),
-                      avatar: const Icon(
-                        Icons.calendar_today_outlined,
-                        size: 16,
-                      ),
-                      label: Text(_dateChipLabel()),
-                      onPressed: () => unawaited(_openDateRangeSheet()),
                     ),
                   ],
-                ),
+                  const SizedBox(width: 8),
+                  ActionChip(
+                    key: const ValueKey('records_filter_date'),
+                    avatar: const Icon(Icons.calendar_today_outlined, size: 16),
+                    label: Text(_dateChipLabel()),
+                    onPressed: () => unawaited(_openDateRangeSheet()),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 6),
           ],
           Expanded(
             child: widget.filteredGroupsAsync.when(
-              loading: () => const Center(child: CircularProgressIndicator()),
+              loading: () => const Center(child: LoadingIndicator()),
               error: (error, _) {
                 final message = error is AppFailure
                     ? error.message
@@ -723,6 +727,18 @@ class _MatchedMetricPreviewStrip extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          if (abnormal ||
+              previewObs.interpretation ==
+                  ObservationInterpretation.normal) ...[
+            Icon(
+              abnormal
+                  ? Icons.priority_high_rounded
+                  : Icons.check_circle_outline_rounded,
+              size: 14,
+              color: abnormal ? clinical.alertFg : clinical.normalFg,
+            ),
+            const SizedBox(width: 3),
+          ],
           Text(
             valueText,
             style: theme.textTheme.labelMedium?.copyWith(

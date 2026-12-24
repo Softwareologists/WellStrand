@@ -92,7 +92,9 @@ class ImportProcessingView extends StatelessWidget {
                   ],
                   const SizedBox(height: 12),
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
+                    borderRadius: BorderRadius.circular(
+                      context.layoutTokens.chipRadius,
+                    ),
                     child: LinearProgressIndicator(
                       value: fraction,
                       minHeight: 6,
@@ -110,7 +112,7 @@ class ImportProcessingView extends StatelessWidget {
                       ),
                       if (verifiedCount > 0)
                         _CounterChip(
-                          label: '$verifiedCount AI verified',
+                          label: '$verifiedCount Checked by AI',
                           color: colors.secondaryContainer,
                           foreground: colors.onSecondaryContainer,
                         ),
@@ -257,7 +259,7 @@ class _CounterChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
         color: color,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
       ),
       child: Text(
         label,
@@ -364,7 +366,7 @@ class _ReadOnlyPreviewTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return switch (status) {
       AiRefinementStatus.aiVerified => _PreviewStatusBadge(
-        label: 'AI verified',
+        label: 'Checked by AI',
         icon: Icons.verified_outlined,
         background: colors.secondaryContainer,
         foreground: colors.onSecondaryContainer,
@@ -426,7 +428,7 @@ class _PreviewStatusBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

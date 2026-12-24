@@ -108,7 +108,10 @@ class _ProfileFormState extends State<ProfileForm> {
                     controller: _nameController,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(),
+                    decoration: const InputDecoration(
+                      labelText: 'Full Name',
+                      floatingLabelBehavior: FloatingLabelBehavior.never,
+                    ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
                         return 'Please enter a profile name.';
@@ -127,43 +130,50 @@ class _ProfileFormState extends State<ProfileForm> {
                   Row(
                     children: [
                       Expanded(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: _pickBirthDate,
-                          child: Container(
-                            constraints: BoxConstraints(
-                              minHeight: layout.minTouchTarget,
-                            ),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              color: colors.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  _birthDate != null
-                                      ? formatShortDate(_birthDate!)
-                                      : 'Select date',
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: _birthDate != null
-                                        ? colors.onSurface
-                                        : colors.onSurfaceVariant,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
+                        child: Semantics(
+                          button: true,
+                          label: _birthDate != null
+                              ? 'Date of Birth, ${formatShortDate(_birthDate!)}'
+                              : 'Date of Birth, Select date',
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(16),
+                            onTap: _pickBirthDate,
+                            child: Container(
+                              constraints: BoxConstraints(
+                                minHeight: layout.minTouchTarget,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: colors.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(
+                                    _birthDate != null
+                                        ? formatShortDate(_birthDate!)
+                                        : 'Select date',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: _birthDate != null
+                                          ? colors.onSurface
+                                          : colors.onSurfaceVariant,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
                                   ),
-                                ),
-                                Icon(
-                                  Icons.calendar_today_outlined,
-                                  size: 18,
-                                  color: colors.onSurfaceVariant,
-                                ),
-                              ],
+                                  Icon(
+                                    Icons.calendar_today_outlined,
+                                    size: 18,
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),

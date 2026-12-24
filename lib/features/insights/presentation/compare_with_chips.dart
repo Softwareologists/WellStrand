@@ -60,7 +60,6 @@ class CompareWithChips extends ConsumerWidget {
                   label: Text(
                     _chipLabels[id] ?? _registry.byId(id)?.label ?? id,
                   ),
-                  visualDensity: VisualDensity.compact,
                   selected: selectedMetricId == id,
                   onSelected: (on) => onSelected(on ? id : null),
                 ),

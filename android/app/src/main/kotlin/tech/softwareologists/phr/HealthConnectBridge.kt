@@ -134,9 +134,19 @@ internal class HealthConnectBridge(private val activity: FlutterFragmentActivity
         return when (HealthConnectClient.getSdkStatus(activity)) {
             HealthConnectClient.SDK_AVAILABLE -> "available"
             HealthConnectClient.SDK_UNAVAILABLE_PROVIDER_UPDATE_REQUIRED -> {
-                @Suppress("DEPRECATION")
                 val installed = try {
-                    activity.packageManager.getPackageInfo("com.google.android.apps.healthdata", 0)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        activity.packageManager.getPackageInfo(
+                            "com.google.android.apps.healthdata",
+                            android.content.pm.PackageManager.PackageInfoFlags.of(0),
+                        )
+                    } else {
+                        @Suppress("DEPRECATION")
+                        activity.packageManager.getPackageInfo(
+                            "com.google.android.apps.healthdata",
+                            0,
+                        )
+                    }
                     true
                 } catch (_: android.content.pm.PackageManager.NameNotFoundException) { false }
                 if (installed || Build.VERSION.SDK_INT >= 34) "update_required" else "not_installed"

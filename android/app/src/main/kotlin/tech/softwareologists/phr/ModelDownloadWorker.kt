@@ -1,6 +1,8 @@
 package tech.softwareologists.phr
 
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.util.Log
@@ -45,13 +47,19 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) :
         val url = inputData.getString(KEY_URL) ?: return Result.failure()
         val partPath = inputData.getString(KEY_PART_PATH) ?: return Result.failure()
         val store = ModelDownloadStore(applicationContext)
+        if (!url.startsWith("https://", ignoreCase = true)) {
+            return fail(store, modelId, "HTTPS required")
+        }
         try {
             setForeground(foregroundInfo(modelId, 0, 0))
         } catch (error: Exception) {
             Log.w(LOG_TAG, "download foreground not started: ${error.javaClass.simpleName}")
         }
         return try {
-            val (received, total) = withContext(Dispatchers.IO) { download(modelId, url, File(partPath)) }
+            val (received, total) = withContext(Dispatchers.IO) {
+                download(store, modelId, url, File(partPath))
+            }
+            store.clearValidator(modelId)
             store.putState(modelId, ModelDownloadStore.COMPLETED, received, total, null)
             Log.i(LOG_TAG, "download completed model=$modelId bytes=$received")
             Result.success()
@@ -75,23 +83,44 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) :
         return Result.failure()
     }
 
-    private suspend fun download(modelId: String, url: String, part: File): Pair<Long, Long> {
+    private suspend fun download(
+        store: ModelDownloadStore,
+        modelId: String,
+        url: String,
+        part: File,
+    ): Pair<Long, Long> {
         part.parentFile?.mkdirs()
         var restarted = false
         while (true) {
             val offset = if (part.exists()) part.length() else 0L
-            val connection = URL(url).openConnection() as HttpURLConnection
+            val parsedUrl = URL(url)
+            if (!parsedUrl.protocol.equals("https", ignoreCase = true)) {
+                throw IOException("HTTPS required")
+            }
+            val connection = parsedUrl.openConnection() as HttpURLConnection
             try {
                 connection.connectTimeout = 30_000
                 connection.readTimeout = 30_000
-                if (offset > 0) connection.setRequestProperty("Range", "bytes=$offset-")
+                if (offset > 0) {
+                    connection.setRequestProperty("Range", "bytes=$offset-")
+                    store.validator(modelId)?.let { validator ->
+                        connection.setRequestProperty("If-Range", validator)
+                    }
+                }
                 val code = connection.responseCode
                 if (code == 416 && offset > 0 && !restarted) {
                     part.delete()
+                    store.clearValidator(modelId)
                     restarted = true
                     continue
                 }
                 if (code != 200 && code != 206) throw HttpFailure(code)
+                val validator = connection.getHeaderField("ETag")
+                    ?.takeIf { it.isNotBlank() && !it.startsWith("W/") }
+                    ?: connection.getHeaderField("Last-Modified")?.takeIf { it.isNotBlank() }
+                if (validator != null) {
+                    store.putValidator(modelId, validator)
+                }
                 val resumed = code == 206 && offset > 0
                 val start = if (resumed) offset else 0L
                 val total = totalBytes(connection, start)
@@ -139,15 +168,25 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) :
 
     private fun foregroundInfo(modelId: String, received: Long, total: Long): ForegroundInfo {
         NotificationChannels.ensureAll(applicationContext)
+        val id = 30000 + (modelId.hashCode() and 0x7FFF)
+        val launchIntent = Intent(applicationContext, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pendingIntent = PendingIntent.getActivity(
+            applicationContext,
+            id,
+            launchIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val percent = if (total > 0) (received * 100 / total).toInt() else 0
         val notification = NotificationCompat.Builder(applicationContext, NotificationChannels.MODEL_DOWNLOAD)
-            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setSmallIcon(R.drawable.ic_stat_wellstrand)
             .setContentTitle("Downloading on-device AI model")
             .setOngoing(true)
             .setOnlyAlertOnce(true)
+            .setContentIntent(pendingIntent)
             .setProgress(100, percent, total <= 0)
             .build()
-        val id = modelId.hashCode()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(id, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         } else {

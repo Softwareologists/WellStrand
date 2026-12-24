@@ -9,6 +9,7 @@ import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/records/domain/records_models.dart';
+import 'package:phr/features/records/domain/records_service.dart';
 import 'package:phr/features/records/domain/report_deletion_service.dart';
 import 'package:phr/features/records/presentation/records_controller.dart';
 import 'package:phr/features/records/presentation/retained_pdf_viewer_sheet.dart';
@@ -45,6 +46,23 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
   final Set<String> _expandedObservationIds = <String>{};
   bool _busy = false;
   bool _deleting = false;
+  List<ReportObservationPanel>? _cachedPanelsInput;
+  ReportDetailFilter? _cachedFilterInput;
+  List<ReportObservationPanel> _cachedFilteredPanels = const [];
+
+  List<ReportObservationPanel> _filterPanels(
+    RecordsService service,
+    List<ReportObservationPanel> panels,
+    ReportDetailFilter filter,
+  ) {
+    if (!identical(_cachedPanelsInput, panels) ||
+        _cachedFilterInput != filter) {
+      _cachedPanelsInput = panels;
+      _cachedFilterInput = filter;
+      _cachedFilteredPanels = service.filterPanels(panels, filter);
+    }
+    return _cachedFilteredPanels;
+  }
 
   /// Runs one delete flow at a time; a second tap while one runs is ignored.
   Future<void> _confirmAndDelete() async {
@@ -96,8 +114,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: context.clinicalColors.alertFg,
-              foregroundColor: Colors.white,
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
             ),
             onPressed: () => Navigator.of(dialogContext).pop(true),
             child: const Text('Delete'),
@@ -194,9 +212,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           ],
         ),
         body: _deleting
-            ? const Center(child: CircularProgressIndicator())
+            ? const Center(child: LoadingIndicator())
             : detailAsync.when(
-                loading: () => const Center(child: CircularProgressIndicator()),
+                loading: () => const Center(child: LoadingIndicator()),
                 error: (error, _) {
                   final message = error is AppFailure
                       ? error.message
@@ -248,101 +266,140 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                     );
                   }
 
-                  final filteredPanels = service.filterPanels(
+                  final filteredPanels = _filterPanels(
+                    service,
                     detail.panels,
                     _filter,
                   );
 
-                  return ListView(
-                    padding: EdgeInsets.fromLTRB(
-                      layout.pageHorizontalPadding,
-                      8,
-                      layout.pageHorizontalPadding,
-                      32 + MediaQuery.paddingOf(context).bottom,
-                    ),
-                    children: [
-                      _ReportSummaryHeaderCard(detail: detail),
-                      SizedBox(height: layout.sectionSpacing),
-                      ?widget.explanationSection,
-                      if (detail.hasRetainedPdf ||
-                          detail.isDiscardedLabPdf) ...[
-                        SizedBox(height: layout.sectionSpacing),
-                        _AttachmentBanner(
-                          detail: detail,
-                          onViewPdf: () => showRetainedPdfViewerSheet(
-                            context,
-                            report: detail.report,
-                            recordsService: service,
+                  return CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          layout.pageHorizontalPadding,
+                          8,
+                          layout.pageHorizontalPadding,
+                          layout.sectionSpacing,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _ReportSummaryHeaderCard(detail: detail),
+                              SizedBox(height: layout.sectionSpacing),
+                              ?widget.explanationSection,
+                              if (detail.hasRetainedPdf ||
+                                  detail.isDiscardedLabPdf) ...[
+                                SizedBox(height: layout.sectionSpacing),
+                                _AttachmentBanner(
+                                  detail: detail,
+                                  onViewPdf: () => showRetainedPdfViewerSheet(
+                                    context,
+                                    report: detail.report,
+                                    recordsService: service,
+                                  ),
+                                ),
+                              ],
+                              ?widget.contextCards?.call(detail),
+                              SizedBox(height: layout.sectionSpacing),
+                              SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: [
+                                    _DetailFilterChip(
+                                      label:
+                                          'All (${detail.observations.length})',
+                                      selected:
+                                          _filter == ReportDetailFilter.all,
+                                      onSelected: () => setState(
+                                        () => _filter = ReportDetailFilter.all,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _DetailFilterChip(
+                                      label:
+                                          'Out of Range (${detail.abnormalCount})',
+                                      selected:
+                                          _filter ==
+                                          ReportDetailFilter.outOfRange,
+                                      onSelected: () => setState(
+                                        () => _filter =
+                                            ReportDetailFilter.outOfRange,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    _DetailFilterChip(
+                                      label: 'Normal (${detail.normalCount})',
+                                      selected:
+                                          _filter == ReportDetailFilter.normal,
+                                      onSelected: () => setState(
+                                        () =>
+                                            _filter = ReportDetailFilter.normal,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                      ],
-                      ?widget.contextCards?.call(detail),
-                      SizedBox(height: layout.sectionSpacing),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _DetailFilterChip(
-                              label: 'All (${detail.observations.length})',
-                              selected: _filter == ReportDetailFilter.all,
-                              onSelected: () => setState(
-                                () => _filter = ReportDetailFilter.all,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _DetailFilterChip(
-                              label: 'Out of Range (${detail.abnormalCount})',
-                              selected:
-                                  _filter == ReportDetailFilter.outOfRange,
-                              onSelected: () => setState(
-                                () => _filter = ReportDetailFilter.outOfRange,
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            _DetailFilterChip(
-                              label: 'Normal (${detail.normalCount})',
-                              selected: _filter == ReportDetailFilter.normal,
-                              onSelected: () => setState(
-                                () => _filter = ReportDetailFilter.normal,
-                              ),
-                            ),
-                          ],
-                        ),
                       ),
-                      SizedBox(height: layout.sectionSpacing),
                       if (filteredPanels.isEmpty)
-                        Card(
-                          child: Padding(
-                            padding: const EdgeInsets.all(20),
-                            child: Text(
-                              'No results match the selected filter.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: colors.onSurfaceVariant,
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            layout.pageHorizontalPadding,
+                            0,
+                            layout.pageHorizontalPadding,
+                            32 + MediaQuery.paddingOf(context).bottom,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: Card(
+                              child: Padding(
+                                padding: const EdgeInsets.all(20),
+                                child: Text(
+                                  'No results match the selected filter.',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                  textAlign: TextAlign.center,
+                                ),
                               ),
-                              textAlign: TextAlign.center,
                             ),
                           ),
                         )
                       else
-                        for (var i = 0; i < filteredPanels.length; i++) ...[
-                          if (i > 0) SizedBox(height: layout.sectionSpacing),
-                          ReportDetailPanelCard(
-                            panel: filteredPanels[i],
-                            detail: detail,
-                            collapsed: _collapsedPanels.contains(
-                              filteredPanels[i].panelName,
-                            ),
-                            expandedObservationIds: _expandedObservationIds,
-                            clinical: clinical,
-                            unitPreferences: unitPreferences,
-                            formatter: formatter,
-                            onTogglePanel: () =>
-                                _togglePanel(filteredPanels[i].panelName),
-                            onToggleObservation: _toggleObservation,
-                            onOpenResult: (item) =>
-                                widget.onOpenResult?.call(context, item),
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            layout.pageHorizontalPadding,
+                            0,
+                            layout.pageHorizontalPadding,
+                            32 + MediaQuery.paddingOf(context).bottom,
                           ),
-                        ],
+                          sliver: SliverList.builder(
+                            itemCount: filteredPanels.length,
+                            itemBuilder: (context, i) => Padding(
+                              padding: EdgeInsets.only(
+                                top: i > 0 ? layout.sectionSpacing : 0,
+                              ),
+                              child: ReportDetailPanelCard(
+                                panel: filteredPanels[i],
+                                detail: detail,
+                                collapsed: _collapsedPanels.contains(
+                                  filteredPanels[i].panelName,
+                                ),
+                                expandedObservationIds: _expandedObservationIds,
+                                clinical: clinical,
+                                unitPreferences: unitPreferences,
+                                formatter: formatter,
+                                onTogglePanel: () =>
+                                    _togglePanel(filteredPanels[i].panelName),
+                                onToggleObservation: _toggleObservation,
+                                onOpenResult: (item) =>
+                                    widget.onOpenResult?.call(context, item),
+                              ),
+                            ),
+                          ),
+                        ),
                     ],
                   );
                 },

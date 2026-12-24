@@ -91,7 +91,7 @@ class PdfPageImageViewport extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (isLoading) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(child: LoadingIndicator());
     }
     if (errorMessage != null) {
       return Center(

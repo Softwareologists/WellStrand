@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:qr/qr.dart';
 
-class QrMatrixView extends StatelessWidget {
+class QrMatrixView extends StatefulWidget {
   const QrMatrixView({
     super.key,
     required this.data,
@@ -17,28 +17,57 @@ class QrMatrixView extends StatelessWidget {
   static const Color highContrastForeground = Color(0xFF000000);
 
   @override
-  Widget build(BuildContext context) {
+  State<QrMatrixView> createState() => _QrMatrixViewState();
+}
+
+class _QrMatrixViewState extends State<QrMatrixView> {
+  late QrImage _qrImage;
+
+  @override
+  void initState() {
+    super.initState();
+    _qrImage = _buildQrImage(widget.data);
+  }
+
+  @override
+  void didUpdateWidget(QrMatrixView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.data != widget.data) {
+      _qrImage = _buildQrImage(widget.data);
+    }
+  }
+
+  static QrImage _buildQrImage(String data) {
     final qrCode = QrCode.fromData(
       data: data,
       errorCorrectLevel: QrErrorCorrectLevel.M,
     );
-    final qrImage = QrImage(qrCode);
+    return QrImage(qrCode);
+  }
 
-    return Container(
-      key: const ValueKey('qr_high_contrast_card'),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: highContrastBackground,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE2E8F0)),
-      ),
-      child: SizedBox(
-        width: size,
-        height: size,
-        child: CustomPaint(
-          painter: _QrCodePainter(
-            qrImage: qrImage,
-            quietZoneModules: quietZoneModules,
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      image: true,
+      label: 'QR code for offline record transfer',
+      child: Container(
+        key: const ValueKey('qr_high_contrast_card'),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: QrMatrixView.highContrastBackground,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: Theme.of(context).colorScheme.outlineVariant,
+          ),
+        ),
+        child: SizedBox(
+          width: widget.size,
+          height: widget.size,
+          child: CustomPaint(
+            painter: _QrCodePainter(
+              qrImage: _qrImage,
+              quietZoneModules: widget.quietZoneModules,
+            ),
           ),
         ),
       ),

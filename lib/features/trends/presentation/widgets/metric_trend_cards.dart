@@ -3,6 +3,7 @@ import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
+import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/features/trends/domain/trend_models.dart';
 import 'package:phr/features/trends/presentation/trend_line_chart.dart';
 
@@ -68,8 +69,8 @@ class MetricLatestSummaryCard extends StatelessWidget {
                           ),
                         ),
                       const SizedBox(height: 4),
-                      RichText(
-                        text: TextSpan(
+                      Text.rich(
+                        TextSpan(
                           style: theme.textTheme.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w700,
                             fontFeatures: const [FontFeature.tabularFigures()],
@@ -187,33 +188,24 @@ class MetricChartSectionCard extends StatelessWidget {
                         ChoiceChip(
                           key: ValueKey('trend_range_${r.label}'),
                           label: Text(r.label),
-                          visualDensity: VisualDensity.compact,
                           selected: range == r,
                           onSelected: (_) => onRangeChanged(r),
                         ),
                     ],
                   ),
                   if (detail.availableUnits.length > 1)
-                    SegmentedButton<String>(
+                    ConnectedButtonGroup<String>(
                       key: const ValueKey('trend_unit_segmented'),
-                      showSelectedIcon: false,
-                      style: const ButtonStyle(
-                        visualDensity: VisualDensity.compact,
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      ),
-                      segments: [
+                      options: [
                         for (final u in detail.availableUnits)
-                          ButtonSegment<String>(
+                          ConnectedButtonOption<String>(
+                            key: ValueKey('trend_unit_$u'),
                             value: u,
-                            label: Text(u, key: ValueKey('trend_unit_$u')),
+                            label: u,
                           ),
                       ],
-                      selected: {detail.activeUnit},
-                      onSelectionChanged: (selection) {
-                        if (selection.isNotEmpty) {
-                          onUnitChanged(selection.first);
-                        }
-                      },
+                      selected: detail.activeUnit,
+                      onSelected: onUnitChanged,
                     ),
                 ],
               ),
@@ -383,15 +375,32 @@ class MetricQualitativeTimelineView extends StatelessWidget {
                             color: readings[i].isFlagged
                                 ? clinical.reviewBg
                                 : clinical.normalBg,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: Text(
-                            readings[i].valueText,
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: readings[i].isFlagged
-                                  ? clinical.reviewFg
-                                  : clinical.normalFg,
+                            borderRadius: BorderRadius.circular(
+                              context.layoutTokens.chipRadius,
                             ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                readings[i].isFlagged
+                                    ? Icons.priority_high_rounded
+                                    : Icons.check_rounded,
+                                size: 12,
+                                color: readings[i].isFlagged
+                                    ? clinical.reviewFg
+                                    : clinical.normalFg,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                readings[i].valueText,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: readings[i].isFlagged
+                                      ? clinical.reviewFg
+                                      : clinical.normalFg,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -489,8 +498,8 @@ class MetricReadingsListCard extends StatelessWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
-                        RichText(
-                          text: TextSpan(
+                        Text.rich(
+                          TextSpan(
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
@@ -510,7 +519,7 @@ class MetricReadingsListCard extends StatelessWidget {
                           Text(
                             'reported ${point.reportedDisplay}',
                             style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
+                              fontSize: 12,
                               fontFeatures: const [
                                 FontFeature.tabularFigures(),
                               ],

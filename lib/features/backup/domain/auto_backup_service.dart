@@ -6,7 +6,7 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/backup/domain/auto_backup_files.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/backup/domain/encrypted_backup_service.dart';
-import 'package:phr/features/parsing/domain/local_llm_log.dart';
+import 'package:phr/core/logging/phr_log.dart';
 
 /// What the Cloud Backup screen needs to know about the backup folder.
 /// [overAndroidLimit] is true when Android enforces its upload limit and the

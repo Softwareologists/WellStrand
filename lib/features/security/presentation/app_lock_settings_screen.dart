@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
@@ -20,16 +21,88 @@ class AppLockSettingsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('App Lock')),
-      body: lockAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) => Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text('Unable to load security settings: $error'),
+      body: ReadableWidthContainer(
+        child: lockAsync.when(
+          loading: () => const Center(child: LoadingIndicator()),
+          error: (error, _) => Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Unable to load security settings: $error',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton(
+                    onPressed: () => ref.invalidate(appLockControllerProvider),
+                    child: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        data: (lockState) {
-          if (!lockState.isLockEnabled) {
+          data: (lockState) {
+            if (!lockState.isLockEnabled) {
+              return ListView(
+                padding: EdgeInsets.fromLTRB(
+                  layout.pageHorizontalPadding,
+                  16,
+                  layout.pageHorizontalPadding,
+                  24 + MediaQuery.paddingOf(context).bottom,
+                ),
+                children: [
+                  Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(layout.cardPadding),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Protect Your Health Records',
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Require a 6-digit PIN or device biometrics when opening ${Brand.name} or returning from the background.',
+                            style: Theme.of(context).textTheme.bodyMedium,
+                          ),
+                          const SizedBox(height: 16),
+                          FilledButton.icon(
+                            key: const ValueKey('setup_pin_lock_button'),
+                            onPressed: () =>
+                                unawaited(_startEnablePinFlow(context, ref)),
+                            icon: const Icon(Icons.lock_outline_rounded),
+                            label: const Text('Set Up PIN Lock'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  SegmentedListGroup(
+                    children: [
+                      SwitchListTile.adaptive(
+                        key: const ValueKey('block_screenshots_switch'),
+                        title: const Text(
+                          'Block screenshots & app switcher preview',
+                        ),
+                        subtitle: const Text(
+                          'Hides health records from screenshots, screen recordings, and Recents',
+                        ),
+                        value: lockState.blockScreenshots,
+                        onChanged: (enabled) => unawaited(
+                          _toggleBlockScreenshots(context, ref, enabled),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            }
+
             return ListView(
               padding: EdgeInsets.fromLTRB(
                 layout.pageHorizontalPadding,
@@ -38,118 +111,94 @@ class AppLockSettingsScreen extends ConsumerWidget {
                 24 + MediaQuery.paddingOf(context).bottom,
               ),
               children: [
-                Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(layout.cardPadding),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Protect Your Health Records',
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Require a 6-digit PIN or device biometrics when opening ${Brand.name} or returning from the background.',
-                          style: Theme.of(context).textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        FilledButton.icon(
-                          key: const ValueKey('setup_pin_lock_button'),
-                          onPressed: () =>
-                              unawaited(_startEnablePinFlow(context, ref)),
-                          icon: const Icon(Icons.lock_outline_rounded),
-                          label: const Text('Set Up PIN Lock'),
-                        ),
-                      ],
+                SegmentedListGroup(
+                  children: [
+                    SwitchListTile.adaptive(
+                      key: const ValueKey('biometric_unlock_switch'),
+                      title: const Text('Biometric Unlock'),
+                      subtitle: Text(
+                        lockState.biometricsAvailable
+                            ? 'Unlock with Face ID or fingerprint'
+                            : 'Unavailable on this device',
+                      ),
+                      value: lockState.biometricsEnabled,
+                      onChanged: lockState.biometricsAvailable
+                          ? (enabled) => unawaited(
+                              _toggleBiometrics(context, ref, enabled),
+                            )
+                          : null,
                     ),
-                  ),
+                    SwitchListTile.adaptive(
+                      key: const ValueKey('block_screenshots_switch'),
+                      title: const Text(
+                        'Block screenshots & app switcher preview',
+                      ),
+                      subtitle: const Text(
+                        'Hides health records from screenshots, screen recordings, and Recents',
+                      ),
+                      value: lockState.blockScreenshots,
+                      onChanged: (enabled) => unawaited(
+                        _toggleBlockScreenshots(context, ref, enabled),
+                      ),
+                    ),
+                    ListTile(
+                      key: const ValueKey('auto_lock_timeout_tile'),
+                      leading: const Icon(Icons.timer_outlined),
+                      title: const Text('Auto-Lock'),
+                      subtitle: Text(lockState.autoLockTimeout.label),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => unawaited(
+                        _pickAutoLockTimeout(
+                          context,
+                          ref,
+                          lockState.autoLockTimeout,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                SegmentedListGroup(
+                  children: [
+                    ListTile(
+                      key: const ValueKey('change_pin_tile'),
+                      leading: const Icon(Icons.pin_outlined),
+                      title: const Text('Change PIN'),
+                      subtitle: const Text('Update your 6-digit unlock PIN'),
+                      trailing: const Icon(Icons.chevron_right_rounded),
+                      onTap: () => unawaited(_startRotatePinFlow(context, ref)),
+                    ),
+                    ListTile(
+                      key: const ValueKey('lock_now_tile'),
+                      leading: const Icon(Icons.lock_clock_outlined),
+                      title: const Text('Lock Now'),
+                      subtitle: const Text('Immediately require unlock'),
+                      onTap: () => ref
+                          .read(appLockControllerProvider.notifier)
+                          .lockNow(),
+                    ),
+                    ListTile(
+                      key: const ValueKey('turn_off_app_lock_tile'),
+                      leading: Icon(
+                        Icons.lock_open_rounded,
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                      title: Text(
+                        'Turn Off App Lock',
+                        style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                          color: Theme.of(context).colorScheme.error,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      onTap: () =>
+                          unawaited(_startDisablePinFlow(context, ref)),
+                    ),
+                  ],
                 ),
               ],
             );
-          }
-
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              layout.pageHorizontalPadding,
-              16,
-              layout.pageHorizontalPadding,
-              24 + MediaQuery.paddingOf(context).bottom,
-            ),
-            children: [
-              SegmentedListGroup(
-                children: [
-                  SwitchListTile.adaptive(
-                    key: const ValueKey('biometric_unlock_switch'),
-                    title: const Text('Biometric Unlock'),
-                    subtitle: Text(
-                      lockState.biometricsAvailable
-                          ? 'Unlock with Face ID or fingerprint'
-                          : 'Unavailable on this device',
-                    ),
-                    value: lockState.biometricsEnabled,
-                    onChanged: lockState.biometricsAvailable
-                        ? (enabled) => unawaited(
-                            _toggleBiometrics(context, ref, enabled),
-                          )
-                        : null,
-                  ),
-                  ListTile(
-                    key: const ValueKey('auto_lock_timeout_tile'),
-                    leading: const Icon(Icons.timer_outlined),
-                    title: const Text('Auto-Lock'),
-                    subtitle: Text(lockState.autoLockTimeout.label),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => unawaited(
-                      _pickAutoLockTimeout(
-                        context,
-                        ref,
-                        lockState.autoLockTimeout,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SegmentedListGroup(
-                children: [
-                  ListTile(
-                    key: const ValueKey('change_pin_tile'),
-                    leading: const Icon(Icons.pin_outlined),
-                    title: const Text('Change PIN'),
-                    subtitle: const Text('Update your 6-digit unlock PIN'),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => unawaited(_startRotatePinFlow(context, ref)),
-                  ),
-                  ListTile(
-                    key: const ValueKey('lock_now_tile'),
-                    leading: const Icon(Icons.lock_clock_outlined),
-                    title: const Text('Lock Now'),
-                    subtitle: const Text('Immediately require unlock'),
-                    onTap: () =>
-                        ref.read(appLockControllerProvider.notifier).lockNow(),
-                  ),
-                  ListTile(
-                    key: const ValueKey('turn_off_app_lock_tile'),
-                    leading: Icon(
-                      Icons.lock_open_rounded,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                    title: Text(
-                      'Turn Off App Lock',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    onTap: () => unawaited(_startDisablePinFlow(context, ref)),
-                  ),
-                ],
-              ),
-            ],
-          );
-        },
+          },
+        ),
       ),
     );
   }
@@ -169,6 +218,21 @@ class AppLockSettingsScreen extends ConsumerWidget {
     }
   }
 
+  Future<void> _toggleBlockScreenshots(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final result = await ref
+        .read(appLockControllerProvider.notifier)
+        .setBlockScreenshots(enabled);
+    if (!context.mounted) return;
+    if (result is Failure<void>) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error.message)));
+    }
+  }
+
   Future<void> _pickAutoLockTimeout(
     BuildContext context,
     WidgetRef ref,
@@ -176,18 +240,21 @@ class AppLockSettingsScreen extends ConsumerWidget {
   ) async {
     final selected = await showModalBottomSheet<AutoLockTimeout>(
       context: context,
+      showDragHandle: true,
       builder: (sheetContext) {
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 8),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
                     'Auto-Lock Timeout',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    style: Theme.of(sheetContext)
+                        .textTheme
+                        .titleMediumEmphasized,
                   ),
                 ),
               ),

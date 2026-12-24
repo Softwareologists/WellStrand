@@ -1,57 +1,32 @@
-const List<String> _shortMonths = <String>[
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+import 'package:intl/intl.dart';
 
-String _twoDigits(int value) => value.toString().padLeft(2, '0');
+final DateFormat _shortDateFormat = DateFormat('dd MMM yyyy', 'en_US');
+final DateFormat _humanDateFormat = DateFormat('MMM d, yyyy', 'en_US');
+final DateFormat _monthYearFormat = DateFormat('MMM yyyy', 'en_US');
+final DateFormat _shortMonthYearFormat = DateFormat('MMM yy', 'en_US');
+final DateFormat _shortDayMonthFormat = DateFormat('d MMM', 'en_US');
+final DateFormat _isoDateFormat = DateFormat('yyyy-MM-dd', 'en_US');
+final DateFormat _timestampFormat = DateFormat('yyyy-MM-dd HH:mm', 'en_US');
 
-String formatShortDate(DateTime date) {
-  final local = date.toLocal();
-  return '${_twoDigits(local.day)} ${_shortMonths[local.month - 1]} '
-      '${local.year}';
-}
+String formatShortDate(DateTime date) =>
+    _shortDateFormat.format(date.toLocal());
 
-String formatHumanDate(DateTime date, {bool utc = false}) {
-  final resolved = utc ? date.toUtc() : date.toLocal();
-  return '${_shortMonths[resolved.month - 1]} ${resolved.day}, ${resolved.year}';
-}
+String formatHumanDate(DateTime date, {bool utc = false}) =>
+    _humanDateFormat.format(utc ? date.toUtc() : date.toLocal());
 
 String formatHumanUtcDate(DateTime date) => formatHumanDate(date, utc: true);
 
-String formatMonthYear(DateTime date) {
-  final local = date.toLocal();
-  return '${_shortMonths[local.month - 1]} ${local.year}';
-}
+String formatMonthYear(DateTime date) =>
+    _monthYearFormat.format(date.toLocal());
 
-String formatShortMonthYear(DateTime date) {
-  final local = date.toLocal();
-  final yr = _twoDigits(local.year % 100);
-  return '${_shortMonths[local.month - 1]} $yr';
-}
+String formatShortMonthYear(DateTime date) =>
+    _shortMonthYearFormat.format(date.toLocal());
 
-String formatShortDayMonth(DateTime date, {bool utc = false}) {
-  final resolved = utc ? date.toUtc() : date.toLocal();
-  return '${resolved.day} ${_shortMonths[resolved.month - 1]}';
-}
+String formatShortDayMonth(DateTime date, {bool utc = false}) =>
+    _shortDayMonthFormat.format(utc ? date.toUtc() : date.toLocal());
 
-String formatIsoDate(DateTime date, {bool utc = false}) {
-  final resolved = utc ? date.toUtc() : date.toLocal();
-  return '${resolved.year}-${_twoDigits(resolved.month)}-'
-      '${_twoDigits(resolved.day)}';
-}
+String formatIsoDate(DateTime date, {bool utc = false}) =>
+    _isoDateFormat.format(utc ? date.toUtc() : date.toLocal());
 
-String formatTimestamp(DateTime date) {
-  final local = date.toLocal();
-  return '${local.year}-${_twoDigits(local.month)}-${_twoDigits(local.day)} '
-      '${_twoDigits(local.hour)}:${_twoDigits(local.minute)}';
-}
+String formatTimestamp(DateTime date) =>
+    _timestampFormat.format(date.toLocal());

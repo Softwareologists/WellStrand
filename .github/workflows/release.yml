@@ -168,6 +168,11 @@ jobs:
         run: |
           flutter build apk --release
           flutter build appbundle --release
+      - name: Verify 16 KB native library alignment
+        run: |
+          bash tool/release/check-16kb-alignment.sh \
+            build/app/outputs/flutter-apk/app-release.apk \
+            build/app/outputs/bundle/release/app-release.aab
       - name: Package release artifacts
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}

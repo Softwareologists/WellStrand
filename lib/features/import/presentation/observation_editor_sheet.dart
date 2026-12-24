@@ -44,7 +44,7 @@ class _ObservationEditorSheetState extends State<_ObservationEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final layout = context.layoutTokens;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     final isNew = widget.existing == null;
 
     return SingleChildScrollView(

@@ -3,8 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class LearnedTemplatesScreen extends ConsumerWidget {
   const LearnedTemplatesScreen({super.key});
@@ -25,85 +27,88 @@ class LearnedTemplatesScreen extends ConsumerWidget {
             ),
         ],
       ),
-      body: vendorsAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, _) {
-          final message = error is AppFailure
-              ? error.message
-              : 'Failed to load learned templates: $error';
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(message, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => ref
-                        .read(learnedTemplatesControllerProvider.notifier)
-                        .refresh(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-        data: (items) {
-          if (items.isEmpty) {
-            return const Center(
+      body: ReadableWidthContainer(
+        child: vendorsAsync.when(
+          loading: () => const Center(child: LoadingIndicator()),
+          error: (error, _) {
+            final message = error is AppFailure
+                ? error.message
+                : 'Failed to load learned templates: $error';
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    PhrIllustration(
-                      kind: PhrIllustrationKind.emptyTemplates,
-                      height: 132,
-                      semanticsLabel: 'No learned lab templates yet',
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      'No learned lab templates yet',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      'Confirming a parsed lab report saves its layout here for instant future parsing.',
-                      textAlign: TextAlign.center,
+                    Text(message, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => ref
+                          .read(learnedTemplatesControllerProvider.notifier)
+                          .refresh(),
+                      child: const Text('Retry'),
                     ),
                   ],
                 ),
               ),
             );
-          }
+          },
+          data: (items) {
+            if (items.isEmpty) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PhrIllustration(
+                        kind: PhrIllustrationKind.emptyTemplates,
+                        height: 132,
+                        semanticsLabel: 'No learned lab templates yet',
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'No learned lab templates yet',
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMediumEmphasized,
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Confirming a parsed lab report saves its layout here for instant future parsing.',
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }
 
-          return ListView.separated(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              16,
-              16,
-              16 + MediaQuery.paddingOf(context).bottom,
-            ),
-            itemCount: items.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final vendor = items[index];
-              final pageCount = vendor.pageTemplates.length;
-              final layoutLabel = pageCount == 1
-                  ? '1 page layout'
-                  : '$pageCount page layouts';
+            return ListView.separated(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                16 + MediaQuery.paddingOf(context).bottom,
+              ),
+              itemCount: items.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final vendor = items[index];
+                final pageCount = vendor.pageTemplates.length;
+                final layoutLabel = pageCount == 1
+                    ? '1 page layout'
+                    : '$pageCount page layouts';
 
-              return Card(
-                child: Column(
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     ListTile(
-                      title: Text(vendor.vendorName),
+                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                      title: Text(
+                        vendor.vendorName,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
                       subtitle: Text(
                         '$layoutLabel • Confirmed ${vendor.confirmedCount}x',
                       ),
@@ -114,35 +119,37 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                             _confirmDeleteVendor(context, ref, vendor),
                       ),
                     ),
-                    const Divider(height: 1),
-                    for (final pt in vendor.templatesList)
-                      ListTile(
-                        dense: true,
-                        title: Text(
-                          pt.headerColumns.isNotEmpty
-                              ? pt.headerColumns.join(' | ')
-                              : '${pt.delimiter.wireValue} (${pt.expectedColumnCount} cols)',
-                        ),
-                        subtitle: Text(
-                          'Confirmed ${pt.confirmedCount}x • #${_shortHash(pt.pageLayoutHash)}',
-                        ),
-                        trailing: IconButton(
-                          tooltip: 'Remove page layout',
-                          icon: const Icon(Icons.close),
-                          onPressed: () => _confirmDeletePageTemplate(
-                            context,
-                            ref,
-                            vendor: vendor,
-                            pageTemplate: pt,
+                    SegmentedListGroup(
+                      children: [
+                        for (final pt in vendor.templatesList)
+                          ListTile(
+                            title: Text(
+                              pt.headerColumns.isNotEmpty
+                                  ? pt.headerColumns.join(' | ')
+                                  : '${pt.delimiter.wireValue} (${pt.expectedColumnCount} cols)',
+                            ),
+                            subtitle: Text(
+                              'Confirmed ${pt.confirmedCount}x • #${_shortHash(pt.pageLayoutHash)}',
+                            ),
+                            trailing: IconButton(
+                              tooltip: 'Remove page layout',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => _confirmDeletePageTemplate(
+                                context,
+                                ref,
+                                vendor: vendor,
+                                pageTemplate: pt,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
+                      ],
+                    ),
                   ],
-                ),
-              );
-            },
-          );
-        },
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

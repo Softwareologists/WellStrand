@@ -36,6 +36,18 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
   }
 
   @override
+  Future<bool> didPopRoute() {
+    final lockService = ref.read(appLockServicePortProvider);
+    if (lockService != null) {
+      final lockAsync = ref.read(appLockControllerProvider);
+      if (lockAsync.isLoading || lockAsync.value?.isLocked == true) {
+        return Future<bool>.value(true);
+      }
+    }
+    return super.didPopRoute();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final notifier = ref.read(appLockControllerProvider.notifier);
     switch (state) {
@@ -65,17 +77,18 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
 
     return MaterialApp.router(
       title: Brand.name,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('en')],
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
-      scrollBehavior: const _PhrScrollBehavior(),
+      highContrastTheme: AppTheme.highContrastLight(),
+      highContrastDarkTheme: AppTheme.highContrastDark(),
       routerConfig: router,
       builder: (context, child) {
         final lockService = ref.watch(appLockServicePortProvider);
         final lockAsync = ref.watch(appLockControllerProvider);
         if (lockService != null && lockAsync.isLoading) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
+          return const Scaffold(body: Center(child: LoadingIndicator()));
         }
         final locked = lockAsync.value?.isLocked == true;
         return Stack(
@@ -96,18 +109,5 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
         );
       },
     );
-  }
-}
-
-class _PhrScrollBehavior extends MaterialScrollBehavior {
-  const _PhrScrollBehavior();
-
-  @override
-  Widget buildOverscrollIndicator(
-    BuildContext context,
-    Widget child,
-    ScrollableDetails details,
-  ) {
-    return child;
   }
 }

@@ -347,11 +347,18 @@ static char *vl_generate_impl(vl_model *m, const char *system_prompt, const char
         char piece[256];
         int32_t n = llama_token_to_piece(vocab, tok, piece, sizeof piece, 0, false);
         if (n < 0) {
-            set_err(err, err_len, "detokenization failed");
-            ok = false;
-            break;
+            std::vector<char> large_piece(static_cast<size_t>(-n));
+            n = llama_token_to_piece(vocab, tok, large_piece.data(),
+                                     static_cast<int32_t>(large_piece.size()), 0, false);
+            if (n < 0) {
+                set_err(err, err_len, "detokenization failed");
+                ok = false;
+                break;
+            }
+            output.append(large_piece.data(), n);
+        } else {
+            output.append(piece, n);
         }
-        output.append(piece, n);
         ++produced;
         if (produced >= max_tokens) break;
         if (llama_decode(m->ctx, llama_batch_get_one(&tok, 1)) != 0) {

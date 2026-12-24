@@ -73,6 +73,7 @@ class AppLockConfig extends Equatable {
     this.autoLockTimeout = AutoLockTimeout.oneMinute,
     this.failedAttempts = 0,
     this.lockoutUntilEpochMs,
+    this.blockScreenshots = true,
   });
 
   factory AppLockConfig.fromJson(Map<String, Object?> json) {
@@ -81,6 +82,7 @@ class AppLockConfig extends Equatable {
     final autoLockTimeout = json['autoLockTimeout'];
     final failedAttempts = json['failedAttempts'];
     final lockoutUntil = json['lockoutUntilEpochMs'];
+    final blockScreenshots = json['blockScreenshots'];
     return AppLockConfig(
       isEnabled: isEnabled is bool ? isEnabled : false,
       biometricsEnabled: biometricsEnabled is bool ? biometricsEnabled : false,
@@ -91,6 +93,7 @@ class AppLockConfig extends Equatable {
           ? failedAttempts
           : 0,
       lockoutUntilEpochMs: lockoutUntil is int ? lockoutUntil : null,
+      blockScreenshots: blockScreenshots is bool ? blockScreenshots : true,
     );
   }
 
@@ -99,6 +102,7 @@ class AppLockConfig extends Equatable {
   final AutoLockTimeout autoLockTimeout;
   final int failedAttempts;
   final int? lockoutUntilEpochMs;
+  final bool blockScreenshots;
 
   DateTime? get lockoutUntil => lockoutUntilEpochMs == null
       ? null
@@ -110,6 +114,7 @@ class AppLockConfig extends Equatable {
     AutoLockTimeout? autoLockTimeout,
     int? failedAttempts,
     int? lockoutUntilEpochMs,
+    bool? blockScreenshots,
     bool clearLockout = false,
   }) {
     return AppLockConfig(
@@ -120,6 +125,7 @@ class AppLockConfig extends Equatable {
       lockoutUntilEpochMs: clearLockout
           ? null
           : (lockoutUntilEpochMs ?? this.lockoutUntilEpochMs),
+      blockScreenshots: blockScreenshots ?? this.blockScreenshots,
     );
   }
 
@@ -128,6 +134,7 @@ class AppLockConfig extends Equatable {
     'biometricsEnabled': biometricsEnabled,
     'autoLockTimeout': autoLockTimeout.storageValue,
     'failedAttempts': failedAttempts,
+    'blockScreenshots': blockScreenshots,
     if (lockoutUntilEpochMs != null) 'lockoutUntilEpochMs': lockoutUntilEpochMs,
   };
 
@@ -138,6 +145,7 @@ class AppLockConfig extends Equatable {
     autoLockTimeout,
     failedAttempts,
     lockoutUntilEpochMs,
+    blockScreenshots,
   ];
 }
 
@@ -149,11 +157,15 @@ class AppLockState extends Equatable {
     required this.biometricsAvailable,
     required this.autoLockTimeout,
     required this.failedAttempts,
+    this.blockScreenshots = true,
     this.lockoutUntil,
     this.errorMessage,
   });
 
-  factory AppLockState.unlockedDisabled({bool biometricsAvailable = false}) {
+  factory AppLockState.unlockedDisabled({
+    bool biometricsAvailable = false,
+    bool blockScreenshots = true,
+  }) {
     return AppLockState(
       isLockEnabled: false,
       isLocked: false,
@@ -161,6 +173,7 @@ class AppLockState extends Equatable {
       biometricsAvailable: biometricsAvailable,
       autoLockTimeout: AutoLockTimeout.oneMinute,
       failedAttempts: 0,
+      blockScreenshots: blockScreenshots,
     );
   }
 
@@ -170,6 +183,7 @@ class AppLockState extends Equatable {
   final bool biometricsAvailable;
   final AutoLockTimeout autoLockTimeout;
   final int failedAttempts;
+  final bool blockScreenshots;
   final DateTime? lockoutUntil;
   final String? errorMessage;
 
@@ -193,6 +207,7 @@ class AppLockState extends Equatable {
     bool? biometricsAvailable,
     AutoLockTimeout? autoLockTimeout,
     int? failedAttempts,
+    bool? blockScreenshots,
     DateTime? lockoutUntil,
     String? errorMessage,
     bool clearLockout = false,
@@ -205,6 +220,7 @@ class AppLockState extends Equatable {
       biometricsAvailable: biometricsAvailable ?? this.biometricsAvailable,
       autoLockTimeout: autoLockTimeout ?? this.autoLockTimeout,
       failedAttempts: failedAttempts ?? this.failedAttempts,
+      blockScreenshots: blockScreenshots ?? this.blockScreenshots,
       lockoutUntil: clearLockout ? null : (lockoutUntil ?? this.lockoutUntil),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
     );
@@ -218,6 +234,7 @@ class AppLockState extends Equatable {
     biometricsAvailable,
     autoLockTimeout,
     failedAttempts,
+    blockScreenshots,
     lockoutUntil,
     errorMessage,
   ];

@@ -4,11 +4,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class BiometricProbeTest {
-    @Test fun eachSdkLevelUsesAProbeThatExistsAtThatLevel() {
-        assertEquals(BiometricProbe.NONE, BiometricProbe.forSdk(27))
-        assertEquals(BiometricProbe.FINGERPRINT_FEATURE, BiometricProbe.forSdk(28))
-        assertEquals(BiometricProbe.CAN_AUTHENTICATE, BiometricProbe.forSdk(29))
-        assertEquals(BiometricProbe.CAN_AUTHENTICATE_WEAK, BiometricProbe.forSdk(30))
-        assertEquals(BiometricProbe.CAN_AUTHENTICATE_WEAK, BiometricProbe.forSdk(35))
+    @Test fun mapsSdkLevelsToAndroidXBiometricStrongCheck() {
+        assertEquals(BiometricProbe.NONE, BiometricProbe.forSdk(22))
+        assertEquals(BiometricProbe.BIOMETRIC_STRONG, BiometricProbe.forSdk(23))
+        assertEquals(BiometricProbe.BIOMETRIC_STRONG, BiometricProbe.forSdk(28))
+        assertEquals(BiometricProbe.BIOMETRIC_STRONG, BiometricProbe.forSdk(30))
+        assertEquals(BiometricProbe.BIOMETRIC_STRONG, BiometricProbe.forSdk(35))
     }
 }
