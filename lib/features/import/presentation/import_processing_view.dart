@@ -110,7 +110,7 @@ class ImportProcessingView extends StatelessWidget {
                       ),
                       if (verifiedCount > 0)
                         _CounterChip(
-                          label: '$verifiedCount AI verified',
+                          label: '$verifiedCount Checked by AI',
                           color: colors.secondaryContainer,
                           foreground: colors.onSecondaryContainer,
                         ),
@@ -364,7 +364,7 @@ class _ReadOnlyPreviewTile extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return switch (status) {
       AiRefinementStatus.aiVerified => _PreviewStatusBadge(
-        label: 'AI verified',
+        label: 'Checked by AI',
         icon: Icons.verified_outlined,
         background: colors.secondaryContainer,
         foreground: colors.onSecondaryContainer,

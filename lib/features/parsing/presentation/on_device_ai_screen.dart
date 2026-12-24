@@ -54,6 +54,15 @@ class OnDeviceAiScreen extends ConsumerWidget {
               key: const ValueKey('on_device_ai_recommendation'),
               style: Theme.of(context).textTheme.titleSmall,
             ),
+            const SizedBox(height: 6),
+            Text(
+              'Models are downloaded once from Hugging Face and used only to '
+              'help extract lab report text — not for medical advice or '
+              'diagnosis. No report text leaves this device.',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
             const SizedBox(height: 12),
             for (final assessment in state.assessments)
               _ModelRow(assessment: assessment, state: state),

@@ -74,7 +74,48 @@ void main() {
     }
 
     expect(AppTheme.dark().colorScheme.tertiary, const Color(0xFF5DD39E));
-    expect(AppTheme.light().colorScheme.tertiary, const Color(0xFF15805A));
+    expect(AppTheme.light().colorScheme.tertiary, const Color(0xFF0E6647));
+
+    double contrastRatio(Color fg, Color bg) {
+      final l1 = fg.computeLuminance();
+      final l2 = bg.computeLuminance();
+      final lighter = l1 > l2 ? l1 : l2;
+      final darker = l1 > l2 ? l2 : l1;
+      return (lighter + 0.05) / (darker + 0.05);
+    }
+
+    for (final theme in [AppTheme.light(), AppTheme.dark()]) {
+      final colors = theme.colorScheme;
+      final clinical = theme.extension<AppClinicalColors>()!;
+      expect(
+        contrastRatio(colors.onPrimary, colors.primary),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(colors.onError, colors.error),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(colors.onTertiaryContainer, colors.tertiaryContainer),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(clinical.normalFg, clinical.normalBg),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(clinical.reviewFg, clinical.reviewBg),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(clinical.alertFg, clinical.alertBg),
+        greaterThanOrEqualTo(4.5),
+      );
+      expect(
+        contrastRatio(colors.tertiary, clinical.normalBg),
+        greaterThanOrEqualTo(4.5),
+      );
+    }
   });
 
   testWidgets(

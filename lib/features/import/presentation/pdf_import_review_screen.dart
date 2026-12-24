@@ -585,6 +585,8 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
             onChanged: controller.setRetainPdf,
           ),
         ),
+        const SizedBox(height: 10),
+        _buildAccuracyDisclaimerStrip(context),
         const SizedBox(height: 8),
       ],
     );
@@ -613,7 +615,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
       }
     }
     final parts = <String>[
-      if (verified > 0) '$verified AI verified',
+      if (verified > 0) '$verified Checked by AI',
       if (refined > 0) '$refined AI refined',
       if (added > 0) '$added found by AI',
       if (fastPass > 0) '$fastPass fast pass',
@@ -652,6 +654,39 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSecondaryContainer,
                 fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAccuracyDisclaimerStrip(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      key: const ValueKey('import_accuracy_disclaimer'),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            Icons.info_outline_rounded,
+            size: 16,
+            color: colors.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              'Automated text extraction and on-device AI can make mistakes — '
+              'check every value against your original report before saving.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
               ),
             ),
           ),
@@ -715,7 +750,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 else if (draft.observations.isNotEmpty)
                   ClinicalStatusBadge.normal(
                     colors: clinical,
-                    label: 'All ${draft.observations.length} look good',
+                    label: 'Review ${draft.observations.length} results',
                   ),
               ],
             ),

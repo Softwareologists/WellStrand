@@ -103,7 +103,10 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
     final lockAsync = ref.watch(appLockControllerProvider);
     final lockState = lockAsync.value;
     if (lockState == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const PopScope(
+        canPop: false,
+        child: Scaffold(body: Center(child: CircularProgressIndicator())),
+      );
     }
 
     final now = ref.read(appLockClockProvider)();
@@ -119,30 +122,33 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
           'Too many failed attempts. Try again in ${remainingSeconds}s.';
     }
 
-    return Scaffold(
-      body: SafeArea(
-        child: PinEntryView(
-          header: const PhrIllustration(
-            kind: PhrIllustrationKind.vaultLock,
-            height: 108,
-            semanticsLabel: '${Brand.name} vault locked',
-          ),
-          title: '${Brand.name} Locked',
-          subtitle: isLockedOut
-              ? 'Unlock temporarily paused'
-              : 'Enter your 6-digit PIN to view your health records',
-          enteredLength: _enteredPin.length,
-          errorMessage: displayError,
-          isBusy: _isSubmitting,
-          isDisabled: isLockedOut,
-          showBiometricButton:
-              lockState.biometricsEnabled && lockState.biometricsAvailable,
-          onDigitPressed: (digit) => unawaited(_handleDigitPressed(digit)),
-          onBackspacePressed: _handleBackspacePressed,
-          onBiometricPressed: () => unawaited(
-            ref
-                .read(appLockControllerProvider.notifier)
-                .authenticateWithBiometrics(),
+    return PopScope(
+      canPop: false,
+      child: Scaffold(
+        body: SafeArea(
+          child: PinEntryView(
+            header: const PhrIllustration(
+              kind: PhrIllustrationKind.vaultLock,
+              height: 108,
+              semanticsLabel: '${Brand.name} vault locked',
+            ),
+            title: '${Brand.name} Locked',
+            subtitle: isLockedOut
+                ? 'Unlock temporarily paused'
+                : 'Enter your 6-digit PIN to view your health records',
+            enteredLength: _enteredPin.length,
+            errorMessage: displayError,
+            isBusy: _isSubmitting,
+            isDisabled: isLockedOut,
+            showBiometricButton:
+                lockState.biometricsEnabled && lockState.biometricsAvailable,
+            onDigitPressed: (digit) => unawaited(_handleDigitPressed(digit)),
+            onBackspacePressed: _handleBackspacePressed,
+            onBiometricPressed: () => unawaited(
+              ref
+                  .read(appLockControllerProvider.notifier)
+                  .authenticateWithBiometrics(),
+            ),
           ),
         ),
       ),

@@ -36,6 +36,18 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
   }
 
   @override
+  Future<bool> didPopRoute() {
+    final lockService = ref.read(appLockServicePortProvider);
+    if (lockService != null) {
+      final lockAsync = ref.read(appLockControllerProvider);
+      if (lockAsync.isLoading || lockAsync.value?.isLocked == true) {
+        return Future<bool>.value(true);
+      }
+    }
+    return super.didPopRoute();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final notifier = ref.read(appLockControllerProvider.notifier);
     switch (state) {

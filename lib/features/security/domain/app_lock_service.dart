@@ -6,6 +6,7 @@ import 'package:phr/core/security/vault_key_manager.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 import 'package:phr/features/security/domain/app_lock_repository.dart';
+import 'package:phr/features/security/domain/screen_security_port.dart';
 
 class AppLockService {
   AppLockService({
@@ -13,6 +14,7 @@ class AppLockService {
     required this._vaultKeyManager,
     required this._biometricAuthClient,
     PinCrypto? pinCrypto,
+    this._screenSecurity,
     DateTime Function()? now,
   }) : _pinCrypto = pinCrypto ?? PinCrypto(),
        _now = now ?? DateTime.now;
@@ -21,6 +23,7 @@ class AppLockService {
   final VaultKeyManager _vaultKeyManager;
   final BiometricAuthClient _biometricAuthClient;
   final PinCrypto _pinCrypto;
+  final ScreenSecurityPort? _screenSecurity;
   final DateTime Function() _now;
 
   static Duration? lockoutDurationForFailedAttempts(int failedAttempts) {
@@ -39,6 +42,7 @@ class AppLockService {
       return Failure(configResult.error);
     }
     final config = (configResult as Success<AppLockConfig>).value;
+    await _screenSecurity?.setBlockScreenshots(config.blockScreenshots);
     final biometricsAvailable = await _checkBiometricsAvailable();
 
     return Success(
@@ -49,6 +53,7 @@ class AppLockService {
         biometricsAvailable: biometricsAvailable,
         autoLockTimeout: config.autoLockTimeout,
         failedAttempts: config.failedAttempts,
+        blockScreenshots: config.blockScreenshots,
         lockoutUntil: config.lockoutUntil,
       ),
     );
@@ -73,6 +78,11 @@ class AppLockService {
       );
     }
 
+    final existingConfigResult = await _repository.loadConfig();
+    final blockScreenshots = existingConfigResult is Success<AppLockConfig>
+        ? existingConfigResult.value.blockScreenshots
+        : true;
+
     final dbKeyResult = await _vaultKeyManager.readDatabaseKey();
     if (dbKeyResult is Failure<String>) {
       return Failure(dbKeyResult.error);
@@ -90,6 +100,7 @@ class AppLockService {
       biometricsEnabled: enableBiometrics,
       autoLockTimeout: autoLockTimeout,
       failedAttempts: 0,
+      blockScreenshots: blockScreenshots,
     );
     final saveConfigResult = await _repository.saveConfig(config);
     if (saveConfigResult is Failure<void>) {
@@ -104,6 +115,7 @@ class AppLockService {
         biometricsAvailable: biometricsAvailable,
         autoLockTimeout: autoLockTimeout,
         failedAttempts: 0,
+        blockScreenshots: blockScreenshots,
       ),
     );
   }
@@ -116,12 +128,17 @@ class AppLockService {
       return Failure(verifyResult.error);
     }
 
+    final existingConfigResult = await _repository.loadConfig();
+    final blockScreenshots = existingConfigResult is Success<AppLockConfig>
+        ? existingConfigResult.value.blockScreenshots
+        : true;
+
     final deleteResult = await _repository.deletePinEnvelope();
     if (deleteResult is Failure<void>) {
       return Failure(deleteResult.error);
     }
 
-    const disabledConfig = AppLockConfig();
+    final disabledConfig = AppLockConfig(blockScreenshots: blockScreenshots);
     final saveConfigResult = await _repository.saveConfig(disabledConfig);
     if (saveConfigResult is Failure<void>) {
       return Failure(saveConfigResult.error);
@@ -129,7 +146,10 @@ class AppLockService {
 
     final biometricsAvailable = await _checkBiometricsAvailable();
     return Success(
-      AppLockState.unlockedDisabled(biometricsAvailable: biometricsAvailable),
+      AppLockState.unlockedDisabled(
+        biometricsAvailable: biometricsAvailable,
+        blockScreenshots: blockScreenshots,
+      ),
     );
   }
 
@@ -187,6 +207,7 @@ class AppLockService {
         biometricsAvailable: biometricsAvailable,
         autoLockTimeout: cleanConfig.autoLockTimeout,
         failedAttempts: 0,
+        blockScreenshots: cleanConfig.blockScreenshots,
       ),
     );
   }
@@ -398,6 +419,21 @@ class AppLockService {
     if (saveResult is Failure<void>) {
       return Failure(saveResult.error);
     }
+    return Success(updated);
+  }
+
+  Future<Result<AppLockConfig>> setBlockScreenshots(bool enabled) async {
+    final configResult = await _repository.loadConfig();
+    if (configResult is Failure<AppLockConfig>) {
+      return Failure(configResult.error);
+    }
+    final config = (configResult as Success<AppLockConfig>).value;
+    final updated = config.copyWith(blockScreenshots: enabled);
+    final saveResult = await _repository.saveConfig(updated);
+    if (saveResult is Failure<void>) {
+      return Failure(saveResult.error);
+    }
+    await _screenSecurity?.setBlockScreenshots(enabled);
     return Success(updated);
   }
 

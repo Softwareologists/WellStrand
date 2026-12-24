@@ -68,6 +68,15 @@ class _AiModelPromptScreenState extends ConsumerState<AiModelPromptScreen> {
                           '${formatModelSize(spec.expectedSizeBytes)}',
                           style: theme.textTheme.titleMedium,
                         ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'Downloaded once from Hugging Face. Used only to '
+                          'help extract lab report text — not for medical '
+                          'advice or diagnosis.',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
                         const SizedBox(height: 24),
                         Row(
                           children: [

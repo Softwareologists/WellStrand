@@ -114,6 +114,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
       autoLockTimeout: current.autoLockTimeout,
       failedAttempts: current.failedAttempts,
       lockoutUntilEpochMs: current.lockoutUntil?.millisecondsSinceEpoch,
+      blockScreenshots: current.blockScreenshots,
     );
     final now = ref.read(appLockClockProvider)();
     if (service.shouldLockAfterBackground(
@@ -230,6 +231,29 @@ class AppLockController extends AsyncNotifier<AppLockState> {
         state = AsyncData(
           latest.copyWith(
             autoLockTimeout: config.autoLockTimeout,
+            clearError: true,
+          ),
+        );
+        return const Success(null);
+      case Failure<AppLockConfig>(error: final error):
+        return Failure(error);
+    }
+  }
+
+  Future<Result<void>> setBlockScreenshots(bool enabled) async {
+    final service = ref.read(appLockServicePortProvider);
+    final current = state.value;
+    if (service == null || current == null) {
+      return const Failure(ValidationFailure('App lock is unavailable.'));
+    }
+
+    final result = await service.setBlockScreenshots(enabled);
+    final latest = state.value ?? current;
+    switch (result) {
+      case Success<AppLockConfig>(value: final config):
+        state = AsyncData(
+          latest.copyWith(
+            blockScreenshots: config.blockScreenshots,
             clearError: true,
           ),
         );

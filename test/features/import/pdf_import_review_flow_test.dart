@@ -850,7 +850,16 @@ void main() {
       expect(find.text('Check result'), findsNothing);
 
       await scrollToTop(tester);
-      expect(find.text('All 4 look good'), findsOneWidget);
+      expect(find.text('Review 4 results'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byKey(const ValueKey('import_accuracy_disclaimer')),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(
+        find.byKey(const ValueKey('import_accuracy_disclaimer')),
+        findsOneWidget,
+      );
       await tester.scrollUntilVisible(
         find.text('2.5 mIU/L'),
         250,

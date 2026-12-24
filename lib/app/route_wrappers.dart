@@ -536,6 +536,7 @@ class SettingsTab extends ConsumerWidget {
           ),
         );
       },
+      onOpenPrivacyPolicy: () => context.push('/settings/privacy'),
       onOpenLicenses: () {
         ensureThirdPartyLicensesRegistered(buildLicenses: ocrEngineLicenses);
         showLicensePage(

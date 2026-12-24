@@ -69,7 +69,7 @@ class _OnboardingProfileScreenState
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'WELCOME TO PHR',
+                    'WELCOME TO ${Brand.name.toUpperCase()}',
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: theme.colorScheme.primary,
                       letterSpacing: 0.8,

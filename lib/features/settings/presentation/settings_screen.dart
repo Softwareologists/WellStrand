@@ -32,6 +32,7 @@ class SettingsScreen extends StatelessWidget {
     this.onOpenLoincNotice,
     this.onOpenMatchRules,
     this.onOpenOnDeviceAi,
+    this.onOpenPrivacyPolicy,
     this.onOpenLicenses,
   });
 
@@ -55,6 +56,7 @@ class SettingsScreen extends StatelessWidget {
   final VoidCallback? onOpenLoincNotice;
   final VoidCallback? onOpenMatchRules;
   final VoidCallback? onOpenOnDeviceAi;
+  final VoidCallback? onOpenPrivacyPolicy;
   final VoidCallback? onOpenLicenses;
 
   @override
@@ -324,6 +326,13 @@ class SettingsScreen extends StatelessWidget {
                     ? 'LOINC $loincVersion'
                     : 'LOINC data not bundled',
                 onTap: onOpenLoincNotice ?? () {},
+              ),
+              _SettingsRow(
+                key: const ValueKey('settings_privacy_policy_row'),
+                icon: Icons.privacy_tip_outlined,
+                title: 'Privacy Policy',
+                subtitle: 'How ${Brand.name} keeps your records private',
+                onTap: onOpenPrivacyPolicy ?? () {},
               ),
               _SettingsRow(
                 key: const ValueKey('settings_licenses_row'),

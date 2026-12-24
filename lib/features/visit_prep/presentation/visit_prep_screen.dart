@@ -230,6 +230,14 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
             ),
           ],
         ),
+        const SizedBox(height: 20),
+        Text(
+          'For personal visit preparation only — not medical advice or '
+          'diagnosis. Discuss your results with your healthcare provider.',
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
       ],
     );
   }

@@ -392,7 +392,7 @@ class AiProvenanceChip extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     final (label, icon, bg, fg) = switch (status) {
       AiRefinementStatus.aiVerified => (
-        'AI verified',
+        'Checked by AI',
         Icons.verified_outlined,
         colors.secondaryContainer,
         colors.onSecondaryContainer,

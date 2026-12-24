@@ -27,6 +27,7 @@ import 'package:phr/core/storage/database/sqlcipher_loader.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/health_sync/data/health_connect_adapter.dart';
 import 'package:phr/features/health_sync/data/health_kit_adapter.dart';
+import 'package:phr/features/health_sync/data/method_channel_health_bridge.dart';
 import 'package:phr/features/health_sync/data/unsupported_health_platform_adapter.dart';
 import 'package:phr/features/health_sync/domain/health_sync_service.dart';
 
@@ -775,7 +776,21 @@ void main() {
       });
 
       test('clinical hook parses FHIR observations and degrades cleanly when unsupported', () async {
-        final hook = adapter.clinicalHooks.single;
+        final HealthPlatformAdapter hookAdapter;
+        if (platform == HealthPlatform.healthConnect) {
+          expect(adapter.clinicalHooks, isEmpty);
+          hookAdapter = HealthConnectAdapter(
+            channel: channel,
+            additionalClinicalHooks: [
+              HealthConnectClinicalHook(
+                bridge: MethodChannelHealthBridge(channel),
+              ),
+            ],
+          );
+        } else {
+          hookAdapter = adapter;
+        }
+        final hook = hookAdapter.clinicalHooks.single;
         host.clinicalObservations.add(
           FhirObservation(
             id: 'clin-hba1c-1',
@@ -808,7 +823,7 @@ void main() {
         );
 
         final report = (await orchestrator.sync(
-          adapter: adapter,
+          adapter: hookAdapter,
           profileId: 'p1',
         ) as Success<HealthSyncReport>).value;
         expect(report.imported, 1);

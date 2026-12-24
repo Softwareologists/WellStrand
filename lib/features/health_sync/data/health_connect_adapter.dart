@@ -42,10 +42,8 @@ class HealthConnectAdapter implements HealthPlatformAdapter {
   HealthPlatform get platform => HealthPlatform.healthConnect;
 
   @override
-  List<HealthClinicalHook> get clinicalHooks => [
-    HealthConnectClinicalHook(bridge: _bridge),
-    ..._additionalClinicalHooks,
-  ];
+  List<HealthClinicalHook> get clinicalHooks =>
+      List.unmodifiable(_additionalClinicalHooks);
 
   @override
   Future<Result<HealthPlatformAvailability>> checkAvailability() =>

@@ -93,7 +93,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('WELCOME TO PHR'), findsOneWidget);
+      expect(find.text('WELCOME TO WELLSTRAND'), findsOneWidget);
       expect(find.byType(PhrIllustration), findsOneWidget);
       expect(
         find.bySemanticsLabel('${Brand.name} private health vault'),

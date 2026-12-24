@@ -66,6 +66,24 @@ class AppLockSettingsScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
+                const SizedBox(height: 16),
+                SegmentedListGroup(
+                  children: [
+                    SwitchListTile.adaptive(
+                      key: const ValueKey('block_screenshots_switch'),
+                      title: const Text(
+                        'Block screenshots & app switcher preview',
+                      ),
+                      subtitle: const Text(
+                        'Hides health records from screenshots, screen recordings, and Recents',
+                      ),
+                      value: lockState.blockScreenshots,
+                      onChanged: (enabled) => unawaited(
+                        _toggleBlockScreenshots(context, ref, enabled),
+                      ),
+                    ),
+                  ],
+                ),
               ],
             );
           }
@@ -94,6 +112,19 @@ class AppLockSettingsScreen extends ConsumerWidget {
                             _toggleBiometrics(context, ref, enabled),
                           )
                         : null,
+                  ),
+                  SwitchListTile.adaptive(
+                    key: const ValueKey('block_screenshots_switch'),
+                    title: const Text(
+                      'Block screenshots & app switcher preview',
+                    ),
+                    subtitle: const Text(
+                      'Hides health records from screenshots, screen recordings, and Recents',
+                    ),
+                    value: lockState.blockScreenshots,
+                    onChanged: (enabled) => unawaited(
+                      _toggleBlockScreenshots(context, ref, enabled),
+                    ),
                   ),
                   ListTile(
                     key: const ValueKey('auto_lock_timeout_tile'),
@@ -162,6 +193,21 @@ class AppLockSettingsScreen extends ConsumerWidget {
     final result = await ref
         .read(appLockControllerProvider.notifier)
         .setBiometricsEnabled(enabled);
+    if (!context.mounted) return;
+    if (result is Failure<void>) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(result.error.message)));
+    }
+  }
+
+  Future<void> _toggleBlockScreenshots(
+    BuildContext context,
+    WidgetRef ref,
+    bool enabled,
+  ) async {
+    final result = await ref
+        .read(appLockControllerProvider.notifier)
+        .setBlockScreenshots(enabled);
     if (!context.mounted) return;
     if (result is Failure<void>) {
       ScaffoldMessenger.of(context)

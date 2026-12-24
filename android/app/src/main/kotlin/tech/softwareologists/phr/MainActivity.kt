@@ -15,6 +15,7 @@ import android.hardware.biometrics.BiometricManager
 import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.os.CancellationSignal
 import android.os.StatFs
 import android.provider.OpenableColumns
@@ -22,6 +23,8 @@ import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import android.view.View
+import android.view.WindowManager
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -49,12 +52,15 @@ class MainActivity : FlutterFragmentActivity() {
         private const val BACKUP_SCOPE_CHANNEL = "tech.softwareologists.phr/backup_scope"
         private const val SHARE_CHANNEL = "tech.softwareologists.phr/share"
         private const val SECURE_STORAGE_CHANNEL = "tech.softwareologists.phr/secure_storage"
+        private const val SCREEN_SECURITY_CHANNEL = "tech.softwareologists.phr/screen_security"
         private const val BIOMETRIC_AUTH_CHANNEL = "tech.softwareologists.phr/biometric_auth"
         private const val HEALTH_CONNECT_CHANNEL = "tech.softwareologists.phr/health_connect"
         private const val LOCAL_LLM_CHANNEL = "tech.softwareologists.phr/local_llm"
         private const val MODEL_DOWNLOAD_CHANNEL = "tech.softwareologists.phr/model_download"
         private const val BACKGROUND_PROCESSING_CHANNEL =
             "tech.softwareologists.phr/background_processing"
+        private const val APP_PREFS_NAME = "phr_app_prefs"
+        private const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
         private const val PICK_PDF_REQUEST_CODE = 10410
         private const val PICK_BACKUP_FILE_REQUEST_CODE = 10411
         private const val SAVE_BACKUP_FILE_REQUEST_CODE = 10412
@@ -76,6 +82,28 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingFileSaveResult: MethodChannel.Result? = null
     private var pendingSaveBytes: ByteArray? = null
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val blockScreenshots = getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(KEY_BLOCK_SCREENSHOTS, true)
+        applySecureFlag(blockScreenshots)
+    }
+
+    private fun applySecureFlag(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            window.decorView.contentSensitivity = if (enabled) {
+                View.CONTENT_SENSITIVITY_SENSITIVE
+            } else {
+                View.CONTENT_SENSITIVITY_NOT_SENSITIVE
+            }
+        }
+    }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         modelDownloadBridge?.close()
@@ -112,6 +140,23 @@ class MainActivity : FlutterFragmentActivity() {
             SECURE_STORAGE_CHANNEL,
         ).setMethodCallHandler { call, result ->
             handleSecureStorageCall(call.method, call.arguments, result)
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            SCREEN_SECURITY_CHANNEL,
+        ).setMethodCallHandler { call, result ->
+            if (call.method == "setSecureFlag") {
+                val enabled = call.argument<Boolean>("enabled") ?: true
+                getSharedPreferences(APP_PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean(KEY_BLOCK_SCREENSHOTS, enabled)
+                    .apply()
+                applySecureFlag(enabled)
+                result.success(null)
+            } else {
+                result.notImplemented()
+            }
         }
 
         MethodChannel(

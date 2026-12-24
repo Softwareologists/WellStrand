@@ -13,19 +13,33 @@ constexpr size_t kErrLen = 256;
 // Owns a NUL-terminated copy of a Java byte array. Avoids std::string so the 32-bit stub library links no libc++.
 struct CString {
     char *data;
-    CString(JNIEnv *env, jbyteArray bytes) : data(nullptr) {
+    bool alloc_failed;
+    CString(JNIEnv *env, jbyteArray bytes) : data(nullptr), alloc_failed(false) {
         if (!bytes) return;
         const jsize n = env->GetArrayLength(bytes);
+        if (env->ExceptionCheck()) {
+            alloc_failed = true;
+            return;
+        }
         data = static_cast<char *>(std::calloc(static_cast<size_t>(n) + 1, 1));
-        if (data && n > 0) env->GetByteArrayRegion(bytes, 0, n, reinterpret_cast<jbyte *>(data));
+        if (!data) {
+            alloc_failed = true;
+            return;
+        }
+        if (n > 0) {
+            env->GetByteArrayRegion(bytes, 0, n, reinterpret_cast<jbyte *>(data));
+            if (env->ExceptionCheck()) alloc_failed = true;
+        }
     }
     ~CString() { std::free(data); }
     CString(const CString &) = delete;
     CString &operator=(const CString &) = delete;
+    bool ok() const { return !alloc_failed; }
     const char *get() const { return data ? data : ""; }
 };
 
 void throw_illegal_state(JNIEnv *env, const char *message) {
+    if (env->ExceptionCheck()) return;
     jclass cls = env->FindClass("java/lang/IllegalStateException");
     if (cls) env->ThrowNew(cls, message);
 }
@@ -42,6 +56,10 @@ Java_tech_softwareologists_phr_LlmNative_isSupported(JNIEnv *, jclass) {
 JNIEXPORT jlong JNICALL
 Java_tech_softwareologists_phr_LlmNative_load(JNIEnv *env, jclass, jbyteArray path, jint nCtx, jint threads) {
     const CString p(env, path);
+    if (!p.ok()) {
+        throw_illegal_state(env, "out of memory");
+        return 0;
+    }
     char err[kErrLen] = {0};
     vl_model *model = vl_load(p.get(), nCtx, threads, err, sizeof err);
     if (!model) {
@@ -58,6 +76,10 @@ Java_tech_softwareologists_phr_LlmNative_generate(JNIEnv *env, jclass, jlong han
     const CString sys(env, system);
     const CString usr(env, user);
     const CString sch(env, schema);
+    if (!sys.ok() || !usr.ok() || !sch.ok()) {
+        throw_illegal_state(env, "out of memory");
+        return nullptr;
+    }
     char err[kErrLen] = {0};
     vl_stats s = {0, 0, 0};
     char *out = vl_generate(reinterpret_cast<vl_model *>(handle), sys.get(), usr.get(),
@@ -68,8 +90,15 @@ Java_tech_softwareologists_phr_LlmNative_generate(JNIEnv *env, jclass, jlong han
     }
     const jsize n = static_cast<jsize>(std::strlen(out));
     jbyteArray result = env->NewByteArray(n);
-    if (result) env->SetByteArrayRegion(result, 0, n, reinterpret_cast<const jbyte *>(out));
+    if (!result || env->ExceptionCheck()) {
+        vl_free_string(out);
+        return nullptr;
+    }
+    if (n > 0) {
+        env->SetByteArrayRegion(result, 0, n, reinterpret_cast<const jbyte *>(out));
+    }
     vl_free_string(out);
+    if (env->ExceptionCheck()) return nullptr;
     if (stats && env->GetArrayLength(stats) >= 3) {
         const jlong values[3] = {s.prompt_tokens, s.output_tokens, s.duration_ms};
         env->SetLongArrayRegion(stats, 0, 3, values);

@@ -14,6 +14,7 @@ import 'package:phr/features/profiles/presentation/onboarding_profile_screen.dar
 import 'package:phr/features/profiles/presentation/profiles_controller.dart';
 import 'package:phr/features/security/presentation/app_lock_settings_screen.dart';
 import 'package:phr/features/settings/presentation/match_rules_screen.dart';
+import 'package:phr/features/settings/presentation/privacy_policy_screen.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   void trigger() => notifyListeners();
@@ -194,6 +195,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/settings/match-rules',
         builder: (context, state) => const MatchRulesScreen(),
+      ),
+      GoRoute(
+        path: '/settings/privacy',
+        builder: (context, state) => const PrivacyPolicyScreen(),
       ),
       GoRoute(
         path: '/settings/health-sync',

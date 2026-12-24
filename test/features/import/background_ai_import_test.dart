@@ -683,7 +683,7 @@ void main() {
 
       expect(find.text('Refining with AI · Page 2 of 2'), findsOneWidget);
       expect(find.text('Live preview (read-only)'), findsOneWidget);
-      expect(find.text('AI verified'), findsOneWidget);
+      expect(find.text('Checked by AI'), findsOneWidget);
       expect(find.text('Refining...'), findsOneWidget);
 
       await tester.tap(
@@ -733,7 +733,7 @@ void main() {
         ),
       );
 
-      expect(find.text('AI verified'), findsOneWidget);
+      expect(find.text('Checked by AI'), findsOneWidget);
       expect(find.text('AI refined'), findsOneWidget);
       expect(find.text('Found by AI'), findsOneWidget);
       expect(find.text('Fast pass'), findsOneWidget);

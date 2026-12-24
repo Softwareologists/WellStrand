@@ -102,7 +102,7 @@ class LatestReportCard extends StatelessWidget {
                   child: Text(
                     'On-device · Private',
                     style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.tertiary,
+                      color: colors.onTertiaryContainer,
                       fontWeight: FontWeight.w700,
                     ),
                   ),

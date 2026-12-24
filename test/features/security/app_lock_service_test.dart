@@ -13,6 +13,7 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/security/data/secure_app_lock_repository.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 import 'package:phr/features/security/domain/app_lock_service.dart';
+import 'package:phr/features/security/domain/screen_security_port.dart';
 import 'package:path/path.dart' as p;
 
 import '../../support/host_sqlcipher.dart';
@@ -22,6 +23,7 @@ void main() {
   late File dbFile;
   late _FakeSecureKeyStore keyStore;
   late _FakeBiometricAuthClient biometricClient;
+  late _RecordingScreenSecurityPort screenSecurity;
   late VaultKeyManager vaultKeyManager;
   late DateTime currentNow;
   late AppLockService service;
@@ -33,6 +35,7 @@ void main() {
     dbFile = File(p.join(tempDir.path, 'vault.db'));
     keyStore = _FakeSecureKeyStore();
     biometricClient = _FakeBiometricAuthClient();
+    screenSecurity = _RecordingScreenSecurityPort();
     vaultKeyManager = VaultKeyManager(keyStore: keyStore);
     currentNow = DateTime.utc(2026, 12, 15, 10, 0, 0);
     service = AppLockService(
@@ -40,6 +43,7 @@ void main() {
       vaultKeyManager: vaultKeyManager,
       biometricAuthClient: biometricClient,
       pinCrypto: PinCrypto(iterations: 2000),
+      screenSecurity: screenSecurity,
       now: () => currentNow,
     );
   });
@@ -264,6 +268,41 @@ void main() {
       }
     }
   });
+
+  test('blockScreenshots defaults to true, notifies port on load, and toggles while PIN lock is disabled', () async {
+    final initial =
+        (await service.loadInitialState() as Success<AppLockState>).value;
+    expect(initial.blockScreenshots, isTrue);
+    expect(screenSecurity.calls, equals([true]));
+
+    final updated = (await service.setBlockScreenshots(
+      false,
+    ) as Success<AppLockConfig>).value;
+    expect(updated.blockScreenshots, isFalse);
+    expect(updated.isEnabled, isFalse);
+    expect(screenSecurity.calls, equals([true, false]));
+
+    final reloaded =
+        (await service.loadInitialState() as Success<AppLockState>).value;
+    expect(reloaded.blockScreenshots, isFalse);
+    expect(screenSecurity.calls, equals([true, false, false]));
+
+    await vaultKeyManager.getOrCreateDatabaseKey();
+    final enabled = (await service.enablePinLock(
+      pin: '135790',
+    ) as Success<AppLockState>).value;
+    expect(enabled.blockScreenshots, isFalse);
+  });
+}
+
+class _RecordingScreenSecurityPort implements ScreenSecurityPort {
+  final List<bool> calls = <bool>[];
+
+  @override
+  Future<Result<void>> setBlockScreenshots(bool enabled) async {
+    calls.add(enabled);
+    return const Success(null);
+  }
 }
 
 class _FakeSecureKeyStore implements SecureKeyStore {
