@@ -6,7 +6,11 @@ plugins {
 
 android {
     namespace = "tech.softwareologists.phr"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk {
+        version = release(37) {
+            minorApiLevel = 2
+        }
+    }
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

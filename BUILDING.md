@@ -4,7 +4,7 @@ The [README](README.md) describes the app and how to install it.
 
 ## Development
 
-Use Flutter **3.50.3** (Dart **3.14.3**), JDK **17**, and the Android SDK. SQLite 3 build hooks bundle SQLCipher for the app and tests through `hooks.user_defines.sqlite3.source: sqlcipher` in `pubspec.yaml`; no host SQLCipher installation or legacy Flutter SQLCipher plugin is needed. The first test or build downloads a version-matched, SHA-256-verified native binary from the SQLite package's GitHub releases. Linux tests still require the Zstd shared library (`libzstd1` on Ubuntu), which CI installs when missing. iOS builds require macOS, Xcode, and CocoaPods; the minimum supported iOS version is **15.5** for ML Kit OCR. Android is the directly tested platform. Tag releases build Android on Linux. The macOS job that builds unsigned iOS device apps is switched off for now.
+Use Flutter **3.50.4** (Dart **3.14.4**), JDK **17**, and the Android SDK. SQLite 3 build hooks bundle SQLCipher for the app and tests through `hooks.user_defines.sqlite3.source: sqlcipher` in `pubspec.yaml`; no host SQLCipher installation or legacy Flutter SQLCipher plugin is needed. The first test or build downloads a version-matched, SHA-256-verified native binary from the SQLite package's GitHub releases. Linux tests still require the Zstd shared library (`libzstd1` on Ubuntu), which CI installs when missing. iOS builds require macOS, Xcode, and CocoaPods; the minimum supported iOS version is **15.5** for ML Kit OCR. Android is the directly tested platform. Tag releases build Android on Linux. The macOS job that builds unsigned iOS device apps is switched off for now.
 
 ```bash
 flutter pub get --enforce-lockfile
@@ -16,7 +16,7 @@ flutter run
 
 Architecture, implementation plans and benchmark notes are kept locally under `docs/` and are not tracked in Git.
 
-After updating Drift or its generator, run `dart run build_runner build` and review the regenerated database code. Analyzer is temporarily constrained below 14.8.0 because `build_runner` 2.17.1 does not implement the resource API it needs ([upstream issue](https://github.com/dart-lang/build/issues/5296)); remove that constraint once a fixed generator is verified. SQLCipher initialization rejects a runtime without `PRAGMA cipher_version` before applying the vault key; do not replace the hook source with plain SQLite. Tests cover encrypted data at rest, wrong-key rejection, background database isolates and a synthetic SQLCipher 4.5.2 vault fixture. The release workflow retains host SQLCipher setup only when retrying older tags without native-asset configuration.
+After updating Drift or its generator, run `dart run build_runner build` and review the regenerated database code. SQLCipher initialization rejects a runtime without `PRAGMA cipher_version` before applying the vault key; do not replace the hook source with plain SQLite. Tests cover encrypted data at rest, wrong-key rejection, background database isolates and a synthetic SQLCipher 4.5.2 vault fixture. The release workflow retains host SQLCipher setup only when retrying older tags without native-asset configuration.
 
 ## Health sync
 

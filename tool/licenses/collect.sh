@@ -29,7 +29,7 @@ gh_file() { gh api "repos/$1/contents/$2?ref=$3" --jq .content | base64 -d; }
 
 sqlite3_tag="sqlite3-$sqlite3_version"
 sqlcipher_version=$(gh_file simolus3/sqlite3.dart tool/compile/download_sqlite.dart "$sqlite3_tag" \
-  | sed -n "s/^const sqlcipherVersion = '\(.*\)';$/\1/p")
+  | sed -nE "s/^const sqlcipher4?Version = '([^']+)';$/\1/p" | head -1)
 openssl_version=$(gh_file simolus3/sqlite3.dart tool/openssl_version "$sqlite3_tag" | tr -d '[:space:]')
 
 cp "$out/medlineplus.txt" "$work/medlineplus.txt"

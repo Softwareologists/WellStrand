@@ -1,23 +1,5 @@
 # Changelog
 
-## [2.2.0](https://github.com/Softwareologists/WellStrand/compare/v2.1.0...v2.2.0) (2026-12-24)
-
-
-### Features
-
-* adopt Material 3 Expressive and Google Developer Guidelines (P0–P3) ([#55](https://github.com/Softwareologists/WellStrand/issues/55)) ([f4f3634](https://github.com/Softwareologists/WellStrand/commit/f4f363487c73695ae65232e2dbcf4c91eb43e816))
-* redesign UI with Tonal Strand Material 3 Expressive theme ([#54](https://github.com/Softwareologists/WellStrand/issues/54)) ([ae1c9ae](https://github.com/Softwareologists/WellStrand/commit/ae1c9ae0bfde9623d397024f33d34c9ef30ffb6a))
-
-
-### Bug Fixes
-
-* keep background AI import alive and handle real multi-page reports ([#52](https://github.com/Softwareologists/WellStrand/issues/52)) ([1eea31b](https://github.com/Softwareologists/WellStrand/commit/1eea31b0c7cb3b4daa32b4d9cb851dfeb7774839))
-
-
-### Documentation
-
-* add Android version code 13 release notes ([#56](https://github.com/Softwareologists/WellStrand/issues/56)) ([7406854](https://github.com/Softwareologists/WellStrand/commit/740685465bbe25079d517c20042e23931418a606))
-
 ## [2.1.0](https://github.com/Softwareologists/WellStrand/compare/v2.0.0...v2.1.0) (2026-12-22)
 
 

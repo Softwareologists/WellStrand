@@ -71,7 +71,7 @@ jobs:
           submodules: recursive
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.3'
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
@@ -107,7 +107,7 @@ jobs:
           submodules: recursive
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: '3.50.3'
+          flutter-version: '3.50.4'
           channel: stable
           cache: true
       - name: Check the F-Droid lockfile
@@ -154,9 +154,86 @@ jobs:
       - name: Run the grammar test
         run: JOBS=4 bash native/llm/test/run.sh
 
+  verify-android:
+    name: Android Gradle verification
+    needs: resolve
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.resolve.outputs.sha }}
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle.kts
+            android/gradle/wrapper/gradle-wrapper.properties
+            pubspec.lock
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - name: Resolve Flutter Android toolchain
+        id: toolchain
+        run: |
+          extension="$FLUTTER_ROOT/packages/flutter_tools/gradle/src/main/kotlin/FlutterExtension.kt"
+          ndk=$(sed -nE 's/.*val ndkVersion: String = "([^"]+)".*/\1/p' "$extension")
+          sdk=$(sed -nE 's/.*compileSdk[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' android/app/build.gradle.kts | head -1)
+          minor=$(sed -nE 's/.*compileSdkMinor[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' android/app/build.gradle.kts | head -1)
+          if [[ -z "$sdk" ]]; then
+            sdk=$(sed -nE 's/.*release\(([0-9]+)\).*/\1/p' android/app/build.gradle.kts | head -1)
+            minor=$(sed -nE 's/.*minorApiLevel[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' android/app/build.gradle.kts | head -1)
+          fi
+          if [[ -z "$sdk" ]]; then
+            sdk=$(sed -nE 's/.*val compileSdkVersion: Int = ([0-9]+).*/\1/p' "$extension")
+          fi
+          if [[ -n "$minor" ]]; then
+            sdk="${sdk}.${minor}"
+          elif (( sdk >= 37 )); then
+            sdk="${sdk}.0"
+          fi
+          [[ "$ndk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$sdk" =~ ^[0-9]+(\.[0-9]+)?$ ]]
+          echo "ndk=$ndk" >> "$GITHUB_OUTPUT"
+          echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
+          echo "android_home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+      - name: Restore Android SDK and NDK
+        id: android-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
+            ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
+          key: android-ubuntu24.04-${{ runner.arch }}-sdk${{ steps.toolchain.outputs.sdk }}-ndk${{ steps.toolchain.outputs.ndk }}-v1
+      - uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-${{ steps.toolchain.outputs.sdk }} ndk;${{ steps.toolchain.outputs.ndk }}
+      - name: Save Android SDK and NDK
+        if: steps.android-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
+            ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
+          key: ${{ steps.android-cache.outputs.cache-primary-key }}
+      - name: Verify Android Gradle metadata, Kotlin compilation, and unit tests
+        run: |
+          flutter pub get --enforce-lockfile
+          flutter build apk --config-only
+          cd android
+          ./gradlew :app:testDebugUnitTest :app:checkReleaseAarMetadata :app:compileReleaseKotlin --no-daemon
+
   report:
     name: Publish release PR check
-    needs: [resolve, verify, verify-fdroid, llm-grammar]
+    needs: [resolve, verify, verify-fdroid, verify-android, llm-grammar]
     if: always() && needs.resolve.outputs.check_id != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -170,12 +247,13 @@ jobs:
           CHECK_ID: ${{ needs.resolve.outputs.check_id }}
           RESULT: ${{ needs.verify.result }}
           FDROID_RESULT: ${{ needs.verify-fdroid.result }}
+          ANDROID_RESULT: ${{ needs.verify-android.result }}
           GRAMMAR_RESULT: ${{ needs.llm-grammar.result }}
         run: |
           conclusion=failure
-          if [[ "$RESULT" == success && "$FDROID_RESULT" == success && "$GRAMMAR_RESULT" == success ]]; then
+          if [[ "$RESULT" == success && "$FDROID_RESULT" == success && "$ANDROID_RESULT" == success && "$GRAMMAR_RESULT" == success ]]; then
             conclusion=success
-          elif [[ "$RESULT" == cancelled || "$FDROID_RESULT" == cancelled || "$GRAMMAR_RESULT" == cancelled ]]; then
+          elif [[ "$RESULT" == cancelled || "$FDROID_RESULT" == cancelled || "$ANDROID_RESULT" == cancelled || "$GRAMMAR_RESULT" == cancelled ]]; then
             conclusion=cancelled
           fi
           gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_ID" \
