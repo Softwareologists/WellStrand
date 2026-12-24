@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class PrivacyPolicyScreen extends StatefulWidget {
   const PrivacyPolicyScreen({super.key});
@@ -27,75 +28,80 @@ class _PrivacyPolicyScreenState extends State<PrivacyPolicyScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Privacy Policy')),
-      body: FutureBuilder<String>(
-        future: _policyFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: LoadingIndicator());
-          }
-          if (snapshot.hasError || !snapshot.hasData) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Could not load the privacy policy.',
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(onPressed: _retry, child: const Text('Retry')),
-                  ],
+      body: ReadableWidthContainer(
+        child: FutureBuilder<String>(
+          future: _policyFuture,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: LoadingIndicator());
+            }
+            if (snapshot.hasError || !snapshot.hasData) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Could not load the privacy policy.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: _retry,
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-            );
-          }
+              );
+            }
 
-          final blocks = _parseMarkdownBlocks(snapshot.data!);
-          return ListView.builder(
-            padding: EdgeInsets.fromLTRB(
-              layout.pageHorizontalPadding,
-              12,
-              layout.pageHorizontalPadding,
-              24 + MediaQuery.paddingOf(context).bottom,
-            ),
-            itemCount: blocks.length,
-            itemBuilder: (context, index) {
-              final block = blocks[index];
-              return switch (block.level) {
-                1 => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SelectableText(
-                    block.text,
-                    style: theme.textTheme.headlineSmall,
+            final blocks = _parseMarkdownBlocks(snapshot.data!);
+            return ListView.builder(
+              padding: EdgeInsets.fromLTRB(
+                layout.pageHorizontalPadding,
+                12,
+                layout.pageHorizontalPadding,
+                24 + MediaQuery.paddingOf(context).bottom,
+              ),
+              itemCount: blocks.length,
+              itemBuilder: (context, index) {
+                final block = blocks[index];
+                return switch (block.level) {
+                  1 => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: SelectableText(
+                      block.text,
+                      style: theme.textTheme.headlineSmall,
+                    ),
                   ),
-                ),
-                2 => Padding(
-                  padding: const EdgeInsets.only(top: 16, bottom: 8),
-                  child: SelectableText(
-                    block.text,
-                    style: theme.textTheme.titleMedium,
+                  2 => Padding(
+                    padding: const EdgeInsets.only(top: 16, bottom: 8),
+                    child: SelectableText(
+                      block.text,
+                      style: theme.textTheme.titleMedium,
+                    ),
                   ),
-                ),
-                3 => Padding(
-                  padding: const EdgeInsets.only(top: 12, bottom: 6),
-                  child: SelectableText(
-                    block.text,
-                    style: theme.textTheme.titleSmall,
+                  3 => Padding(
+                    padding: const EdgeInsets.only(top: 12, bottom: 6),
+                    child: SelectableText(
+                      block.text,
+                      style: theme.textTheme.titleSmall,
+                    ),
                   ),
-                ),
-                _ => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: SelectableText(
-                    block.text,
-                    style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                  _ => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SelectableText(
+                      block.text,
+                      style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+                    ),
                   ),
-                ),
-              };
-            },
-          );
-        },
+                };
+              },
+            );
+          },
+        ),
       ),
     );
   }

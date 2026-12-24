@@ -11,6 +11,7 @@ import 'package:phr/features/qr_transfer/domain/qr_scanner_port.dart';
 import 'package:phr/features/qr_transfer/domain/qr_transfer_codec.dart';
 import 'package:phr/features/qr_transfer/domain/qr_transfer_models.dart';
 import 'package:phr/features/qr_transfer/presentation/qr_transfer_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class QrReceiveScreen extends ConsumerStatefulWidget {
   const QrReceiveScreen({super.key, this.activeProfileId, this.onDataImported});
@@ -203,162 +204,164 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
           TextButton(onPressed: _resetSession, child: const Text('Reset')),
         ],
       ),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          layout.pageHorizontalPadding,
-          12,
-          layout.pageHorizontalPadding,
-          28 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(layout.cardPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        _cameraAvailable
-                            ? Icons.qr_code_scanner_rounded
-                            : Icons.devices_other_rounded,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          _cameraAvailable
-                              ? 'Camera scanner active — hold steady over the sender\'s QR screen'
-                              : 'Waiting for QR transfer frames',
-                          style: theme.textTheme.titleSmall,
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    total > 0
-                        ? '$received of $total frames received'
-                        : 'No frames received yet',
-                    key: const ValueKey('qr_receive_progress_label'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: total > 0 ? received / total : 0,
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  if (total > 0) ...[
-                    const SizedBox(height: 12),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
+      body: ReadableWidthContainer(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            layout.pageHorizontalPadding,
+            12,
+            layout.pageHorizontalPadding,
+            28 + MediaQuery.paddingOf(context).bottom,
+          ),
+          children: [
+            Card(
+              child: Padding(
+                padding: EdgeInsets.all(layout.cardPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
                       children: [
-                        for (var i = 1; i <= total; i++)
-                          Builder(
-                            builder: (context) {
-                              final receivedFrame =
-                                  progress?.receivedIndices.contains(i) ??
-                                  false;
-                              return Semantics(
-                                label: receivedFrame
-                                    ? 'Frame $i received'
-                                    : 'Frame $i pending',
-                                child: Container(
-                                  constraints: const BoxConstraints(
-                                    minWidth: 32,
-                                    minHeight: 32,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: receivedFrame
-                                        ? clinical.normalBg
-                                        : clinical.tonalCard,
-                                    borderRadius: BorderRadius.circular(8),
-                                    border: Border.all(
-                                      color: receivedFrame
-                                          ? clinical.normalFg
-                                          : colors.outlineVariant,
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      if (receivedFrame) ...[
-                                        Icon(
-                                          Icons.check_rounded,
-                                          size: 12,
-                                          color: clinical.normalFg,
-                                        ),
-                                        const SizedBox(width: 2),
-                                      ],
-                                      Text(
-                                        '$i',
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: receivedFrame
-                                                  ? clinical.normalFg
-                                                  : colors.onSurfaceVariant,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
+                        Icon(
+                          _cameraAvailable
+                              ? Icons.qr_code_scanner_rounded
+                              : Icons.devices_other_rounded,
+                          color: colors.primary,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            _cameraAvailable
+                                ? 'Camera scanner active — hold steady over the sender\'s QR screen'
+                                : 'Waiting for QR transfer frames',
+                            style: theme.textTheme.titleSmall,
                           ),
+                        ),
                       ],
                     ),
+                    const SizedBox(height: 12),
+                    Text(
+                      total > 0
+                          ? '$received of $total frames received'
+                          : 'No frames received yet',
+                      key: const ValueKey('qr_receive_progress_label'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: total > 0 ? received / total : 0,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                    if (total > 0) ...[
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          for (var i = 1; i <= total; i++)
+                            Builder(
+                              builder: (context) {
+                                final receivedFrame =
+                                    progress?.receivedIndices.contains(i) ??
+                                    false;
+                                return Semantics(
+                                  label: receivedFrame
+                                      ? 'Frame $i received'
+                                      : 'Frame $i pending',
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minWidth: 32,
+                                      minHeight: 32,
+                                    ),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: receivedFrame
+                                          ? clinical.normalBg
+                                          : clinical.tonalCard,
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: receivedFrame
+                                            ? clinical.normalFg
+                                            : colors.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (receivedFrame) ...[
+                                          Icon(
+                                            Icons.check_rounded,
+                                            size: 12,
+                                            color: clinical.normalFg,
+                                          ),
+                                          const SizedBox(width: 2),
+                                        ],
+                                        Text(
+                                          '$i',
+                                          style: theme.textTheme.labelSmall
+                                              ?.copyWith(
+                                                color: receivedFrame
+                                                    ? clinical.normalFg
+                                                    : colors.onSurfaceVariant,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                        ],
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      key: const ValueKey('qr_receive_paste_button'),
+                      onPressed: _promptManualFramePaste,
+                      icon: const Icon(Icons.paste_rounded, size: 18),
+                      label: const Text('Paste Frame Text'),
+                    ),
                   ],
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    key: const ValueKey('qr_receive_paste_button'),
-                    onPressed: _promptManualFramePaste,
-                    icon: const Icon(Icons.paste_rounded, size: 18),
-                    label: const Text('Paste Frame Text'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          if (_warningMessage != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              key: const ValueKey('qr_receive_warning_banner'),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: colors.errorContainer,
-                borderRadius: BorderRadius.circular(layout.cardRadius),
-              ),
-              child: Text(
-                _warningMessage!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: colors.onErrorContainer,
                 ),
               ),
             ),
+            if (_warningMessage != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                key: const ValueKey('qr_receive_warning_banner'),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.errorContainer,
+                  borderRadius: BorderRadius.circular(layout.cardRadius),
+                ),
+                child: Text(
+                  _warningMessage!,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onErrorContainer,
+                  ),
+                ),
+              ),
+            ],
+            if (_decoding) ...[
+              const SizedBox(height: 24),
+              const Center(child: LoadingIndicator()),
+            ],
+            if (_decodedBundle != null) ...[
+              const SizedBox(height: 16),
+              _ReceivedBundleSummaryCard(
+                bundle: _decodedBundle!,
+                importing: _importing,
+                importResultMessage: _importResultMessage,
+                onImport: _importReceivedBundle,
+              ),
+            ],
           ],
-          if (_decoding) ...[
-            const SizedBox(height: 24),
-            const Center(child: LoadingIndicator()),
-          ],
-          if (_decodedBundle != null) ...[
-            const SizedBox(height: 16),
-            _ReceivedBundleSummaryCard(
-              bundle: _decodedBundle!,
-              importing: _importing,
-              importResultMessage: _importResultMessage,
-              onImport: _importReceivedBundle,
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }

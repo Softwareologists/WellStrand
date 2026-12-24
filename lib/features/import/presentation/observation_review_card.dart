@@ -6,6 +6,9 @@ import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
+final Map<(String, double?, FontWeight?, String?, double?, double), double>
+_actionLabelWidthCache = {};
+
 /// One result of the import review list. A result the matcher could not
 /// settle shows its suggested metrics with Accept and Keep separate in place of
 /// Approve, and a result still being matched shows a Checking hint.
@@ -316,6 +319,16 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     final textTheme = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     double labelWidth(String text, TextStyle? style) {
+      final key = (
+        text,
+        style?.fontSize,
+        style?.fontWeight,
+        style?.fontFamily,
+        style?.letterSpacing,
+        scaler.scale(14),
+      );
+      final cached = _actionLabelWidthCache[key];
+      if (cached != null) return cached;
       final painter = TextPainter(
         text: TextSpan(text: text, style: style),
         textDirection: TextDirection.ltr,
@@ -324,6 +337,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
       )..layout();
       final width = painter.width;
       painter.dispose();
+      if (_actionLabelWidthCache.length >= 128) {
+        _actionLabelWidthCache.clear();
+      }
+      _actionLabelWidthCache[key] = width;
       return width;
     }
 

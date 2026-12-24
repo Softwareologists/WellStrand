@@ -7,6 +7,7 @@ import 'package:phr/features/profiles/domain/profile_formatters.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/profile_editor_dialog.dart';
 import 'package:phr/features/profiles/presentation/profiles_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class ManageProfilesScreen extends ConsumerWidget {
   const ManageProfilesScreen({super.key});
@@ -24,65 +25,68 @@ class ManageProfilesScreen extends ConsumerWidget {
         icon: const Icon(Icons.person_add_alt_1_outlined),
         label: const Text('Add Profile'),
       ),
-      body: snapshotAsync.when(
-        loading: () => const Center(child: LoadingIndicator()),
-        error: (error, _) {
-          final message = error is AppFailure
-              ? error.message
-              : 'Failed to load profiles: $error';
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(message, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () =>
-                        ref.read(profilesControllerProvider.notifier).refresh(),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-        data: (snapshot) {
-          final profiles = snapshot.profiles;
-          final activeId = snapshot.activeProfile?.id;
-          if (profiles.isEmpty) {
-            return const Center(
+      body: ReadableWidthContainer(
+        child: snapshotAsync.when(
+          loading: () => const Center(child: LoadingIndicator()),
+          error: (error, _) {
+            final message = error is AppFailure
+                ? error.message
+                : 'Failed to load profiles: $error';
+            return Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text('No family profiles yet.'),
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(message, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: () => ref
+                          .read(profilesControllerProvider.notifier)
+                          .refresh(),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
             );
-          }
-
-          return ListView.separated(
-            padding: EdgeInsets.fromLTRB(
-              layout.pageHorizontalPadding,
-              12,
-              layout.pageHorizontalPadding,
-              96 + MediaQuery.paddingOf(context).bottom,
-            ),
-            itemCount: profiles.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (context, index) {
-              final profile = profiles[index];
-              final isActive = profile.id == activeId;
-              return _ManageProfileCard(
-                profile: profile,
-                isActive: isActive,
-                onSwitch: () => _switchProfile(context, ref, profile),
-                onEdit: () =>
-                    showProfileEditorSheet(context, existing: profile),
-                onDelete: () => _confirmDelete(context, ref, profile),
+          },
+          data: (snapshot) {
+            final profiles = snapshot.profiles;
+            final activeId = snapshot.activeProfile?.id;
+            if (profiles.isEmpty) {
+              return const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(24),
+                  child: Text('No family profiles yet.'),
+                ),
               );
-            },
-          );
-        },
+            }
+
+            return ListView.separated(
+              padding: EdgeInsets.fromLTRB(
+                layout.pageHorizontalPadding,
+                12,
+                layout.pageHorizontalPadding,
+                96 + MediaQuery.paddingOf(context).bottom,
+              ),
+              itemCount: profiles.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 12),
+              itemBuilder: (context, index) {
+                final profile = profiles[index];
+                final isActive = profile.id == activeId;
+                return _ManageProfileCard(
+                  profile: profile,
+                  isActive: isActive,
+                  onSwitch: () => _switchProfile(context, ref, profile),
+                  onEdit: () =>
+                      showProfileEditorSheet(context, existing: profile),
+                  onDelete: () => _confirmDelete(context, ref, profile),
+                );
+              },
+            );
+          },
+        ),
       ),
     );
   }

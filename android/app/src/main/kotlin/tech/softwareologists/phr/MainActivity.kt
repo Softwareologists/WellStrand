@@ -1,7 +1,6 @@
 package tech.softwareologists.phr
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.ActivityManager
 import android.app.AlertDialog
@@ -9,24 +8,24 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
-import android.content.DialogInterface
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.hardware.biometrics.BiometricManager
-import android.hardware.biometrics.BiometricPrompt
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.CancellationSignal
 import android.os.StatFs
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
+import android.security.keystore.StrongBoxUnavailableException
 import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -41,6 +40,7 @@ import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
+import java.security.ProviderException
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -70,9 +70,6 @@ class MainActivity : FlutterFragmentActivity() {
             "tech.softwareologists.phr/background_processing"
         private const val APP_PREFS_NAME = "phr_app_prefs"
         private const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
-        private const val PICK_PDF_REQUEST_CODE = 10410
-        private const val PICK_BACKUP_FILE_REQUEST_CODE = 10411
-        private const val SAVE_BACKUP_FILE_REQUEST_CODE = 10412
         private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 10413
         private const val BYTES_PER_MIB = 1024L * 1024L
         private const val SHARED_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
@@ -93,6 +90,44 @@ class MainActivity : FlutterFragmentActivity() {
     private var pendingFileSaveResult: MethodChannel.Result? = null
     private var pendingSaveBytes: ByteArray? = null
     private var pendingNotificationPermissionResult: MethodChannel.Result? = null
+
+    private val pdfPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        val callback = pendingPdfPickerResult ?: return@registerForActivityResult
+        pendingPdfPickerResult = null
+        deliverPickedFile(
+            activityResult.resultCode,
+            activityResult.data,
+            callback,
+            "PDF_PICK_ERROR",
+            "PDF",
+        )
+    }
+
+    private val backupPickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        val callback = pendingFilePickerResult ?: return@registerForActivityResult
+        pendingFilePickerResult = null
+        deliverPickedFile(
+            activityResult.resultCode,
+            activityResult.data,
+            callback,
+            "FILE_PICK_ERROR",
+            "file",
+        )
+    }
+
+    private val backupSaveLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { activityResult ->
+        val callback = pendingFileSaveResult ?: return@registerForActivityResult
+        val bytes = pendingSaveBytes
+        pendingFileSaveResult = null
+        pendingSaveBytes = null
+        deliverSavedFile(activityResult.resultCode, activityResult.data, bytes, callback)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
@@ -502,19 +537,38 @@ class MainActivity : FlutterFragmentActivity() {
         if (existing != null) {
             return existing
         }
+        fun buildSpec(strongBox: Boolean): KeyGenParameterSpec {
+            val builder = KeyGenParameterSpec.Builder(
+                MASTER_KEY_ALIAS,
+                KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
+            )
+                .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                .setKeySize(256)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                builder.setUnlockedDeviceRequired(true)
+                if (strongBox) {
+                    builder.setIsStrongBoxBacked(true)
+                }
+            }
+            return builder.build()
+        }
+
         val generator = KeyGenerator.getInstance(
             KeyProperties.KEY_ALGORITHM_AES,
             ANDROID_KEYSTORE,
         )
-        val spec = KeyGenParameterSpec.Builder(
-            MASTER_KEY_ALIAS,
-            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT,
-        )
-            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-            .setKeySize(256)
-            .build()
-        generator.init(spec)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            try {
+                generator.init(buildSpec(strongBox = true))
+                return generator.generateKey()
+            } catch (_: StrongBoxUnavailableException) {
+                // Fall back to TEE when StrongBox hardware is absent or unavailable.
+            } catch (_: ProviderException) {
+                // Some OEMs throw ProviderException instead of StrongBoxUnavailableException.
+            }
+        }
+        generator.init(buildSpec(strongBox = false))
         return generator.generateKey()
     }
 
@@ -541,27 +595,17 @@ class MainActivity : FlutterFragmentActivity() {
         return String(plainBytes, StandardCharsets.UTF_8)
     }
 
-    @SuppressLint("NewApi")
-    @Suppress("DEPRECATION")
     private fun isBiometricAvailable(): Boolean =
-        when (BiometricProbe.forSdk(Build.VERSION.SDK_INT)) {
-            BiometricProbe.CAN_AUTHENTICATE_WEAK ->
-                (getSystemService(Context.BIOMETRIC_SERVICE) as? BiometricManager)
-                    ?.canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
-                    BiometricManager.BIOMETRIC_SUCCESS
-            BiometricProbe.CAN_AUTHENTICATE ->
-                (getSystemService(Context.BIOMETRIC_SERVICE) as? BiometricManager)
-                    ?.canAuthenticate() == BiometricManager.BIOMETRIC_SUCCESS
-            BiometricProbe.FINGERPRINT_FEATURE ->
-                packageManager.hasSystemFeature(PackageManager.FEATURE_FINGERPRINT)
-            BiometricProbe.NONE -> false
-        }
+        BiometricProbe.forSdk(Build.VERSION.SDK_INT) == BiometricProbe.BIOMETRIC_STRONG &&
+            BiometricManager.from(this)
+                .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            BiometricManager.BIOMETRIC_SUCCESS
 
     private fun authenticateWithBiometrics(
         reason: String,
         result: MethodChannel.Result,
     ) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || !isBiometricAvailable()) {
+        if (!isBiometricAvailable()) {
             result.success("notAvailable")
             return
         }
@@ -572,45 +616,43 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
 
-        val cancellationSignal = CancellationSignal()
-        val prompt = BiometricPrompt.Builder(this)
-            .setTitle("Unlock WellStrand")
-            .setSubtitle(reason)
-            .setNegativeButton(
-                "Use PIN",
-                mainExecutor,
-                DialogInterface.OnClickListener { _, _ -> replyOnce("cancelled") },
-            )
-            .build()
-
-        prompt.authenticate(
-            cancellationSignal,
-            mainExecutor,
+        val executor = ContextCompat.getMainExecutor(this)
+        val prompt = BiometricPrompt(
+            this,
+            executor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(
-                    authResult: BiometricPrompt.AuthenticationResult?,
+                    authResult: BiometricPrompt.AuthenticationResult,
                 ) {
                     replyOnce("authenticated")
                 }
 
                 override fun onAuthenticationError(
                     errorCode: Int,
-                    errString: CharSequence?,
+                    errString: CharSequence,
                 ) {
                     val outcome = when (errorCode) {
-                        BiometricPrompt.BIOMETRIC_ERROR_CANCELED,
-                        BiometricPrompt.BIOMETRIC_ERROR_USER_CANCELED -> "cancelled"
-                        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT,
-                        BiometricPrompt.BIOMETRIC_ERROR_LOCKOUT_PERMANENT -> "lockedOut"
-                        BiometricPrompt.BIOMETRIC_ERROR_NO_BIOMETRICS,
-                        BiometricPrompt.BIOMETRIC_ERROR_HW_NOT_PRESENT,
-                        BiometricPrompt.BIOMETRIC_ERROR_HW_UNAVAILABLE -> "notAvailable"
+                        BiometricPrompt.ERROR_CANCELED,
+                        BiometricPrompt.ERROR_USER_CANCELED,
+                        BiometricPrompt.ERROR_NEGATIVE_BUTTON -> "cancelled"
+                        BiometricPrompt.ERROR_LOCKOUT,
+                        BiometricPrompt.ERROR_LOCKOUT_PERMANENT -> "lockedOut"
+                        BiometricPrompt.ERROR_NO_BIOMETRICS,
+                        BiometricPrompt.ERROR_HW_NOT_PRESENT,
+                        BiometricPrompt.ERROR_HW_UNAVAILABLE -> "notAvailable"
                         else -> "failed"
                     }
                     replyOnce(outcome)
                 }
             },
         )
+        val promptInfo = BiometricPrompt.PromptInfo.Builder()
+            .setTitle("Unlock WellStrand")
+            .setSubtitle(reason)
+            .setNegativeButtonText("Use PIN")
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .build()
+        prompt.authenticate(promptInfo)
     }
 
     private fun handleBackupFilesCall(call: MethodCall, result: MethodChannel.Result) {
@@ -625,8 +667,7 @@ class MainActivity : FlutterFragmentActivity() {
                     addCategory(Intent.CATEGORY_OPENABLE)
                     type = "*/*"
                 }
-                @Suppress("DEPRECATION")
-                startActivityForResult(intent, PICK_BACKUP_FILE_REQUEST_CODE)
+                backupPickerLauncher.launch(intent)
             }
             "saveFile" -> {
                 val bytes = call.argument<ByteArray>("bytes")
@@ -649,8 +690,7 @@ class MainActivity : FlutterFragmentActivity() {
                     type = mimeType
                     putExtra(Intent.EXTRA_TITLE, suggestedName)
                 }
-                @Suppress("DEPRECATION")
-                startActivityForResult(intent, SAVE_BACKUP_FILE_REQUEST_CODE)
+                backupSaveLauncher.launch(intent)
             }
             else -> result.notImplemented()
         }
@@ -717,32 +757,7 @@ class MainActivity : FlutterFragmentActivity() {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "application/pdf"
         }
-        @Suppress("DEPRECATION")
-        startActivityForResult(intent, PICK_PDF_REQUEST_CODE)
-    }
-
-    @Suppress("DEPRECATION")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        when (requestCode) {
-            PICK_PDF_REQUEST_CODE -> {
-                val callback = pendingPdfPickerResult ?: return
-                pendingPdfPickerResult = null
-                deliverPickedFile(resultCode, data, callback, "PDF_PICK_ERROR", "PDF")
-            }
-            PICK_BACKUP_FILE_REQUEST_CODE -> {
-                val callback = pendingFilePickerResult ?: return
-                pendingFilePickerResult = null
-                deliverPickedFile(resultCode, data, callback, "FILE_PICK_ERROR", "file")
-            }
-            SAVE_BACKUP_FILE_REQUEST_CODE -> {
-                val callback = pendingFileSaveResult ?: return
-                val bytes = pendingSaveBytes
-                pendingFileSaveResult = null
-                pendingSaveBytes = null
-                deliverSavedFile(resultCode, data, bytes, callback)
-            }
-            else -> super.onActivityResult(requestCode, resultCode, data)
-        }
+        pdfPickerLauncher.launch(intent)
     }
 
     private fun deliverPickedFile(

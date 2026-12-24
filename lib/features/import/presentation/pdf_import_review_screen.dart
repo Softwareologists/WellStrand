@@ -8,6 +8,7 @@ import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen_tag_policy.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/import_processing_view.dart';
@@ -40,6 +41,28 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   Object? _syncedDraftKey;
   bool _isConfirmingDiscard = false;
   PdfImportController? _importController;
+  List<ExtractedObservationDraft>? _cachedTagObservations;
+  Object? _cachedTagKnowledgeBase;
+  SpecimenTagPolicy? _cachedTagPolicy;
+
+  SpecimenTagPolicy _tagPolicyFor(
+    List<ExtractedObservationDraft> observations,
+    dynamic knowledgeBase,
+  ) {
+    if (_cachedTagPolicy == null ||
+        !identical(_cachedTagObservations, observations) ||
+        !identical(_cachedTagKnowledgeBase, knowledgeBase)) {
+      _cachedTagObservations = observations;
+      _cachedTagKnowledgeBase = knowledgeBase;
+      _cachedTagPolicy = SpecimenTagPolicy(
+        observed: [
+          for (final obs in observations) (obs.rawLabel, obs.specimen),
+        ],
+        knowledgeBase: knowledgeBase,
+      );
+    }
+    return _cachedTagPolicy!;
+  }
 
   @override
   void initState() {
@@ -472,122 +495,183 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     final visibleObservations = state.filterLowConfidenceOnly
         ? draft.observations.where(observationNeedsAttention).toList()
         : draft.observations;
-    final tagPolicy = SpecimenTagPolicy(
-      observed: [
-        for (final obs in draft.observations) (obs.rawLabel, obs.specimen),
-      ],
-      knowledgeBase: ref.watch(loincKnowledgeBaseProvider).value,
+    final tagPolicy = _tagPolicyFor(
+      draft.observations,
+      ref.watch(loincKnowledgeBaseProvider).value,
     );
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        layout.pageHorizontalPadding,
-        8,
-        layout.pageHorizontalPadding,
-        24,
-      ),
-      children: [
-        _buildSummaryCard(
-          context,
-          draft: draft,
-          reviewCount: reviewCount,
-          filterLowConfidenceOnly: state.filterLowConfidenceOnly,
-          onToggleFilter: controller.setFilterLowConfidenceOnly,
-        ),
-        if (state.aiRefinementAttempted) ...[
-          const SizedBox(height: 10),
-          _buildAiSummaryStrip(context, state),
-        ],
-        SizedBox(height: layout.sectionSpacing),
-        _buildMetadataCard(context, draft: draft, controller: controller),
-        SizedBox(height: layout.sectionSpacing + 4),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                'Test Results (${draft.observations.length})',
-                style: theme.textTheme.titleMedium,
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            layout.pageHorizontalPadding,
+            8,
+            layout.pageHorizontalPadding,
+            0,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: ReadableWidthContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildSummaryCard(
+                    context,
+                    draft: draft,
+                    reviewCount: reviewCount,
+                    filterLowConfidenceOnly: state.filterLowConfidenceOnly,
+                    onToggleFilter: controller.setFilterLowConfidenceOnly,
+                  ),
+                  if (state.aiRefinementAttempted) ...[
+                    const SizedBox(height: 10),
+                    _buildAiSummaryStrip(context, state),
+                  ],
+                  SizedBox(height: layout.sectionSpacing),
+                  _buildMetadataCard(
+                    context,
+                    draft: draft,
+                    controller: controller,
+                  ),
+                  SizedBox(height: layout.sectionSpacing + 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Test Results (${draft.observations.length})',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      TextButton.icon(
+                        onPressed: () => _addObservation(pageCount),
+                        icon: const Icon(Icons.add_rounded, size: 18),
+                        label: const Text('Add Result'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                ],
               ),
             ),
-            TextButton.icon(
-              onPressed: () => _addObservation(pageCount),
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add Result'),
-            ),
-          ],
+          ),
         ),
-        const SizedBox(height: 8),
         if (draft.observations.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  Text(
-                    'No test results yet',
-                    style: theme.textTheme.titleMedium,
+          SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal: layout.pageHorizontalPadding,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: ReadableWidthContainer(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      children: [
+                        Text(
+                          'No test results yet',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Tap Add Result above to enter values from your lab report.',
+                          style: theme.textTheme.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Tap Add Result above to enter values from your lab report.',
-                    style: theme.textTheme.bodySmall,
-                    textAlign: TextAlign.center,
-                  ),
-                ],
+                ),
               ),
             ),
           )
         else if (visibleObservations.isEmpty)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Text(
-                'No results left to check. Turn off the filter to view all ${draft.observations.length} results.',
-                style: theme.textTheme.bodyMedium,
-                textAlign: TextAlign.center,
+          SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal: layout.pageHorizontalPadding,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: ReadableWidthContainer(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Text(
+                      'No results left to check. Turn off the filter to view all ${draft.observations.length} results.',
+                      style: theme.textTheme.bodyMedium,
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
               ),
             ),
           )
         else
-          for (final obs in visibleObservations) ...[
-            ObservationReviewCard(
-              key: ValueKey(obs.id),
-              observation: obs,
-              displayLabel: tagPolicy.label(obs.rawLabel, obs.specimen),
-              showAiProvenance: state.aiRefinementAttempted,
-              interpretation: controller.evaluateInterpretation(obs),
-              onCheck: () => _openCheckPage(obs),
-              onRemove: () => _removeObservation(obs),
-              onApprove: () => _approveObservation(obs),
-              onAcceptMatch: (candidate) => _acceptMatch(obs, candidate),
-              onKeepSeparate: () => _keepSeparate(obs),
+          SliverPadding(
+            padding: EdgeInsets.symmetric(
+              horizontal: layout.pageHorizontalPadding,
             ),
-            const SizedBox(height: 10),
-          ],
-        SizedBox(height: layout.sectionSpacing),
-        Card(
-          child: SwitchListTile.adaptive(
-            contentPadding: const EdgeInsets.symmetric(
-              horizontal: 16,
-              vertical: 4,
+            sliver: SliverList.builder(
+              itemCount: visibleObservations.length,
+              itemBuilder: (context, index) {
+                final obs = visibleObservations[index];
+                return ReadableWidthContainer(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: ObservationReviewCard(
+                      key: ValueKey(obs.id),
+                      observation: obs,
+                      displayLabel: tagPolicy.label(obs.rawLabel, obs.specimen),
+                      showAiProvenance: state.aiRefinementAttempted,
+                      interpretation: controller.evaluateInterpretation(obs),
+                      onCheck: () => _openCheckPage(obs),
+                      onRemove: () => _removeObservation(obs),
+                      onApprove: () => _approveObservation(obs),
+                      onAcceptMatch: (candidate) =>
+                          _acceptMatch(obs, candidate),
+                      onKeepSeparate: () => _keepSeparate(obs),
+                    ),
+                  ),
+                );
+              },
             ),
-            title: Text(
-              'Keep original PDF',
-              style: theme.textTheme.bodyLarge?.copyWith(
-                fontWeight: FontWeight.w600,
+          ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            layout.pageHorizontalPadding,
+            layout.sectionSpacing,
+            layout.pageHorizontalPadding,
+            24,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: ReadableWidthContainer(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Card(
+                    child: SwitchListTile.adaptive(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 4,
+                      ),
+                      title: Text(
+                        'Keep original PDF',
+                        style: theme.textTheme.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Save a compressed copy of this PDF with the report',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      value: state.retainPdf,
+                      onChanged: controller.setRetainPdf,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  _buildAccuracyDisclaimerStrip(context),
+                  const SizedBox(height: 8),
+                ],
               ),
             ),
-            subtitle: Text(
-              'Save a compressed copy of this PDF with the report',
-              style: theme.textTheme.bodySmall,
-            ),
-            value: state.retainPdf,
-            onChanged: controller.setRetainPdf,
           ),
         ),
-        const SizedBox(height: 10),
-        _buildAccuracyDisclaimerStrip(context),
-        const SizedBox(height: 8),
       ],
     );
   }

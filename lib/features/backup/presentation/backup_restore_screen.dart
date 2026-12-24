@@ -18,6 +18,7 @@ import 'package:phr/features/backup/domain/backup_file_port.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
 import 'package:phr/features/backup/presentation/backup_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class BackupRestoreScreen extends ConsumerStatefulWidget {
   const BackupRestoreScreen({
@@ -392,224 +393,226 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Local Backup & Restore')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          layout.pageHorizontalPadding,
-          12,
-          layout.pageHorizontalPadding,
-          32 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          const Center(
-            child: PhrIllustration(
-              kind: PhrIllustrationKind.offlineQrBackup,
-              height: 112,
-              semanticsLabel: 'Encrypted backup and offline transfer',
-            ),
+      body: ReadableWidthContainer(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            layout.pageHorizontalPadding,
+            12,
+            layout.pageHorizontalPadding,
+            32 + MediaQuery.paddingOf(context).bottom,
           ),
-          const SizedBox(height: 12),
-          if (_statusMessage != null) ...[
-            StatusBanner(
-              key: const ValueKey('backup_status_banner'),
-              message: _statusMessage!,
-              isError: _statusIsError,
+          children: [
+            const Center(
+              child: PhrIllustration(
+                kind: PhrIllustrationKind.offlineQrBackup,
+                height: 112,
+                semanticsLabel: 'Encrypted backup and offline transfer',
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (_statusMessage != null) ...[
+              StatusBanner(
+                key: const ValueKey('backup_status_banner'),
+                message: _statusMessage!,
+                isError: _statusIsError,
+              ),
+              const SizedBox(height: 16),
+            ],
+            Card(
+              child: Padding(
+                padding: EdgeInsets.all(layout.cardPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Create Encrypted Backup',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Save all family profiles, reports, and lab results in a '
+                      'passphrase-protected backup file.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    SwitchListTile.adaptive(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('Include original PDFs'),
+                      subtitle: const Text(
+                        'Keep PDF attachments inside the backup file',
+                      ),
+                      value: _includeAttachments,
+                      onChanged: _busy
+                          ? null
+                          : (v) => setState(() => _includeAttachments = v),
+                    ),
+                    const SizedBox(height: 8),
+                    TextField(
+                      key: const ValueKey('backup_create_passphrase_field'),
+                      controller: _backupPassphraseController,
+                      obscureText: _obscureBackupPassphrase,
+                      enabled: !_busy,
+                      decoration: InputDecoration(
+                        labelText: 'Backup passphrase',
+                        helperText: 'At least 8 characters',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          tooltip: _obscureBackupPassphrase
+                              ? 'Show passphrase'
+                              : 'Hide passphrase',
+                          onPressed: () => setState(
+                            () => _obscureBackupPassphrase =
+                                !_obscureBackupPassphrase,
+                          ),
+                          icon: Icon(
+                            _obscureBackupPassphrase
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('backup_confirm_passphrase_field'),
+                      controller: _confirmPassphraseController,
+                      obscureText: _obscureBackupPassphrase,
+                      enabled: !_busy,
+                      decoration: const InputDecoration(
+                        labelText: 'Confirm passphrase',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    FilledButton.icon(
+                      key: const ValueKey('backup_create_button'),
+                      onPressed: _busy ? null : _createBackup,
+                      icon: const Icon(Icons.lock_outlined),
+                      label: const Text('Create Backup File'),
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: EdgeInsets.all(layout.cardPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'Restore from Backup',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Choose how restored records combine with data already on '
+                      'this device.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 12),
+                    ConnectedButtonGroup<BackupRestoreMode>(
+                      key: const ValueKey('backup_restore_mode_segmented'),
+                      enabled: !_busy,
+                      options: const [
+                        ConnectedButtonOption(
+                          value: BackupRestoreMode.mergeKeepExisting,
+                          label: 'Merge',
+                        ),
+                        ConnectedButtonOption(
+                          value: BackupRestoreMode.mergeOverwrite,
+                          label: 'Overwrite',
+                        ),
+                        ConnectedButtonOption(
+                          value: BackupRestoreMode.replaceAll,
+                          label: 'Replace All',
+                        ),
+                      ],
+                      selected: _restoreMode,
+                      onSelected: (mode) => setState(() => _restoreMode = mode),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      key: const ValueKey('backup_restore_passphrase_field'),
+                      controller: _restorePassphraseController,
+                      obscureText: _obscureRestorePassphrase,
+                      enabled: !_busy,
+                      decoration: InputDecoration(
+                        labelText: 'Backup passphrase',
+                        border: const OutlineInputBorder(),
+                        suffixIcon: IconButton(
+                          tooltip: _obscureRestorePassphrase
+                              ? 'Show passphrase'
+                              : 'Hide passphrase',
+                          onPressed: () => setState(
+                            () => _obscureRestorePassphrase =
+                                !_obscureRestorePassphrase,
+                          ),
+                          icon: Icon(
+                            _obscureRestorePassphrase
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    OutlinedButton.icon(
+                      key: const ValueKey('backup_restore_button'),
+                      onPressed: _busy ? null : _restoreBackup,
+                      icon: const Icon(Icons.restore_rounded),
+                      label: const Text('Select Backup File'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Card(
+              child: Padding(
+                padding: EdgeInsets.all(layout.cardPadding),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      'FHIR R4 Health Records',
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Export or import standard HL7 FHIR R4 bundles for '
+                      'interoperability with clinics and other apps.',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('fhir_export_button'),
+                            onPressed: _busy ? null : _exportFhirBundle,
+                            icon: const Icon(Icons.file_upload_outlined),
+                            label: const Text('Export FHIR'),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            key: const ValueKey('fhir_import_button'),
+                            onPressed: _busy ? null : _importFhirBundle,
+                            icon: const Icon(Icons.file_download_outlined),
+                            label: const Text('Import FHIR'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ],
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(layout.cardPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Create Encrypted Backup',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Save all family profiles, reports, and lab results in a '
-                    'passphrase-protected backup file.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  SwitchListTile.adaptive(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Include original PDFs'),
-                    subtitle: const Text(
-                      'Keep PDF attachments inside the backup file',
-                    ),
-                    value: _includeAttachments,
-                    onChanged: _busy
-                        ? null
-                        : (v) => setState(() => _includeAttachments = v),
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    key: const ValueKey('backup_create_passphrase_field'),
-                    controller: _backupPassphraseController,
-                    obscureText: _obscureBackupPassphrase,
-                    enabled: !_busy,
-                    decoration: InputDecoration(
-                      labelText: 'Backup passphrase',
-                      helperText: 'At least 8 characters',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        tooltip: _obscureBackupPassphrase
-                            ? 'Show passphrase'
-                            : 'Hide passphrase',
-                        onPressed: () => setState(
-                          () => _obscureBackupPassphrase =
-                              !_obscureBackupPassphrase,
-                        ),
-                        icon: Icon(
-                          _obscureBackupPassphrase
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('backup_confirm_passphrase_field'),
-                    controller: _confirmPassphraseController,
-                    obscureText: _obscureBackupPassphrase,
-                    enabled: !_busy,
-                    decoration: const InputDecoration(
-                      labelText: 'Confirm passphrase',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    key: const ValueKey('backup_create_button'),
-                    onPressed: _busy ? null : _createBackup,
-                    icon: const Icon(Icons.lock_outlined),
-                    label: const Text('Create Backup File'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(layout.cardPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Restore from Backup',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Choose how restored records combine with data already on '
-                    'this device.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 12),
-                  ConnectedButtonGroup<BackupRestoreMode>(
-                    key: const ValueKey('backup_restore_mode_segmented'),
-                    enabled: !_busy,
-                    options: const [
-                      ConnectedButtonOption(
-                        value: BackupRestoreMode.mergeKeepExisting,
-                        label: 'Merge',
-                      ),
-                      ConnectedButtonOption(
-                        value: BackupRestoreMode.mergeOverwrite,
-                        label: 'Overwrite',
-                      ),
-                      ConnectedButtonOption(
-                        value: BackupRestoreMode.replaceAll,
-                        label: 'Replace All',
-                      ),
-                    ],
-                    selected: _restoreMode,
-                    onSelected: (mode) => setState(() => _restoreMode = mode),
-                  ),
-                  const SizedBox(height: 12),
-                  TextField(
-                    key: const ValueKey('backup_restore_passphrase_field'),
-                    controller: _restorePassphraseController,
-                    obscureText: _obscureRestorePassphrase,
-                    enabled: !_busy,
-                    decoration: InputDecoration(
-                      labelText: 'Backup passphrase',
-                      border: const OutlineInputBorder(),
-                      suffixIcon: IconButton(
-                        tooltip: _obscureRestorePassphrase
-                            ? 'Show passphrase'
-                            : 'Hide passphrase',
-                        onPressed: () => setState(
-                          () => _obscureRestorePassphrase =
-                              !_obscureRestorePassphrase,
-                        ),
-                        icon: Icon(
-                          _obscureRestorePassphrase
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    key: const ValueKey('backup_restore_button'),
-                    onPressed: _busy ? null : _restoreBackup,
-                    icon: const Icon(Icons.restore_rounded),
-                    label: const Text('Select Backup File'),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: EdgeInsets.all(layout.cardPadding),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'FHIR R4 Health Records',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Export or import standard HL7 FHIR R4 bundles for '
-                    'interoperability with clinics and other apps.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 14),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('fhir_export_button'),
-                          onPressed: _busy ? null : _exportFhirBundle,
-                          icon: const Icon(Icons.file_upload_outlined),
-                          label: const Text('Export FHIR'),
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          key: const ValueKey('fhir_import_button'),
-                          onPressed: _busy ? null : _importFhirBundle,
-                          icon: const Icon(Icons.file_download_outlined),
-                          label: const Text('Import FHIR'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

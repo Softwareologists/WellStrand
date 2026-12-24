@@ -30,7 +30,7 @@ import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
 import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
-import 'package:phr/features/parsing/domain/local_llm_log.dart';
+import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/features/parsing/domain/local_model_models.dart';
 import 'package:phr/features/parsing/domain/model_download.dart';
 import 'package:phr/features/parsing/domain/model_compatibility_evaluator.dart';

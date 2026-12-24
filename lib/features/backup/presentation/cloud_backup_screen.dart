@@ -10,6 +10,7 @@ import 'package:phr/features/backup/domain/auto_backup_files.dart';
 import 'package:phr/features/backup/domain/auto_backup_service.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 /// Title of an earlier backup row: "Backup from 18 Dec 2026", or
 /// "Earlier backup" when the backup has no date.
@@ -206,136 +207,138 @@ class _CloudBackupScreenState extends ConsumerState<CloudBackupScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Cloud Backup')),
-      body: ListView(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          16,
-          16,
-          16 + MediaQuery.paddingOf(context).bottom,
-        ),
-        children: [
-          if (_busy) const LinearProgressIndicator(),
-          Text(
-            'Your records are backed up automatically in an encrypted file. '
-            'Only your backup passphrase opens it. The file leaves out '
-            'original PDFs and settings, and your phone uploads it with its '
-            'own backup.',
-            style: theme.textTheme.bodyMedium,
+      body: ReadableWidthContainer(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            16,
+            16,
+            16,
+            16 + MediaQuery.paddingOf(context).bottom,
           ),
-          const SizedBox(height: 16),
-          Text(
-            passphraseSet ? 'Change passphrase' : 'Set a backup passphrase',
-            style: theme.textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const ValueKey('auto_backup_passphrase'),
-            controller: _passphrase,
-            obscureText: true,
-            onChanged: (_) => setState(() => _fieldError = null),
-            decoration: const InputDecoration(
-              labelText: 'Backup passphrase',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextField(
-            key: const ValueKey('auto_backup_confirm'),
-            controller: _confirm,
-            obscureText: true,
-            onChanged: (_) => setState(() => _fieldError = null),
-            decoration: InputDecoration(
-              labelText: 'Confirm passphrase',
-              errorText: _fieldError,
-              border: const OutlineInputBorder(),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: FilledButton(
-              key: const ValueKey('auto_backup_save'),
-              onPressed: _busy ? null : _save,
-              child: Text(passphraseSet ? 'Update' : 'Save'),
-            ),
-          ),
-          if (_message != null) ...[
-            const SizedBox(height: 12),
-            StatusBanner(message: _message!, isError: _messageIsError),
-          ],
-          const SizedBox(height: 20),
-          Text(
-            'Your phone\'s own backup must be on for the file to reach the '
-            'cloud.',
-            style: theme.textTheme.bodyMedium,
-          ),
-          const SizedBox(height: 8),
-          if (isAndroid)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                key: const ValueKey('auto_backup_open_settings'),
-                onPressed: () => ref
-                    .read(autoBackupControllerProvider.notifier)
-                    .openBackupSettings(),
-                child: const Text('Open backup settings'),
-              ),
-            )
-          else
+          children: [
+            if (_busy) const LinearProgressIndicator(),
             Text(
-              'Settings › your name › iCloud › iCloud Backup',
+              'Your records are backed up automatically in an encrypted file. '
+              'Only your backup passphrase opens it. The file leaves out '
+              'original PDFs and settings, and your phone uploads it with its '
+              'own backup.',
               style: theme.textTheme.bodyMedium,
             ),
-          if (status?.overAndroidLimit ?? false) ...[
             const SizedBox(height: 16),
-            const StatusBanner(
-              key: ValueKey('auto_backup_size_warning'),
-              message:
-                  "Backup is larger than Android's 25 MB limit, so Android "
-                  "won't upload it.",
-              isError: true,
+            Text(
+              passphraseSet ? 'Change passphrase' : 'Set a backup passphrase',
+              style: theme.textTheme.titleMedium,
             ),
-          ],
-          if (status != null && status.earlier.isNotEmpty) ...[
-            const SizedBox(height: 24),
-            Text('Earlier backups', style: theme.textTheme.titleMedium),
-            for (var i = 0; i < status.earlier.length; i++)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Text(earlierBackupTitle(status.earlier[i].createdAt)),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextButton(
-                      key: ValueKey('auto_backup_earlier_${i}_restore'),
-                      onPressed: _busy
-                          ? null
-                          : () => _restoreEarlier(status.earlier[i]),
-                      child: const Text('Restore'),
-                    ),
-                    TextButton(
-                      key: ValueKey('auto_backup_earlier_${i}_delete'),
-                      onPressed: _busy
-                          ? null
-                          : () => _deleteEarlier(status.earlier[i]),
-                      child: const Text('Delete'),
-                    ),
-                  ],
-                ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('auto_backup_passphrase'),
+              controller: _passphrase,
+              obscureText: true,
+              onChanged: (_) => setState(() => _fieldError = null),
+              decoration: const InputDecoration(
+                labelText: 'Backup passphrase',
+                border: OutlineInputBorder(),
               ),
-          ],
-          if (status?.current != null) ...[
-            const SizedBox(height: 24),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              key: const ValueKey('auto_backup_confirm'),
+              controller: _confirm,
+              obscureText: true,
+              onChanged: (_) => setState(() => _fieldError = null),
+              decoration: InputDecoration(
+                labelText: 'Confirm passphrase',
+                errorText: _fieldError,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 8),
             Align(
               alignment: Alignment.centerLeft,
-              child: OutlinedButton(
-                key: const ValueKey('auto_backup_delete'),
-                onPressed: _busy ? null : _delete,
-                child: const Text('Delete backup'),
+              child: FilledButton(
+                key: const ValueKey('auto_backup_save'),
+                onPressed: _busy ? null : _save,
+                child: Text(passphraseSet ? 'Update' : 'Save'),
               ),
             ),
+            if (_message != null) ...[
+              const SizedBox(height: 12),
+              StatusBanner(message: _message!, isError: _messageIsError),
+            ],
+            const SizedBox(height: 20),
+            Text(
+              'Your phone\'s own backup must be on for the file to reach the '
+              'cloud.',
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            if (isAndroid)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  key: const ValueKey('auto_backup_open_settings'),
+                  onPressed: () => ref
+                      .read(autoBackupControllerProvider.notifier)
+                      .openBackupSettings(),
+                  child: const Text('Open backup settings'),
+                ),
+              )
+            else
+              Text(
+                'Settings › your name › iCloud › iCloud Backup',
+                style: theme.textTheme.bodyMedium,
+              ),
+            if (status?.overAndroidLimit ?? false) ...[
+              const SizedBox(height: 16),
+              const StatusBanner(
+                key: ValueKey('auto_backup_size_warning'),
+                message:
+                    "Backup is larger than Android's 25 MB limit, so Android "
+                    "won't upload it.",
+                isError: true,
+              ),
+            ],
+            if (status != null && status.earlier.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text('Earlier backups', style: theme.textTheme.titleMedium),
+              for (var i = 0; i < status.earlier.length; i++)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(earlierBackupTitle(status.earlier[i].createdAt)),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      TextButton(
+                        key: ValueKey('auto_backup_earlier_${i}_restore'),
+                        onPressed: _busy
+                            ? null
+                            : () => _restoreEarlier(status.earlier[i]),
+                        child: const Text('Restore'),
+                      ),
+                      TextButton(
+                        key: ValueKey('auto_backup_earlier_${i}_delete'),
+                        onPressed: _busy
+                            ? null
+                            : () => _deleteEarlier(status.earlier[i]),
+                        child: const Text('Delete'),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+            if (status?.current != null) ...[
+              const SizedBox(height: 24),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  key: const ValueKey('auto_backup_delete'),
+                  onPressed: _busy ? null : _delete,
+                  child: const Text('Delete backup'),
+                ),
+              ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

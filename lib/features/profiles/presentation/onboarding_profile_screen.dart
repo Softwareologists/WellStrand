@@ -7,6 +7,7 @@ import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/profile_form.dart';
 import 'package:phr/features/profiles/presentation/profiles_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class OnboardingProfileScreen extends ConsumerStatefulWidget {
   const OnboardingProfileScreen({super.key});
@@ -62,54 +63,56 @@ class _OnboardingProfileScreenState
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(layout.pageHorizontalPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const SizedBox(height: 8),
-                    const Center(
-                      child: PhrIllustration(
-                        kind: PhrIllustrationKind.onboardingVault,
-                        height: 132,
-                        semanticsLabel: '${Brand.name} private health vault',
+        body: ReadableWidthContainer(
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(layout.pageHorizontalPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: 8),
+                      const Center(
+                        child: PhrIllustration(
+                          kind: PhrIllustrationKind.onboardingVault,
+                          height: 132,
+                          semanticsLabel: '${Brand.name} private health vault',
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'WELCOME TO ${Brand.name.toUpperCase()}',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: theme.colorScheme.primary,
-                        letterSpacing: 0.8,
-                        fontWeight: FontWeight.w700,
+                      const SizedBox(height: 16),
+                      Text(
+                        'WELCOME TO ${Brand.name.toUpperCase()}',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: theme.colorScheme.primary,
+                          letterSpacing: 0.8,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Create Your Profile',
-                      style: theme.textTheme.headlineSmall?.copyWith(
-                        fontSize: 22,
+                      const SizedBox(height: 6),
+                      Text(
+                        'Create Your Profile',
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontSize: 22,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Keep lab reports and health trends organized for yourself and your family.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                      const SizedBox(height: 6),
+                      Text(
+                        'Keep lab reports and health trends organized for yourself and your family.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 20),
-                    ProfileForm(
-                      submitLabel: 'Create Profile',
-                      isSubmitting: _submitting,
-                      errorMessage: _errorMessage,
-                      onSubmit: _submit,
-                    ),
-                  ],
+                      const SizedBox(height: 20),
+                      ProfileForm(
+                        submitLabel: 'Create Profile',
+                        isSubmitting: _submitting,
+                        errorMessage: _errorMessage,
+                        onSubmit: _submit,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

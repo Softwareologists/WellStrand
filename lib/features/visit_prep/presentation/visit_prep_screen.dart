@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
@@ -137,106 +138,116 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
       child: Divider(height: 1),
     );
 
-    return ListView(
-      padding: EdgeInsets.fromLTRB(
-        layout.pageHorizontalPadding,
-        8,
-        layout.pageHorizontalPadding,
-        32 + MediaQuery.paddingOf(context).bottom,
+    final items = <Widget>[
+      _HeaderRow(
+        buttonKey: const ValueKey('visit_date_change'),
+        tooltip: 'Change visit date',
+        onPressed: _pickVisitDate,
+        child: Text(
+          'Visit ${formatFactDate(state.visitDate)}',
+          style: theme.textTheme.titleMedium,
+        ),
       ),
-      children: [
-        _HeaderRow(
-          buttonKey: const ValueKey('visit_date_change'),
-          tooltip: 'Change visit date',
-          onPressed: _pickVisitDate,
-          child: Text(
-            'Visit ${formatFactDate(state.visitDate)}',
-            style: theme.textTheme.titleMedium,
-          ),
-        ),
-        _HeaderRow(
-          buttonKey: const ValueKey('visit_period_change'),
-          tooltip: 'Change period',
-          onPressed: _pickPeriod,
-          child: _CoveringText(state: state),
-        ),
-        if (state.savedVisits.isNotEmpty) ...[
-          divider,
-          _SavedVisits(
-            state: state,
-            onOpen: _controller.openSaved,
-            onNew: _controller.startNewVisit,
-          ),
-        ],
-        if (state.facts.changes.isNotEmpty) ...[
-          divider,
-          _ChangesSection(changes: state.facts.changes),
-        ],
-        if (state.facts.betweenVisits.isNotEmpty ||
-            state.facts.gaps.isNotEmpty) ...[
-          divider,
-          _BetweenVisitsSection(facts: state.facts),
-        ],
+      _HeaderRow(
+        buttonKey: const ValueKey('visit_period_change'),
+        tooltip: 'Change period',
+        onPressed: _pickPeriod,
+        child: _CoveringText(state: state),
+      ),
+      if (state.savedVisits.isNotEmpty) ...[
         divider,
-        _QuestionsSection(
-          questions: state.questions,
-          newQuestion: _newQuestion,
-          controller: _controller,
+        _SavedVisits(
+          state: state,
+          onOpen: _controller.openSaved,
+          onNew: _controller.startNewVisit,
         ),
+      ],
+      if (state.facts.changes.isNotEmpty) ...[
         divider,
-        const _SectionHeading('My notes'),
-        const SizedBox(height: 4),
-        Text(
-          'Notes stay on this device.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        _ChangesSection(changes: state.facts.changes),
+      ],
+      if (state.facts.betweenVisits.isNotEmpty ||
+          state.facts.gaps.isNotEmpty) ...[
+        divider,
+        _BetweenVisitsSection(facts: state.facts),
+      ],
+      divider,
+      _QuestionsSection(
+        questions: state.questions,
+        newQuestion: _newQuestion,
+        controller: _controller,
+      ),
+      divider,
+      const _SectionHeading('My notes'),
+      const SizedBox(height: 4),
+      Text(
+        'Notes stay on this device.',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      const SizedBox(height: 8),
+      TextField(
+        key: const ValueKey('visit_notes_field'),
+        controller: _notes,
+        minLines: 3,
+        maxLines: null,
+        keyboardType: TextInputType.multiline,
+        onChanged: _controller.setNotes,
+        decoration: const InputDecoration(
+          border: OutlineInputBorder(),
+          hintText: 'Anything you want to remember to say',
+        ),
+      ),
+      SizedBox(height: layout.sectionSpacing),
+      Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        children: [
+          FilledButton(
+            key: const ValueKey('visit_save_button'),
+            onPressed: state.busy ? null : () => _run(_controller.save),
+            child: const Text('Save'),
           ),
-        ),
-        const SizedBox(height: 8),
-        TextField(
-          key: const ValueKey('visit_notes_field'),
-          controller: _notes,
-          minLines: 3,
-          maxLines: null,
-          keyboardType: TextInputType.multiline,
-          onChanged: _controller.setNotes,
-          decoration: const InputDecoration(
-            border: OutlineInputBorder(),
-            hintText: 'Anything you want to remember to say',
+          OutlinedButton(
+            key: const ValueKey('visit_export_button'),
+            onPressed: state.busy || !canExport
+                ? null
+                : () => _run(() => _controller.exportPdf()),
+            child: const Text('Export PDF'),
           ),
+          OutlinedButton(
+            key: const ValueKey('visit_share_button'),
+            onPressed: state.busy || !canExport
+                ? null
+                : () => _run(() => _controller.share()),
+            child: const Text('Share'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 20),
+      Text(
+        'For personal visit preparation only — not medical advice or '
+        'diagnosis. Discuss your results with your healthcare provider.',
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
         ),
-        SizedBox(height: layout.sectionSpacing),
-        Wrap(
-          spacing: 12,
-          runSpacing: 8,
-          children: [
-            FilledButton(
-              key: const ValueKey('visit_save_button'),
-              onPressed: state.busy ? null : () => _run(_controller.save),
-              child: const Text('Save'),
-            ),
-            OutlinedButton(
-              key: const ValueKey('visit_export_button'),
-              onPressed: state.busy || !canExport
-                  ? null
-                  : () => _run(() => _controller.exportPdf()),
-              child: const Text('Export PDF'),
-            ),
-            OutlinedButton(
-              key: const ValueKey('visit_share_button'),
-              onPressed: state.busy || !canExport
-                  ? null
-                  : () => _run(() => _controller.share()),
-              child: const Text('Share'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        Text(
-          'For personal visit preparation only — not medical advice or '
-          'diagnosis. Discuss your results with your healthcare provider.',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+      ),
+    ];
+
+    return CustomScrollView(
+      slivers: [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(
+            layout.pageHorizontalPadding,
+            8,
+            layout.pageHorizontalPadding,
+            32 + MediaQuery.paddingOf(context).bottom,
+          ),
+          sliver: SliverList.builder(
+            itemCount: items.length,
+            itemBuilder: (_, index) =>
+                ReadableWidthContainer(child: items[index]),
           ),
         ),
       ],

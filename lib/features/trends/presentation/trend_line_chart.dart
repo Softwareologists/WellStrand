@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/theme/motion_tokens.dart';
@@ -311,171 +312,192 @@ class MetricTrendChart extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(
-          image: true,
-          label:
-              '${detail.displayName} trend chart with ${points.length} readings in ${detail.activeUnit}',
-          child: SizedBox(
-            height: 220,
-            child: LineChart(
-              LineChartData(
-                minX: detail.minX,
-                maxX: detail.maxX,
-                minY: detail.minY,
-                maxY: detail.maxY,
-                clipData: const FlClipData.none(),
-                gridData: FlGridData(
-                  show: true,
-                  drawVerticalLine: false,
-                  horizontalInterval: detail.yInterval,
-                  getDrawingHorizontalLine: (_) =>
-                      FlLine(color: colors.outlineVariant, strokeWidth: 1),
-                ),
-                borderData: FlBorderData(show: false),
-                titlesData: FlTitlesData(
-                  topTitles: const AxisTitles(
-                    sideTitles: SideTitles(showTitles: false),
-                  ),
-                  rightTitles: showOverlay
-                      ? AxisTitles(
-                          sideTitles: SideTitles(
-                            showTitles: true,
-                            reservedSize:
-                                46 *
-                                MediaQuery.textScalerOf(context)
-                                    .scale(1.0)
-                                    .clamp(1.0, 1.8),
-                            interval: detail.yInterval,
-                            getTitlesWidget: (value, meta) => SideTitleWidget(
+        CallbackShortcuts(
+          bindings: {
+            const SingleActivator(LogicalKeyboardKey.arrowLeft): () {
+              final next = selectedIndex == null
+                  ? points.length - 1
+                  : (selectedIndex! - 1).clamp(0, points.length - 1);
+              onSelectPoint(next);
+            },
+            const SingleActivator(LogicalKeyboardKey.arrowRight): () {
+              final next = selectedIndex == null
+                  ? 0
+                  : (selectedIndex! + 1).clamp(0, points.length - 1);
+              onSelectPoint(next);
+            },
+          },
+          child: Focus(
+            key: const ValueKey('trend_chart_focus'),
+            child: Semantics(
+              image: true,
+              label:
+                  '${detail.displayName} trend chart with ${points.length} readings in ${detail.activeUnit}',
+              child: SizedBox(
+                height: 220,
+                child: LineChart(
+                  LineChartData(
+                    minX: detail.minX,
+                    maxX: detail.maxX,
+                    minY: detail.minY,
+                    maxY: detail.maxY,
+                    clipData: const FlClipData.none(),
+                    gridData: FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
+                      horizontalInterval: detail.yInterval,
+                      getDrawingHorizontalLine: (_) =>
+                          FlLine(color: colors.outlineVariant, strokeWidth: 1),
+                    ),
+                    borderData: FlBorderData(show: false),
+                    titlesData: FlTitlesData(
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: showOverlay
+                          ? AxisTitles(
+                              sideTitles: SideTitles(
+                                showTitles: true,
+                                reservedSize:
+                                    46 *
+                                    MediaQuery.textScalerOf(context)
+                                        .scale(1.0)
+                                        .clamp(1.0, 1.8),
+                                interval: detail.yInterval,
+                                getTitlesWidget: (value, meta) =>
+                                    SideTitleWidget(
+                                      meta: meta,
+                                      space: 6,
+                                      child: Text(
+                                        _formatOverlayTick(
+                                          overlayLow +
+                                              (value - detail.minY) /
+                                                  (detail.maxY - detail.minY) *
+                                                  overlaySpan,
+                                        ),
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                              fontSize: 11.5,
+                                              color: colors.tertiary,
+                                              fontFeatures: const [
+                                                FontFeature.tabularFigures(),
+                                              ],
+                                            ),
+                                      ),
+                                    ),
+                              ),
+                            )
+                          : const AxisTitles(
+                              sideTitles: SideTitles(showTitles: false),
+                            ),
+                      leftTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize:
+                              (gradeLabels != null ? 76 : 42) *
+                              MediaQuery.textScalerOf(context)
+                                  .scale(1.0)
+                                  .clamp(1.0, 1.8),
+                          interval: detail.yInterval,
+                          getTitlesWidget: (value, meta) {
+                            final index = value.round();
+                            if (gradeLabels != null &&
+                                (index < 0 || index >= gradeLabels.length)) {
+                              return const SizedBox.shrink();
+                            }
+                            return SideTitleWidget(
                               meta: meta,
                               space: 6,
                               child: Text(
-                                _formatOverlayTick(
-                                  overlayLow +
-                                      (value - detail.minY) /
-                                          (detail.maxY - detail.minY) *
-                                          overlaySpan,
-                                ),
+                                gradeLabels != null
+                                    ? gradeLabels[index]
+                                    : _formatAxisNumber(value),
                                 style: theme.textTheme.bodySmall?.copyWith(
                                   fontSize: 11.5,
-                                  color: colors.tertiary,
                                   fontFeatures: const [
                                     FontFeature.tabularFigures(),
                                   ],
                                 ),
                               ),
-                            ),
-                          ),
-                        )
-                      : const AxisTitles(
-                          sideTitles: SideTitles(showTitles: false),
+                            );
+                          },
                         ),
-                  leftTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize:
-                          (gradeLabels != null ? 76 : 42) *
-                          MediaQuery.textScalerOf(context)
-                              .scale(1.0)
-                              .clamp(1.0, 1.8),
-                      interval: detail.yInterval,
-                      getTitlesWidget: (value, meta) {
-                        final index = value.round();
-                        if (gradeLabels != null &&
-                            (index < 0 || index >= gradeLabels.length)) {
-                          return const SizedBox.shrink();
-                        }
-                        return SideTitleWidget(
-                          meta: meta,
-                          space: 6,
-                          child: Text(
-                            gradeLabels != null
-                                ? gradeLabels[index]
-                                : _formatAxisNumber(value),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                  bottomTitles: AxisTitles(
-                    sideTitles: SideTitles(
-                      showTitles: true,
-                      reservedSize:
-                          26 *
-                          MediaQuery.textScalerOf(context)
-                              .scale(1.0)
-                              .clamp(1.0, 1.8),
-                      interval: xInterval,
-                      getTitlesWidget: (value, meta) {
-                        final label = _matchXTickLabel(
-                          value,
-                          xTicks,
-                          interval: xInterval,
-                        );
-                        if (label == null) {
-                          return const SizedBox.shrink();
-                        }
-                        return SideTitleWidget(
-                          meta: meta,
-                          space: 6,
-                          child: Text(
-                            label,
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              fontSize: 11.5,
-                            ),
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                extraLinesData: ExtraLinesData(
-                  verticalLines: [
-                    if (validSelected)
-                      VerticalLine(
-                        x: points[selectedIndex!].x,
-                        color: colors.primary.withValues(alpha: 0.45),
-                        strokeWidth: 1.2,
-                        dashArray: const [3, 3],
                       ),
-                  ],
-                ),
-                lineTouchData: LineTouchData(
-                  enabled: true,
-                  handleBuiltInTouches: false,
-                  touchSpotThreshold: 24,
-                  touchCallback: (event, response) {
-                    if (event is! FlTapUpEvent) return;
-                    final spots = response?.lineBarSpots;
-                    if (spots == null || spots.isEmpty) return;
-                    for (final spot in spots) {
-                      if (spot.barIndex == dataBarIndex) {
-                        onSelectPoint(spot.spotIndex);
-                        return;
-                      }
-                    }
-                  },
-                ),
-                betweenBarsData: hasBand
-                    ? [
-                        BetweenBarsData(
-                          fromIndex: 0,
-                          toIndex: 1,
-                          color: bandFillColor,
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize:
+                              26 *
+                              MediaQuery.textScalerOf(context)
+                                  .scale(1.0)
+                                  .clamp(1.0, 1.8),
+                          interval: xInterval,
+                          getTitlesWidget: (value, meta) {
+                            final label = _matchXTickLabel(
+                              value,
+                              xTicks,
+                              interval: xInterval,
+                            );
+                            if (label == null) {
+                              return const SizedBox.shrink();
+                            }
+                            return SideTitleWidget(
+                              meta: meta,
+                              space: 6,
+                              child: Text(
+                                label,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      ]
-                    : const [],
-                lineBarsData: bars,
-              ),
-              duration: MotionTokens.durationOrZero(
-                context,
-                const Duration(milliseconds: 200),
+                      ),
+                    ),
+                    extraLinesData: ExtraLinesData(
+                      verticalLines: [
+                        if (validSelected)
+                          VerticalLine(
+                            x: points[selectedIndex!].x,
+                            color: colors.primary.withValues(alpha: 0.45),
+                            strokeWidth: 1.2,
+                            dashArray: const [3, 3],
+                          ),
+                      ],
+                    ),
+                    lineTouchData: LineTouchData(
+                      enabled: true,
+                      handleBuiltInTouches: false,
+                      touchSpotThreshold: 24,
+                      touchCallback: (event, response) {
+                        if (event is! FlTapUpEvent) return;
+                        final spots = response?.lineBarSpots;
+                        if (spots == null || spots.isEmpty) return;
+                        for (final spot in spots) {
+                          if (spot.barIndex == dataBarIndex) {
+                            onSelectPoint(spot.spotIndex);
+                            return;
+                          }
+                        }
+                      },
+                    ),
+                    betweenBarsData: hasBand
+                        ? [
+                            BetweenBarsData(
+                              fromIndex: 0,
+                              toIndex: 1,
+                              color: bandFillColor,
+                            ),
+                          ]
+                        : const [],
+                    lineBarsData: bars,
+                  ),
+                  duration: MotionTokens.durationOrZero(
+                    context,
+                    const Duration(milliseconds: 200),
+                  ),
+                ),
               ),
             ),
           ),

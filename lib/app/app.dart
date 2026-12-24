@@ -77,6 +77,8 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
 
     return MaterialApp.router(
       title: Brand.name,
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      supportedLocales: const [Locale('en')],
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       highContrastTheme: AppTheme.highContrastLight(),

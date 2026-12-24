@@ -249,28 +249,48 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  flex: keyboardOpen ? 3 : 5,
-                  child: SourcePageView(
-                    key: ValueKey('page-${obs.id}'),
-                    document: widget.document,
-                    renderPage: (pageNumber) => ref
-                        .read(pdfImportControllerProvider.notifier)
-                        .renderSourcePage(pageNumber),
-                    initialPage: obs.sourcePage,
-                    highlightSnippet: obs.sourceSnippet,
-                    highlightLabel: obs.rawLabel,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Expanded(
-                  flex: keyboardOpen ? 2 : 4,
-                  child: SingleChildScrollView(
-                    child: ObservationEditForm(
-                      key: _formKey,
-                      existing: obs,
-                      pageCount: widget.document.pages.length,
-                      onChanged: _handleFormChanged,
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final sourcePane = SourcePageView(
+                        key: ValueKey('page-${obs.id}'),
+                        document: widget.document,
+                        renderPage: (pageNumber) => ref
+                            .read(pdfImportControllerProvider.notifier)
+                            .renderSourcePage(pageNumber),
+                        initialPage: obs.sourcePage,
+                        highlightSnippet: obs.sourceSnippet,
+                        highlightLabel: obs.rawLabel,
+                      );
+                      final formPane = SingleChildScrollView(
+                        child: ObservationEditForm(
+                          key: _formKey,
+                          existing: obs,
+                          pageCount: widget.document.pages.length,
+                          onChanged: _handleFormChanged,
+                        ),
+                      );
+                      if (constraints.maxWidth >= 720) {
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(flex: 5, child: sourcePane),
+                            const SizedBox(width: 16),
+                            Expanded(flex: 4, child: formPane),
+                          ],
+                        );
+                      }
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            flex: keyboardOpen ? 3 : 5,
+                            child: sourcePane,
+                          ),
+                          const SizedBox(height: 12),
+                          Expanded(flex: keyboardOpen ? 2 : 4, child: formPane),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 8),

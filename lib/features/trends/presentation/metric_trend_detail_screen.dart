@@ -198,66 +198,75 @@ class _MetricTrendDetailScreenState
 
           final overlaySlot = widget.overlayBuilder;
 
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              layout.pageHorizontalPadding,
-              8,
-              layout.pageHorizontalPadding,
-              32 + MediaQuery.paddingOf(context).bottom,
-            ),
-            children: [
-              MetricLatestSummaryCard(detail: detail, clinical: clinical),
+          final trailingSlivers = <Widget>[
+            MetricLatestSummaryCard(detail: detail, clinical: clinical),
+            SizedBox(height: layout.sectionSpacing),
+            if (overlaySlot == null || !canCompare)
+              buildChart(null, null)
+            else
+              overlaySlot(
+                context,
+                TrendOverlaySlotArgs(
+                  profileId: widget.profileId,
+                  canonicalCode: widget.canonicalCode,
+                  startMs: startMs,
+                  endMs: endMs,
+                  selectedMetricId: _overlayMetricId,
+                  onSelected: (id) => setState(() => _overlayMetricId = id),
+                  build: buildChart,
+                ),
+              ),
+            ?widget.labChangeSection,
+            ?widget.hba1cSection,
+            if (detail.allPoints.isNotEmpty) ...[
               SizedBox(height: layout.sectionSpacing),
-              if (overlaySlot == null || !canCompare)
-                buildChart(null, null)
-              else
-                overlaySlot(
-                  context,
-                  TrendOverlaySlotArgs(
-                    profileId: widget.profileId,
-                    canonicalCode: widget.canonicalCode,
-                    startMs: startMs,
-                    endMs: endMs,
-                    selectedMetricId: _overlayMetricId,
-                    onSelected: (id) => setState(() => _overlayMetricId = id),
-                    build: buildChart,
-                  ),
+              MetricReadingsListCard(
+                detail: detail,
+                clinical: clinical,
+                onTapReading: (point) {
+                  final visibleIdx = detail.visiblePoints.indexOf(point);
+                  if (visibleIdx >= 0) {
+                    setState(() {
+                      _selectedPointIndex = visibleIdx;
+                    });
+                  }
+                  _showNumericInspectSheet(context, point);
+                },
+              ),
+            ],
+            if (detail.unplottedReadings.isNotEmpty) ...[
+              SizedBox(height: layout.sectionSpacing),
+              MetricUnplottedReadingsCard(
+                readings: detail.unplottedReadings,
+                onOpenReport: widget.onOpenReport,
+              ),
+            ],
+            if (detail.hasMixedUnitSources) ...[
+              const SizedBox(height: 10),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Text(
+                  'Values reported in other units are converted to ${detail.activeUnit}. Reference ranges come from each lab\'s report.',
+                  style: theme.textTheme.bodySmall,
                 ),
-              ?widget.labChangeSection,
-              ?widget.hba1cSection,
-              if (detail.allPoints.isNotEmpty) ...[
-                SizedBox(height: layout.sectionSpacing),
-                MetricReadingsListCard(
-                  detail: detail,
-                  clinical: clinical,
-                  onTapReading: (point) {
-                    final visibleIdx = detail.visiblePoints.indexOf(point);
-                    if (visibleIdx >= 0) {
-                      setState(() {
-                        _selectedPointIndex = visibleIdx;
-                      });
-                    }
-                    _showNumericInspectSheet(context, point);
-                  },
+              ),
+            ],
+          ];
+
+          return CustomScrollView(
+            slivers: [
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  layout.pageHorizontalPadding,
+                  8,
+                  layout.pageHorizontalPadding,
+                  32 + MediaQuery.paddingOf(context).bottom,
                 ),
-              ],
-              if (detail.unplottedReadings.isNotEmpty) ...[
-                SizedBox(height: layout.sectionSpacing),
-                MetricUnplottedReadingsCard(
-                  readings: detail.unplottedReadings,
-                  onOpenReport: widget.onOpenReport,
+                sliver: SliverList.builder(
+                  itemCount: trailingSlivers.length,
+                  itemBuilder: (_, index) => trailingSlivers[index],
                 ),
-              ],
-              if (detail.hasMixedUnitSources) ...[
-                const SizedBox(height: 10),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Text(
-                    'Values reported in other units are converted to ${detail.activeUnit}. Reference ranges come from each lab\'s report.',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-              ],
+              ),
             ],
           );
         },

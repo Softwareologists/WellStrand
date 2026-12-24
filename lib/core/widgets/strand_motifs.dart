@@ -23,14 +23,11 @@ class StrandWatermark extends StatelessWidget {
 
     return IgnorePointer(
       child: ExcludeSemantics(
-        child: Opacity(
-          opacity: effectiveOpacity,
-          child: CustomPaint(
-            size: Size(width, height),
-            painter: _StrandWatermarkPainter(
-              strokeColor: colors.primary,
-              beaconColor: colors.tertiary,
-            ),
+        child: CustomPaint(
+          size: Size(width, height),
+          painter: _StrandWatermarkPainter(
+            strokeColor: colors.primary.withValues(alpha: effectiveOpacity),
+            beaconColor: colors.tertiary.withValues(alpha: effectiveOpacity),
           ),
         ),
       ),

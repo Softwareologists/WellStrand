@@ -6,6 +6,7 @@ import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 /// First-launch prompt that offers to restore the auto-backup found on a new
 /// phone. [onRestored] runs after a successful restore, before the prompt is
@@ -113,47 +114,51 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: overlayStyle,
       child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(layout.pageHorizontalPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(prompt, style: theme.textTheme.headlineSmall),
-                    const SizedBox(height: 16),
-                    TextField(
-                      key: const ValueKey('restore_backup_passphrase'),
-                      controller: _passphrase,
-                      obscureText: true,
-                      enabled: !_busy,
-                      decoration: InputDecoration(
-                        labelText: 'Backup passphrase',
-                        errorText: _error,
+        body: ReadableWidthContainer(
+          child: SafeArea(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 520),
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.all(layout.pageHorizontalPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(prompt, style: theme.textTheme.headlineSmall),
+                      const SizedBox(height: 16),
+                      TextField(
+                        key: const ValueKey('restore_backup_passphrase'),
+                        controller: _passphrase,
+                        obscureText: true,
+                        enabled: !_busy,
+                        decoration: InputDecoration(
+                          labelText: 'Backup passphrase',
+                          errorText: _error,
+                        ),
+                        onSubmitted: (_) => _restore(),
                       ),
-                      onSubmitted: (_) => _restore(),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton(
-                      key: const ValueKey('restore_backup_restore'),
-                      onPressed: _busy ? null : _restore,
-                      child: _busy
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Restore'),
-                    ),
-                    const SizedBox(height: 8),
-                    TextButton(
-                      key: const ValueKey('restore_backup_start_fresh'),
-                      onPressed: _busy ? null : _startFresh,
-                      child: const Text('Start fresh'),
-                    ),
-                  ],
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        key: const ValueKey('restore_backup_restore'),
+                        onPressed: _busy ? null : _restore,
+                        child: _busy
+                            ? const SizedBox(
+                                height: 20,
+                                width: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Text('Restore'),
+                      ),
+                      const SizedBox(height: 8),
+                      TextButton(
+                        key: const ValueKey('restore_backup_start_fresh'),
+                        onPressed: _busy ? null : _startFresh,
+                        child: const Text('Start fresh'),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

@@ -60,7 +60,7 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     final layout = context.layoutTokens;
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

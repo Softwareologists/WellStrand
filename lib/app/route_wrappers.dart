@@ -12,6 +12,7 @@ import 'package:phr/core/licenses/third_party_licenses.dart';
 import 'package:phr/core/normalization/loinc_providers.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/backup/data/backup_providers.dart';
 import 'package:phr/features/backup/domain/auto_backup_prompt_store.dart';
@@ -286,11 +287,19 @@ class OverviewTab extends ConsumerWidget {
   }
 }
 
-class RecordsTab extends ConsumerWidget {
+class RecordsTab extends ConsumerStatefulWidget {
   const RecordsTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecordsTab> createState() => _RecordsTabState();
+}
+
+class _RecordsTabState extends ConsumerState<RecordsTab> {
+  String? _selectedReportId;
+  String? _lastProfileId;
+
+  @override
+  Widget build(BuildContext context) {
     final activeProfile = ref.watch(activeProfileProvider);
     if (activeProfile == null) {
       return RecordsScreen(
@@ -311,6 +320,11 @@ class RecordsTab extends ConsumerWidget {
     }
 
     final profileId = activeProfile.id;
+    if (_lastProfileId != profileId) {
+      _lastProfileId = profileId;
+      _selectedReportId = null;
+    }
+
     final allEntriesAsync = ref.watch(
       recordsTimelineEntriesProvider(profileId),
     );
@@ -319,8 +333,11 @@ class RecordsTab extends ConsumerWidget {
     );
     final filter = ref.watch(recordsFilterProvider(profileId));
     final filterNotifier = ref.read(recordsFilterProvider(profileId).notifier);
+    final useTwoPane =
+        WindowSizeClass.of(context) == WindowSizeClass.expanded ||
+        verticalDisplayFeatureOf(context) != null;
 
-    return RecordsScreen(
+    final listPane = RecordsScreen(
       activeProfile: activeProfile,
       allEntriesAsync: allEntriesAsync,
       filteredGroupsAsync: filteredGroupsAsync,
@@ -331,7 +348,13 @@ class RecordsTab extends ConsumerWidget {
       onDateRangeChanged: filterNotifier.setDateRange,
       onCustomDateRangeChanged: filterNotifier.setCustomDateRange,
       onClearFilters: filterNotifier.clearAll,
-      onOpenReport: (reportId) => context.push('/records/$reportId'),
+      onOpenReport: (reportId) {
+        if (useTwoPane) {
+          setState(() => _selectedReportId = reportId);
+        } else {
+          context.push('/records/$reportId');
+        }
+      },
       onImportPdf: () => unawaited(launchPdfImport(context, ref)),
       onRefresh: () =>
           ref.invalidate(recordsTimelineEntriesProvider(profileId)),
@@ -339,6 +362,22 @@ class RecordsTab extends ConsumerWidget {
         onTap: () => unawaited(launchPdfImport(context, ref)),
       ),
     );
+
+    if (!useTwoPane) {
+      return listPane;
+    }
+
+    final detailPane = _selectedReportId == null
+        ? const _EmptyDetailPlaceholder(
+            icon: Icons.description_outlined,
+            message: 'Select a report to view results',
+          )
+        : ReportDetailRoute(
+            key: ValueKey('pane_report_$_selectedReportId'),
+            reportId: _selectedReportId!,
+          );
+
+    return ListDetailPane(listPane: listPane, detailPane: detailPane);
   }
 }
 
@@ -392,11 +431,19 @@ class VisitPrepRoute extends ConsumerWidget {
   }
 }
 
-class TrendsTab extends ConsumerWidget {
+class TrendsTab extends ConsumerStatefulWidget {
   const TrendsTab({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TrendsTab> createState() => _TrendsTabState();
+}
+
+class _TrendsTabState extends ConsumerState<TrendsTab> {
+  String? _selectedCode;
+  String? _lastProfileId;
+
+  @override
+  Widget build(BuildContext context) {
     final activeProfile = ref.watch(activeProfileProvider);
     if (activeProfile == null) {
       return TrendsScreen(
@@ -416,18 +463,80 @@ class TrendsTab extends ConsumerWidget {
     }
 
     final profileId = activeProfile.id;
+    if (_lastProfileId != profileId) {
+      _lastProfileId = profileId;
+      _selectedCode = null;
+    }
+
     final overviewAsync = ref.watch(trendsOverviewProvider(profileId));
     final filter = ref.watch(trendsFilterProvider(profileId));
+    final useTwoPane =
+        WindowSizeClass.of(context) == WindowSizeClass.expanded ||
+        verticalDisplayFeatureOf(context) != null;
 
-    return TrendsScreen(
+    final listPane = TrendsScreen(
       activeProfile: activeProfile,
       overviewAsync: overviewAsync,
       filter: filter,
       onFilterChanged: (mode) =>
           ref.read(trendsFilterProvider(profileId).notifier).setFilter(mode),
-      onOpenMetric: (code) =>
-          context.push('/trends/metric/${Uri.encodeComponent(code)}'),
+      onOpenMetric: (code) {
+        if (useTwoPane) {
+          setState(() => _selectedCode = code);
+        } else {
+          context.push('/trends/metric/${Uri.encodeComponent(code)}');
+        }
+      },
       onRefresh: () => ref.invalidate(trendsOverviewProvider(profileId)),
+    );
+
+    if (!useTwoPane) {
+      return listPane;
+    }
+
+    final detailPane = _selectedCode == null
+        ? const _EmptyDetailPlaceholder(
+            icon: Icons.show_chart_rounded,
+            message: 'Select a metric to inspect its trend',
+          )
+        : MetricTrendDetailRoute(
+            key: ValueKey('pane_metric_$_selectedCode'),
+            canonicalCode: _selectedCode!,
+          );
+
+    return ListDetailPane(listPane: listPane, detailPane: detailPane);
+  }
+}
+
+class _EmptyDetailPlaceholder extends StatelessWidget {
+  const _EmptyDetailPlaceholder({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 40, color: theme.colorScheme.onSurfaceVariant),
+              const SizedBox(height: 12),
+              Text(
+                message,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

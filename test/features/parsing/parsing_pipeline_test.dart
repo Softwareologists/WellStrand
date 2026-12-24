@@ -6,7 +6,7 @@ import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
 import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
-import 'package:phr/features/parsing/domain/local_llm_log.dart';
+import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';

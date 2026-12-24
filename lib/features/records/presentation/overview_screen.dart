@@ -98,36 +98,102 @@ class OverviewScreen extends StatelessWidget {
             ),
       body: profile == null
           ? const Center(child: LoadingIndicator())
-          : ListView(
-              padding: EdgeInsets.fromLTRB(
-                layout.pageHorizontalPadding,
-                8,
-                layout.pageHorizontalPadding,
-                96,
-              ),
-              children: [
-                if (pendingImportBanner != null) ...[
-                  pendingImportBanner!,
-                  SizedBox(height: layout.sectionSpacing),
-                ],
-                ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
-                SizedBox(height: layout.sectionSpacing),
-                LatestReportCard(
-                  profile: profile,
-                  onSeeAll: onSeeAllRecords,
-                  onOpenReport: onOpenLatestReport,
-                ),
-                SizedBox(height: layout.sectionSpacing),
-                MetricsToWatchCard(
-                  metrics: metrics,
-                  onSeeTrends: onSeeTrends,
-                  onOpenMetric: onOpenMetric,
-                ),
-                if (visitPrepCard != null) ...[
-                  SizedBox(height: layout.sectionSpacing),
-                  visitPrepCard!,
-                ],
-              ],
+          : LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 840;
+                if (wide) {
+                  return SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      8,
+                      layout.pageHorizontalPadding,
+                      96,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (pendingImportBanner != null) ...[
+                              pendingImportBanner!,
+                              SizedBox(height: layout.sectionSpacing),
+                            ],
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      ActiveProfileCard(
+                                        profile: profile,
+                                        onTap: onSwitchProfile,
+                                      ),
+                                      SizedBox(height: layout.sectionSpacing),
+                                      LatestReportCard(
+                                        profile: profile,
+                                        onSeeAll: onSeeAllRecords,
+                                        onOpenReport: onOpenLatestReport,
+                                      ),
+                                      if (visitPrepCard != null) ...[
+                                        SizedBox(height: layout.sectionSpacing),
+                                        visitPrepCard!,
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                SizedBox(width: layout.sectionSpacing),
+                                Expanded(
+                                  child: MetricsToWatchCard(
+                                    metrics: metrics,
+                                    onSeeTrends: onSeeTrends,
+                                    onOpenMetric: onOpenMetric,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return ListView(
+                  padding: EdgeInsets.fromLTRB(
+                    layout.pageHorizontalPadding,
+                    8,
+                    layout.pageHorizontalPadding,
+                    96,
+                  ),
+                  children: [
+                    if (pendingImportBanner != null) ...[
+                      pendingImportBanner!,
+                      SizedBox(height: layout.sectionSpacing),
+                    ],
+                    ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
+                    SizedBox(height: layout.sectionSpacing),
+                    LatestReportCard(
+                      profile: profile,
+                      onSeeAll: onSeeAllRecords,
+                      onOpenReport: onOpenLatestReport,
+                    ),
+                    SizedBox(height: layout.sectionSpacing),
+                    MetricsToWatchCard(
+                      metrics: metrics,
+                      onSeeTrends: onSeeTrends,
+                      onOpenMetric: onOpenMetric,
+                    ),
+                    if (visitPrepCard != null) ...[
+                      SizedBox(height: layout.sectionSpacing),
+                      visitPrepCard!,
+                    ],
+                  ],
+                );
+              },
             ),
     );
   }

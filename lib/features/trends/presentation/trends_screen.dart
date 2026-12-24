@@ -115,70 +115,21 @@ class TrendsScreen extends StatelessWidget {
             );
           }
 
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              layout.pageHorizontalPadding,
-              4,
-              layout.pageHorizontalPadding,
-              24,
-            ),
-            children: [
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  ChoiceChip(
-                    key: const ValueKey('trends_filter_all'),
-                    label: const Text('All'),
-                    selected: filter == TrendFilterMode.all,
-                    onSelected: (_) => onFilterChanged(TrendFilterMode.all),
-                  ),
-                  ChoiceChip(
-                    key: const ValueKey('trends_filter_out_of_range'),
-                    label: Text(
-                      overview.flaggedMetricCount > 0
-                          ? 'Out of range · ${overview.flaggedMetricCount}'
-                          : 'Out of range',
-                    ),
-                    selected: filter == TrendFilterMode.outOfRange,
-                    onSelected: (_) =>
-                        onFilterChanged(TrendFilterMode.outOfRange),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              if (overview.panels.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Column(
-                      children: [
-                        Text(
-                          'No out-of-range metrics',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'All latest readings are within normal reference limits.',
-                          style: theme.textTheme.bodySmall,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 12),
-                        OutlinedButton(
-                          onPressed: () => onFilterChanged(TrendFilterMode.all),
-                          child: const Text('Show all metrics'),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                for (var p = 0; p < overview.panels.length; p++) ...[
-                  if (p > 0) const SizedBox(height: 14),
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final twoColumn =
+                  constraints.maxWidth >= 600 && constraints.maxWidth < 840;
+              final rows = <Widget>[];
+              for (var p = 0; p < overview.panels.length; p++) {
+                if (p > 0) {
+                  rows.add(const SizedBox(height: 14));
+                }
+                final panel = overview.panels[p];
+                rows.add(
                   Padding(
                     padding: const EdgeInsets.only(left: 4, bottom: 8),
                     child: Text(
-                      overview.panels[p].panelName.toUpperCase(),
+                      panel.panelName.toUpperCase(),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                         letterSpacing: 0.7,
@@ -186,22 +137,143 @@ class TrendsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  for (
-                    var m = 0;
-                    m < overview.panels[p].metrics.length;
-                    m++
-                  ) ...[
-                    if (m > 0) const SizedBox(height: 10),
-                    _TrendMetricCard(
-                      metric: overview.panels[p].metrics[m],
-                      clinical: clinical,
-                      onTap: () => onOpenMetric(
-                        overview.panels[p].metrics[m].canonicalCode,
+                );
+                if (twoColumn) {
+                  for (var m = 0; m < panel.metrics.length; m += 2) {
+                    if (m > 0) rows.add(const SizedBox(height: 10));
+                    final first = panel.metrics[m];
+                    final second = m + 1 < panel.metrics.length
+                        ? panel.metrics[m + 1]
+                        : null;
+                    rows.add(
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _TrendMetricCard(
+                              metric: first,
+                              clinical: clinical,
+                              onTap: () => onOpenMetric(first.canonicalCode),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: second == null
+                                ? const SizedBox.shrink()
+                                : _TrendMetricCard(
+                                    metric: second,
+                                    clinical: clinical,
+                                    onTap: () =>
+                                        onOpenMetric(second.canonicalCode),
+                                  ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+                } else {
+                  for (var m = 0; m < panel.metrics.length; m++) {
+                    if (m > 0) rows.add(const SizedBox(height: 10));
+                    final metric = panel.metrics[m];
+                    rows.add(
+                      _TrendMetricCard(
+                        metric: metric,
+                        clinical: clinical,
+                        onTap: () => onOpenMetric(metric.canonicalCode),
+                      ),
+                    );
+                  }
+                }
+              }
+
+              return CustomScrollView(
+                slivers: [
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      4,
+                      layout.pageHorizontalPadding,
+                      12,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          ChoiceChip(
+                            key: const ValueKey('trends_filter_all'),
+                            label: const Text('All'),
+                            selected: filter == TrendFilterMode.all,
+                            onSelected: (_) =>
+                                onFilterChanged(TrendFilterMode.all),
+                          ),
+                          ChoiceChip(
+                            key: const ValueKey('trends_filter_out_of_range'),
+                            label: Text(
+                              overview.flaggedMetricCount > 0
+                                  ? 'Out of range · ${overview.flaggedMetricCount}'
+                                  : 'Out of range',
+                            ),
+                            selected: filter == TrendFilterMode.outOfRange,
+                            onSelected: (_) =>
+                                onFilterChanged(TrendFilterMode.outOfRange),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+                  if (overview.panels.isEmpty)
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        layout.pageHorizontalPadding,
+                        0,
+                        layout.pageHorizontalPadding,
+                        24,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: Card(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              children: [
+                                Text(
+                                  'No out-of-range metrics',
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'All latest readings are within normal reference limits.',
+                                  style: theme.textTheme.bodySmall,
+                                  textAlign: TextAlign.center,
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton(
+                                  onPressed: () =>
+                                      onFilterChanged(TrendFilterMode.all),
+                                  child: const Text('Show all metrics'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(
+                        layout.pageHorizontalPadding,
+                        0,
+                        layout.pageHorizontalPadding,
+                        24,
+                      ),
+                      sliver: SliverList.builder(
+                        itemCount: rows.length,
+                        itemBuilder: (_, index) => rows[index],
+                      ),
+                    ),
                 ],
-            ],
+              );
+            },
           );
         },
       ),

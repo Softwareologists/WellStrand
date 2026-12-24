@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
@@ -55,6 +56,7 @@ class RecordsScreen extends StatefulWidget {
 
 class _RecordsScreenState extends State<RecordsScreen> {
   late final TextEditingController _searchController;
+  final FocusNode _searchFocusNode = FocusNode();
 
   @override
   void initState() {
@@ -75,6 +77,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
 
   @override
   void dispose() {
+    _searchFocusNode.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -261,25 +264,36 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 layout.pageHorizontalPadding,
                 8,
               ),
-              child: SearchBar(
-                key: const ValueKey('records_search_field'),
-                controller: _searchController,
-                onChanged: widget.onQueryChanged,
-                textInputAction: TextInputAction.search,
-                hintText: 'Search tests, aliases (FBS, A1c), labs...',
-                leading: const Icon(Icons.search_rounded),
-                elevation: const WidgetStatePropertyAll(0),
-                backgroundColor: WidgetStatePropertyAll(
-                  colors.surfaceContainerHigh,
+              child: CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): () {
+                    if (widget.filter.query.isNotEmpty) {
+                      widget.onQueryChanged('');
+                    }
+                    _searchFocusNode.unfocus();
+                  },
+                },
+                child: SearchBar(
+                  key: const ValueKey('records_search_field'),
+                  controller: _searchController,
+                  focusNode: _searchFocusNode,
+                  onChanged: widget.onQueryChanged,
+                  textInputAction: TextInputAction.search,
+                  hintText: 'Search tests, aliases (FBS, A1c), labs...',
+                  leading: const Icon(Icons.search_rounded),
+                  elevation: const WidgetStatePropertyAll(0),
+                  backgroundColor: WidgetStatePropertyAll(
+                    colors.surfaceContainerHigh,
+                  ),
+                  trailing: [
+                    if (widget.filter.query.isNotEmpty)
+                      IconButton(
+                        tooltip: 'Clear search',
+                        onPressed: () => widget.onQueryChanged(''),
+                        icon: const Icon(Icons.close_rounded),
+                      ),
+                  ],
                 ),
-                trailing: [
-                  if (widget.filter.query.isNotEmpty)
-                    IconButton(
-                      tooltip: 'Clear search',
-                      onPressed: () => widget.onQueryChanged(''),
-                      icon: const Icon(Icons.close_rounded),
-                    ),
-                ],
               ),
             ),
             SingleChildScrollView(

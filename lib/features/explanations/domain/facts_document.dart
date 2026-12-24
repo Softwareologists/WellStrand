@@ -1,3 +1,4 @@
+import 'package:intl/intl.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
@@ -11,27 +12,11 @@ import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/insights/domain/health_insights_service.dart';
 import 'package:phr/features/insights/domain/home_readings.dart';
 
-const List<String> _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+final DateFormat _factDateFormat = DateFormat('d MMM yyyy', 'en_US');
 
 /// A local calendar date such as `14 Jun 2026`, independent of the device
 /// locale so facts and questions read the same everywhere.
-String formatFactDate(DateTime date) {
-  final local = date.toLocal();
-  return '${local.day} ${_monthNames[local.month - 1]} ${local.year}';
-}
+String formatFactDate(DateTime date) => _factDateFormat.format(date.toLocal());
 
 enum ResultStatus {
   low,

@@ -10,6 +10,7 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/section_header.dart';
 import 'package:phr/features/health_sync/domain/health_sync_service.dart';
 import 'package:phr/features/health_sync/presentation/health_sync_controller.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 
 class HealthSyncScreen extends ConsumerStatefulWidget {
   const HealthSyncScreen({
@@ -179,90 +180,48 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Health Sync')),
-      body: _loading
-          ? const Center(child: LoadingIndicator())
-          : state == null
-          ? _UnavailableFallbackCard(
-              message: _statusMessage,
-              onRetry: _loadState,
-            )
-          : SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                layout.pageHorizontalPadding,
-                12,
-                layout.pageHorizontalPadding,
-                28 + MediaQuery.paddingOf(context).bottom,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _StatusBannerCard(
-                    state: state,
-                    busy: _busy,
-                    statusMessage: _statusMessage,
-                    statusIsError: _statusIsError,
-                    onSyncNow: _syncNow,
-                    onGrantPermissions: _requestMissingPermissions,
-                  ),
-                  if (!state.availability.isAvailable) ...[
-                    const SizedBox(height: 16),
-                    _DegradedGuidanceCard(
-                      platform: state.platform,
-                      availability: state.availability,
+      body: ReadableWidthContainer(
+        child: _loading
+            ? const Center(child: LoadingIndicator())
+            : state == null
+            ? _UnavailableFallbackCard(
+                message: _statusMessage,
+                onRetry: _loadState,
+              )
+            : SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  layout.pageHorizontalPadding,
+                  12,
+                  layout.pageHorizontalPadding,
+                  28 + MediaQuery.paddingOf(context).bottom,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _StatusBannerCard(
+                      state: state,
+                      busy: _busy,
+                      statusMessage: _statusMessage,
+                      statusIsError: _statusIsError,
+                      onSyncNow: _syncNow,
+                      onGrantPermissions: _requestMissingPermissions,
                     ),
-                  ],
-                  const SizedBox(height: 18),
-                  const SectionHeader(
-                    title: 'Health Metrics',
-                    padding: EdgeInsets.only(left: 4, bottom: 8),
-                  ),
-                  Card(
-                    child: Column(
-                      children: [
-                        for (var i = 0; i < state.types.length; i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              color: Theme.of(context)
-                                  .colorScheme
-                                  .outlineVariant,
-                            ),
-                          _MetricSyncTile(
-                            type: state.types[i],
-                            busy: _busy,
-                            showReadAccessHint:
-                                state.platform == HealthPlatform.healthKit &&
-                                state.types[i].importEnabled &&
-                                state.types[i].lastImportFoundNothing,
-                            onToggleImport: (enabled) => _setDirection(
-                              platformKey: state.types[i].platformKey,
-                              direction: HealthSyncDirection.import,
-                              enabled: enabled,
-                            ),
-                            onToggleExport: (enabled) => _setDirection(
-                              platformKey: state.types[i].platformKey,
-                              direction: HealthSyncDirection.export,
-                              enabled: enabled,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  if (state.clinicalHooks.isNotEmpty) ...[
+                    if (!state.availability.isAvailable) ...[
+                      const SizedBox(height: 16),
+                      _DegradedGuidanceCard(
+                        platform: state.platform,
+                        availability: state.availability,
+                      ),
+                    ],
                     const SizedBox(height: 18),
                     const SectionHeader(
-                      title: 'Clinical Records',
+                      title: 'Health Metrics',
                       padding: EdgeInsets.only(left: 4, bottom: 8),
                     ),
                     Card(
                       child: Column(
                         children: [
-                          for (
-                            var i = 0;
-                            i < state.clinicalHooks.length;
-                            i++
-                          ) ...[
+                          for (var i = 0; i < state.types.length; i++) ...[
                             if (i > 0)
                               Divider(
                                 height: 1,
@@ -270,12 +229,21 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
                                     .colorScheme
                                     .outlineVariant,
                               ),
-                            _ClinicalHookTile(
-                              hook: state.clinicalHooks[i],
+                            _MetricSyncTile(
+                              type: state.types[i],
                               busy: _busy,
+                              showReadAccessHint:
+                                  state.platform == HealthPlatform.healthKit &&
+                                  state.types[i].importEnabled &&
+                                  state.types[i].lastImportFoundNothing,
                               onToggleImport: (enabled) => _setDirection(
-                                platformKey: state.clinicalHooks[i].id,
+                                platformKey: state.types[i].platformKey,
                                 direction: HealthSyncDirection.import,
+                                enabled: enabled,
+                              ),
+                              onToggleExport: (enabled) => _setDirection(
+                                platformKey: state.types[i].platformKey,
+                                direction: HealthSyncDirection.export,
                                 enabled: enabled,
                               ),
                             ),
@@ -283,10 +251,45 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
                         ],
                       ),
                     ),
+                    if (state.clinicalHooks.isNotEmpty) ...[
+                      const SizedBox(height: 18),
+                      const SectionHeader(
+                        title: 'Clinical Records',
+                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                      ),
+                      Card(
+                        child: Column(
+                          children: [
+                            for (
+                              var i = 0;
+                              i < state.clinicalHooks.length;
+                              i++
+                            ) ...[
+                              if (i > 0)
+                                Divider(
+                                  height: 1,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .outlineVariant,
+                                ),
+                              _ClinicalHookTile(
+                                hook: state.clinicalHooks[i],
+                                busy: _busy,
+                                onToggleImport: (enabled) => _setDirection(
+                                  platformKey: state.clinicalHooks[i].id,
+                                  direction: HealthSyncDirection.import,
+                                  enabled: enabled,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+      ),
     );
   }
 }
