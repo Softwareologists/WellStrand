@@ -87,6 +87,22 @@ class HealthSyncPlatformState extends Equatable {
       types.any((t) => t.importEnabled || t.exportEnabled) ||
       clinicalHooks.any((h) => h.importEnabled);
 
+  List<HealthSyncTypeStatus> get exportableTypes =>
+      types.where((t) => t.supportsExport).toList(growable: false);
+
+  int get enabledImportCount => types.where((t) => t.importEnabled).length;
+
+  int get enabledExportCount =>
+      types.where((t) => t.supportsExport && t.exportEnabled).length;
+
+  bool get allImportsEnabled =>
+      types.isNotEmpty && types.every((t) => t.importEnabled);
+
+  bool get allExportsEnabled {
+    final exportable = exportableTypes;
+    return exportable.isNotEmpty && exportable.every((t) => t.exportEnabled);
+  }
+
   HealthPermissionSet get missingPermissions {
     final read = <String>{};
     final write = <String>{};
@@ -288,6 +304,132 @@ class HealthSyncService {
 
     return loadState(profileId: profileId);
   }
+
+  Future<Result<HealthSyncPlatformState>> setAllDirection({
+    required String profileId,
+    required HealthSyncDirection direction,
+    required bool enabled,
+  }) async {
+    final platform = adapter.platform;
+    final allKeys = registry.platformKeysFor(platform);
+    final targetKeys = switch (direction) {
+      HealthSyncDirection.import => allKeys,
+      HealthSyncDirection.export => [
+        for (final key in allKeys)
+          if (registry.keySupportsExport(platform, key)) key,
+      ],
+    };
+    if (targetKeys.isEmpty) {
+      return loadState(profileId: profileId);
+    }
+
+    if (!enabled) {
+      final saved = await preferences.setDirectionForKeys(
+        profileId: profileId,
+        platform: platform,
+        platformKeys: targetKeys,
+        direction: direction,
+        enabled: false,
+      );
+      if (saved is Failure<void>) {
+        return Failure(saved.error);
+      }
+      return loadState(profileId: profileId);
+    }
+
+    final currentResult = await preferences.load(
+      profileId: profileId,
+      platform: platform,
+    );
+    if (currentResult is Failure<Map<String, HealthSyncToggle>>) {
+      return Failure(currentResult.error);
+    }
+    final currentToggles =
+        (currentResult as Success<Map<String, HealthSyncToggle>>).value;
+    final newlyEnabledKeys = [
+      for (final key in targetKeys)
+        if (!(currentToggles[key]?.isEnabled(direction) ?? false)) key,
+    ];
+
+    final saved = await preferences.setDirectionForKeys(
+      profileId: profileId,
+      platform: platform,
+      platformKeys: targetKeys,
+      direction: direction,
+      enabled: true,
+    );
+    if (saved is Failure<void>) {
+      return Failure(saved.error);
+    }
+
+    final availabilityResult = await adapter.checkAvailability();
+    if (availabilityResult is Success<HealthPlatformAvailability> &&
+        availabilityResult.value.isAvailable) {
+      final grantedCheck = await adapter.grantedPermissions(
+        _permissionSetFor(direction, targetKeys.toSet()),
+      );
+      if (grantedCheck is Failure<HealthPermissionSet>) {
+        return Failure(grantedCheck.error);
+      }
+      final alreadyGranted = _keysForDirection(
+        (grantedCheck as Success<HealthPermissionSet>).value,
+        direction,
+      );
+      final missingKeys = [
+        for (final key in targetKeys)
+          if (!alreadyGranted.contains(key)) key,
+      ];
+      if (missingKeys.isNotEmpty) {
+        final permissionResult = await adapter.requestPermissions(
+          _permissionSetFor(direction, missingKeys.toSet()),
+        );
+        if (permissionResult is Failure<HealthPermissionSet>) {
+          return Failure(permissionResult.error);
+        }
+        final newlyGranted = _keysForDirection(
+          (permissionResult as Success<HealthPermissionSet>).value,
+          direction,
+        );
+        final effectiveGranted = {...alreadyGranted, ...newlyGranted};
+        // Only revert keys newly enabled by this action so previously opted-in
+        // types with revoked permissions stay enabled for retry.
+        final refused = [
+          for (final key in newlyEnabledKeys)
+            if (!effectiveGranted.contains(key)) key,
+        ];
+        if (refused.isNotEmpty) {
+          final reverted = await preferences.setDirectionForKeys(
+            profileId: profileId,
+            platform: platform,
+            platformKeys: refused,
+            direction: direction,
+            enabled: false,
+          );
+          if (reverted is Failure<void>) {
+            return Failure(reverted.error);
+          }
+        }
+      }
+    }
+
+    return loadState(profileId: profileId);
+  }
+
+  static HealthPermissionSet _permissionSetFor(
+    HealthSyncDirection direction,
+    Set<String> keys,
+  ) => switch (direction) {
+    HealthSyncDirection.import => HealthPermissionSet(read: keys),
+    HealthSyncDirection.export => HealthPermissionSet(write: keys),
+  };
+
+  static Set<String> _keysForDirection(
+    HealthPermissionSet set,
+    HealthSyncDirection direction,
+  ) => switch (direction) {
+    HealthSyncDirection.import => set.read,
+    HealthSyncDirection.export => set.write,
+  };
 
   Future<Result<HealthSyncPlatformState>> requestMissingPermissions({
     required String profileId,

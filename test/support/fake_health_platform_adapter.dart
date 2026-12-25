@@ -26,6 +26,9 @@ class FakeHealthPlatformAdapter implements HealthPlatformAdapter {
       HealthPlatformAvailability.available;
   HealthPermissionSet granted = HealthPermissionSet.none;
   bool denyPermissionRequests = false;
+  final Set<String> deniedReadKeys = {};
+  final Set<String> deniedWriteKeys = {};
+  final List<HealthPermissionSet> permissionRequests = [];
   bool expireNextCheckpoint = false;
   int pageSize = 1000;
   final Set<String> failingReadKeys = {};
@@ -70,10 +73,14 @@ class FakeHealthPlatformAdapter implements HealthPlatformAdapter {
   Future<Result<HealthPermissionSet>> requestPermissions(
     HealthPermissionSet requested,
   ) async {
+    permissionRequests.add(requested);
     if (!denyPermissionRequests) {
       granted = HealthPermissionSet(
-        read: {...granted.read, ...requested.read},
-        write: {...granted.write, ...requested.write},
+        read: {...granted.read, ...requested.read.difference(deniedReadKeys)},
+        write: {
+          ...granted.write,
+          ...requested.write.difference(deniedWriteKeys),
+        },
       );
     }
     return grantedPermissions(requested);

@@ -38,6 +38,8 @@ class _MockPlatformBridgeHost {
   String availability = 'available';
   Set<String> grantedRead = {};
   Set<String> grantedWrite = {};
+  Set<String> deniedReadKeys = {};
+  Set<String> deniedWriteKeys = {};
   bool throwPermissionDeniedOnRead = false;
   bool failPermissionRequests = false;
   bool denyPermissionRequests = false;
@@ -80,8 +82,11 @@ class _MockPlatformBridgeHost {
           );
         }
         if (!denyPermissionRequests) {
-          grantedRead = {...grantedRead, ...reqRead};
-          grantedWrite = {...grantedWrite, ...reqWrite};
+          grantedRead = {...grantedRead, ...reqRead.difference(deniedReadKeys)};
+          grantedWrite = {
+            ...grantedWrite,
+            ...reqWrite.difference(deniedWriteKeys),
+          };
         }
         return {
           'read': grantedRead.intersection(reqRead).toList(),
@@ -353,6 +358,228 @@ void main() {
           ) as Success<List<IndexedObservation>>).value,
           isEmpty,
         );
+      });
+
+      test('setAllDirection import batches all read permissions, leaves exports and clinical hooks untouched, and disables without requesting permissions', () async {
+        final registry = HealthDataTypeRegistry.standard();
+        final allKeys = registry.platformKeysFor(platform).toSet();
+        final syncService = service();
+
+        final enabled = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.import,
+          enabled: true,
+        );
+        final enabledState =
+            (enabled as Success<HealthSyncPlatformState>).value;
+        expect(host.permissionRequests, hasLength(1));
+        expect(host.permissionRequests.single.read, allKeys);
+        expect(host.permissionRequests.single.write, isEmpty);
+        expect(enabledState.allImportsEnabled, isTrue);
+        expect(enabledState.enabledImportCount, allKeys.length);
+        expect(enabledState.enabledExportCount, 0);
+        expect(enabledState.allExportsEnabled, isFalse);
+        expect(
+          enabledState.clinicalHooks.every((hook) => !hook.importEnabled),
+          isTrue,
+        );
+
+        final disabled = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.import,
+          enabled: false,
+        );
+        final disabledState =
+            (disabled as Success<HealthSyncPlatformState>).value;
+        expect(host.permissionRequests, hasLength(1));
+        expect(disabledState.allImportsEnabled, isFalse);
+        expect(disabledState.enabledImportCount, 0);
+      });
+
+      test('setAllDirection export requests only exportable write keys and leaves imports untouched', () async {
+        final exportableKeys = {
+          'BloodPressure',
+          'Weight',
+          'BloodGlucose',
+          'OxygenSaturation',
+          'RespiratoryRate',
+        };
+        final syncService = service();
+
+        final enabledImport = await syncService.setDirection(
+          profileId: 'p1',
+          platformKey: 'Steps',
+          direction: HealthSyncDirection.import,
+          enabled: true,
+        );
+        expect(enabledImport, isA<Success<HealthSyncPlatformState>>());
+        host.permissionRequests.clear();
+
+        final enabled = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.export,
+          enabled: true,
+        );
+        final enabledState =
+            (enabled as Success<HealthSyncPlatformState>).value;
+        expect(host.permissionRequests, hasLength(1));
+        expect(host.permissionRequests.single.read, isEmpty);
+        expect(host.permissionRequests.single.write, exportableKeys);
+        expect(enabledState.allExportsEnabled, isTrue);
+        expect(enabledState.enabledExportCount, exportableKeys.length);
+        expect(enabledState.enabledImportCount, 1);
+        expect(
+          enabledState.types
+              .singleWhere((t) => t.platformKey == 'Steps')
+              .importEnabled,
+          isTrue,
+        );
+
+        final disabled = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.export,
+          enabled: false,
+        );
+        final disabledState =
+            (disabled as Success<HealthSyncPlatformState>).value;
+        expect(host.permissionRequests, hasLength(1));
+        expect(disabledState.allExportsEnabled, isFalse);
+        expect(disabledState.enabledExportCount, 0);
+        expect(disabledState.enabledImportCount, 1);
+      });
+
+      test('setAllDirection keeps granted keys and turns off newly enabled refused keys on partial grant', () async {
+        final registry = HealthDataTypeRegistry.standard();
+        final allKeys = registry.platformKeysFor(platform).toSet();
+        host.deniedReadKeys = {'Steps', 'Menstruation'};
+        final syncService = service();
+
+        final result = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.import,
+          enabled: true,
+        );
+        final state = (result as Success<HealthSyncPlatformState>).value;
+        expect(state.allImportsEnabled, isFalse);
+        expect(state.enabledImportCount, allKeys.length - 2);
+        expect(state.missingPermissions.read, isEmpty);
+        expect(state.missingPermissions.write, isEmpty);
+        expect(
+          state.types
+              .singleWhere((t) => t.platformKey == 'Steps')
+              .importEnabled,
+          isFalse,
+        );
+        expect(
+          state.types
+              .singleWhere((t) => t.platformKey == 'Menstruation')
+              .importEnabled,
+          isFalse,
+        );
+        expect(
+          state.types
+              .singleWhere((t) => t.platformKey == 'Weight')
+              .importEnabled,
+          isTrue,
+        );
+      });
+
+      test('setAllDirection omits already granted keys, skips request when all granted, and preserves previously enabled revoked opt-ins on refusal', () async {
+        final registry = HealthDataTypeRegistry.standard();
+        final allKeys = registry.platformKeysFor(platform).toSet();
+        final syncService = service();
+
+        // Pre-enable Weight with permission, then revoke it.
+        await syncService.setDirection(
+          profileId: 'p1',
+          platformKey: 'Weight',
+          direction: HealthSyncDirection.import,
+          enabled: true,
+        );
+        host.grantedRead = {'HeartRate'};
+        host.denyPermissionRequests = true;
+        host.permissionRequests.clear();
+
+        final refused = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.import,
+          enabled: true,
+        );
+        final refusedState =
+            (refused as Success<HealthSyncPlatformState>).value;
+        expect(host.permissionRequests, hasLength(1));
+        expect(
+          host.permissionRequests.single.read,
+          allKeys.difference({'HeartRate'}),
+        );
+        expect(
+          refusedState.types
+              .singleWhere((t) => t.platformKey == 'Weight')
+              .importEnabled,
+          isTrue,
+        );
+        expect(refusedState.missingPermissions.read, {'Weight'});
+        expect(
+          refusedState.types
+              .singleWhere((t) => t.platformKey == 'HeartRate')
+              .importEnabled,
+          isTrue,
+        );
+        expect(
+          refusedState.types
+              .singleWhere((t) => t.platformKey == 'Steps')
+              .importEnabled,
+          isFalse,
+        );
+
+        // When all permissions are already granted, no request is launched.
+        host.denyPermissionRequests = false;
+        host.grantedRead = allKeys;
+        host.permissionRequests.clear();
+
+        final allGranted = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.import,
+          enabled: true,
+        );
+        final allGrantedState =
+            (allGranted as Success<HealthSyncPlatformState>).value;
+        expect(host.permissionRequests, isEmpty);
+        expect(allGrantedState.allImportsEnabled, isTrue);
+        expect(allGrantedState.missingPermissions.read, isEmpty);
+      });
+
+      test('setAllDirection surfaces authorization launch failure and preserves opt-in for retry', () async {
+        final exportableKeys = {
+          'BloodPressure',
+          'Weight',
+          'BloodGlucose',
+          'OxygenSaturation',
+          'RespiratoryRate',
+        };
+        host.failPermissionRequests = true;
+        final syncService = service();
+
+        final failed = await syncService.setAllDirection(
+          profileId: 'p1',
+          direction: HealthSyncDirection.export,
+          enabled: true,
+        );
+        expect(failed, isA<Failure<HealthSyncPlatformState>>());
+        expect(
+          (failed as Failure<HealthSyncPlatformState>).error.message,
+          'Cannot launch health authorization.',
+        );
+
+        host.failPermissionRequests = false;
+        final retried = await syncService.requestMissingPermissions(
+          profileId: 'p1',
+        );
+        final state = (retried as Success<HealthSyncPlatformState>).value;
+        expect(state.allExportsEnabled, isTrue);
+        expect(state.missingPermissions.write, isEmpty);
+        expect(host.permissionRequests.last.write, exportableKeys);
+        expect(host.permissionRequests.last.read, isEmpty);
       });
 
       test('maps all core vitals, glucose, and steps to canonical FHIR Observations with provenance', () async {

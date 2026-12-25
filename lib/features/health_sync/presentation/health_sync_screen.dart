@@ -100,6 +100,33 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
     _applyMutationResult(result);
   }
 
+  Future<void> _setAllDirection({
+    required HealthSyncDirection direction,
+    required bool enabled,
+  }) async {
+    final service = ref.read(healthSyncServicePortProvider);
+    if (service == null || _busy) return;
+    final requestedId = widget.profileId;
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+      _statusIsError = false;
+    });
+    final result = await service.setAllDirection(
+      profileId: requestedId,
+      direction: direction,
+      enabled: enabled,
+    );
+    if (!mounted) return;
+    if (requestedId != widget.profileId) {
+      setState(() {
+        _busy = false;
+      });
+      return;
+    }
+    _applyMutationResult(result);
+  }
+
   Future<void> _requestMissingPermissions() async {
     final service = ref.read(healthSyncServicePortProvider);
     if (service == null || _busy) return;
@@ -219,8 +246,30 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
                       padding: EdgeInsets.only(left: 4, bottom: 8),
                     ),
                     Card(
+                      clipBehavior: Clip.antiAlias,
                       child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
+                          if (state.types.isNotEmpty) ...[
+                            _AllMetricsSyncTile(
+                              state: state,
+                              busy: _busy,
+                              onToggleImportAll: (enabled) => _setAllDirection(
+                                direction: HealthSyncDirection.import,
+                                enabled: enabled,
+                              ),
+                              onToggleExportAll: (enabled) => _setAllDirection(
+                                direction: HealthSyncDirection.export,
+                                enabled: enabled,
+                              ),
+                            ),
+                            Divider(
+                              height: 1,
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .outlineVariant,
+                            ),
+                          ],
                           for (var i = 0; i < state.types.length; i++) ...[
                             if (i > 0)
                               Divider(
@@ -537,6 +586,78 @@ class _DegradedGuidanceCard extends StatelessWidget {
             Icon(Icons.info_outline_rounded, color: clinical.reviewFg),
             const SizedBox(width: 10),
             Expanded(child: Text(message, style: theme.textTheme.bodySmall)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AllMetricsSyncTile extends StatelessWidget {
+  const _AllMetricsSyncTile({
+    required this.state,
+    required this.busy,
+    required this.onToggleImportAll,
+    required this.onToggleExportAll,
+  });
+
+  final HealthSyncPlatformState state;
+  final bool busy;
+  final ValueChanged<bool> onToggleImportAll;
+  final ValueChanged<bool> onToggleExportAll;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final clinical = context.clinicalColors;
+    final exportableCount = state.exportableTypes.length;
+    final subtitle = exportableCount > 0
+        ? '${state.enabledImportCount} of ${state.types.length} importing • '
+              '${state.enabledExportCount} of $exportableCount exporting'
+        : '${state.enabledImportCount} of ${state.types.length} importing';
+
+    return Material(
+      color: clinical.tonalCard,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'All metrics',
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 12,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _SwitchChip(
+                  switchKey: const ValueKey('health_sync_import_all'),
+                  label: 'Import all',
+                  value: state.allImportsEnabled,
+                  onChanged: busy ? null : onToggleImportAll,
+                ),
+                if (exportableCount > 0)
+                  _SwitchChip(
+                    switchKey: const ValueKey('health_sync_export_all'),
+                    label: 'Export all',
+                    value: state.allExportsEnabled,
+                    onChanged: busy ? null : onToggleExportAll,
+                  ),
+              ],
+            ),
           ],
         ),
       ),

@@ -94,19 +94,35 @@ class HealthSyncPreferencesRepository {
     required String platformKey,
     required HealthSyncDirection direction,
     required bool enabled,
+  }) => setDirectionForKeys(
+    profileId: profileId,
+    platform: platform,
+    platformKeys: [platformKey],
+    direction: direction,
+    enabled: enabled,
+  );
+
+  Future<Result<void>> setDirectionForKeys({
+    required String profileId,
+    required HealthPlatform platform,
+    required Iterable<String> platformKeys,
+    required HealthSyncDirection direction,
+    required bool enabled,
   }) async {
+    final keys = platformKeys.toList(growable: false);
+    if (keys.isEmpty) return const Success(null);
     final loaded = await load(profileId: profileId, platform: platform);
     if (loaded is Failure<Map<String, HealthSyncToggle>>) {
       return Failure(loaded.error);
     }
     final current = (loaded as Success<Map<String, HealthSyncToggle>>).value;
-    final updated = {
-      ...current,
-      platformKey: (current[platformKey] ?? HealthSyncToggle.off).withDirection(
+    final updated = Map<String, HealthSyncToggle>.of(current);
+    for (final key in keys) {
+      updated[key] = (updated[key] ?? HealthSyncToggle.off).withDirection(
         direction,
         enabled,
-      ),
-    };
+      );
+    }
     return _store.write(
       HealthSyncKeys.preferences(profileId, platform),
       jsonEncode({
