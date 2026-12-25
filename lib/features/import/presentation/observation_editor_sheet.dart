@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/observation_edit_form.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
@@ -44,7 +45,7 @@ class _ObservationEditorSheetState extends State<_ObservationEditorSheet> {
   @override
   Widget build(BuildContext context) {
     final layout = context.layoutTokens;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = sheetBottomInset(context);
     final isNew = widget.existing == null;
 
     return SingleChildScrollView(

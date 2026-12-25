@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/app_shell_scope.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -100,61 +101,124 @@ class OverviewScreen extends StatelessWidget {
           ? const Center(child: LoadingIndicator())
           : LayoutBuilder(
               builder: (context, constraints) {
-                final wide = constraints.maxWidth >= 840;
-                if (wide) {
+                final banner = pendingImportBanner;
+                final hinge = verticalDisplayFeatureOf(context);
+                final primaryCards = <Widget>[
+                  if (banner != null) ...[
+                    banner,
+                    SizedBox(height: layout.sectionSpacing),
+                  ],
+                  ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
+                  SizedBox(height: layout.sectionSpacing),
+                  LatestReportCard(
+                    profile: profile,
+                    onSeeAll: onSeeAllRecords,
+                    onOpenReport: onOpenLatestReport,
+                  ),
+                ];
+                final metricsCard = MetricsToWatchCard(
+                  metrics: metrics,
+                  onSeeTrends: onSeeTrends,
+                  onOpenMetric: onOpenMetric,
+                );
+                final visitPrep = visitPrepCard;
+
+                if (hinge != null) {
+                  final safeInsets = MediaQuery.paddingOf(context);
                   return SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      layout.pageHorizontalPadding,
-                      8,
-                      layout.pageHorizontalPadding,
-                      96,
+                    padding: EdgeInsets.only(
+                      top: 8,
+                      bottom: 96 + safeInsets.bottom,
                     ),
+                    child: DisplayFeatureSplit(
+                      feature: hinge,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      minPaneExtent: 160,
+                      fallback: (_, _) => Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          layout.pageHorizontalPadding + safeInsets.left,
+                          0,
+                          layout.pageHorizontalPadding + safeInsets.right,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ...primaryCards,
+                            SizedBox(height: layout.sectionSpacing),
+                            metricsCard,
+                            if (visitPrep != null) ...[
+                              SizedBox(height: layout.sectionSpacing),
+                              visitPrep,
+                            ],
+                          ],
+                        ),
+                      ),
+                      first: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          layout.pageHorizontalPadding + safeInsets.left,
+                          0,
+                          layout.pageHorizontalPadding,
+                          0,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            ...primaryCards,
+                            if (visitPrep != null) ...[
+                              SizedBox(height: layout.sectionSpacing),
+                              visitPrep,
+                            ],
+                          ],
+                        ),
+                      ),
+                      second: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          layout.pageHorizontalPadding,
+                          0,
+                          layout.pageHorizontalPadding + safeInsets.right,
+                          0,
+                        ),
+                        child: metricsCard,
+                      ),
+                    ),
+                  );
+                }
+
+                final scrollPadding = safeScrollPadding(
+                  context,
+                  EdgeInsets.fromLTRB(
+                    layout.pageHorizontalPadding,
+                    8,
+                    layout.pageHorizontalPadding,
+                    96,
+                  ),
+                );
+
+                if (constraints.maxWidth >= 840) {
+                  return SingleChildScrollView(
+                    padding: scrollPadding,
                     child: Align(
                       alignment: Alignment.topCenter,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 1120),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (pendingImportBanner != null) ...[
-                              pendingImportBanner!,
-                              SizedBox(height: layout.sectionSpacing),
-                            ],
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: [
-                                      ActiveProfileCard(
-                                        profile: profile,
-                                        onTap: onSwitchProfile,
-                                      ),
-                                      SizedBox(height: layout.sectionSpacing),
-                                      LatestReportCard(
-                                        profile: profile,
-                                        onSeeAll: onSeeAllRecords,
-                                        onOpenReport: onOpenLatestReport,
-                                      ),
-                                      if (visitPrepCard != null) ...[
-                                        SizedBox(height: layout.sectionSpacing),
-                                        visitPrepCard!,
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(width: layout.sectionSpacing),
-                                Expanded(
-                                  child: MetricsToWatchCard(
-                                    metrics: metrics,
-                                    onSeeTrends: onSeeTrends,
-                                    onOpenMetric: onOpenMetric,
-                                  ),
-                                ),
-                              ],
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  ...primaryCards,
+                                  if (visitPrep != null) ...[
+                                    SizedBox(height: layout.sectionSpacing),
+                                    visitPrep,
+                                  ],
+                                ],
+                              ),
                             ),
+                            SizedBox(width: layout.sectionSpacing),
+                            Expanded(child: metricsCard),
                           ],
                         ),
                       ),
@@ -163,33 +227,14 @@ class OverviewScreen extends StatelessWidget {
                 }
 
                 return ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    layout.pageHorizontalPadding,
-                    8,
-                    layout.pageHorizontalPadding,
-                    96,
-                  ),
+                  padding: scrollPadding,
                   children: [
-                    if (pendingImportBanner != null) ...[
-                      pendingImportBanner!,
-                      SizedBox(height: layout.sectionSpacing),
-                    ],
-                    ActiveProfileCard(profile: profile, onTap: onSwitchProfile),
+                    ...primaryCards,
                     SizedBox(height: layout.sectionSpacing),
-                    LatestReportCard(
-                      profile: profile,
-                      onSeeAll: onSeeAllRecords,
-                      onOpenReport: onOpenLatestReport,
-                    ),
-                    SizedBox(height: layout.sectionSpacing),
-                    MetricsToWatchCard(
-                      metrics: metrics,
-                      onSeeTrends: onSeeTrends,
-                      onOpenMetric: onOpenMetric,
-                    ),
-                    if (visitPrepCard != null) ...[
+                    metricsCard,
+                    if (visitPrep != null) ...[
                       SizedBox(height: layout.sectionSpacing),
-                      visitPrepCard!,
+                      visitPrep,
                     ],
                   ],
                 );

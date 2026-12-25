@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:ui' show DisplayFeature, DisplayFeatureState, DisplayFeatureType;
 
 import 'package:flutter/foundation.dart' show LicenseRegistry;
 import 'package:flutter_test/flutter_test.dart';
@@ -694,6 +695,139 @@ void main() {
     await pumpUntilFound(tester, find.textContaining('ZETETIC'));
     expect(find.textContaining('ZETETIC'), findsWidgets);
   });
+
+  testWidgets(
+    'RecordsTab and TrendsTab preserve state and clear selection on back or delete in two-pane foldable mode',
+    (tester) async {
+      const hinge = DisplayFeature(
+        bounds: Rect.fromLTWH(390, 0, 20, 900),
+        type: DisplayFeatureType.hinge,
+        state: DisplayFeatureState.postureHalfOpened,
+      );
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.displayFeatures = const [hinge];
+      addTearDown(() {
+        tester.view.resetDisplayFeatures();
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final service = ProfileService(repository: profileRepo);
+      final snapshot = (await service.createProfile(
+        const ProfileInput(displayName: 'Priya Sharma'),
+      ) as Success<ProfilesSnapshot>).value;
+      final priyaId = snapshot.profiles.single.id;
+      const lab = SourceProvenance(
+        sourceType: RecordSourceType.labPdf,
+        sourceName: 'Apollo Diagnostics',
+      );
+      await fhirRepo.saveDiagnosticReport(
+        report: FhirDiagnosticReport(
+          id: 'rep-fold',
+          patientId: priyaId,
+          title: 'Priya Thyroid Panel',
+          effectiveDateTime: DateTime.utc(2026, 11, 14),
+          observationIds: const ['obs-fold-ldl'],
+          provenance: lab,
+        ),
+        observations: [
+          FhirObservation(
+            id: 'obs-fold-ldl',
+            patientId: priyaId,
+            code: const FhirCodeableConcept(text: 'LDL Cholesterol'),
+            effectiveDateTime: DateTime.utc(2026, 11, 14),
+            valueQuantity: const FhirQuantity(value: 142, unit: 'mg/dL'),
+            referenceRange: const [
+              FhirReferenceRange(high: FhirQuantity(value: 100, unit: 'mg/dL')),
+            ],
+            provenance: lab,
+          ),
+        ],
+      );
+      await fhirRepo.saveDiagnosticReport(
+        report: FhirDiagnosticReport(
+          id: 'rep-fold-2',
+          patientId: priyaId,
+          title: 'Followup Lipid Panel',
+          effectiveDateTime: DateTime.utc(2026, 11, 20),
+          observationIds: const ['obs-fold-ldl-2'],
+          provenance: lab,
+        ),
+        observations: [
+          FhirObservation(
+            id: 'obs-fold-ldl-2',
+            patientId: priyaId,
+            code: const FhirCodeableConcept(text: 'LDL Cholesterol'),
+            effectiveDateTime: DateTime.utc(2026, 11, 20),
+            valueQuantity: const FhirQuantity(value: 130, unit: 'mg/dL'),
+            referenceRange: const [
+              FhirReferenceRange(high: FhirQuantity(value: 100, unit: 'mg/dL')),
+            ],
+            provenance: lab,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Records').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Select a report to view results'), findsOneWidget);
+
+      final searchField = find.byKey(const ValueKey('records_search_field'));
+      await tester.enterText(searchField, 'Thyroid');
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Priya Thyroid Panel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report Detail'), findsOneWidget);
+      expect(
+        tester.getRect(find.text('Report Detail')).left,
+        greaterThanOrEqualTo(410.0),
+      );
+      expect(tester.getRect(searchField).right, lessThanOrEqualTo(390.0));
+
+      tester.view.displayFeatures = const [];
+      tester.view.physicalSize = const Size(400, 900);
+      await tester.pumpAndSettle();
+      expect(tester.widget<SearchBar>(searchField).controller?.text, 'Thyroid');
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.displayFeatures = const [hinge];
+      await tester.pumpAndSettle();
+      expect(tester.widget<SearchBar>(searchField).controller?.text, 'Thyroid');
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Select a report to view results'), findsOneWidget);
+      expect(find.text('Priya Thyroid Panel'), findsOneWidget);
+
+      await tester.tap(find.text('Priya Thyroid Panel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('report_detail_menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('report_detail_delete')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Select a report to view results'), findsOneWidget);
+      expect(find.text('Priya Thyroid Panel'), findsNothing);
+
+      await tester.tap(find.text('Trends').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Select a metric to inspect its trend'), findsOneWidget);
+
+      await tester.tap(find.text('LDL Cholesterol'));
+      await tester.pumpAndSettle();
+      expect(find.text('Select a metric to inspect its trend'), findsNothing);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(find.text('Select a metric to inspect its trend'), findsOneWidget);
+    },
+  );
 }
 
 /// Pumps frames, letting real asset reads finish between them, until [finder]

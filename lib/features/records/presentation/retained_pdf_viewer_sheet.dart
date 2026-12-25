@@ -184,7 +184,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
           layout.pageHorizontalPadding,
           0,
           layout.pageHorizontalPadding,
-          16,
+          16 + MediaQuery.paddingOf(context).bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,

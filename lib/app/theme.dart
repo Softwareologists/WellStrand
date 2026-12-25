@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, TargetPlatform;
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/theme/system_ui.dart';
 
 class AppTheme {
   static ThemeData light({
@@ -193,15 +193,7 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
         titleTextStyle: textTheme.headlineSmall,
-        systemOverlayStyle:
-            (tokens.brightness == Brightness.dark
-                    ? SystemUiOverlayStyle.light
-                    : SystemUiOverlayStyle.dark)
-                .copyWith(
-                  statusBarColor: Colors.transparent,
-                  systemNavigationBarColor: Colors.transparent,
-                  systemNavigationBarContrastEnforced: false,
-                ),
+        systemOverlayStyle: edgeToEdgeOverlayStyle(tokens.brightness),
       ),
       cardTheme: CardThemeData(
         color: tokens.card,

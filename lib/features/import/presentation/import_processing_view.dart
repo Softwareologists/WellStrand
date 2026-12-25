@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
@@ -24,6 +25,7 @@ class ImportProcessingView extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
+    final safeInsets = MediaQuery.paddingOf(context);
     final observations =
         draft?.observations ?? const <ExtractedObservationDraft>[];
     final currentProgress = progress;
@@ -51,9 +53,9 @@ class ImportProcessingView extends StatelessWidget {
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(
-            layout.pageHorizontalPadding,
+            layout.pageHorizontalPadding + safeInsets.left,
             8,
-            layout.pageHorizontalPadding,
+            layout.pageHorizontalPadding + safeInsets.right,
             8,
           ),
           child: Card(
@@ -163,9 +165,9 @@ class ImportProcessingView extends StatelessWidget {
         ),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            layout.pageHorizontalPadding + 4,
+            layout.pageHorizontalPadding + safeInsets.left + 4,
             8,
-            layout.pageHorizontalPadding + 4,
+            layout.pageHorizontalPadding + safeInsets.right + 4,
             6,
           ),
           child: Row(
@@ -187,25 +189,31 @@ class ImportProcessingView extends StatelessWidget {
         ),
         Expanded(
           child: observations.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'Extracted results will appear here as AI reads each page.',
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: colors.onSurfaceVariant,
+              ? SafeArea(
+                  top: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(
+                        'Extracted results will appear here as AI reads each page.',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ),
                 )
               : ListView.separated(
                   key: const ValueKey('processing_preview_list'),
-                  padding: EdgeInsets.fromLTRB(
-                    layout.pageHorizontalPadding,
-                    2,
-                    layout.pageHorizontalPadding,
-                    24 + MediaQuery.paddingOf(context).bottom,
+                  padding: safeScrollPadding(
+                    context,
+                    EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      2,
+                      layout.pageHorizontalPadding,
+                      24,
+                    ),
                   ),
                   itemCount: observations.length,
                   separatorBuilder: (_, _) => const SizedBox(height: 6),

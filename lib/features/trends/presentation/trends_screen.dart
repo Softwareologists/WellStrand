@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -65,51 +66,57 @@ class TrendsScreen extends StatelessWidget {
           final message = error is AppFailure
               ? error.message
               : 'Unable to load trends: $error';
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(message, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: onRefresh,
-                    child: const Text('Retry'),
-                  ),
-                ],
+          return SafeArea(
+            top: false,
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(message, textAlign: TextAlign.center),
+                    const SizedBox(height: 16),
+                    FilledButton(
+                      onPressed: onRefresh,
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
         },
         data: (overview) {
           if (overview.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const PhrIllustration(
-                      kind: PhrIllustrationKind.emptyTrends,
-                      height: 132,
-                      semanticsLabel: 'No health trends yet',
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      activeProfile == null
-                          ? 'No health trends yet'
-                          : 'No health trends yet for ${activeProfile!.displayName}',
-                      style: theme.textTheme.titleMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'Health metrics from imported lab reports and connected apps will appear here over time.',
-                      style: theme.textTheme.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+            return SafeArea(
+              top: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PhrIllustration(
+                        kind: PhrIllustrationKind.emptyTrends,
+                        height: 132,
+                        semanticsLabel: 'No health trends yet',
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        activeProfile == null
+                            ? 'No health trends yet'
+                            : 'No health trends yet for ${activeProfile!.displayName}',
+                        style: theme.textTheme.titleMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        'Health metrics from imported lab reports and connected apps will appear here over time.',
+                        style: theme.textTheme.bodySmall,
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -186,13 +193,14 @@ class TrendsScreen extends StatelessWidget {
                 }
               }
 
+              final safeInsets = MediaQuery.paddingOf(context);
               return CustomScrollView(
                 slivers: [
                   SliverPadding(
                     padding: EdgeInsets.fromLTRB(
-                      layout.pageHorizontalPadding,
+                      layout.pageHorizontalPadding + safeInsets.left,
                       4,
-                      layout.pageHorizontalPadding,
+                      layout.pageHorizontalPadding + safeInsets.right,
                       12,
                     ),
                     sliver: SliverToBoxAdapter(
@@ -224,11 +232,14 @@ class TrendsScreen extends StatelessWidget {
                   ),
                   if (overview.panels.isEmpty)
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        layout.pageHorizontalPadding,
-                        0,
-                        layout.pageHorizontalPadding,
-                        24,
+                      padding: safeScrollPadding(
+                        context,
+                        EdgeInsets.fromLTRB(
+                          layout.pageHorizontalPadding,
+                          0,
+                          layout.pageHorizontalPadding,
+                          24,
+                        ),
                       ),
                       sliver: SliverToBoxAdapter(
                         child: Card(
@@ -260,11 +271,14 @@ class TrendsScreen extends StatelessWidget {
                     )
                   else
                     SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        layout.pageHorizontalPadding,
-                        0,
-                        layout.pageHorizontalPadding,
-                        24,
+                      padding: safeScrollPadding(
+                        context,
+                        EdgeInsets.fromLTRB(
+                          layout.pageHorizontalPadding,
+                          0,
+                          layout.pageHorizontalPadding,
+                          24,
+                        ),
                       ),
                       sliver: SliverList.builder(
                         itemCount: rows.length,

@@ -9,6 +9,7 @@ import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/app_shell_scope.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
@@ -85,6 +86,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
   Future<void> _openDateRangeSheet() async {
     final picked = await showModalBottomSheet<_DateRangeChoice>(
       context: context,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) {
         return SafeArea(
@@ -199,6 +201,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
+    final safeInsets = MediaQuery.paddingOf(context);
 
     final allEntries =
         widget.allEntriesAsync.value ?? const <RecordTimelineEntry>[];
@@ -249,9 +252,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
           if (widget.pendingImportBanner != null)
             Padding(
               padding: EdgeInsets.fromLTRB(
-                layout.pageHorizontalPadding,
+                layout.pageHorizontalPadding + safeInsets.left,
                 8,
-                layout.pageHorizontalPadding,
+                layout.pageHorizontalPadding + safeInsets.right,
                 4,
               ),
               child: widget.pendingImportBanner!,
@@ -259,9 +262,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
           if (showControls) ...[
             Padding(
               padding: EdgeInsets.fromLTRB(
-                layout.pageHorizontalPadding,
+                layout.pageHorizontalPadding + safeInsets.left,
                 4,
-                layout.pageHorizontalPadding,
+                layout.pageHorizontalPadding + safeInsets.right,
                 8,
               ),
               child: CallbackShortcuts(
@@ -298,8 +301,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              padding: EdgeInsets.symmetric(
-                horizontal: layout.pageHorizontalPadding,
+              padding: EdgeInsets.fromLTRB(
+                layout.pageHorizontalPadding + safeInsets.left,
+                0,
+                layout.pageHorizontalPadding + safeInsets.right,
+                0,
               ),
               child: Row(
                 children: [
@@ -348,97 +354,109 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 final message = error is AppFailure
                     ? error.message
                     : 'Unable to load medical records: $error';
-                return Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(message, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          onPressed: widget.onRefresh,
-                          child: const Text('Retry'),
-                        ),
-                      ],
+                return SafeArea(
+                  top: false,
+                  child: Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(message, textAlign: TextAlign.center),
+                          const SizedBox(height: 16),
+                          FilledButton(
+                            onPressed: widget.onRefresh,
+                            child: const Text('Retry'),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 );
               },
               data: (groups) {
                 if (allEntries.isEmpty && !widget.filter.hasActiveFilters) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const PhrIllustration(
-                            kind: PhrIllustrationKind.emptyReports,
-                            height: 132,
-                            semanticsLabel: 'No medical records yet',
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            widget.activeProfile == null
-                                ? 'No records yet'
-                                : 'No records yet for ${widget.activeProfile!.displayName}',
-                            style: theme.textTheme.titleMedium,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Import a lab report PDF to organize test results and track changes over time.',
-                            style: theme.textTheme.bodySmall,
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                  return SafeArea(
+                    top: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const PhrIllustration(
+                              kind: PhrIllustrationKind.emptyReports,
+                              height: 132,
+                              semanticsLabel: 'No medical records yet',
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              widget.activeProfile == null
+                                  ? 'No records yet'
+                                  : 'No records yet for ${widget.activeProfile!.displayName}',
+                              style: theme.textTheme.titleMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Import a lab report PDF to organize test results and track changes over time.',
+                              style: theme.textTheme.bodySmall,
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 }
 
                 if (groups.isEmpty) {
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(28),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.search_off_rounded,
-                            size: 46,
-                            color: colors.onSurfaceVariant,
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            'No matching records',
-                            style: theme.textTheme.titleMedium,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.',
-                            style: theme.textTheme.bodySmall,
-                            textAlign: TextAlign.center,
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: widget.onClearFilters,
-                            child: const Text('Clear filters'),
-                          ),
-                        ],
+                  return SafeArea(
+                    top: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(28),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.search_off_rounded,
+                              size: 46,
+                              color: colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              'No matching records',
+                              style: theme.textTheme.titleMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.',
+                              style: theme.textTheme.bodySmall,
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: widget.onClearFilters,
+                              child: const Text('Clear filters'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 }
 
                 return ListView.builder(
-                  padding: EdgeInsets.fromLTRB(
-                    layout.pageHorizontalPadding,
-                    4,
-                    layout.pageHorizontalPadding,
-                    96,
+                  padding: safeScrollPadding(
+                    context,
+                    EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      4,
+                      layout.pageHorizontalPadding,
+                      96,
+                    ),
                   ),
                   itemCount: groups.length,
                   itemBuilder: (context, groupIndex) {
