@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.2.0](https://github.com/Softwareologists/WellStrand/compare/v2.1.0...v2.2.0) (2026-12-25)
+
+
+### Features
+
+* adopt Material 3 Expressive and Google Developer Guidelines (P0–P3) ([#55](https://github.com/Softwareologists/WellStrand/issues/55)) ([f4f3634](https://github.com/Softwareologists/WellStrand/commit/f4f363487c73695ae65232e2dbcf4c91eb43e816))
+* **health-sync:** add select-all import and export toggles ([#60](https://github.com/Softwareologists/WellStrand/issues/60)) ([81c6587](https://github.com/Softwareologists/WellStrand/commit/81c658782544b447be64907d8138d242fbee7ecb))
+* redesign UI with Tonal Strand Material 3 Expressive theme ([#54](https://github.com/Softwareologists/WellStrand/issues/54)) ([ae1c9ae](https://github.com/Softwareologists/WellStrand/commit/ae1c9ae0bfde9623d397024f33d34c9ef30ffb6a))
+
+
+### Bug Fixes
+
+* compile against Android 37.2, migrate biometric 1.4, and update dependencies ([#57](https://github.com/Softwareologists/WellStrand/issues/57)) ([015b327](https://github.com/Softwareologists/WellStrand/commit/015b327f56385cc765a14c85b1470e7fd82d8076))
+* keep background AI import alive and handle real multi-page reports ([#52](https://github.com/Softwareologists/WellStrand/issues/52)) ([1eea31b](https://github.com/Softwareologists/WellStrand/commit/1eea31b0c7cb3b4daa32b4d9cb851dfeb7774839))
+* resolve Android edge-to-edge inset offsets, system bar contrast, and foldable posture gaps ([#59](https://github.com/Softwareologists/WellStrand/issues/59)) ([39a492e](https://github.com/Softwareologists/WellStrand/commit/39a492eede75ddedeccee55e1e355f661abf0e64))
+
+
+### Documentation
+
+* add Android version code 13 release notes ([#56](https://github.com/Softwareologists/WellStrand/issues/56)) ([7406854](https://github.com/Softwareologists/WellStrand/commit/740685465bbe25079d517c20042e23931418a606))
+
+
+### Maintenance
+
+* **main:** release 2.2.0 ([#53](https://github.com/Softwareologists/WellStrand/issues/53)) ([a8dc222](https://github.com/Softwareologists/WellStrand/commit/a8dc222ce70985c284b0cd67b31453fe7a107fef))
+
 ## [2.1.0](https://github.com/Softwareologists/WellStrand/compare/v2.0.0...v2.1.0) (2026-12-22)
 
 
