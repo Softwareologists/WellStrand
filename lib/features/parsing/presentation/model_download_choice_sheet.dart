@@ -10,6 +10,7 @@ Future<ModelDownloadChoice?> showModelDownloadChoiceSheet(
 ) {
   return showModalBottomSheet<ModelDownloadChoice>(
     context: context,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (context) {
       final theme = Theme.of(context);

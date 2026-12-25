@@ -240,6 +240,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
   ) async {
     final selected = await showModalBottomSheet<AutoLockTimeout>(
       context: context,
+      useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) {
         return SafeArea(

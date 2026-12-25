@@ -295,6 +295,7 @@ class RecordsTab extends ConsumerStatefulWidget {
 }
 
 class _RecordsTabState extends ConsumerState<RecordsTab> {
+  final _listKey = GlobalKey();
   String? _selectedReportId;
   String? _lastProfileId;
 
@@ -333,58 +334,66 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
     );
     final filter = ref.watch(recordsFilterProvider(profileId));
     final filterNotifier = ref.read(recordsFilterProvider(profileId).notifier);
-    final useTwoPane =
-        WindowSizeClass.of(context) == WindowSizeClass.expanded ||
-        verticalDisplayFeatureOf(context) != null;
 
-    final listPane = RecordsScreen(
-      activeProfile: activeProfile,
-      allEntriesAsync: allEntriesAsync,
-      filteredGroupsAsync: filteredGroupsAsync,
-      filter: filter,
-      onQueryChanged: filterNotifier.setQuery,
-      onToggleFlaggedOnly: filterNotifier.toggleFlaggedOnly,
-      onSourceTypeChanged: filterNotifier.setSourceType,
-      onDateRangeChanged: filterNotifier.setDateRange,
-      onCustomDateRangeChanged: filterNotifier.setCustomDateRange,
-      onClearFilters: filterNotifier.clearAll,
-      onOpenReport: (reportId) {
-        if (useTwoPane) {
-          setState(() => _selectedReportId = reportId);
-        } else {
-          context.push('/records/$reportId');
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useTwoPane = ListDetailPane.isTwoPane(context, constraints);
+
+        final listPane = RecordsScreen(
+          key: _listKey,
+          activeProfile: activeProfile,
+          allEntriesAsync: allEntriesAsync,
+          filteredGroupsAsync: filteredGroupsAsync,
+          filter: filter,
+          onQueryChanged: filterNotifier.setQuery,
+          onToggleFlaggedOnly: filterNotifier.toggleFlaggedOnly,
+          onSourceTypeChanged: filterNotifier.setSourceType,
+          onDateRangeChanged: filterNotifier.setDateRange,
+          onCustomDateRangeChanged: filterNotifier.setCustomDateRange,
+          onClearFilters: filterNotifier.clearAll,
+          onOpenReport: (reportId) {
+            if (useTwoPane) {
+              setState(() => _selectedReportId = reportId);
+            } else {
+              context.push('/records/$reportId');
+            }
+          },
+          onImportPdf: () => unawaited(launchPdfImport(context, ref)),
+          onRefresh: () =>
+              ref.invalidate(recordsTimelineEntriesProvider(profileId)),
+          pendingImportBanner: PendingImportBanner(
+            onTap: () => unawaited(launchPdfImport(context, ref)),
+          ),
+        );
+
+        if (!useTwoPane) {
+          return listPane;
         }
+
+        final detailPane = _selectedReportId == null
+            ? const _EmptyDetailPlaceholder(
+                icon: Icons.description_outlined,
+                message: 'Select a report to view results',
+              )
+            : ReportDetailRoute(
+                key: ValueKey('pane_report_$_selectedReportId'),
+                reportId: _selectedReportId!,
+                onClose: () {
+                  if (mounted) setState(() => _selectedReportId = null);
+                },
+              );
+
+        return ListDetailPane(listPane: listPane, detailPane: detailPane);
       },
-      onImportPdf: () => unawaited(launchPdfImport(context, ref)),
-      onRefresh: () =>
-          ref.invalidate(recordsTimelineEntriesProvider(profileId)),
-      pendingImportBanner: PendingImportBanner(
-        onTap: () => unawaited(launchPdfImport(context, ref)),
-      ),
     );
-
-    if (!useTwoPane) {
-      return listPane;
-    }
-
-    final detailPane = _selectedReportId == null
-        ? const _EmptyDetailPlaceholder(
-            icon: Icons.description_outlined,
-            message: 'Select a report to view results',
-          )
-        : ReportDetailRoute(
-            key: ValueKey('pane_report_$_selectedReportId'),
-            reportId: _selectedReportId!,
-          );
-
-    return ListDetailPane(listPane: listPane, detailPane: detailPane);
   }
 }
 
 class ReportDetailRoute extends ConsumerWidget {
-  const ReportDetailRoute({super.key, required this.reportId});
+  const ReportDetailRoute({super.key, required this.reportId, this.onClose});
 
   final String reportId;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -408,6 +417,7 @@ class ReportDetailRoute extends ConsumerWidget {
       onOpenResult: (context, item) =>
           showResultExplanationSheet(context, item),
       onReportDeleted: () => refreshAfterHealthDataImport(ref),
+      onClose: onClose,
     );
   }
 }
@@ -439,6 +449,7 @@ class TrendsTab extends ConsumerStatefulWidget {
 }
 
 class _TrendsTabState extends ConsumerState<TrendsTab> {
+  final _listKey = GlobalKey();
   String? _selectedCode;
   String? _lastProfileId;
 
@@ -470,41 +481,49 @@ class _TrendsTabState extends ConsumerState<TrendsTab> {
 
     final overviewAsync = ref.watch(trendsOverviewProvider(profileId));
     final filter = ref.watch(trendsFilterProvider(profileId));
-    final useTwoPane =
-        WindowSizeClass.of(context) == WindowSizeClass.expanded ||
-        verticalDisplayFeatureOf(context) != null;
 
-    final listPane = TrendsScreen(
-      activeProfile: activeProfile,
-      overviewAsync: overviewAsync,
-      filter: filter,
-      onFilterChanged: (mode) =>
-          ref.read(trendsFilterProvider(profileId).notifier).setFilter(mode),
-      onOpenMetric: (code) {
-        if (useTwoPane) {
-          setState(() => _selectedCode = code);
-        } else {
-          context.push('/trends/metric/${Uri.encodeComponent(code)}');
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final useTwoPane = ListDetailPane.isTwoPane(context, constraints);
+
+        final listPane = TrendsScreen(
+          key: _listKey,
+          activeProfile: activeProfile,
+          overviewAsync: overviewAsync,
+          filter: filter,
+          onFilterChanged: (mode) => ref
+              .read(trendsFilterProvider(profileId).notifier)
+              .setFilter(mode),
+          onOpenMetric: (code) {
+            if (useTwoPane) {
+              setState(() => _selectedCode = code);
+            } else {
+              context.push('/trends/metric/${Uri.encodeComponent(code)}');
+            }
+          },
+          onRefresh: () => ref.invalidate(trendsOverviewProvider(profileId)),
+        );
+
+        if (!useTwoPane) {
+          return listPane;
         }
+
+        final detailPane = _selectedCode == null
+            ? const _EmptyDetailPlaceholder(
+                icon: Icons.show_chart_rounded,
+                message: 'Select a metric to inspect its trend',
+              )
+            : MetricTrendDetailRoute(
+                key: ValueKey('pane_metric_$_selectedCode'),
+                canonicalCode: _selectedCode!,
+                onClose: () {
+                  if (mounted) setState(() => _selectedCode = null);
+                },
+              );
+
+        return ListDetailPane(listPane: listPane, detailPane: detailPane);
       },
-      onRefresh: () => ref.invalidate(trendsOverviewProvider(profileId)),
     );
-
-    if (!useTwoPane) {
-      return listPane;
-    }
-
-    final detailPane = _selectedCode == null
-        ? const _EmptyDetailPlaceholder(
-            icon: Icons.show_chart_rounded,
-            message: 'Select a metric to inspect its trend',
-          )
-        : MetricTrendDetailRoute(
-            key: ValueKey('pane_metric_$_selectedCode'),
-            canonicalCode: _selectedCode!,
-          );
-
-    return ListDetailPane(listPane: listPane, detailPane: detailPane);
   }
 }
 
@@ -542,9 +561,14 @@ class _EmptyDetailPlaceholder extends StatelessWidget {
 }
 
 class MetricTrendDetailRoute extends ConsumerWidget {
-  const MetricTrendDetailRoute({super.key, required this.canonicalCode});
+  const MetricTrendDetailRoute({
+    super.key,
+    required this.canonicalCode,
+    this.onClose,
+  });
 
   final String canonicalCode;
+  final VoidCallback? onClose;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -567,6 +591,7 @@ class MetricTrendDetailRoute extends ConsumerWidget {
         canonicalCode,
       ),
       hba1cSection: buildTrendHba1cSection(activeProfile.id, canonicalCode),
+      onClose: onClose,
     );
   }
 }

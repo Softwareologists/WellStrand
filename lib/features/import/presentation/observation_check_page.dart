@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/route_wrappers.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/observation_edit_form.dart';
 import 'package:phr/features/import/presentation/observation_review_card.dart';
@@ -213,6 +214,160 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
         : '$total flagged';
     final previousId = previousFlaggedId(all, _currentId);
     final nextId = nextFlaggedId(all, _currentId);
+    final horizontalFold = horizontalDisplayFeatureOf(context);
+    final verticalFold = verticalDisplayFeatureOf(context);
+    final fold = horizontalFold ?? verticalFold;
+
+    Widget buildSourcePane() => SourcePageView(
+      key: ValueKey('page-${obs.id}'),
+      document: widget.document,
+      renderPage: (pageNumber) => ref
+          .read(pdfImportControllerProvider.notifier)
+          .renderSourcePage(pageNumber),
+      initialPage: obs.sourcePage,
+      highlightSnippet: obs.sourceSnippet,
+      highlightLabel: obs.rawLabel,
+    );
+
+    Widget buildFormPane() => SingleChildScrollView(
+      child: ObservationEditForm(
+        key: _formKey,
+        existing: obs,
+        pageCount: widget.document.pages.length,
+        onChanged: _handleFormChanged,
+      ),
+    );
+
+    Widget buildFooterControls() => Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (selectedMatch != null) ...[
+          MatchSuggestionLine(
+            candidates: suggestions,
+            selected: suggestions.indexOf(selectedMatch),
+            onSelected: (index) =>
+                setState(() => _selected = suggestions[index]),
+            aiPick: obs.aiRanked,
+          ),
+          const SizedBox(height: 4),
+        ] else if (automatic.isNotEmpty) ...[
+          AutomaticMatchLine(
+            name: automatic.first.name,
+            testName: obs.rawLabel,
+            onChange: _dirty
+                ? null
+                : () => setState(() => _changingMatch = true),
+          ),
+          const SizedBox(height: 4),
+        ] else if (obs.matchPending) ...[
+          const MatchCheckingHint(),
+          const SizedBox(height: 4),
+        ],
+        if (_dirty)
+          Text(
+            'Save or cancel to move on',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
+        Row(
+          children: [
+            IconButton(
+              tooltip: 'Previous flagged',
+              onPressed: _dirty || previousId == null
+                  ? null
+                  : () => _showEntry(previousId),
+              icon: const Icon(Icons.chevron_left_rounded),
+            ),
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                children: [
+                  if (selectedMatch != null) ...[
+                    TextButton.icon(
+                      onPressed: _dirty
+                          ? null
+                          : () => _acceptMatch(selectedMatch),
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Accept'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _dirty ? null : _keepSeparate,
+                      icon: const Icon(Icons.link_off_rounded, size: 18),
+                      label: const Text('Keep separate'),
+                    ),
+                  ] else if (needsAttention)
+                    TextButton.icon(
+                      onPressed: _dirty || !obs.hasValue ? null : _approve,
+                      icon: const Icon(Icons.check_rounded, size: 18),
+                      label: const Text('Approve'),
+                    ),
+                  FilledButton(onPressed: _save, child: const Text('Save')),
+                ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Next flagged',
+              onPressed: _dirty || nextId == null
+                  ? null
+                  : () => _showEntry(nextId),
+              icon: const Icon(Icons.chevron_right_rounded),
+            ),
+          ],
+        ),
+      ],
+    );
+
+    Widget buildStandardBody() => SafeArea(
+      top: false,
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          layout.pageHorizontalPadding,
+          8,
+          layout.pageHorizontalPadding,
+          12,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  if (constraints.maxWidth >= 720) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 5, child: buildSourcePane()),
+                        const SizedBox(width: 16),
+                        Expanded(flex: 4, child: buildFormPane()),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(
+                        flex: keyboardOpen ? 3 : 5,
+                        child: buildSourcePane(),
+                      ),
+                      const SizedBox(height: 12),
+                      Expanded(
+                        flex: keyboardOpen ? 2 : 4,
+                        child: buildFormPane(),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 8),
+            buildFooterControls(),
+          ],
+        ),
+      ),
+    );
 
     return PopScope(
       canPop: !_dirty,
@@ -236,151 +391,55 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
             ],
           ),
         ),
-        body: SafeArea(
-          top: false,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              layout.pageHorizontalPadding,
-              8,
-              layout.pageHorizontalPadding,
-              12,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final sourcePane = SourcePageView(
-                        key: ValueKey('page-${obs.id}'),
-                        document: widget.document,
-                        renderPage: (pageNumber) => ref
-                            .read(pdfImportControllerProvider.notifier)
-                            .renderSourcePage(pageNumber),
-                        initialPage: obs.sourcePage,
-                        highlightSnippet: obs.sourceSnippet,
-                        highlightLabel: obs.rawLabel,
-                      );
-                      final formPane = SingleChildScrollView(
-                        child: ObservationEditForm(
-                          key: _formKey,
-                          existing: obs,
-                          pageCount: widget.document.pages.length,
-                          onChanged: _handleFormChanged,
+        body: fold == null
+            ? buildStandardBody()
+            : SafeArea(
+                top: false,
+                bottom: false,
+                child: DisplayFeatureSplit(
+                  feature: fold,
+                  minPaneExtent: 120,
+                  separator: horizontalFold != null
+                      ? Divider(
+                          height: 1,
+                          color: theme.colorScheme.outlineVariant,
+                        )
+                      : VerticalDivider(
+                          width: 1,
+                          color: theme.colorScheme.outlineVariant,
                         ),
-                      );
-                      if (constraints.maxWidth >= 720) {
-                        return Row(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Expanded(flex: 5, child: sourcePane),
-                            const SizedBox(width: 16),
-                            Expanded(flex: 4, child: formPane),
-                          ],
-                        );
-                      }
-                      return Column(
+                  first: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      8,
+                      layout.pageHorizontalPadding,
+                      horizontalFold != null
+                          ? 8
+                          : 12 + MediaQuery.paddingOf(context).bottom,
+                    ),
+                    child: buildSourcePane(),
+                  ),
+                  second: Builder(
+                    builder: (paneContext) => Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        layout.pageHorizontalPadding,
+                        8,
+                        layout.pageHorizontalPadding,
+                        12 + MediaQuery.paddingOf(paneContext).bottom,
+                      ),
+                      child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            flex: keyboardOpen ? 3 : 5,
-                            child: sourcePane,
-                          ),
-                          const SizedBox(height: 12),
-                          Expanded(flex: keyboardOpen ? 2 : 4, child: formPane),
-                        ],
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: 8),
-                if (selectedMatch != null) ...[
-                  MatchSuggestionLine(
-                    candidates: suggestions,
-                    selected: suggestions.indexOf(selectedMatch),
-                    onSelected: (index) =>
-                        setState(() => _selected = suggestions[index]),
-                    aiPick: obs.aiRanked,
-                  ),
-                  const SizedBox(height: 4),
-                ] else if (automatic.isNotEmpty) ...[
-                  AutomaticMatchLine(
-                    name: automatic.first.name,
-                    testName: obs.rawLabel,
-                    onChange: _dirty
-                        ? null
-                        : () => setState(() => _changingMatch = true),
-                  ),
-                  const SizedBox(height: 4),
-                ] else if (obs.matchPending) ...[
-                  const MatchCheckingHint(),
-                  const SizedBox(height: 4),
-                ],
-                if (_dirty)
-                  Text(
-                    'Save or cancel to move on',
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Previous flagged',
-                      onPressed: _dirty || previousId == null
-                          ? null
-                          : () => _showEntry(previousId),
-                      icon: const Icon(Icons.chevron_left_rounded),
-                    ),
-                    Expanded(
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        children: [
-                          if (selectedMatch != null) ...[
-                            TextButton.icon(
-                              onPressed: _dirty
-                                  ? null
-                                  : () => _acceptMatch(selectedMatch),
-                              icon: const Icon(Icons.check_rounded, size: 18),
-                              label: const Text('Accept'),
-                            ),
-                            TextButton.icon(
-                              onPressed: _dirty ? null : _keepSeparate,
-                              icon: const Icon(
-                                Icons.link_off_rounded,
-                                size: 18,
-                              ),
-                              label: const Text('Keep separate'),
-                            ),
-                          ] else if (needsAttention)
-                            TextButton.icon(
-                              onPressed: _dirty || !obs.hasValue
-                                  ? null
-                                  : _approve,
-                              icon: const Icon(Icons.check_rounded, size: 18),
-                              label: const Text('Approve'),
-                            ),
-                          FilledButton(
-                            onPressed: _save,
-                            child: const Text('Save'),
-                          ),
+                          Expanded(child: buildFormPane()),
+                          const SizedBox(height: 8),
+                          buildFooterControls(),
                         ],
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Next flagged',
-                      onPressed: _dirty || nextId == null
-                          ? null
-                          : () => _showEntry(nextId),
-                      icon: const Icon(Icons.chevron_right_rounded),
-                    ),
-                  ],
+                  ),
+                  fallback: (_, _) => buildStandardBody(),
                 ),
-              ],
-            ),
-          ),
-        ),
+              ),
       ),
     );
   }

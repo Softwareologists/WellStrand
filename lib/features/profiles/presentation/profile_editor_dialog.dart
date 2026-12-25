@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/profile_form.dart';
 import 'package:phr/features/profiles/presentation/profiles_controller.dart';
@@ -60,7 +61,7 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
   Widget build(BuildContext context) {
     final existing = widget.existing;
     final layout = context.layoutTokens;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final bottomInset = sheetBottomInset(context);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(

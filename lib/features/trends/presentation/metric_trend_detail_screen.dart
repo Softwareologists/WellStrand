@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/trends/domain/trend_models.dart';
 import 'package:phr/features/trends/presentation/trend_line_chart.dart';
 import 'package:phr/features/trends/presentation/trends_controller.dart';
@@ -52,6 +53,7 @@ class MetricTrendDetailScreen extends ConsumerStatefulWidget {
     this.overlayBuilder,
     this.labChangeSection,
     this.hba1cSection,
+    this.onClose,
   });
 
   final String profileId;
@@ -61,6 +63,7 @@ class MetricTrendDetailScreen extends ConsumerStatefulWidget {
   final TrendOverlaySlotBuilder? overlayBuilder;
   final Widget? labChangeSection;
   final Widget? hba1cSection;
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<MetricTrendDetailScreen> createState() =>
@@ -88,188 +91,206 @@ class _MetricTrendDetailScreenState
     final detailAsync = ref.watch(metricTrendDetailProvider(args));
     final title = detailAsync.value?.displayName ?? 'Metric Trend';
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(title),
-            if (widget.profileDisplayName != null)
-              Text(
-                widget.profileDisplayName!,
-                style: theme.textTheme.bodySmall,
-              ),
-          ],
-        ),
-      ),
-      body: detailAsync.when(
-        loading: () => const Center(child: LoadingIndicator()),
-        error: (error, _) {
-          final message = error is AppFailure
-              ? error.message
-              : 'Unable to load metric trend: $error';
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(message, textAlign: TextAlign.center),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () =>
-                        ref.invalidate(metricTrendDetailProvider(args)),
-                    child: const Text('Retry'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-        data: (detail) {
-          if (detail == null) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.show_chart_rounded,
-                      size: 44,
-                      color: colors.onSurfaceVariant,
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'No readings found for this metric',
-                      style: theme.textTheme.titleMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      child: const Text('Back'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final startMs = detail.minX.round();
-          final endMs = detail.maxX.round();
-          final canCompare =
-              detail.kind == TrendMetricKind.numeric &&
-              detail.visiblePoints.isNotEmpty;
-
-          Widget buildChart(ChartOverlay? overlay, Widget? compareChips) {
-            return MetricChartSectionCard(
-              overlay: overlay,
-              compareChips: compareChips,
-              detail: detail,
-              range: _range,
-              selectedIndex: _selectedPointIndex,
-              clinical: clinical,
-              onRangeChanged: (nextRange) {
-                setState(() {
-                  _range = nextRange;
-                  _selectedPointIndex = null;
-                });
-              },
-              onUnitChanged: (unit) {
-                setState(() {
-                  _selectedPointIndex = null;
-                });
-                ref
-                    .read(unitPreferencesControllerProvider.notifier)
-                    .setMetricUnit(detail.canonicalCode, unit);
-              },
-              onSelectPoint: (index) {
-                setState(() {
-                  _selectedPointIndex = index;
-                });
-                final point = detail.visiblePoints[index];
-                _showNumericInspectSheet(context, point);
-              },
-              onTapQualitative: (reading) =>
-                  _showQualitativeInspectSheet(context, detail, reading),
-            );
-          }
-
-          final overlaySlot = widget.overlayBuilder;
-
-          final trailingSlivers = <Widget>[
-            MetricLatestSummaryCard(detail: detail, clinical: clinical),
-            SizedBox(height: layout.sectionSpacing),
-            if (overlaySlot == null || !canCompare)
-              buildChart(null, null)
-            else
-              overlaySlot(
-                context,
-                TrendOverlaySlotArgs(
-                  profileId: widget.profileId,
-                  canonicalCode: widget.canonicalCode,
-                  startMs: startMs,
-                  endMs: endMs,
-                  selectedMetricId: _overlayMetricId,
-                  onSelected: (id) => setState(() => _overlayMetricId = id),
-                  build: buildChart,
-                ),
-              ),
-            ?widget.labChangeSection,
-            ?widget.hba1cSection,
-            if (detail.allPoints.isNotEmpty) ...[
-              SizedBox(height: layout.sectionSpacing),
-              MetricReadingsListCard(
-                detail: detail,
-                clinical: clinical,
-                onTapReading: (point) {
-                  final visibleIdx = detail.visiblePoints.indexOf(point);
-                  if (visibleIdx >= 0) {
-                    setState(() {
-                      _selectedPointIndex = visibleIdx;
-                    });
-                  }
-                  _showNumericInspectSheet(context, point);
-                },
-              ),
-            ],
-            if (detail.unplottedReadings.isNotEmpty) ...[
-              SizedBox(height: layout.sectionSpacing),
-              MetricUnplottedReadingsCard(
-                readings: detail.unplottedReadings,
-                onOpenReport: widget.onOpenReport,
-              ),
-            ],
-            if (detail.hasMixedUnitSources) ...[
-              const SizedBox(height: 10),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Text(
-                  'Values reported in other units are converted to ${detail.activeUnit}. Reference ranges come from each lab\'s report.',
+    return PopScope(
+      canPop: widget.onClose == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.onClose?.call();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          automaticallyImplyLeading: widget.onClose == null,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title),
+              if (widget.profileDisplayName != null)
+                Text(
+                  widget.profileDisplayName!,
                   style: theme.textTheme.bodySmall,
                 ),
-              ),
             ],
-          ];
+          ),
+        ),
+        body: detailAsync.when(
+          loading: () => const Center(child: LoadingIndicator()),
+          error: (error, _) {
+            final message = error is AppFailure
+                ? error.message
+                : 'Unable to load metric trend: $error';
+            return SafeArea(
+              top: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(message, textAlign: TextAlign.center),
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () =>
+                            ref.invalidate(metricTrendDetailProvider(args)),
+                        child: const Text('Retry'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+          data: (detail) {
+            if (detail == null) {
+              return SafeArea(
+                top: false,
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.show_chart_rounded,
+                          size: 44,
+                          color: colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'No readings found for this metric',
+                          style: theme.textTheme.titleMedium,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 12),
+                        OutlinedButton(
+                          onPressed: widget.onClose != null
+                              ? widget.onClose!
+                              : () => Navigator.of(context).maybePop(),
+                          child: const Text('Back'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }
 
-          return CustomScrollView(
-            slivers: [
-              SliverPadding(
-                padding: EdgeInsets.fromLTRB(
-                  layout.pageHorizontalPadding,
-                  8,
-                  layout.pageHorizontalPadding,
-                  32 + MediaQuery.paddingOf(context).bottom,
+            final startMs = detail.minX.round();
+            final endMs = detail.maxX.round();
+            final canCompare =
+                detail.kind == TrendMetricKind.numeric &&
+                detail.visiblePoints.isNotEmpty;
+
+            Widget buildChart(ChartOverlay? overlay, Widget? compareChips) {
+              return MetricChartSectionCard(
+                overlay: overlay,
+                compareChips: compareChips,
+                detail: detail,
+                range: _range,
+                selectedIndex: _selectedPointIndex,
+                clinical: clinical,
+                onRangeChanged: (nextRange) {
+                  setState(() {
+                    _range = nextRange;
+                    _selectedPointIndex = null;
+                  });
+                },
+                onUnitChanged: (unit) {
+                  setState(() {
+                    _selectedPointIndex = null;
+                  });
+                  ref
+                      .read(unitPreferencesControllerProvider.notifier)
+                      .setMetricUnit(detail.canonicalCode, unit);
+                },
+                onSelectPoint: (index) {
+                  setState(() {
+                    _selectedPointIndex = index;
+                  });
+                  final point = detail.visiblePoints[index];
+                  _showNumericInspectSheet(context, point);
+                },
+                onTapQualitative: (reading) =>
+                    _showQualitativeInspectSheet(context, detail, reading),
+              );
+            }
+
+            final overlaySlot = widget.overlayBuilder;
+
+            final trailingSlivers = <Widget>[
+              MetricLatestSummaryCard(detail: detail, clinical: clinical),
+              SizedBox(height: layout.sectionSpacing),
+              if (overlaySlot == null || !canCompare)
+                buildChart(null, null)
+              else
+                overlaySlot(
+                  context,
+                  TrendOverlaySlotArgs(
+                    profileId: widget.profileId,
+                    canonicalCode: widget.canonicalCode,
+                    startMs: startMs,
+                    endMs: endMs,
+                    selectedMetricId: _overlayMetricId,
+                    onSelected: (id) => setState(() => _overlayMetricId = id),
+                    build: buildChart,
+                  ),
                 ),
-                sliver: SliverList.builder(
-                  itemCount: trailingSlivers.length,
-                  itemBuilder: (_, index) => trailingSlivers[index],
+              ?widget.labChangeSection,
+              ?widget.hba1cSection,
+              if (detail.allPoints.isNotEmpty) ...[
+                SizedBox(height: layout.sectionSpacing),
+                MetricReadingsListCard(
+                  detail: detail,
+                  clinical: clinical,
+                  onTapReading: (point) {
+                    final visibleIdx = detail.visiblePoints.indexOf(point);
+                    if (visibleIdx >= 0) {
+                      setState(() {
+                        _selectedPointIndex = visibleIdx;
+                      });
+                    }
+                    _showNumericInspectSheet(context, point);
+                  },
                 ),
-              ),
-            ],
-          );
-        },
+              ],
+              if (detail.unplottedReadings.isNotEmpty) ...[
+                SizedBox(height: layout.sectionSpacing),
+                MetricUnplottedReadingsCard(
+                  readings: detail.unplottedReadings,
+                  onOpenReport: widget.onOpenReport,
+                ),
+              ],
+              if (detail.hasMixedUnitSources) ...[
+                const SizedBox(height: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Text(
+                    'Values reported in other units are converted to ${detail.activeUnit}. Reference ranges come from each lab\'s report.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ),
+              ],
+            ];
+
+            return CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: safeScrollPadding(
+                    context,
+                    EdgeInsets.fromLTRB(
+                      layout.pageHorizontalPadding,
+                      8,
+                      layout.pageHorizontalPadding,
+                      32,
+                    ),
+                  ),
+                  sliver: SliverList.builder(
+                    itemCount: trailingSlivers.length,
+                    itemBuilder: (_, index) => trailingSlivers[index],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -279,6 +300,7 @@ class _MetricTrendDetailScreenState
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) => MetricReadingInspectSheet(
         date: point.date,
         valueDisplay: point.formattedValue,
@@ -310,6 +332,7 @@ class _MetricTrendDetailScreenState
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (sheetContext) => MetricReadingInspectSheet(
         date: reading.date,
         valueDisplay: reading.valueText,

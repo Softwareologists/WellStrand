@@ -1,10 +1,12 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/router.dart';
 import 'package:phr/app/theme.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/theme/system_ui.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/parsing/data/parsing_providers.dart';
@@ -88,7 +90,10 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
         final lockService = ref.watch(appLockServicePortProvider);
         final lockAsync = ref.watch(appLockControllerProvider);
         if (lockService != null && lockAsync.isLoading) {
-          return const Scaffold(body: Center(child: LoadingIndicator()));
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: edgeToEdgeOverlayStyle(Theme.of(context).brightness),
+            child: const Scaffold(body: Center(child: LoadingIndicator())),
+          );
         }
         final locked = lockAsync.value?.isLocked == true;
         return Stack(

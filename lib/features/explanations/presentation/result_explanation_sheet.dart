@@ -16,6 +16,7 @@ Future<void> showResultExplanationSheet(
     context: context,
     showDragHandle: true,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => ResultExplanationSheet(item: item),
   );
 }

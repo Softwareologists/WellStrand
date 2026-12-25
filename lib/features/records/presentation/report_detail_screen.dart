@@ -7,6 +7,7 @@ import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/records/domain/records_models.dart';
 import 'package:phr/features/records/domain/records_service.dart';
@@ -25,6 +26,7 @@ class ReportDetailScreen extends ConsumerStatefulWidget {
     this.contextCards,
     this.onOpenResult,
     this.onReportDeleted,
+    this.onClose,
   });
 
   final String profileId;
@@ -35,6 +37,7 @@ class ReportDetailScreen extends ConsumerStatefulWidget {
   final void Function(BuildContext context, IndexedObservation item)?
   onOpenResult;
   final Future<void> Function()? onReportDeleted;
+  final VoidCallback? onClose;
 
   @override
   ConsumerState<ReportDetailScreen> createState() => _ReportDetailScreenState();
@@ -139,7 +142,14 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     try {
       await widget.onReportDeleted?.call();
     } finally {
-      if (mounted) navigator.pop();
+      if (mounted) {
+        final close = widget.onClose;
+        if (close != null) {
+          close();
+        } else {
+          navigator.pop();
+        }
+      }
       messenger.showSnackBar(
         SnackBar(
           content: Text(
@@ -176,6 +186,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
+    final safeInsets = MediaQuery.paddingOf(context);
     final args = (profileId: widget.profileId, reportId: widget.reportId);
     final detailAsync = ref.watch(reportDetailProvider(args));
     final service = ref.watch(recordsServiceProvider);
@@ -183,9 +194,15 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     final formatter = ref.watch(metricDisplayFormatterProvider);
 
     return PopScope(
-      canPop: !_deleting,
+      canPop: !_deleting && widget.onClose == null,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !_deleting) {
+          widget.onClose?.call();
+        }
+      },
       child: Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: widget.onClose == null,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -219,48 +236,56 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   final message = error is AppFailure
                       ? error.message
                       : 'Unable to load report: $error';
-                  return Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(message, textAlign: TextAlign.center),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: () =>
-                                ref.invalidate(reportDetailProvider(args)),
-                            child: const Text('Retry'),
-                          ),
-                        ],
+                  return SafeArea(
+                    top: false,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(message, textAlign: TextAlign.center),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              onPressed: () =>
+                                  ref.invalidate(reportDetailProvider(args)),
+                              child: const Text('Retry'),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
                 },
                 data: (detail) {
                   if (detail == null) {
-                    return Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.assignment_late_outlined,
-                              size: 44,
-                              color: colors.onSurfaceVariant,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'Report not found',
-                              style: theme.textTheme.titleMedium,
-                            ),
-                            const SizedBox(height: 12),
-                            OutlinedButton(
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              child: const Text('Back'),
-                            ),
-                          ],
+                    return SafeArea(
+                      top: false,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.assignment_late_outlined,
+                                size: 44,
+                                color: colors.onSurfaceVariant,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                'Report not found',
+                                style: theme.textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 12),
+                              OutlinedButton(
+                                onPressed: widget.onClose != null
+                                    ? widget.onClose!
+                                    : () => Navigator.of(context).maybePop(),
+                                child: const Text('Back'),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     );
@@ -276,9 +301,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                     slivers: [
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(
-                          layout.pageHorizontalPadding,
+                          layout.pageHorizontalPadding + safeInsets.left,
                           8,
-                          layout.pageHorizontalPadding,
+                          layout.pageHorizontalPadding + safeInsets.right,
                           layout.sectionSpacing,
                         ),
                         sliver: SliverToBoxAdapter(
@@ -346,11 +371,14 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                       ),
                       if (filteredPanels.isEmpty)
                         SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            layout.pageHorizontalPadding,
-                            0,
-                            layout.pageHorizontalPadding,
-                            32 + MediaQuery.paddingOf(context).bottom,
+                          padding: safeScrollPadding(
+                            context,
+                            EdgeInsets.fromLTRB(
+                              layout.pageHorizontalPadding,
+                              0,
+                              layout.pageHorizontalPadding,
+                              32,
+                            ),
                           ),
                           sliver: SliverToBoxAdapter(
                             child: Card(
@@ -369,11 +397,14 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                         )
                       else
                         SliverPadding(
-                          padding: EdgeInsets.fromLTRB(
-                            layout.pageHorizontalPadding,
-                            0,
-                            layout.pageHorizontalPadding,
-                            32 + MediaQuery.paddingOf(context).bottom,
+                          padding: safeScrollPadding(
+                            context,
+                            EdgeInsets.fromLTRB(
+                              layout.pageHorizontalPadding,
+                              0,
+                              layout.pageHorizontalPadding,
+                              32,
+                            ),
                           ),
                           sliver: SliverList.builder(
                             itemCount: filteredPanels.length,
