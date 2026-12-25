@@ -333,6 +333,200 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Import all enables all 14 import switches in one batch request, leaves exports off, and toggles all off',
+    (tester) async {
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      final importAll = find.byKey(const ValueKey('health_sync_import_all'));
+      final exportAll = find.byKey(const ValueKey('health_sync_export_all'));
+      final syncButton = find.byKey(const ValueKey('health_sync_now_button'));
+      expect(find.text('All metrics'), findsOneWidget);
+      expect(find.text('0 of 14 importing • 0 of 5 exporting'), findsOneWidget);
+      expect(tester.widget<Switch>(importAll).value, isFalse);
+      expect(tester.widget<Switch>(exportAll).value, isFalse);
+      expect(tester.widget<FilledButton>(syncButton).onPressed, isNull);
+
+      await tester.ensureVisible(importAll);
+      await tester.tap(importAll);
+      await tester.pumpAndSettle();
+
+      final allKeys = HealthDataTypeRegistry.standard().platformKeysFor(
+        HealthPlatform.healthConnect,
+      );
+      expect(adapter.permissionRequests, hasLength(1));
+      expect(adapter.permissionRequests.single.read, allKeys.toSet());
+      expect(adapter.permissionRequests.single.write, isEmpty);
+      expect(tester.widget<Switch>(importAll).value, isTrue);
+      expect(tester.widget<Switch>(exportAll).value, isFalse);
+      expect(
+        find.text('14 of 14 importing • 0 of 5 exporting'),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(syncButton).onPressed, isNotNull);
+      for (final key in allKeys) {
+        expect(
+          tester
+              .widget<Switch>(find.byKey(ValueKey('health_sync_import_$key')))
+              .value,
+          isTrue,
+          reason: key,
+        );
+      }
+
+      await tester.ensureVisible(importAll);
+      await tester.tap(importAll);
+      await tester.pumpAndSettle();
+
+      expect(adapter.permissionRequests, hasLength(1));
+      expect(tester.widget<Switch>(importAll).value, isFalse);
+      expect(find.text('0 of 14 importing • 0 of 5 exporting'), findsOneWidget);
+      expect(tester.widget<FilledButton>(syncButton).onPressed, isNull);
+    },
+  );
+
+  testWidgets(
+    'Export all enables only the 5 exportable switches and tracks single-metric changes',
+    (tester) async {
+      const exportableKeys = {
+        'BloodPressure',
+        'Weight',
+        'BloodGlucose',
+        'OxygenSaturation',
+        'RespiratoryRate',
+      };
+
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      final exportAll = find.byKey(const ValueKey('health_sync_export_all'));
+      await tester.ensureVisible(exportAll);
+      await tester.tap(exportAll);
+      await tester.pumpAndSettle();
+
+      expect(adapter.permissionRequests, hasLength(1));
+      expect(adapter.permissionRequests.single.read, isEmpty);
+      expect(adapter.permissionRequests.single.write, exportableKeys);
+      expect(tester.widget<Switch>(exportAll).value, isTrue);
+      expect(find.text('0 of 14 importing • 5 of 5 exporting'), findsOneWidget);
+      for (final key in exportableKeys) {
+        expect(
+          tester
+              .widget<Switch>(find.byKey(ValueKey('health_sync_export_$key')))
+              .value,
+          isTrue,
+          reason: key,
+        );
+      }
+
+      final weightExport = find.byKey(
+        const ValueKey('health_sync_export_Weight'),
+      );
+      await tester.ensureVisible(weightExport);
+      await tester.tap(weightExport);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Switch>(exportAll).value, isFalse);
+      expect(find.text('0 of 14 importing • 4 of 5 exporting'), findsOneWidget);
+
+      await tester.tap(weightExport);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Switch>(exportAll).value, isTrue);
+      expect(find.text('0 of 14 importing • 5 of 5 exporting'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'Import all keeps granted metrics enabled and reverts refused metrics on partial grant',
+    (tester) async {
+      adapter.deniedReadKeys.addAll({'Steps', 'Menstruation'});
+
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      final importAll = find.byKey(const ValueKey('health_sync_import_all'));
+      await tester.ensureVisible(importAll);
+      await tester.tap(importAll);
+      await tester.pumpAndSettle();
+
+      expect(tester.widget<Switch>(importAll).value, isFalse);
+      expect(
+        find.text('12 of 14 importing • 0 of 5 exporting'),
+        findsOneWidget,
+      );
+      expect(find.text('Permission needed'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('health_sync_grant_permissions_button')),
+        findsNothing,
+      );
+      expect(
+        tester
+            .widget<Switch>(
+              find.byKey(const ValueKey('health_sync_import_Steps')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<Switch>(
+              find.byKey(const ValueKey('health_sync_import_Menstruation')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<Switch>(
+              find.byKey(const ValueKey('health_sync_import_Weight')),
+            )
+            .value,
+        isTrue,
+      );
+    },
+  );
+
+  testWidgets(
+    'Import all reverts all switches on full refusal and skips permission prompt when unavailable',
+    (tester) async {
+      adapter.denyPermissionRequests = true;
+
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      final importAll = find.byKey(const ValueKey('health_sync_import_all'));
+      await tester.ensureVisible(importAll);
+      await tester.tap(importAll);
+      await tester.pumpAndSettle();
+
+      expect(adapter.permissionRequests, hasLength(1));
+      expect(tester.widget<Switch>(importAll).value, isFalse);
+      expect(find.text('0 of 14 importing • 0 of 5 exporting'), findsOneWidget);
+      expect(find.text('Permission needed'), findsNothing);
+
+      adapter.permissionRequests.clear();
+      adapter.availability = HealthPlatformAvailability.notInstalled;
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      await tester.ensureVisible(importAll);
+      await tester.tap(importAll);
+      await tester.pumpAndSettle();
+
+      expect(adapter.permissionRequests, isEmpty);
+      expect(tester.widget<Switch>(importAll).value, isTrue);
+      expect(
+        find.text('14 of 14 importing • 0 of 5 exporting'),
+        findsOneWidget,
+      );
+      final syncButton = find.byKey(const ValueKey('health_sync_now_button'));
+      expect(tester.widget<FilledButton>(syncButton).onPressed, isNull);
+    },
+  );
+
   test('enforces clean architecture boundaries in health_sync feature', () {
     final domainFile = File(
       'lib/features/health_sync/domain/health_sync_service.dart',
