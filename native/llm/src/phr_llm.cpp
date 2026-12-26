@@ -49,6 +49,7 @@ struct vl_model {
 namespace {
 
 constexpr uint64_t kMinAccelHeadroomBytes = 256ULL * 1024 * 1024;
+constexpr uint64_t kMinRepackHeadroomBytes = 1024ULL * 1024 * 1024;
 constexpr size_t kGreedyTopK = 32;
 
 struct accel_candidate {
@@ -393,6 +394,20 @@ uint64_t file_size_bytes(const char *path) {
     return end > 0 ? static_cast<uint64_t>(end) : 0;
 }
 
+#ifdef __ANDROID__
+uint64_t available_ram_bytes() {
+    std::ifstream in("/proc/meminfo");
+    if (!in.is_open()) return 0;
+    std::string key;
+    uint64_t value_kb = 0;
+    std::string unit;
+    while (in >> key >> value_kb >> unit) {
+        if (key == "MemAvailable:") return value_kb * 1024ULL;
+    }
+    return 0;
+}
+#endif
+
 std::vector<std::string> build_control_needles(const llama_vocab *vocab) {
     static const char *const kKnown[] = {"<|im_start|>", "<|im_end|>", "<start_of_turn>", "<end_of_turn>",
                                          "<|endoftext|>"};
@@ -466,6 +481,17 @@ bool load_model_and_ctx(const char *path, int32_t n_ctx, int32_t n_threads, ggml
     } else {
         mp.n_gpu_layers = 0;
         mp.devices = nullptr;
+#ifdef __ANDROID__
+        // Weight repacking copies mmap'd weights into anonymous heap, which causes zRAM thrashing
+        // and lmkd kills when free RAM cannot hold the full model plus runtime headroom.
+        const uint64_t model_bytes = file_size_bytes(path);
+        const uint64_t avail_bytes = available_ram_bytes();
+        mp.use_extra_bufts =
+            avail_bytes > 0 && model_bytes > 0 && avail_bytes >= model_bytes + kMinRepackHeadroomBytes;
+        log_info("cpu weight repack=" + std::string(mp.use_extra_bufts ? "1" : "0") +
+                 " availMb=" + std::to_string(avail_bytes / (1024ULL * 1024ULL)) +
+                 " modelMb=" + std::to_string(model_bytes / (1024ULL * 1024ULL)));
+#endif
     }
     llama_model *model = llama_model_load_from_file(path, mp);
     if (!model) {
