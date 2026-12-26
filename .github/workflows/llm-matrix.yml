@@ -1,0 +1,61 @@
+name: On-device LLM catalog matrix
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Model preset to test
+        type: choice
+        default: qwen1.5b
+        options:
+          - qwen1.5b
+          - qwen3b
+          - gemma3n
+          - smollm2
+      corpus:
+        description: Run the digital lab report accuracy corpus benchmark
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  matrix:
+    name: LLM E2E (${{ inputs.model || 'qwen1.5b' }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - name: Install the C++ toolchain and native test libraries
+        run: |
+          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --yes build-essential cmake libzstd1
+          fi
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - name: Cache catalog GGUF model
+        uses: actions/cache@v6
+        with:
+          path: build/llm-test/*.gguf
+          key: llm-matrix-model-${{ inputs.model || 'qwen1.5b' }}-${{ hashFiles('lib/features/parsing/domain/local_model_models.dart', 'native/llm/test/test_model.env') }}
+      - name: Run host C++ and Dart FFI E2E test suite
+        env:
+          MODEL_PRESET: ${{ inputs.model || 'qwen1.5b' }}
+          RUN_CORPUS: ${{ github.event_name == 'schedule' && 'true' || format('{0}', inputs.corpus) }}
+        run: |
+          args=(--model "$MODEL_PRESET")
+          if [[ "$RUN_CORPUS" == 'true' ]]; then
+            args+=(--corpus)
+          fi
+          JOBS=4 bash tool/llm/run-e2e-test.sh "${args[@]}"

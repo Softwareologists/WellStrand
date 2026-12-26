@@ -172,6 +172,10 @@ jobs:
           : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/phr-release.jks"
+      - name: Install Vulkan build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes glslc libvulkan-dev spirv-headers
       - name: Build signed APK and app bundle
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/phr-release.jks
@@ -183,6 +187,7 @@ jobs:
           flutter build appbundle --release
       - name: Verify 16 KB native library alignment
         run: |
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-vulkan.so'
           bash tool/release/check-16kb-alignment.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             build/app/outputs/bundle/release/app-release.aab

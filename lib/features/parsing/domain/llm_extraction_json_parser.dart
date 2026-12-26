@@ -18,11 +18,11 @@ class LlmExtractionJsonParser {
 {
   "type": "object",
   "additionalProperties": false,
-  "required": ["vendorName", "reportTitle", "reportDate", "observations"],
+  "required": ["observations"],
   "properties": {
     "vendorName": { "type": "string" },
     "reportTitle": { "type": "string" },
-    "reportDate": { "type": ["string", "null"], "format": "date" },
+    "reportDate": { "type": "string", "format": "date" },
     "observations": {
       "type": "array",
       "items": {
@@ -31,16 +31,14 @@ class LlmExtractionJsonParser {
         "required": ["label"],
         "properties": {
           "label": { "type": "string" },
-          "numericValue": { "type": ["number", "null"] },
-          "textValue": { "type": ["string", "null"] },
-          "unit": { "type": ["string", "null"] },
-          "rawReferenceText": { "type": ["string", "null"] },
-          "refLow": { "type": ["number", "null"] },
-          "refHigh": { "type": ["number", "null"] },
-          "sourcePage": { "type": "integer" },
-          "section": { "type": ["string", "null"] },
-          "flag": { "type": ["string", "null"] },
-          "confidence": { "type": "number" }
+          "numericValue": { "type": "number" },
+          "textValue": { "type": "string" },
+          "unit": { "type": "string" },
+          "rawReferenceText": { "type": "string" },
+          "refLow": { "type": "number" },
+          "refHigh": { "type": "number" },
+          "section": { "type": "string" },
+          "flag": { "type": "string" }
         }
       }
     }
@@ -49,27 +47,109 @@ class LlmExtractionJsonParser {
 ''';
 
   static const String systemPrompt =
-      'You are a medical lab report parser. Extract all patient laboratory, '
-      'diagnostic, and clinical observations from the supplied report text. '
-      'Ignore clinical guideline cutoffs, interpretation paragraphs, and '
-      'doctor or lab address metadata. Copy the exact printed reference interval '
-      'text into rawReferenceText before deriving refLow and refHigh '
-      '(for example, "3.4 - 10.8", "< 100", ">59"). '
-      'Respond strictly with single-line compact JSON with no indentation or markdown matching: '
-      '{"vendorName": string, "reportTitle": string, "reportDate": "YYYY-MM-DD"|null, '
-      '"observations": [{"label": string, "numericValue": number|null, '
-      '"textValue": string|null, "unit": string|null, "rawReferenceText": string|null, '
-      '"refLow": number|null, "refHigh": number|null, "sourcePage": integer, '
-      '"section": string|null, "flag": string|null}]}. '
-      'Set reportDate to the report or collection date printed in the header, '
-      'as YYYY-MM-DD, or null if none is printed. '
-      'Set flag to the abnormal flag printed next to the result (H, L, *), '
-      'or null. '
-      'Set section to the printed heading the row sits under (for example, '
-      '"URINE EXAMINATION"), or null when there is none. '
-      'Copy a result printed as words or as a count range (for example, '
-      '"Nil", "1+", "2-4 /hpf") into textValue with numericValue null. '
-      'Never invent measurements or reference ranges.';
+      'Extract all patient lab observations from the report text as single-line '
+      'compact JSON matching {vendorName,reportTitle,reportDate,observations:'
+      '[{label,numericValue,textValue,unit,rawReferenceText,refLow,refHigh,'
+      'section,flag}]}. Omit absent or null fields. Ignore guideline cutoffs, '
+      'interpretation prose, disclaimers, and lab/doctor metadata. Use '
+      'YYYY-MM-DD for reportDate when printed. Copy the exact printed range into '
+      'rawReferenceText before deriving refLow/refHigh. Put qualitative or '
+      'count-range results (e.g. "Nil","1+","2-4 /hpf") in textValue. Set flag '
+      'to printed H/L/* and section to the row heading. Never invent values or ranges.';
+
+  static final RegExp _footerNoiseRegex = RegExp(
+    r'^(?:scan\s+qr\s+to\s+verify|valid\s+for\s+\d+\s+days\s+from\s+release|'
+    r'\d+\s+days\s+from\s+release\s+time\)?$|~+\s*end\s+of\s+report\s*~+|'
+    r'please\s+correlate\s+with\s+clinical|clinically\s+tested\s+by|'
+    r'accredited,?\s*nabl\b|nabl\s+certificate\b)',
+    caseSensitive: false,
+  );
+  static final RegExp _narrativeHeadingRegex = RegExp(
+    r'^(?:clinical\s+significance|kit\s+validation\s+reference|'
+    r'references?|specifications?|disclaimer|interpretation|note|remarks?|'
+    r'method|methodology)\s*[:\-]',
+    caseSensitive: false,
+  );
+  static final RegExp _referenceHeadingRegex = RegExp(
+    r'^(?:bio\.?\s*)?ref(?:erence|\.)?\s*(?:range|interval)?\.?\s*[:\-]*$',
+    caseSensitive: false,
+  );
+  static final RegExp _columnSplitRegex = RegExp(r'\s{2,}|\t|\|');
+  static final RegExp _pureNumberRegex = RegExp(r'^[+-]?\d+(?:\.\d+)?$');
+
+  static bool isNarrativeBoundaryLine(String line) {
+    final trimmed = line.trim();
+    return _narrativeHeadingRegex.hasMatch(trimmed) ||
+        _footerNoiseRegex.hasMatch(trimmed);
+  }
+
+  static bool looksLikeMeasurementRow(String line) {
+    final cells = line
+        .split(_columnSplitRegex)
+        .map((c) => c.trim())
+        .where((c) => c.isNotEmpty)
+        .toList();
+    if (cells.length < 2 || !ReportTextUtils.isValidLabel(cells.first)) {
+      return false;
+    }
+    for (var i = 1; i < cells.length; i++) {
+      final token = ReportTextUtils.stripAbnormalFlag(cells[i]);
+      if (token.isEmpty) continue;
+      if (ReportTextUtils.isStatusText(token)) return true;
+      if (_pureNumberRegex.hasMatch(token) && cells.length >= 3) return true;
+      final numMatch = ReportTextUtils.numberPrefixRegex.firstMatch(token);
+      if (numMatch != null) {
+        final trailing = ReportTextUtils.stripAbnormalFlag(
+          (numMatch.group(2) ?? '').trim(),
+        );
+        if (trailing.isNotEmpty && ReportTextUtils.looksLikeUnit(trailing)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /// Strips footers and narrative prose blocks from [pageText] before sending
+  /// to the LLM, resuming immediately on any table header, reference heading,
+  /// or tabular measurement row.
+  static String compactPageTextForPrompt(String pageText) {
+    final out = <String>[];
+    var skippingProse = false;
+    var previousBlank = false;
+    for (final rawLine in pageText.split(RegExp(r'\r?\n'))) {
+      final trimmed = rawLine.trim();
+      if (trimmed.isEmpty) {
+        if (!skippingProse && out.isNotEmpty && !previousBlank) {
+          out.add('');
+          previousBlank = true;
+        }
+        continue;
+      }
+      if (_footerNoiseRegex.hasMatch(trimmed) ||
+          ReportTextUtils.pageFooterRegex.hasMatch(trimmed)) {
+        continue;
+      }
+      if (skippingProse) {
+        if (ReportTextUtils.isTableHeaderLine(trimmed) ||
+            _referenceHeadingRegex.hasMatch(trimmed) ||
+            looksLikeMeasurementRow(trimmed)) {
+          skippingProse = false;
+        } else {
+          continue;
+        }
+      } else if (_narrativeHeadingRegex.hasMatch(trimmed)) {
+        skippingProse = true;
+        continue;
+      }
+      out.add(rawLine.trimRight());
+      previousBlank = false;
+    }
+    while (out.isNotEmpty && out.last.isEmpty) {
+      out.removeLast();
+    }
+    return out.join('\n').trim();
+  }
 
   static String extractPageText(IngestedPdfPage page) =>
       SpatialPageTextFormatter.formatPageText(page);
@@ -78,10 +158,11 @@ class LlmExtractionJsonParser {
     IngestedPdfDocument document,
     IngestedPdfPage page,
   ) {
+    final compacted = compactPageTextForPrompt(extractPageText(page));
     final buffer = StringBuffer()
       ..writeln('File: ${document.fileName}')
       ..writeln('--- PAGE ${page.pageNumber} ---')
-      ..writeln(extractPageText(page));
+      ..writeln(compacted);
     return buffer.toString().trim();
   }
 
@@ -92,12 +173,13 @@ class LlmExtractionJsonParser {
     required int chunkIndex,
     required int totalChunks,
   }) {
+    final compacted = compactPageTextForPrompt(chunkText);
     final buffer = StringBuffer()
       ..writeln('File: ${document.fileName}')
       ..writeln(
         '--- PAGE ${page.pageNumber} CHUNK $chunkIndex/$totalChunks ---',
       )
-      ..writeln(chunkText);
+      ..writeln(compacted);
     return buffer.toString().trim();
   }
 

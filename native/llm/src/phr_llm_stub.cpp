@@ -25,6 +25,13 @@ char *vl_generate(vl_model *, const char *, const char *, const char *, int32_t,
     return nullptr;
 }
 
+size_t vl_backend_info(const vl_model *, char *buf, size_t buf_len) {
+    if (!buf || buf_len == 0) return 0;
+    const int n = std::snprintf(buf, buf_len, "unsupported");
+    if (n <= 0) return 0;
+    return static_cast<size_t>(n) >= buf_len ? buf_len - 1 : static_cast<size_t>(n);
+}
+
 void vl_cancel(vl_model *) {}
 
 void vl_reset_cancel(vl_model *) {}

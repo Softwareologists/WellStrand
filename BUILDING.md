@@ -16,6 +16,12 @@ flutter run
 
 Architecture, implementation plans and benchmark notes are kept locally under `docs/` and are not tracked in Git.
 
+For Android builds with Vulkan GPU acceleration for the on-device LLM (`libggml-vulkan.so`), install `glslc`, `libvulkan-dev`, and `spirv-headers` on Linux (or the Vulkan SDK on macOS/Windows). Without them, CMake defaults to `PHR_LLM_VULKAN=AUTO` and builds CPU-only backends; pass `-DPHR_LLM_VULKAN=ON` to require Vulkan. For optional Qualcomm Hexagon NPU support on `arm64-v8a`, set `HEXAGON_SDK_ROOT` (and `OpenCL_INCLUDE_DIR`/`OpenCL_LIBRARY` for optional Adreno OpenCL).
+
+## Testing on-device AI without an emulator
+
+Run `tool/llm/run-e2e-test.sh` to build the host `libphr_llm` shared library and execute both `grammar_test` and `test/features/parsing/native_llm_pipeline_e2e_test.dart` against a real GGUF model via `dart:ffi`. Pass `--model qwen1.5b --corpus` to test the shipped Qwen 2.5 1.5B catalog model against the digital lab report corpus (automated weekly and on dispatch via `.github/workflows/llm-matrix.yml`), or `--vulkan` to smoke-test Vulkan with Lavapipe fallback (`PHR_LLM_ALLOW_SOFTWARE_VK=1`). On a physical Android phone, use `tool/llm/adb-bench.sh --model qwen1.5b` to cross-compile and run native benchmarks via ADB, or `tool/llm/adb-bench.sh --logcat` to inspect runtime `backend=`, `cachedTokens=`, and timing logs.
+
 After updating Drift or its generator, run `dart run build_runner build` and review the regenerated database code. SQLCipher initialization rejects a runtime without `PRAGMA cipher_version` before applying the vault key; do not replace the hook source with plain SQLite. Tests cover encrypted data at rest, wrong-key rejection, background database isolates and a synthetic SQLCipher 4.5.2 vault fixture. The release workflow retains host SQLCipher setup only when retrying older tags without native-asset configuration.
 
 ## Health sync

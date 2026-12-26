@@ -795,27 +795,26 @@ void main() {
     expect(find.text('Lab report ready to review'), findsOneWidget);
   });
 
-  test('multi-page report skips pure cover, prioritizes result pages, avoids chunk retries on empty non-result pages, and pre-chunks dense CBC page', () async {
+  test('multi-page report skips cover, availability summary, disclaimer, duplicate abnormal summary, and clean fast-pass pages while refining incomplete, dense, and unrecognized pages', () async {
     final normalizer = MetricNormalizer();
     final prompts = <String>[];
     final runtime = _CallbackLocalLlmRuntime((userPrompt) async {
       prompts.add(userPrompt);
-      if (userPrompt.contains('--- PAGE 3 ---') ||
-          userPrompt.contains('--- PAGE 5 ---')) {
+      if (userPrompt.contains('--- PAGE 7 ---')) {
         return const Success(
-          '{"vendorName":"PharmEasy Labs","reportTitle":"Health Check","reportDate":"2026-02-06","observations":[]}',
+          '{"vendorName":"Acme Labs","reportTitle":"Health Check","reportDate":"2026-01-15","observations":[]}',
         );
       }
-      if (userPrompt.contains('--- PAGE 4 CHUNK')) {
+      if (userPrompt.contains('--- PAGE 8 CHUNK')) {
         return const Success(
-          '{"vendorName":"PharmEasy Labs","reportTitle":"CBC","reportDate":"2026-02-06","observations":['
-          '{"label":"HEMOGLOBIN","numericValue":14.1,"unit":"g/dL","refLow":13.0,"refHigh":17.0}'
+          '{"vendorName":"Acme Labs","reportTitle":"CBC","reportDate":"2026-01-15","observations":['
+          '{"label":"HEMOGLOBIN","numericValue":14.0,"unit":"g/dL","refLow":13.0,"refHigh":17.0}'
           ']}',
         );
       }
       return const Success(
-        '{"vendorName":"PharmEasy Labs","reportTitle":"Lipid","reportDate":"2026-02-06","observations":['
-        '{"label":"TRIGLYCERIDES","numericValue":184,"unit":"mg/dL","refHigh":150}'
+        '{"vendorName":"Acme Labs","reportTitle":"Special","reportDate":"2026-01-15","observations":['
+        '{"label":"Custom Marker","numericValue":7.2,"unit":"mg/dL","refLow":1.0,"refHigh":10.0}'
         ']}',
       );
     });
@@ -824,30 +823,52 @@ void main() {
     final denseRows = [
       'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.',
       for (var i = 1; i <= 24; i++) 'Marker$i   ${10 + i}   mg/dL   5 - 50',
-      'HEMOGLOBIN   14.1   g/dL   13.0 - 17.0',
+      'HEMOGLOBIN   14.0   g/dL   13.0 - 17.0',
     ].join('\n');
     final summaryLines = [
       'Report Availability Summary',
-      for (var i = 1; i <= 24; i++) 'Panel $i details line $i',
+      'TEST DETAILS   REPORT STATUS',
+      for (var i = 1; i <= 10; i++) 'Panel $i   Ready',
     ].join('\n');
     final disclaimerLines = [
       'CONDITIONS OF REPORTING',
-      for (var i = 1; i <= 24; i++) 'Condition clause number $i for lab report',
+      for (var i = 1; i <= 10; i++) 'Condition clause number $i for lab report',
     ].join('\n');
 
     final doc = IngestedPdfDocument(
-      fileName: 'multi_real.pdf',
+      fileName: 'multi_synthetic.pdf',
       sha256: 'hash-real',
       sizeBytes: 2048,
       pages: [
-        _page(1, 'MediBuddy\nLAB REPORTS'),
+        _page(1, 'SampleCover\nLAB REPORTS'),
         _page(
           2,
-          'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.\nTRIGLYCERIDES   184   mg/dL   < 150',
+          'Patient Name : Jane Doe (30Y/F)\nDate : 15 Jan, 2026\n'
+          'Test Asked : Wellness Panel\nReport Status : Complete Report\n'
+          '25+ Years of Experience',
         ),
         _page(3, summaryLines),
-        _page(4, denseRows),
-        _page(5, disclaimerLines),
+        _page(
+          4,
+          'Tests Outside Reference Range\n'
+          'Test Name   Observed Value   Units   Bio. Ref. Interval.\n'
+          'TRIGLYCERIDES   180   mg/dL   < 150\n'
+          'Disclaimer: The above listed is the summary of the parameters. '
+          'Refer to the same in subsequent pages.',
+        ),
+        _page(
+          5,
+          'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.\n'
+          'TRIGLYCERIDES   180   mg/dL   < 150',
+        ),
+        _page(
+          6,
+          'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.\n'
+          'Custom Marker   7.2   mg/dL   1.0 - 10.0',
+        ),
+        _page(7, 'Unrecognized addendum notes 123'),
+        _page(8, denseRows),
+        _page(9, disclaimerLines),
       ],
     );
 
@@ -857,7 +878,19 @@ void main() {
     );
     expect(fastResult, isA<Success<FastPassResult>>());
     final fast = (fastResult as Success<FastPassResult>).value;
-    expect(fast.aiCandidatePageNumbers, [2, 4, 3, 5]);
+    expect(fast.aiCandidatePageNumbers, [6, 8, 7]);
+    expect(
+      fast.draft.observations.where(
+        (o) => o.canonicalCode == '2571-8' && o.sourcePage == 4,
+      ),
+      isEmpty,
+    );
+    expect(
+      fast.draft.observations.where(
+        (o) => o.canonicalCode == '2571-8' && o.sourcePage == 5,
+      ),
+      hasLength(1),
+    );
 
     final progressEvents = <ImportProcessingProgress>[];
     final refined = await service.refineDraftWithAi(
@@ -870,17 +903,86 @@ void main() {
 
     expect(progressEvents.last.failedPages, isEmpty);
     expect(prompts.where((p) => p.contains('--- PAGE 1 ---')), isEmpty);
-    expect(prompts.where((p) => p.contains('--- PAGE 3 ---')), hasLength(1));
-    expect(prompts.where((p) => p.contains('--- PAGE 3 CHUNK')), isEmpty);
-    expect(prompts.where((p) => p.contains('--- PAGE 5 ---')), hasLength(1));
-    expect(prompts.where((p) => p.contains('--- PAGE 5 CHUNK')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 2 ---')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 3 ---')), isEmpty);
     expect(prompts.where((p) => p.contains('--- PAGE 4 ---')), isEmpty);
-    expect(prompts.where((p) => p.contains('--- PAGE 4 CHUNK')), isNotEmpty);
-    expect(refined.reportDate, DateTime.utc(2026, 2, 6));
+    expect(prompts.where((p) => p.contains('--- PAGE 5 ---')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 6 ---')), hasLength(1));
+    expect(prompts.where((p) => p.contains('--- PAGE 7 ---')), hasLength(1));
+    expect(prompts.where((p) => p.contains('--- PAGE 7 CHUNK')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 8 ---')), isEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 8 CHUNK')), isNotEmpty);
+    expect(prompts.where((p) => p.contains('--- PAGE 9 ---')), isEmpty);
+    expect(refined.reportDate, DateTime.utc(2026, 1, 15));
     expect(
       refined.warnings.any((w) => w.contains('contained no lab observations')),
       isFalse,
     );
+  });
+
+  test(
+    'standalone single-page abnormal summary is preserved and not discarded',
+    () async {
+      final normalizer = MetricNormalizer();
+      final runtime = _CallbackLocalLlmRuntime(
+        (_) async => const Success(
+          '{"observations":[{"label":"Triglycerides","numericValue":180,"unit":"mg/dL","refHigh":150}]}',
+        ),
+      );
+      final service = _realWorkflowService(normalizer, runtime);
+      final doc = IngestedPdfDocument(
+        fileName: 'summary_only.pdf',
+        sha256: 'hash-summary-only',
+        sizeBytes: 512,
+        pages: [
+          _page(
+            1,
+            'Tests Outside Reference Range\n'
+            'Test Name   Observed Value   Units   Bio. Ref. Interval.\n'
+            'TRIGLYCERIDES   180   mg/dL   < 150',
+          ),
+        ],
+      );
+
+      final fast = (await service.runFastPass(
+        document: doc,
+        pdfBytes: Uint8List.fromList([1]),
+      ) as Success<FastPassResult>).value;
+      expect(fast.draft.observations, hasLength(1));
+      expect(fast.draft.observations.first.canonicalCode, '2571-8');
+    },
+  );
+
+  test('digital page with missed measurement row after interleaved prose stays in AI candidates', () async {
+    final normalizer = MetricNormalizer();
+    final runtime = _CallbackLocalLlmRuntime(
+      (_) async => const Success('{"observations":[]}'),
+    );
+    final service = _realWorkflowService(normalizer, runtime);
+    final doc = IngestedPdfDocument(
+      fileName: 'interleaved_prose.pdf',
+      sha256: 'hash-interleaved-prose',
+      sizeBytes: 512,
+      pages: [
+        _page(
+          1,
+          'TEST NAME   VALUE   UNITS   Bio. Ref. Interval.\n'
+          'TRIGLYCERIDES   180   mg/dL   < 150\n'
+          'Method: Enzymatic colorimetric\n'
+          'Clinical Significance:\n'
+          'Elevated triglycerides may increase cardiovascular risk.\n'
+          'Ketones   Dipstick   Negative   Absent',
+        ),
+      ],
+    );
+
+    final fast = (await service.runFastPass(
+      document: doc,
+      pdfBytes: Uint8List.fromList([1]),
+    ) as Success<FastPassResult>).value;
+    expect(fast.draft.observations, hasLength(1));
+    expect(fast.draft.observations.first.canonicalCode, '2571-8');
+    expect(fast.aiCandidatePageNumbers, [1]);
   });
 
   test('single-page LLM failure with real ExtractionHybridAuditor keeps all fast-pass rows intact', () async {

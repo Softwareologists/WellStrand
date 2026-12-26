@@ -32,6 +32,7 @@ internal object LlmNative {
         temperature: Float,
         stats: LongArray,
     ): ByteArray
+    @JvmStatic external fun backendInfo(handle: Long): String
     @JvmStatic external fun cancel(handle: Long)
     @JvmStatic external fun resetCancel(handle: Long)
     @JvmStatic external fun unload(handle: Long)
@@ -71,6 +72,9 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
                 runCatching(result, "LOAD_FAILED") { load(path, contextTokens, threads) }
             }
             "generateJson" -> generate(call, result, call.argument<String>("jsonSchema"))
+            "getBackendInfo" -> run(result) {
+                if (handle != 0L) LlmNative.backendInfo(handle) else ""
+            }
             "cancelGeneration" -> {
                 cancelGeneration()
                 result.success(null)
@@ -160,7 +164,7 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
         maxTokens: Int,
         temperature: Float,
     ): String {
-        val stats = LongArray(3)
+        val stats = LongArray(4)
         val bytes = LlmNative.generate(
             handle,
             system.toByteArray(Charsets.UTF_8),
@@ -173,7 +177,8 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
         Log.i(
             TAG,
             "generate model=${File(loadedPath ?: "").name} promptTokens=${stats[0]} " +
-                "outputTokens=${stats[1]} durationMs=${stats[2]} grammar=${if (schema != null) "yes" else "no"}",
+                "cachedTokens=${stats[3]} outputTokens=${stats[1]} durationMs=${stats[2]} " +
+                "grammar=${if (schema != null) "yes" else "no"}",
         )
         return String(bytes, Charsets.UTF_8)
     }
@@ -185,9 +190,10 @@ internal class LocalLlmBridge(@Suppress("unused") private val context: Context) 
         handle = LlmNative.load(path.toByteArray(Charsets.UTF_8), contextTokens, threads)
         synchronized(handleLock) { liveHandle = handle }
         loadedPath = path
+        val backend = LlmNative.backendInfo(handle)
         Log.i(
             TAG,
-            "load model=${File(path).name} contextTokens=$contextTokens threads=$threads " +
+            "load model=${File(path).name} backend=$backend contextTokens=$contextTokens threads=$threads " +
                 "durationMs=${(System.nanoTime() - started) / 1_000_000}",
         )
     }

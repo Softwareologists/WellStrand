@@ -139,26 +139,34 @@ jobs:
           ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
           submodules: recursive
-      - name: Install the C++ toolchain
+      - name: Install the C++ toolchain and native test libraries
         run: |
-          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null; then
+          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
             sudo apt-get update
-            sudo apt-get install --yes build-essential cmake
+            sudo apt-get install --yes build-essential cmake libzstd1
           fi
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.4'
+          channel: stable
+          cache: true
+      - run: flutter pub get --enforce-lockfile
       - uses: actions/cache@v6
         with:
           path: |
             build/llm-test/*
             !build/llm-test/cmake
           key: llm-test-v2-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('native/llm/test/test_model.env') }}
-      - name: Run the grammar test
-        run: JOBS=4 bash native/llm/test/run.sh
+      - name: Run the grammar test and host Dart FFI E2E suite
+        run: |
+          JOBS=4 bash native/llm/test/run.sh
+          JOBS=4 bash tool/llm/run-e2e-test.sh --skip-cpp
 
   verify-android:
     name: Android Gradle verification
     needs: resolve
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
@@ -224,12 +232,31 @@ jobs:
             ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
             ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
           key: ${{ steps.android-cache.outputs.cache-primary-key }}
+      - name: Cache Android build tools and CMake
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ steps.toolchain.outputs.android_home }}/build-tools
+            ${{ steps.toolchain.outputs.android_home }}/cmake
+          key: android-build-tools-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'pubspec.lock') }}-v1
+          restore-keys: android-build-tools-ubuntu24.04-${{ runner.arch }}-
+      - name: Install Vulkan build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes glslc libvulkan-dev spirv-headers
       - name: Verify Android Gradle metadata, Kotlin compilation, and unit tests
         run: |
           flutter pub get --enforce-lockfile
           flutter build apk --config-only
           cd android
           ./gradlew :app:testDebugUnitTest :app:checkReleaseAarMetadata :app:compileReleaseKotlin --no-daemon
+      - name: Build arm64-v8a release APK and verify Vulkan + 16 KB alignment
+        run: |
+          flutter build apk --release --target-platform android-arm64
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-vulkan.so'
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-cpu-android_armv8.2_2.so'
+          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libphr_llm_jni.so'
+          bash tool/release/check-16kb-alignment.sh build/app/outputs/flutter-apk/app-release.apk
 
   report:
     name: Publish release PR check

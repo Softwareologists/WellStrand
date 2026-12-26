@@ -6,6 +6,7 @@ import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/metric_match_ai.dart';
+import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
 
 MetricMatchAiAdvisor _replying(String reply) => MetricMatchAiAdvisor(
   generator: () async =>
@@ -103,4 +104,38 @@ void main() {
     expect(ranked.keys, [for (var i = failed; i < 12; i++) 'row-$i']);
     expect(ranked['row-11']!.single.code, '11-0');
   });
+
+  test(
+    'rank cancels batch token on timeout and stops on outer cancel',
+    () async {
+      LlmCancelToken? seenToken;
+      var calls = 0;
+      final advisor = MetricMatchAiAdvisor(
+        timeout: const Duration(milliseconds: 30),
+        generator: () async =>
+            ({
+              required String systemPrompt,
+              required String userPrompt,
+              required String jsonSchema,
+            }) async {
+              calls++;
+              seenToken = LlmCancelToken.current;
+              await Future<void>.delayed(const Duration(milliseconds: 120));
+              return const Success('{"matches":[]}');
+            },
+      );
+
+      final timedOut = await advisor.rank([_query]);
+      expect(timedOut, isEmpty);
+      expect(calls, 1);
+      expect(seenToken?.isCancelled, isTrue);
+
+      calls = 0;
+      final outer = LlmCancelToken();
+      outer.cancel();
+      final skipped = await outer.run(() => advisor.rank([_query]));
+      expect(skipped, isEmpty);
+      expect(calls, 0);
+    },
+  );
 }

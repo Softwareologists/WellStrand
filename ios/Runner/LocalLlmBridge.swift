@@ -44,6 +44,11 @@ final class LocalLlmBridge {
       }
     case "generateJson":
       generate(args, result: result, schema: args?["jsonSchema"] as? String, requiresSchema: true)
+    case "getBackendInfo":
+      perform(result, failureCode: "INTERNAL") {
+        guard let model = self.model else { return "" }
+        return Self.backendInfo(model)
+      }
     case "cancelGeneration":
       cancelGeneration()
       result(nil)
@@ -141,7 +146,7 @@ final class LocalLlmBridge {
     }
     defer { vl_free_string(output) }
     Self.logger.info(
-      "generate model=\(name, privacy: .public) promptTokens=\(stats.prompt_tokens, privacy: .public) outputTokens=\(stats.output_tokens, privacy: .public) durationMs=\(stats.duration_ms, privacy: .public) grammar=\(grammar, privacy: .public)"
+      "generate model=\(name, privacy: .public) promptTokens=\(stats.prompt_tokens, privacy: .public) cachedTokens=\(stats.cached_prompt_tokens, privacy: .public) outputTokens=\(stats.output_tokens, privacy: .public) durationMs=\(stats.duration_ms, privacy: .public) grammar=\(grammar, privacy: .public)"
     )
     return String(cString: output)
   }
@@ -167,8 +172,9 @@ final class LocalLlmBridge {
     liveModel = loaded
     cancelLock.unlock()
     loadedPath = path
+    let backend = Self.backendInfo(loaded)
     Self.logger.info(
-      "load model=\(name, privacy: .public) contextTokens=\(contextTokens, privacy: .public) threads=\(threads, privacy: .public) durationMs=\(durationMs, privacy: .public)"
+      "load model=\(name, privacy: .public) backend=\(backend, privacy: .public) contextTokens=\(contextTokens, privacy: .public) threads=\(threads, privacy: .public) durationMs=\(durationMs, privacy: .public)"
     )
   }
 
@@ -212,6 +218,12 @@ final class LocalLlmBridge {
   ) -> T {
     guard let value = value else { return body(nil) }
     return value.withCString { body($0) }
+  }
+
+  private static func backendInfo(_ model: OpaquePointer) -> String {
+    var buffer = [CChar](repeating: 0, count: 256)
+    vl_backend_info(model, &buffer, buffer.count)
+    return String(cString: buffer)
   }
 
   private static func fileName(_ path: String?) -> String {

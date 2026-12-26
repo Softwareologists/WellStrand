@@ -4,6 +4,11 @@ project(phr_llm LANGUAGES C CXX)
 option(PHR_LLM_STUB "Build a stub that reports no support and does not compile llama.cpp" OFF)
 option(PHR_LLM_DYNAMIC_BACKENDS "Build ggml as shared libraries with one loadable CPU backend per instruction set" OFF)
 option(PHR_LLM_BUILD_TEST "Build the host grammar test" OFF)
+option(PHR_LLM_BUILD_SHARED "Build a host shared library for Dart FFI integration testing" OFF)
+set(PHR_LLM_VULKAN "AUTO" CACHE STRING "Vulkan GPU backend: AUTO, ON, or OFF")
+set(PHR_LLM_OPENCL "AUTO" CACHE STRING "OpenCL Adreno GPU backend: AUTO, ON, or OFF")
+set(PHR_LLM_HEXAGON "AUTO" CACHE STRING "Qualcomm Hexagon NPU backend: AUTO, ON, or OFF")
+option(PHR_LLM_METAL "Build Metal GPU backend on Apple platforms" ON)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -33,9 +38,169 @@ else()
   set(LLAMA_CURL OFF CACHE BOOL "" FORCE)
   set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
   set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
-  foreach(backend CUDA HIP VULKAN OPENCL METAL SYCL BLAS MUSA CANN RPC WEBGPU ACCELERATE)
+  set(GGML_CPU_REPACK ON CACHE BOOL "" FORCE)
+  set(GGML_CPU_KLEIDIAI OFF CACHE BOOL "" FORCE)
+  if(ANDROID)
+    set(GGML_LLAMAFILE OFF CACHE BOOL "" FORCE)
+  endif()
+  foreach(backend CUDA HIP SYCL BLAS MUSA CANN RPC WEBGPU)
     set(GGML_${backend} OFF CACHE BOOL "" FORCE)
   endforeach()
+
+  set(_PHR_USE_VULKAN OFF)
+  if(ANDROID AND NOT PHR_LLM_VULKAN STREQUAL "OFF")
+    set(_PHR_VULKAN_SDK "$ENV{VULKAN_SDK}")
+    set(_PHR_GLSLC_HINTS "")
+    if(_PHR_VULKAN_SDK)
+      list(APPEND _PHR_GLSLC_HINTS "${_PHR_VULKAN_SDK}/bin")
+    endif()
+    if(DEFINED ANDROID_NDK)
+      list(APPEND _PHR_GLSLC_HINTS
+        "${ANDROID_NDK}/shader-tools/linux-x86_64"
+        "${ANDROID_NDK}/shader-tools/darwin-x86_64"
+        "${ANDROID_NDK}/shader-tools/windows-x86_64")
+    endif()
+    if(DEFINED Vulkan_GLSLC_EXECUTABLE AND EXISTS "${Vulkan_GLSLC_EXECUTABLE}")
+      set(_PHR_GLSLC "${Vulkan_GLSLC_EXECUTABLE}")
+    else()
+      find_program(_PHR_GLSLC NAMES glslc HINTS ${_PHR_GLSLC_HINTS} NO_CMAKE_FIND_ROOT_PATH)
+    endif()
+    find_path(_PHR_VULKAN_HPP_DIR
+      NAMES vulkan/vulkan.hpp
+      PATHS "${_PHR_VULKAN_SDK}/include" /usr/include /usr/local/include /opt/homebrew/include
+      NO_CMAKE_FIND_ROOT_PATH)
+    find_path(_PHR_SPIRV_INC_DIR
+      NAMES spirv/unified1/spirv.hpp spirv-headers/spirv.hpp
+      PATHS "${_PHR_VULKAN_HPP_DIR}" "${_PHR_VULKAN_SDK}/include"
+            /usr/include /usr/local/include /opt/homebrew/include
+      NO_CMAKE_FIND_ROOT_PATH)
+    find_program(_PHR_HOST_CC NAMES gcc clang cc NO_CMAKE_FIND_ROOT_PATH)
+    find_program(_PHR_HOST_CXX NAMES g++ clang++ c++ NO_CMAKE_FIND_ROOT_PATH)
+    find_library(_PHR_NDK_VULKAN_LIB NAMES vulkan)
+
+    set(_PHR_VK_MISSING "")
+    if(NOT _PHR_GLSLC)
+      list(APPEND _PHR_VK_MISSING "glslc")
+    endif()
+    if(NOT _PHR_VULKAN_HPP_DIR)
+      list(APPEND _PHR_VK_MISSING "vulkan/vulkan.hpp")
+    endif()
+    if(NOT _PHR_SPIRV_INC_DIR)
+      list(APPEND _PHR_VK_MISSING "spirv headers")
+    endif()
+    if(NOT _PHR_HOST_CC OR NOT _PHR_HOST_CXX)
+      list(APPEND _PHR_VK_MISSING "host C/C++ compiler")
+    endif()
+    if(NOT _PHR_NDK_VULKAN_LIB)
+      list(APPEND _PHR_VK_MISSING "NDK libvulkan.so")
+    endif()
+
+    if(_PHR_VK_MISSING STREQUAL "")
+      set(_PHR_VK_INC "${CMAKE_CURRENT_BINARY_DIR}/vk-include")
+      file(REMOVE_RECURSE "${_PHR_VK_INC}")
+      file(MAKE_DIRECTORY "${_PHR_VK_INC}")
+      file(COPY "${_PHR_VULKAN_HPP_DIR}/vulkan" DESTINATION "${_PHR_VK_INC}")
+      if(EXISTS "${_PHR_VULKAN_HPP_DIR}/vk_video")
+        file(COPY "${_PHR_VULKAN_HPP_DIR}/vk_video" DESTINATION "${_PHR_VK_INC}")
+      endif()
+      if(EXISTS "${_PHR_SPIRV_INC_DIR}/spirv")
+        file(COPY "${_PHR_SPIRV_INC_DIR}/spirv" DESTINATION "${_PHR_VK_INC}")
+      endif()
+      if(EXISTS "${_PHR_SPIRV_INC_DIR}/spirv-headers")
+        file(COPY "${_PHR_SPIRV_INC_DIR}/spirv-headers" DESTINATION "${_PHR_VK_INC}")
+      endif()
+
+      set(_PHR_VK_CMAKE_DIR "${CMAKE_CURRENT_BINARY_DIR}/vk-cmake")
+      file(MAKE_DIRECTORY "${_PHR_VK_CMAKE_DIR}")
+      file(WRITE "${_PHR_VK_CMAKE_DIR}/SPIRV-HeadersConfig.cmake"
+        "if(NOT TARGET SPIRV-Headers::SPIRV-Headers)\n"
+        "  add_library(SPIRV-Headers::SPIRV-Headers INTERFACE IMPORTED)\n"
+        "  set_target_properties(SPIRV-Headers::SPIRV-Headers PROPERTIES\n"
+        "    INTERFACE_INCLUDE_DIRECTORIES \"${_PHR_VK_INC}\")\n"
+        "endif()\n"
+        "set(SPIRV-Headers_FOUND TRUE)\n")
+
+      set(Vulkan_INCLUDE_DIR "${_PHR_VK_INC}" CACHE PATH "" FORCE)
+      set(Vulkan_LIBRARY "${_PHR_NDK_VULKAN_LIB}" CACHE FILEPATH "" FORCE)
+      set(Vulkan_GLSLC_EXECUTABLE "${_PHR_GLSLC}" CACHE FILEPATH "" FORCE)
+      set(SPIRV-Headers_DIR "${_PHR_VK_CMAKE_DIR}" CACHE PATH "" FORCE)
+
+      set(_PHR_VK_HOST_TC "${CMAKE_CURRENT_BINARY_DIR}/vk-host-toolchain.cmake")
+      set(_PHR_VK_MAKE_LINE "")
+      if(CMAKE_MAKE_PROGRAM)
+        set(_PHR_VK_MAKE_LINE "set(CMAKE_MAKE_PROGRAM \"${CMAKE_MAKE_PROGRAM}\")\n")
+      endif()
+      file(WRITE "${_PHR_VK_HOST_TC}"
+        "set(CMAKE_BUILD_TYPE Release)\n"
+        "set(CMAKE_C_FLAGS -O2)\n"
+        "set(CMAKE_CXX_FLAGS -O2)\n"
+        "set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)\n"
+        "set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY NEVER)\n"
+        "set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE NEVER)\n"
+        "set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE NEVER)\n"
+        "set(CMAKE_C_COMPILER \"${_PHR_HOST_CC}\")\n"
+        "set(CMAKE_CXX_COMPILER \"${_PHR_HOST_CXX}\")\n"
+        "${_PHR_VK_MAKE_LINE}"
+        "set(CMAKE_RUNTIME_OUTPUT_DIRECTORY \"\${CMAKE_BINARY_DIR}\")\n")
+      set(GGML_VULKAN_SHADERS_GEN_TOOLCHAIN "${_PHR_VK_HOST_TC}" CACHE FILEPATH "" FORCE)
+      set(_PHR_USE_VULKAN ON)
+      message(STATUS "phr_llm: Vulkan GPU backend enabled (glslc=${_PHR_GLSLC})")
+    elseif(PHR_LLM_VULKAN STREQUAL "ON")
+      message(FATAL_ERROR "PHR_LLM_VULKAN=ON but missing: ${_PHR_VK_MISSING}")
+    else()
+      message(STATUS "phr_llm: Vulkan backend disabled (missing: ${_PHR_VK_MISSING})")
+    endif()
+  elseif(NOT ANDROID AND PHR_LLM_VULKAN STREQUAL "ON")
+    set(_PHR_USE_VULKAN ON)
+  endif()
+  set(GGML_VULKAN ${_PHR_USE_VULKAN} CACHE BOOL "" FORCE)
+
+  set(_PHR_USE_OPENCL OFF)
+  if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a" AND NOT PHR_LLM_OPENCL STREQUAL "OFF")
+    if(DEFINED OpenCL_INCLUDE_DIR AND EXISTS "${OpenCL_INCLUDE_DIR}"
+       AND DEFINED OpenCL_LIBRARY AND EXISTS "${OpenCL_LIBRARY}")
+      set(_PHR_USE_OPENCL ON)
+      set(GGML_OPENCL_EMBED_KERNELS ON CACHE BOOL "" FORCE)
+      set(GGML_OPENCL_USE_ADRENO_KERNELS ON CACHE BOOL "" FORCE)
+      message(STATUS "phr_llm: OpenCL Adreno GPU backend enabled")
+    elseif(PHR_LLM_OPENCL STREQUAL "ON")
+      message(FATAL_ERROR "PHR_LLM_OPENCL=ON requires valid OpenCL_INCLUDE_DIR and OpenCL_LIBRARY")
+    endif()
+  endif()
+  set(GGML_OPENCL ${_PHR_USE_OPENCL} CACHE BOOL "" FORCE)
+
+  set(_PHR_USE_HEXAGON OFF)
+  if(ANDROID AND ANDROID_ABI STREQUAL "arm64-v8a" AND NOT PHR_LLM_HEXAGON STREQUAL "OFF")
+    set(_PHR_HEX_ROOT "${HEXAGON_SDK_ROOT}")
+    if(NOT _PHR_HEX_ROOT)
+      set(_PHR_HEX_ROOT "$ENV{HEXAGON_SDK_ROOT}")
+    endif()
+    if(_PHR_HEX_ROOT AND IS_DIRECTORY "${_PHR_HEX_ROOT}")
+      set(HEXAGON_SDK_ROOT "${_PHR_HEX_ROOT}" CACHE PATH "" FORCE)
+      set(_PHR_USE_HEXAGON ON)
+      message(STATUS "phr_llm: Hexagon NPU backend enabled (HEXAGON_SDK_ROOT=${_PHR_HEX_ROOT})")
+    elseif(PHR_LLM_HEXAGON STREQUAL "ON")
+      message(FATAL_ERROR "PHR_LLM_HEXAGON=ON requires valid HEXAGON_SDK_ROOT")
+    endif()
+  endif()
+  set(GGML_HEXAGON ${_PHR_USE_HEXAGON} CACHE BOOL "" FORCE)
+
+  if(APPLE AND PHR_LLM_METAL)
+    set(GGML_METAL ON CACHE BOOL "" FORCE)
+    set(GGML_METAL_EMBED_LIBRARY ON CACHE BOOL "" FORCE)
+    set(GGML_ACCELERATE ON CACHE BOOL "" FORCE)
+  else()
+    set(GGML_METAL OFF CACHE BOOL "" FORCE)
+    set(GGML_ACCELERATE OFF CACHE BOOL "" FORCE)
+  endif()
+
+  if(ANDROID AND CMAKE_BUILD_TYPE STREQUAL "Debug")
+    foreach(_lang C CXX)
+      string(REGEX REPLACE "(^|[ \t])-O(0|1|2|g)([ \t]|$)" "\\1\\3" "_PHR_DBG_FLAGS_${_lang}" "${CMAKE_${_lang}_FLAGS_DEBUG}")
+      set("CMAKE_${_lang}_FLAGS_DEBUG" "${_PHR_DBG_FLAGS_${_lang}} -O3 -DNDEBUG")
+    endforeach()
+  endif()
+
   if(PHR_LLM_DYNAMIC_BACKENDS)
     macro(add_library name)
       if(PHR_FORCE_COMMON_STATIC AND "${name}" STREQUAL "llama-common")
@@ -63,4 +228,12 @@ if(PHR_LLM_BUILD_TEST AND NOT PHR_LLM_STUB)
   find_package(Threads REQUIRED)
   target_link_libraries(grammar_test PRIVATE phr_llm Threads::Threads)
   target_include_directories(grammar_test PRIVATE "${LLAMA_DIR}/vendor")
+endif()
+
+if(PHR_LLM_BUILD_SHARED AND NOT PHR_LLM_STUB)
+  add_library(phr_llm_shared SHARED src/phr_llm.cpp)
+  set_target_properties(phr_llm_shared PROPERTIES OUTPUT_NAME phr_llm)
+  find_package(Threads REQUIRED)
+  target_link_libraries(phr_llm_shared PRIVATE llama llama-common Threads::Threads)
+  target_include_directories(phr_llm_shared PRIVATE "${LLAMA_DIR}/common" "${LLAMA_DIR}/vendor" include)
 endif()
