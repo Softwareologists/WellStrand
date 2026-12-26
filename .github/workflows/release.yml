@@ -17,6 +17,15 @@ on:
         required: true
         type: string
         default: v1.0.0
+      target:
+        description: Release build target
+        required: true
+        type: choice
+        default: fdroid
+        options:
+          - fdroid
+          - android
+          - all
 
 permissions:
   contents: read
@@ -27,6 +36,7 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_dispatch' || inputs.target == 'android' || inputs.target == 'all'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -77,39 +87,42 @@ jobs:
           fi
           [[ "$ndk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$sdk" =~ ^[0-9]+(\.[0-9]+)?$ ]]
+          preinstalled=false
+          if [[ -d "$ANDROID_HOME/ndk/$ndk" && -d "$ANDROID_HOME/platforms/android-$sdk" && -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+            preinstalled=true
+          fi
           echo "ndk=$ndk" >> "$GITHUB_OUTPUT"
           echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
           echo "android_home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+          echo "preinstalled=$preinstalled" >> "$GITHUB_OUTPUT"
+      - name: Prepare Android SDK directory permissions
+        if: steps.toolchain.outputs.preinstalled != 'true'
+        run: sudo chown -R "$(id -u):$(id -g)" "$ANDROID_HOME"
       - name: Restore Android SDK and NDK
         id: android-cache
+        if: steps.toolchain.outputs.preinstalled != 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
             ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
             ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
-          key: android-ubuntu24.04-${{ runner.arch }}-sdk${{ steps.toolchain.outputs.sdk }}-ndk${{ steps.toolchain.outputs.ndk }}-v1
+          key: android-ubuntu24.04-${{ runner.arch }}-sdk${{ steps.toolchain.outputs.sdk }}-ndk${{ steps.toolchain.outputs.ndk }}-v2
       - uses: android-actions/setup-android@v4
+        if: steps.toolchain.outputs.preinstalled != 'true' && steps.android-cache.outputs.cache-hit != 'true'
         with:
           packages: platform-tools platforms;android-${{ steps.toolchain.outputs.sdk }} ndk;${{ steps.toolchain.outputs.ndk }}
       - name: Save Android SDK and NDK
-        if: steps.android-cache.outputs.cache-hit != 'true'
+        if: steps.toolchain.outputs.preinstalled != 'true' && steps.android-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
             ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
             ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
           key: ${{ steps.android-cache.outputs.cache-primary-key }}
-      - name: Cache Android build tools and CMake
-        uses: actions/cache@v6
-        with:
-          path: |
-            ${{ steps.toolchain.outputs.android_home }}/build-tools
-            ${{ steps.toolchain.outputs.android_home }}/cmake
-          key: android-build-tools-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'pubspec.lock') }}-v1
-          restore-keys: android-build-tools-ubuntu24.04-${{ runner.arch }}-
       - run: flutter pub get --enforce-lockfile
       - name: Detect SQLCipher native assets
         id: sqlcipher-assets
+        if: github.event_name != 'workflow_call'
         run: |
           if grep -Eq '^      source: sqlcipher$' pubspec.yaml; then
             echo "enabled=true" >> "$GITHUB_OUTPUT"
@@ -117,13 +130,14 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
           fi
       - name: Restore SQLCipher test library
-        if: steps.sqlcipher-assets.outputs.enabled != 'true'
+        if: github.event_name != 'workflow_call' && steps.sqlcipher-assets.outputs.enabled != 'true'
         id: sqlcipher-cache
         uses: actions/cache/restore@v6
         with:
           path: ~/.cache/phr/sqlcipher
           key: sqlcipher-ubuntu24.04-${{ runner.arch }}-4.6.1-openssl-v1
       - name: Prepare native test libraries
+        if: github.event_name != 'workflow_call'
         env:
           SQLCIPHER_CACHE_HIT: ${{ steps.sqlcipher-cache.outputs.cache-hit }}
           SQLCIPHER_NATIVE_ASSETS: ${{ steps.sqlcipher-assets.outputs.enabled }}
@@ -149,16 +163,17 @@ jobs:
           LD_LIBRARY_PATH="$HOME/.cache/phr/sqlcipher/lib" "$HOME/.cache/phr/sqlcipher/bin/sqlcipher" ':memory:' 'PRAGMA cipher_version;'
           echo "LD_LIBRARY_PATH=$HOME/.cache/phr/sqlcipher/lib" >> "$GITHUB_ENV"
       - name: Save SQLCipher test library
-        if: steps.sqlcipher-assets.outputs.enabled != 'true' && steps.sqlcipher-cache.outputs.cache-hit != 'true'
+        if: github.event_name != 'workflow_call' && steps.sqlcipher-assets.outputs.enabled != 'true' && steps.sqlcipher-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: ~/.cache/phr/sqlcipher
           key: ${{ steps.sqlcipher-cache.outputs.cache-primary-key }}
       - name: Verify source
+        if: github.event_name != 'workflow_call'
         run: |
           dart format --output=none --set-exit-if-changed .
           flutter analyze
-          flutter test
+          flutter test -j 4
       - name: Restore release signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -172,10 +187,21 @@ jobs:
           : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/phr-release.jks"
+      - name: Resolve llama.cpp revision
+        id: llm-rev
+        run: echo "sha=$(git -C third_party/llama.cpp rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
       - name: Install Vulkan build prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install --yes glslc libvulkan-dev spirv-headers
+          sudo apt-get install --yes glslc libvulkan-dev spirv-headers ccache
+      - name: Cache Android ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/phr-ccache
+          key: ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**', 'android/app/src/main/cpp/**') }}
+          restore-keys: |
+            ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-
+            ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-
       - name: Build signed APK and app bundle
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/phr-release.jks
@@ -183,8 +209,15 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          export PHR_USE_CCACHE=1
+          export CCACHE_DIR="$HOME/.cache/phr-ccache"
+          export CCACHE_MAXSIZE=1G
+          export CCACHE_COMPRESS=1
+          export CCACHE_COMPILERCHECK=content
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
           flutter build apk --release
           flutter build appbundle --release
+          ccache --show-stats
       - name: Verify 16 KB native library alignment
         run: |
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-vulkan.so'
@@ -287,6 +320,7 @@ jobs:
           retention-days: 14
 
   fdroid:
+    if: github.event_name == 'workflow_dispatch' && (inputs.target == 'fdroid' || inputs.target == 'all')
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
@@ -299,17 +333,77 @@ jobs:
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: bash tool/release/validate-version.sh "$RELEASE_TAG"
+      - name: Resolve F-Droid cache keys
+        id: fdroid-pins
+        run: |
+          source tool/fdroid/pins.env
+          sqlite3_version=$(python3 - <<'EOF'
+          import re
+          lock = open("tool/fdroid/pubspec.lock", encoding="utf-8").read()
+          m = re.search(r'^  sqlite3:\n(?:    .*\n)*?    version: "([^"]+)"', lock, re.M)
+          print(m.group(1))
+          EOF
+          )
+          pdfium_key=$(printf '%s-%s-%s' "$PDFIUM_BRANCH" "$PDFIUM_VERSION" "$PDFIUM_ABIS" | tr '/ ' '--')
+          echo "flutter_version=$FLUTTER_VERSION" >> "$GITHUB_OUTPUT"
+          echo "ndk_version=$ANDROID_NDK_VERSION" >> "$GITHUB_OUTPUT"
+          echo "pdfium_key=$pdfium_key" >> "$GITHUB_OUTPUT"
+          echo "llama_commit=$LLAMA_CPP_COMMIT" >> "$GITHUB_OUTPUT"
+          echo "sqlite3_version=$sqlite3_version" >> "$GITHUB_OUTPUT"
+      - name: Cache prebuilt SQLCipher
+        uses: actions/cache@v6
+        with:
+          path: build/fdroid-native/sqlcipher-out
+          key: fdroid-sqlcipher-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-sqlite${{ steps.fdroid-pins.outputs.sqlite3_version }}-${{ hashFiles('tool/fdroid/build.sh') }}
+      - name: Cache prebuilt PDFium archives
+        id: fdroid-pdfium-cache
+        uses: actions/cache@v6
+        with:
+          path: build/fdroid-native/pdfium-out
+          key: fdroid-pdfium-ubuntu24.04-${{ runner.arch }}-${{ steps.fdroid-pins.outputs.pdfium_key }}-${{ hashFiles('tool/fdroid/build.sh') }}
       - name: Free runner disk for the PDFium checkout
+        if: steps.fdroid-pdfium-cache.outputs.cache-hit != 'true'
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost
           df -h "$GITHUB_WORKSPACE"
+      - name: Cache F-Droid Flutter SDK
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/fdroid-flutter
+          key: fdroid-flutter-${{ steps.fdroid-pins.outputs.flutter_version }}-${{ runner.arch }}
+      - name: Cache F-Droid Gradle cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/fdroid-gradle
+          key: fdroid-gradle-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'tool/fdroid/pubspec.lock') }}
+          restore-keys: fdroid-gradle-${{ runner.arch }}-
+      - name: Cache F-Droid ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/fdroid-ccache
+          key: fdroid-ccache-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-${{ steps.fdroid-pins.outputs.llama_commit }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**', 'android/app/src/main/cpp/**') }}
+          restore-keys: |
+            fdroid-ccache-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-${{ steps.fdroid-pins.outputs.llama_commit }}-
+            fdroid-ccache-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-
       - name: Build the F-Droid APK in the F-Droid buildserver image
         run: |
+          mkdir -p "$HOME/.cache/fdroid-ccache" "$HOME/.cache/fdroid-gradle" "$HOME/.cache/fdroid-flutter"
           docker run --rm \
+            -e FDROID_REUSE_PREBUILT=1 \
+            -e PHR_USE_CCACHE=1 \
+            -e CCACHE_DIR=/home/vagrant/.cache/phr-ccache \
+            -e CCACHE_MAXSIZE=1G \
+            -e CCACHE_COMPRESS=1 \
+            -e CCACHE_COMPILERCHECK=content \
+            -e CCACHE_BASEDIR=/home/vagrant/build/tech.softwareologists.phr \
+            -e GRADLE_USER_HOME=/home/vagrant/.gradle \
             -v "$GITHUB_WORKSPACE:/home/vagrant/build/tech.softwareologists.phr" \
+            -v "$HOME/.cache/fdroid-flutter:/home/vagrant/build/srclib/flutter" \
+            -v "$HOME/.cache/fdroid-ccache:/home/vagrant/.cache/phr-ccache" \
+            -v "$HOME/.cache/fdroid-gradle:/home/vagrant/.gradle" \
             registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie \
             bash /home/vagrant/build/tech.softwareologists.phr/tool/fdroid/buildserver-build.sh
-          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE"
+          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" "$HOME/.cache/fdroid-ccache" "$HOME/.cache/fdroid-gradle" "$HOME/.cache/fdroid-flutter"
       - name: Sign the F-Droid APK
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}

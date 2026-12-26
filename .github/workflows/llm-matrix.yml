@@ -34,10 +34,13 @@ jobs:
           submodules: recursive
       - name: Install the C++ toolchain and native test libraries
         run: |
-          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
+          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! command -v ccache >/dev/null || ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
             sudo apt-get update
-            sudo apt-get install --yes build-essential cmake libzstd1
+            sudo apt-get install --yes build-essential cmake ccache libzstd1
           fi
+      - name: Resolve llama.cpp revision
+        id: llm-rev
+        run: echo "sha=$(git -C third_party/llama.cpp rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
@@ -49,13 +52,28 @@ jobs:
         with:
           path: build/llm-test/*.gguf
           key: llm-matrix-model-${{ inputs.model || 'qwen1.5b' }}-${{ hashFiles('lib/features/parsing/domain/local_model_models.dart', 'native/llm/test/test_model.env') }}
+      - name: Cache host ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/phr-ccache
+          key: ccache-llm-host-ubuntu24.04-${{ runner.arch }}-${{ steps.llm-rev.outputs.sha }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**') }}
+          restore-keys: |
+            ccache-llm-host-ubuntu24.04-${{ runner.arch }}-${{ steps.llm-rev.outputs.sha }}-
+            ccache-llm-host-ubuntu24.04-${{ runner.arch }}-
       - name: Run host C++ and Dart FFI E2E test suite
         env:
           MODEL_PRESET: ${{ inputs.model || 'qwen1.5b' }}
           RUN_CORPUS: ${{ github.event_name == 'schedule' && 'true' || format('{0}', inputs.corpus) }}
         run: |
+          export PHR_USE_CCACHE=1
+          export CCACHE_DIR="$HOME/.cache/phr-ccache"
+          export CCACHE_MAXSIZE=500M
+          export CCACHE_COMPRESS=1
+          export CCACHE_COMPILERCHECK=content
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
           args=(--model "$MODEL_PRESET")
           if [[ "$RUN_CORPUS" == 'true' ]]; then
             args+=(--corpus)
           fi
           JOBS=4 bash tool/llm/run-e2e-test.sh "${args[@]}"
+          ccache --show-stats

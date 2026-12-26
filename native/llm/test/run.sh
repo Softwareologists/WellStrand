@@ -24,6 +24,11 @@ echo "$TEST_MODEL_SHA256  $model" | sha256sum -c --status || { echo "test model 
 sed -n "/static const String extractionJsonSchema = '''/,/^''';/p" \
   "$root/lib/features/parsing/domain/llm_extraction_json_parser.dart" | sed '1d;$d' > "$work/schema.json"
 
-"$CMAKE" -S "$root/native/llm" -B "$work/cmake" -DCMAKE_BUILD_TYPE=Release -DPHR_LLM_BUILD_TEST=ON
+cmake_args=(-DCMAKE_BUILD_TYPE=Release -DPHR_LLM_BUILD_TEST=ON)
+if [ "${PHR_USE_CCACHE:-0}" = "1" ] && command -v ccache >/dev/null 2>&1; then
+  cmake_args+=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+fi
+
+"$CMAKE" -S "$root/native/llm" -B "$work/cmake" "${cmake_args[@]}"
 "$CMAKE" --build "$work/cmake" --target grammar_test -j"${JOBS:-8}"
 "$work/cmake/grammar_test" "$model" "$work/schema.json" "$here/fixtures/lab_page.txt"

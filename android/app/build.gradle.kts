@@ -30,9 +30,27 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        val targetPlatformAbiMap = mapOf(
+            "android-arm" to "armeabi-v7a",
+            "android-arm64" to "arm64-v8a",
+            "android-x64" to "x86_64",
+        )
+        val cmakeTargetAbis = providers.gradleProperty("target-platform").orNull
+            ?.split(",")
+            ?.mapNotNull { targetPlatformAbiMap[it.trim()] }
+            .orEmpty()
         externalNativeBuild {
             cmake {
                 arguments("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+                if (System.getenv("PHR_USE_CCACHE") == "1") {
+                    arguments(
+                        "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+                        "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+                    )
+                }
+                if (cmakeTargetAbis.isNotEmpty()) {
+                    abiFilters.addAll(cmakeTargetAbis)
+                }
             }
         }
     }
