@@ -1,7 +1,7 @@
 name: phr
 description: "Local-first encrypted personal health record app with HL7 FHIR R4 storage."
 publish_to: 'none'
-version: 2.2.1+14
+version: 2.2.2+15
 
 environment:
   sdk: ^3.14.4
