@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.2](https://github.com/Softwareologists/WellStrand/compare/v2.2.1...v2.2.2) (2026-12-26)
+
+
+### Continuous Integration
+
+* cut pipeline compute minutes with path filtering, ccache, and ABI fixes ([#63](https://github.com/Softwareologists/WellStrand/issues/63)) ([424fa85](https://github.com/Softwareologists/WellStrand/commit/424fa8534d3da6e7cd59173c8cecd9e9173bb6d7))
+
 ## [2.2.1](https://github.com/Softwareologists/WellStrand/compare/v2.2.0...v2.2.1) (2026-12-26)
 
 
