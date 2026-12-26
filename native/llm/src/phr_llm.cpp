@@ -19,11 +19,13 @@
 
 #include "llama.h"
 #include "ggml-backend.h"
-#ifdef GGML_BACKEND_DL
+#if defined(GGML_BACKEND_DL) || defined(__ANDROID__)
 #include <dlfcn.h>
 #endif
 #ifdef __ANDROID__
 #include <android/log.h>
+#define VK_NO_PROTOTYPES
+#include <vulkan/vulkan.h>
 #endif
 #include "json-schema-to-grammar.h"
 #include <nlohmann/json.hpp>
@@ -177,10 +179,118 @@ void try_load_optional_backend(const char *lib_name) {
 }
 #endif
 
+#ifdef __ANDROID__
+// Android's Vulkan loader can report 1.2+ even when the physical GPU is 1.1; ggml-vulkan checks only
+// the instance version and calls core 1.2 entry points that are NULL on 1.1 drivers.
+bool has_compatible_vulkan_device() {
+    constexpr uint32_t kMinVulkanApiVersion = VK_MAKE_VERSION(1, 2, 0);
+    using PfnEnumerateInstanceVersion = VkResult(VKAPI_PTR *)(uint32_t *);
+
+    void *vk_lib = dlopen("libvulkan.so", RTLD_NOW | RTLD_LOCAL);
+    if (!vk_lib) {
+        log_info("skipping Vulkan backend: libvulkan.so unavailable");
+        return false;
+    }
+
+    auto get_instance_proc =
+        reinterpret_cast<PFN_vkGetInstanceProcAddr>(dlsym(vk_lib, "vkGetInstanceProcAddr"));
+    if (!get_instance_proc) {
+        log_info("skipping Vulkan backend: vkGetInstanceProcAddr unavailable");
+        dlclose(vk_lib);
+        return false;
+    }
+
+    auto enumerate_instance_version = reinterpret_cast<PfnEnumerateInstanceVersion>(
+        get_instance_proc(nullptr, "vkEnumerateInstanceVersion"));
+    uint32_t instance_version = 0;
+    if (!enumerate_instance_version || enumerate_instance_version(&instance_version) != VK_SUCCESS ||
+        instance_version < kMinVulkanApiVersion) {
+        log_info("skipping Vulkan backend: instance apiVersion below 1.2");
+        dlclose(vk_lib);
+        return false;
+    }
+
+    auto create_instance =
+        reinterpret_cast<PFN_vkCreateInstance>(get_instance_proc(nullptr, "vkCreateInstance"));
+    if (!create_instance) {
+        log_info("skipping Vulkan backend: vkCreateInstance unavailable");
+        dlclose(vk_lib);
+        return false;
+    }
+
+    VkApplicationInfo app_info{};
+    app_info.sType = VK_STRUCTURE_TYPE_APPLICATION_INFO;
+    app_info.pApplicationName = "phr_llm_probe";
+    app_info.applicationVersion = 1;
+    app_info.apiVersion = kMinVulkanApiVersion;
+
+    VkInstanceCreateInfo create_info{};
+    create_info.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO;
+    create_info.pApplicationInfo = &app_info;
+
+    VkInstance instance = VK_NULL_HANDLE;
+    if (create_instance(&create_info, nullptr, &instance) != VK_SUCCESS || instance == VK_NULL_HANDLE) {
+        log_info("skipping Vulkan backend: failed to create probe VkInstance");
+        dlclose(vk_lib);
+        return false;
+    }
+
+    auto destroy_instance =
+        reinterpret_cast<PFN_vkDestroyInstance>(get_instance_proc(instance, "vkDestroyInstance"));
+    auto enumerate_devices = reinterpret_cast<PFN_vkEnumeratePhysicalDevices>(
+        get_instance_proc(instance, "vkEnumeratePhysicalDevices"));
+    auto get_device_props = reinterpret_cast<PFN_vkGetPhysicalDeviceProperties>(
+        get_instance_proc(instance, "vkGetPhysicalDeviceProperties"));
+
+    bool found_eligible = false;
+    if (enumerate_devices && get_device_props) {
+        uint32_t count = 0;
+        if (enumerate_devices(instance, &count, nullptr) == VK_SUCCESS && count > 0) {
+            std::vector<VkPhysicalDevice> devices(count);
+            if (enumerate_devices(instance, &count, devices.data()) == VK_SUCCESS) {
+                devices.resize(count);
+                for (VkPhysicalDevice dev : devices) {
+                    VkPhysicalDeviceProperties props{};
+                    get_device_props(dev, &props);
+                    const bool is_hw_gpu = (props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU ||
+                                            props.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU) &&
+                                           !is_software_device(props.deviceName, "");
+                    const bool eligible =
+                        (is_hw_gpu || allow_software_vk()) && props.apiVersion >= kMinVulkanApiVersion;
+                    log_info("vulkan probe device=" + std::string(props.deviceName) +
+                             " apiVersion=" + std::to_string(VK_VERSION_MAJOR(props.apiVersion)) + "." +
+                             std::to_string(VK_VERSION_MINOR(props.apiVersion)) + "." +
+                             std::to_string(VK_VERSION_PATCH(props.apiVersion)) +
+                             " eligible=" + (eligible ? "1" : "0"));
+                    if (eligible) found_eligible = true;
+                }
+            }
+        }
+    }
+
+    if (found_eligible && !get_instance_proc(instance, "vkGetBufferDeviceAddress")) {
+        log_info("skipping Vulkan backend: vkGetBufferDeviceAddress unavailable");
+        found_eligible = false;
+    }
+
+    if (destroy_instance) destroy_instance(instance, nullptr);
+    dlclose(vk_lib);
+    if (!found_eligible) {
+        log_info("skipping Vulkan backend: no eligible Vulkan 1.2+ GPU found");
+    }
+    return found_eligible;
+}
+#endif
+
 void init_backend_once() {
     static std::once_flag once;
     std::call_once(once, [] {
         llama_log_set(quiet_log, nullptr);
+#ifdef __ANDROID__
+        const bool vulkan_ok = has_compatible_vulkan_device();
+#else
+        const bool vulkan_ok = true;
+#endif
 #ifdef GGML_BACKEND_DL
         std::string last_error;
         const std::string variant = load_best_cpu_variant(last_error);
@@ -193,7 +303,9 @@ void init_backend_once() {
         log_info("cpu backend variant=" + variant);
         try_load_optional_backend("libggml-hexagon.so");
         try_load_optional_backend("libggml-opencl.so");
-        try_load_optional_backend("libggml-vulkan.so");
+        if (vulkan_ok) {
+            try_load_optional_backend("libggml-vulkan.so");
+        }
 #endif
         llama_backend_init();
 
@@ -205,6 +317,7 @@ void init_backend_once() {
             if (prio >= 99) continue;
             ggml_backend_reg_t reg = ggml_backend_dev_backend_reg(dev);
             const char *reg_name = reg ? ggml_backend_reg_name(reg) : "Accel";
+            if (!vulkan_ok && to_lower_ascii(reg_name) == "vulkan") continue;
             const char *dev_desc = ggml_backend_dev_description(dev);
             std::string label = reg_name ? reg_name : "Accel";
             if (dev_desc && *dev_desc) {

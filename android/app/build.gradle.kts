@@ -41,7 +41,10 @@ android {
             .orEmpty()
         externalNativeBuild {
             cmake {
-                arguments("-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON")
+                arguments(
+                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
+                    "-DANDROID_STL=c++_shared",
+                )
                 if (System.getenv("PHR_USE_CCACHE") == "1") {
                     arguments(
                         "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
