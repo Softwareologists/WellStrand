@@ -128,7 +128,7 @@ else()
       set(_PHR_VK_HOST_TC "${CMAKE_CURRENT_BINARY_DIR}/vk-host-toolchain.cmake")
       set(_PHR_VK_MAKE_LINE "")
       if(CMAKE_MAKE_PROGRAM)
-        set(_PHR_VK_MAKE_LINE "set(CMAKE_MAKE_PROGRAM \"${CMAKE_MAKE_PROGRAM}\")\n")
+        set(_PHR_VK_MAKE_LINE "set(CMAKE_MAKE_PROGRAM \"${CMAKE_MAKE_PROGRAM}\" CACHE FILEPATH \"\" FORCE)\n")
       endif()
       file(WRITE "${_PHR_VK_HOST_TC}"
         "set(CMAKE_BUILD_TYPE Release)\n"
