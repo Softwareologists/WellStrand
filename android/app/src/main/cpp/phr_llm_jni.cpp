@@ -81,7 +81,7 @@ Java_tech_softwareologists_phr_LlmNative_generate(JNIEnv *env, jclass, jlong han
         return nullptr;
     }
     char err[kErrLen] = {0};
-    vl_stats s = {0, 0, 0};
+    vl_stats s = {0, 0, 0, 0};
     char *out = vl_generate(reinterpret_cast<vl_model *>(handle), sys.get(), usr.get(),
                             schema ? sch.get() : nullptr, maxTokens, temperature, &s, err, sizeof err);
     if (!out) {
@@ -99,11 +99,24 @@ Java_tech_softwareologists_phr_LlmNative_generate(JNIEnv *env, jclass, jlong han
     }
     vl_free_string(out);
     if (env->ExceptionCheck()) return nullptr;
-    if (stats && env->GetArrayLength(stats) >= 3) {
-        const jlong values[3] = {s.prompt_tokens, s.output_tokens, s.duration_ms};
-        env->SetLongArrayRegion(stats, 0, 3, values);
+    if (stats) {
+        const jsize stats_len = env->GetArrayLength(stats);
+        if (stats_len >= 4) {
+            const jlong values[4] = {s.prompt_tokens, s.output_tokens, s.duration_ms, s.cached_prompt_tokens};
+            env->SetLongArrayRegion(stats, 0, 4, values);
+        } else if (stats_len >= 3) {
+            const jlong values[3] = {s.prompt_tokens, s.output_tokens, s.duration_ms};
+            env->SetLongArrayRegion(stats, 0, 3, values);
+        }
     }
     return result;
+}
+
+JNIEXPORT jstring JNICALL
+Java_tech_softwareologists_phr_LlmNative_backendInfo(JNIEnv *env, jclass, jlong handle) {
+    char buf[256] = {0};
+    vl_backend_info(reinterpret_cast<const vl_model *>(handle), buf, sizeof buf);
+    return env->NewStringUTF(buf);
 }
 
 JNIEXPORT void JNICALL

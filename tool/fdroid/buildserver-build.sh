@@ -12,7 +12,7 @@ source "$app_dir/tool/fdroid/pins.env"
 export ANDROID_HOME=/opt/android-sdk
 
 apt-get update
-apt-get install -y sudo openjdk-21-jdk-headless tcl make gcc libc6-dev perl unzip curl git python3
+apt-get install -y sudo openjdk-21-jdk-headless tcl make gcc g++ libc6-dev perl unzip curl git python3 glslc libvulkan-dev spirv-headers
 update-alternatives --set java /usr/lib/jvm/java-21-openjdk-amd64/bin/java
 
 yes | sdkmanager --licenses >/dev/null || true

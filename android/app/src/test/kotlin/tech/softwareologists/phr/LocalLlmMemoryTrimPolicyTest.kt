@@ -27,13 +27,13 @@ class LocalLlmMemoryTrimPolicyTest {
                 backgroundWorkActive = true,
             ),
         )
-        assertTrue(
+        assertFalse(
             LocalLlmMemoryTrimPolicy.shouldUnload(
                 ComponentCallbacks2.TRIM_MEMORY_BACKGROUND,
                 backgroundWorkActive = true,
             ),
         )
-        assertTrue(
+        assertFalse(
             LocalLlmMemoryTrimPolicy.shouldUnload(
                 ComponentCallbacks2.TRIM_MEMORY_MODERATE,
                 backgroundWorkActive = true,

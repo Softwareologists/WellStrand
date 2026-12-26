@@ -895,6 +895,80 @@ Unknown Marker   5.0
       );
     });
   });
+
+  group('prompt compaction and compact schema', () {
+    test('strips narrative prose and footers while preserving interleaved measurement rows', () {
+      const text = '''
+TEST NAME   VALUE   UNITS   Bio. Ref. Interval.
+Sodium   140   mmol/L   136 - 145
+Potassium   4.2   mmol/L   3.5 - 5.1
+Clinical Significance:
+An abnormal increase in potassium may affect the nervous system.
+This explanation spans multiple sentences and should be omitted.
+Method: Ion selective electrode indirect
+Chloride   104   mmol/L   98 - 107
+Clinical Significance:
+Increased chloride may indicate dehydration.
+Kit Validation Reference:
+Some Textbook 2020;10:12-20.
+Please correlate with clinical conditions.
+Scan QR to verify(valid for 30 days)
+Page : 1 of 4
+~~ End of report ~~
+''';
+      final compacted = LlmExtractionJsonParser.compactPageTextForPrompt(text);
+      expect(compacted, contains('Sodium   140   mmol/L   136 - 145'));
+      expect(compacted, contains('Potassium   4.2   mmol/L   3.5 - 5.1'));
+      expect(compacted, contains('Chloride   104   mmol/L   98 - 107'));
+      expect(compacted, isNot(contains('nervous system')));
+      expect(compacted, isNot(contains('dehydration')));
+      expect(compacted, isNot(contains('Kit Validation Reference')));
+      expect(compacted, isNot(contains('Scan QR')));
+      expect(compacted, isNot(contains('Page : 1 of 4')));
+      expect(compacted, isNot(contains('End of report')));
+    });
+
+    test('compact schema omits null unions and parser accepts both compact and legacy JSON', () {
+      expect(
+        LlmExtractionJsonParser.extractionJsonSchema,
+        isNot(contains('"null"')),
+      );
+      expect(
+        LlmExtractionJsonParser.extractionJsonSchema,
+        isNot(contains('"sourcePage"')),
+      );
+      expect(
+        LlmExtractionJsonParser.extractionJsonSchema,
+        isNot(contains('"confidence"')),
+      );
+
+      final compact = jsonParser.parseResponse(
+        rawOutput: '{"observations":[{"label":"Hemoglobin","numericValue":14.2,"unit":"g/dL","refLow":13,"refHigh":17}]}',
+        strategy: ExtractionStrategy.localLlm,
+        fallbackFileName: 'sample.pdf',
+      );
+      expect(compact, isA<Success<ParsedReportDraft>>());
+      final compactObs =
+          (compact as Success<ParsedReportDraft>).value.observations.single;
+      expect(compactObs.canonicalCode, '718-7');
+      expect(compactObs.numericValue, 14.2);
+
+      final legacy = jsonParser.parseResponse(
+        rawOutput:
+            '{"vendorName":"Acme","reportTitle":"CBC","reportDate":null,'
+            '"observations":[{"label":"Hemoglobin","numericValue":14.2,"textValue":null,'
+            '"unit":"g/dL","rawReferenceText":null,"refLow":13,"refHigh":17,'
+            '"sourcePage":2,"section":null,"flag":null,"confidence":0.91}]}',
+        strategy: ExtractionStrategy.localLlm,
+        fallbackFileName: 'sample.pdf',
+      );
+      expect(legacy, isA<Success<ParsedReportDraft>>());
+      final legacyObs =
+          (legacy as Success<ParsedReportDraft>).value.observations.single;
+      expect(legacyObs.sourcePage, 2);
+      expect(legacyObs.confidence, 0.91);
+    });
+  });
 }
 
 class _StubLocalLlmRuntime implements LocalLlmRuntime {

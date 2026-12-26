@@ -32,6 +32,7 @@ import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
+import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 
 class ReportImportWorkflowService {
   const ReportImportWorkflowService({
@@ -298,7 +299,7 @@ class ReportImportWorkflowService {
     );
 
     final kb = await _loadKnowledgeBase();
-    final draft = await _finalizeDraft(
+    var draft = await _finalizeDraft(
       document: effectiveDocument,
       rawDraft: mergedRaw,
       kb: kb,
@@ -306,18 +307,89 @@ class ReportImportWorkflowService {
       ocrWarnings: ocrWarnings,
     );
 
-    final fastPassPages = {
-      for (final obs in draft.observations) obs.sourcePage,
-    };
+    final initialObsByPage = <int, List<ExtractedObservationDraft>>{};
+    for (final obs in draft.observations) {
+      initialObsByPage.putIfAbsent(obs.sourcePage, () => []).add(obs);
+    }
+    final duplicateSummaryPages = <int>{};
+    if (effectiveDocument.pages.length > 1) {
+      final summaryHeadingPages = {
+        for (final page in effectiveDocument.pages)
+          if (_hasAbnormalSummaryHeading(
+            LlmExtractionJsonParser.extractPageText(page),
+          ))
+            page.pageNumber,
+      };
+      if (summaryHeadingPages.isNotEmpty) {
+        final detailKeys = <String>{};
+        for (final obs in draft.observations) {
+          if (!summaryHeadingPages.contains(obs.sourcePage)) {
+            detailKeys.add(_observationDedupKey(obs));
+          }
+        }
+        if (detailKeys.isNotEmpty) {
+          for (final pageNumber in summaryHeadingPages) {
+            final pageObs = initialObsByPage[pageNumber] ?? const [];
+            if (pageObs.isEmpty) {
+              duplicateSummaryPages.add(pageNumber);
+              continue;
+            }
+            final overlap = pageObs
+                .where((o) => detailKeys.contains(_observationDedupKey(o)))
+                .length;
+            if (overlap * 2 >= pageObs.length) {
+              duplicateSummaryPages.add(pageNumber);
+            }
+          }
+          if (duplicateSummaryPages.isNotEmpty) {
+            final keptObservations = [
+              for (final obs in draft.observations)
+                if (!(duplicateSummaryPages.contains(obs.sourcePage) &&
+                    detailKeys.contains(_observationDedupKey(obs))))
+                  obs,
+            ];
+            if (keptObservations.length != draft.observations.length) {
+              final nextConfidence = keptObservations.isEmpty
+                  ? 0.0
+                  : keptObservations.fold<double>(
+                          0,
+                          (s, o) => s + o.confidence,
+                        ) /
+                        keptObservations.length;
+              draft = draft.copyWith(
+                observations: keptObservations,
+                overallConfidence: double.parse(
+                  nextConfidence.toStringAsFixed(3),
+                ),
+              );
+            }
+          }
+        }
+      }
+    }
+
+    final obsByPage = <int, List<ExtractedObservationDraft>>{};
+    for (final obs in draft.observations) {
+      obsByPage.putIfAbsent(obs.sourcePage, () => []).add(obs);
+    }
+    final fastPassPages = obsByPage.keys.toSet();
     final resultCandidatePages = <int>[];
     final otherCandidatePages = <int>[];
     if (aiExtractor != null) {
       for (final page in effectiveDocument.pages) {
-        if (coveredPages.contains(page.pageNumber)) continue;
+        if (coveredPages.contains(page.pageNumber) ||
+            duplicateSummaryPages.contains(page.pageNumber)) {
+          continue;
+        }
         final text = LlmExtractionJsonParser.extractPageText(page);
         if (text.isEmpty) continue;
         if (fastPassPages.contains(page.pageNumber)) {
-          resultCandidatePages.add(page.pageNumber);
+          if (!_isPageCleanFromFastPass(
+            page,
+            obsByPage[page.pageNumber] ?? const [],
+          )) {
+            resultCandidatePages.add(page.pageNumber);
+          }
         } else if (_pageMayContainObservations(text)) {
           otherCandidatePages.add(page.pageNumber);
         }
@@ -582,15 +654,232 @@ class ReportImportWorkflowService {
 
   static final RegExp _digitRegex = RegExp(r'\d');
   static final RegExp _wordSplitRegex = RegExp(r'[^A-Za-z0-9+]+');
+  static final RegExp _columnSplitRegex = RegExp(r'\s{2,}|\t|\|');
+  static final RegExp _pureNumberRegex = RegExp(r'^[+-]?\d+(?:\.\d+)?$');
+  static final RegExp _abnormalSummaryHeadingRegex = RegExp(
+    r'\b(tests?\s+outside\s+reference\s+range|out[\s\-]+of[\s\-]+range\s+summary|'
+    r'abnormal\s+results?\s+summary|summary\s+of\s+abnormal)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _availabilitySummaryRegex = RegExp(
+    r'\b((report|test)\s+(availability|status)\s+summary|table\s+of\s+contents)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _conditionsHeadingRegex = RegExp(
+    r'\b((conditions|terms)\s+(of\s+reporting|and\s+conditions))\b',
+    caseSensitive: false,
+  );
+  static final RegExp _labValueHeaderWordRegex = RegExp(
+    r'\b(value|result|results|observed)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _referenceContinuationRegex = RegExp(
+    r'^(?:(?:bio\.?\s*)?ref(?:erence|\.)?\s*(?:range|interval)?\.?\s*[:\-]*$|'
+    r'(?:male|female|adults?|children|infants?|pregnancy|newborn)\s*[:\-]|'
+    r'(?:<=|<|>=|>|≤|≥)\s*-?\d|'
+    r'-?\d+(?:\.\d+)?\s*(?:-|–|—|\bto\b)\s*-?\d+(?:\.\d+)?\s*(?:\S.*)?$)',
+    caseSensitive: false,
+  );
+  static final RegExp _tableStopRegex = RegExp(
+    r'^(?:disclaimer|please\s+correlate|clinically\s+tested|~+)',
+    caseSensitive: false,
+  );
+  static final RegExp _coverMetadataKeyRegex = RegExp(
+    r'^(?:test\s+asked|report\s+status|barcode|home\s+collection|'
+    r'processed\s+at|sample\s+type|sample\s+collected|sample\s+received|'
+    r'report\s+released|referred\s+by|patient\s+name|name|date|age|sex|'
+    r'gender|status|phone|tel|fax|email|address|labcode|sct|srt|rrt)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _coverNoiseLineRegex = RegExp(
+    r'(?:test\s+asked|report\s+status|barcode|home\s+collection|'
+    r'processed\s+at|sample\s+type|referred\s+by|patient\s+name|'
+    r'years?\s+of|crore|\bstep\b|scan\s+qr|valid\s+for|\bnabl\b|'
+    r'\b(?:office|flat|plot|door)\s+no\b|\b(?:first|second|third|ground)\s+floor\b|'
+    r'\b(?:road|rd\.?,|street|avenue|lane|sector)\b|\bpo\s+|'
+    r'\(\s*\d+\s*y\s*/\s*[mf]\s*\)|\b\d{6}\b|\b\d{7,}\b)',
+    caseSensitive: false,
+  );
+  static final RegExp _inlineNumberUnitRegex = RegExp(
+    r'(?:^|\s)[+-]?\d+(?:\.\d+)?\s*([A-Za-zµ%][A-Za-z0-9µ/\^.\[\]%]{0,16})(?=\s|$)',
+  );
 
-  static bool _pageMayContainObservations(String pageText) {
-    if (_digitRegex.hasMatch(pageText)) return true;
-    for (final token in pageText.split(_wordSplitRegex)) {
-      if (token.isNotEmpty && ReportTextUtils.isStatusText(token)) {
-        return true;
+  static String _observationDedupKey(ExtractedObservationDraft obs) {
+    final code = obs.canonicalCode;
+    if (code != null && code.isNotEmpty) return code;
+    return ReportTextUtils.normalizeLookupLabel(obs.rawLabel);
+  }
+
+  static bool _hasAbnormalSummaryHeading(String pageText) {
+    final lower = pageText.toLowerCase();
+    return _abnormalSummaryHeadingRegex.hasMatch(lower) ||
+        (lower.contains('summary of the parameters') &&
+            lower.contains('subsequent pages'));
+  }
+
+  static bool _hasMeasurementLine(List<String> lines) {
+    for (final line in lines) {
+      if (ReportTextUtils.isIgnoredNonDataLine(line) ||
+          ReportTextUtils.isTableHeaderLine(line)) {
+        continue;
+      }
+      for (final match in _inlineNumberUnitRegex.allMatches(line)) {
+        final unit = match.group(1)!.trim();
+        if (unit == '%') {
+          if (line.split(_columnSplitRegex).length >= 2) return true;
+          continue;
+        }
+        if (ReportTextUtils.looksLikeUnit(unit)) return true;
+      }
+      final colonIdx = line.indexOf(':');
+      if (colonIdx > 0) {
+        final label = line.substring(0, colonIdx).trim();
+        final value = line.substring(colonIdx + 1).trim();
+        if (ReportTextUtils.isValidLabel(label) &&
+            !_coverMetadataKeyRegex.hasMatch(label) &&
+            value.isNotEmpty) {
+          final stripped = ReportTextUtils.stripAbnormalFlag(value);
+          if (ReportTextUtils.isStatusText(stripped) ||
+              _pureNumberRegex.hasMatch(stripped)) {
+            return true;
+          }
+        }
       }
     }
     return false;
+  }
+
+  static bool _isPageCleanFromFastPass(
+    IngestedPdfPage page,
+    List<ExtractedObservationDraft> pageObs,
+  ) {
+    if (page.isLikelyScanned || pageObs.isEmpty) return false;
+    final lines = SpatialPageTextFormatter.formatPageLines(page);
+    final headerIdx = lines.indexWhere(ReportTextUtils.isTableHeaderLine);
+    if (headerIdx < 0) return false;
+
+    for (final obs in pageObs) {
+      if (obs.confidence < 0.85 || obs.needsReview || obs.matchPending) {
+        return false;
+      }
+      if (obs.canonicalCode == null || obs.canonicalCode!.isEmpty) return false;
+      final hasUnit = obs.unit != null && obs.unit!.trim().isNotEmpty;
+      final hasText = obs.textValue != null && obs.textValue!.trim().isNotEmpty;
+      if (!hasUnit && !hasText) return false;
+      final hasRange =
+          obs.refLow != null ||
+          obs.refHigh != null ||
+          (obs.rawReferenceText != null &&
+              obs.rawReferenceText!.trim().isNotEmpty);
+      if (!hasRange) return false;
+    }
+
+    final parsedSnippets = {
+      for (final obs in pageObs)
+        if (obs.sourceSnippet != null) obs.sourceSnippet!.trim(),
+    };
+    var skippingProse = false;
+    for (var i = headerIdx + 1; i < lines.length; i++) {
+      final trimmed = lines[i].trim();
+      if (trimmed.isEmpty) continue;
+      if (_tableStopRegex.hasMatch(trimmed)) break;
+      if (ReportTextUtils.isIgnoredNonDataLine(trimmed)) continue;
+      if (parsedSnippets.contains(trimmed) ||
+          ReportTextUtils.isTableHeaderLine(trimmed)) {
+        skippingProse = false;
+        continue;
+      }
+      if (LlmExtractionJsonParser.isNarrativeBoundaryLine(trimmed)) {
+        skippingProse = true;
+        continue;
+      }
+      if (skippingProse) {
+        if (LlmExtractionJsonParser.looksLikeMeasurementRow(trimmed)) {
+          return false;
+        }
+        continue;
+      }
+      if (_referenceContinuationRegex.hasMatch(trimmed)) continue;
+      final cells = trimmed
+          .split(_columnSplitRegex)
+          .map((c) => c.trim())
+          .where((c) => c.isNotEmpty)
+          .toList();
+      if (cells.length < 2 || !ReportTextUtils.isValidLabel(cells.first)) {
+        continue;
+      }
+      for (var c = 1; c < cells.length; c++) {
+        final token = ReportTextUtils.stripAbnormalFlag(cells[c]);
+        if (token.isEmpty) continue;
+        if (ReportTextUtils.isStatusText(token) ||
+            _pureNumberRegex.hasMatch(token)) {
+          return false;
+        }
+        final numMatch = ReportTextUtils.numberPrefixRegex.firstMatch(token);
+        if (numMatch != null) {
+          final trailing = ReportTextUtils.stripAbnormalFlag(
+            (numMatch.group(2) ?? '').trim(),
+          );
+          if (trailing.isNotEmpty && ReportTextUtils.looksLikeUnit(trailing)) {
+            return false;
+          }
+        }
+      }
+    }
+    return true;
+  }
+
+  static bool _pageMayContainObservations(String pageText) {
+    final hasDigits = _digitRegex.hasMatch(pageText);
+    var hasStatusToken = false;
+    if (!hasDigits) {
+      for (final token in pageText.split(_wordSplitRegex)) {
+        if (token.isNotEmpty && ReportTextUtils.isStatusText(token)) {
+          hasStatusToken = true;
+          break;
+        }
+      }
+      if (!hasStatusToken) return false;
+    }
+
+    final lines = pageText
+        .split(RegExp(r'\r?\n'))
+        .map((ln) => ln.trim())
+        .where((ln) => ln.isNotEmpty)
+        .toList();
+    final hasLabValueHeader = lines.any(
+      (ln) =>
+          ReportTextUtils.isTableHeaderLine(ln) &&
+          _labValueHeaderWordRegex.hasMatch(ln),
+    );
+    final hasMeasurement = _hasMeasurementLine(lines);
+    if (hasLabValueHeader || hasMeasurement) return true;
+
+    final lower = pageText.toLowerCase();
+    if (_availabilitySummaryRegex.hasMatch(lower) ||
+        (lower.contains('test details') && lower.contains('report status'))) {
+      return false;
+    }
+    if (_conditionsHeadingRegex.hasMatch(lower) ||
+        (lower.contains('explanations') && lower.contains('suggestions'))) {
+      return false;
+    }
+
+    if (hasDigits) {
+      final allDigitLinesAreCoverOrMeta = lines
+          .where(_digitRegex.hasMatch)
+          .every(
+            (ln) =>
+                ReportTextUtils.isIgnoredNonDataLine(ln) ||
+                ReportTextUtils.pageFooterRegex.hasMatch(ln) ||
+                _coverMetadataKeyRegex.hasMatch(ln) ||
+                _coverNoiseLineRegex.hasMatch(ln) ||
+                ReportTextUtils.parseDateFromText(ln) != null,
+          );
+      if (allDigitLinesAreCoverOrMeta && !hasStatusToken) return false;
+    }
+
+    return true;
   }
 
   Future<ParsedReportDraft> _finalizeDraft({

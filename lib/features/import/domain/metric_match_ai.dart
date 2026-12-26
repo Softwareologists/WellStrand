@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
 import 'package:phr/features/parsing/domain/llm_page_extraction_runner.dart';
 
 /// One printed test name for the AI tier to match.
@@ -119,17 +120,33 @@ class MetricMatchAiAdvisor {
       return const {};
     }
     if (generate == null) return const {};
+    final parentToken = LlmCancelToken.current;
     final result = <String, List<MatchCandidate>>{};
     for (final batch in _batches(asked)) {
+      if (parentToken?.isCancelled ?? false) break;
+      final batchToken = LlmCancelToken();
+      final removeListener = parentToken?.addListener(batchToken.cancel);
       try {
-        final reply = await generate(
-          systemPrompt: systemPrompt,
-          userPrompt: buildUserPrompt(batch),
-          jsonSchema: jsonSchema,
-        ).timeout(timeout);
+        final reply = await batchToken
+            .run(
+              () => generate!(
+                systemPrompt: systemPrompt,
+                userPrompt: buildUserPrompt(batch),
+                jsonSchema: jsonSchema,
+              ),
+            )
+            .timeout(
+              timeout,
+              onTimeout: () {
+                batchToken.cancel();
+                throw TimeoutException('AI match ranking timed out', timeout);
+              },
+            );
         if (reply is Success<String>) result.addAll(_parse(reply.value, batch));
       } on Object {
         continue;
+      } finally {
+        removeListener?.call();
       }
     }
     return result;

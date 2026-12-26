@@ -164,7 +164,9 @@ Future<void> _restoreActiveModel(
   try {
     final capability = await ref.read(deviceCapabilityProvider.future);
     if (capability is Success<DeviceCapability>) {
-      runtime.threads = min(4, capability.value.cpuCores);
+      runtime.threads = capability.value.platform == 'android'
+          ? 0
+          : min(4, capability.value.cpuCores);
     }
     final manager = await ref.read(localModelManagerProvider.future);
     final activeResult = await manager.getActiveModelId();

@@ -9,12 +9,13 @@ Pod::Spec.new do |s|
   s.platform = :ios, '15.5'
   s.ios.deployment_target = '15.5'
   s.libraries = 'c++'
+  s.frameworks = 'Metal', 'MetalKit', 'Foundation', 'Accelerate'
 
   s.source_files = 'src/phr_llm_pod.c', 'include/phr_llm.h'
   s.public_header_files = 'include/phr_llm.h'
 
   # CocoaPods only accepts sources inside the pod root and the llama.cpp submodule lives outside it,
-  # so CMake (native/llm/CMakeLists.txt, CPU backend only) builds the static libraries instead.
+  # so CMake (native/llm/CMakeLists.txt, Metal + Accelerate on device, CPU on simulator) builds the static libraries.
   s.script_phase = {
     :name => 'Build llama.cpp with CMake',
     :execution_position => :before_compile,
@@ -31,6 +32,10 @@ fi
 OUT="$DERIVED_FILE_DIR/phr_llm-$PLATFORM_NAME"
 mkdir -p "$OUT"
 ARCH_LIST="$(echo "$ARCHS" | tr ' ' ';')"
+METAL_FLAG=OFF
+if [ "$PLATFORM_NAME" = "iphoneos" ]; then
+  METAL_FLAG=ON
+fi
 "$CMAKE" -S "$PODS_TARGET_SRCROOT" -B "$OUT/build" -G "Unix Makefiles" \
   -DCMAKE_SYSTEM_NAME=iOS \
   -DCMAKE_OSX_SYSROOT="$SDKROOT" \
@@ -39,7 +44,7 @@ ARCH_LIST="$(echo "$ARCHS" | tr ' ' ';')"
   -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY \
   -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
-  -DGGML_METAL=OFF -DGGML_ACCELERATE=OFF -DGGML_BLAS=OFF -DGGML_OPENMP=OFF
+  -DPHR_LLM_METAL="$METAL_FLAG" -DGGML_OPENMP=OFF
 "$CMAKE" --build "$OUT/build" --target phr_llm --parallel "$(sysctl -n hw.ncpu)"
 LIBS="$(find "$OUT/build" -name '*.a' | sort)"
 xcrun libtool -static -o "$OUT/libphr_llm_all.a" $LIBS
