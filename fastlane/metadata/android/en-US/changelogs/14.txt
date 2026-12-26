@@ -1,0 +1,3 @@
+• Accelerate on-device AI lab report processing with Vulkan GPU offloading on Android (with automatic CPU fallback) and Metal on iOS.
+• Speed up multi-page PDF imports by skipping cover, summary, disclaimer, and already-clean digital pages while stripping narrative prose before AI extraction.
+• Reuse the system-prompt KV cache across pages, tighten JSON output, and keep the model loaded during background imports to avoid reloads.
