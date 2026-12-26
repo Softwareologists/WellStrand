@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.2.1](https://github.com/Softwareologists/WellStrand/compare/v2.2.0...v2.2.1) (2026-12-26)
+
+
+### Performance Improvements
+
+* **llm:** accelerate on-device inference and add emulator-free AI test suite ([#61](https://github.com/Softwareologists/WellStrand/issues/61)) ([e0e49f8](https://github.com/Softwareologists/WellStrand/commit/e0e49f8b8ec990bc06121469ab7ff3e778be0417))
+
 ## [2.2.0](https://github.com/Softwareologists/WellStrand/compare/v2.1.0...v2.2.0) (2026-12-25)
 
 
