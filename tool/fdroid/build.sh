@@ -21,6 +21,7 @@ flutter_sdk=${1:?Usage: tool/fdroid/build.sh <flutter-sdk-dir>}
 flutter="$flutter_sdk/bin/flutter"
 dart="$flutter_sdk/bin/dart"
 native_dir=${FDROID_NATIVE_DIR:-$repo_root/build/fdroid-native}
+reuse_prebuilt=${FDROID_REUSE_PREBUILT:-0}
 ndk=${ANDROID_NDK_HOME:-${ANDROID_NDK_ROOT:-}}
 
 log() { printf '\n==> %s\n' "$*"; }
@@ -100,6 +101,11 @@ EOF
 
 build_sqlcipher() {
   local sqlite3_version src openssl_version openssl_url tarball checksum_line
+  if [[ "$reuse_prebuilt" == "1" && -f "$native_dir/sqlcipher-out/.ready" ]] &&
+    compgen -G "$native_dir/sqlcipher-out/libsqlcipher4.*.android.so" >/dev/null; then
+    log 'Reusing cached SQLCipher libraries'
+    return 0
+  fi
   sqlite3_version=$(locked_version sqlite3)
   src="$native_dir/sqlite3.dart"
   log "Building SQLCipher from sqlite3.dart tag sqlite3-$sqlite3_version"
@@ -126,10 +132,26 @@ build_sqlcipher() {
   )
   mkdir -p "$native_dir/sqlcipher-out"
   cp "$src"/sqlite-compiled/libsqlcipher4.*.android.so "$native_dir/sqlcipher-out/"
+  touch "$native_dir/sqlcipher-out/.ready"
 }
 
 build_pdfium() {
-  local src="$native_dir/pdfium-binaries" abi
+  local src="$native_dir/pdfium-binaries" out="$native_dir/pdfium-out" abi all_present
+  if [[ "$reuse_prebuilt" == "1" && -f "$out/.ready" ]]; then
+    all_present=1
+    for abi in $PDFIUM_ABIS; do
+      if [[ ! -f "$out/pdfium-android-$abi.tgz" ]]; then
+        all_present=0
+        break
+      fi
+    done
+    if [[ "$all_present" == "1" ]]; then
+      log "Reusing cached PDFium $PDFIUM_BRANCH archives"
+      mkdir -p "$src"
+      cp "$out"/pdfium-android-*.tgz "$src/"
+      return 0
+    fi
+  fi
   log "Building PDFium $PDFIUM_BRANCH"
   rm -rf "$src"
   git clone --quiet --depth 1 --branch "$PDFIUM_BRANCH" https://github.com/bblanchon/pdfium-binaries.git "$src"
@@ -143,6 +165,10 @@ build_pdfium() {
       ./build.sh -b "$PDFIUM_BRANCH" android "$abi"
     done
   )
+  rm -rf "$out"
+  mkdir -p "$out"
+  cp "$src"/pdfium-android-*.tgz "$out/"
+  touch "$out/.ready"
 }
 
 build_apk() {

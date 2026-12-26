@@ -112,6 +112,9 @@ if [[ "$use_vulkan" -eq 1 ]]; then
   cmake_args+=(-DPHR_LLM_VULKAN=ON)
   export PHR_LLM_ALLOW_SOFTWARE_VK="${PHR_LLM_ALLOW_SOFTWARE_VK:-1}"
 fi
+if [[ "${PHR_USE_CCACHE:-0}" == "1" ]] && command -v ccache >/dev/null 2>&1; then
+  cmake_args+=(-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache)
+fi
 
 "$CMAKE" -S "$repo_root/native/llm" -B "$work/cmake" "${cmake_args[@]}"
 targets=(phr_llm_shared)

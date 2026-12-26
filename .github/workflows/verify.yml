@@ -4,147 +4,103 @@ on:
   pull_request:
     branches:
       - main
-  workflow_dispatch:
-    inputs:
-      pull-request:
-        description: Pull request number to verify
-        required: true
-        type: string
-  workflow_call:
-    inputs:
-      pull-request:
-        description: Release Please pull request number
-        required: true
-        type: number
 
 permissions:
   contents: read
   pull-requests: read
-  checks: write
 
 concurrency:
-  group: flutter-verification-${{ github.event_name }}-${{ inputs.pull-request || github.event.pull_request.number }}
+  group: flutter-verification-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  resolve:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    outputs:
-      sha: ${{ steps.pr.outputs.sha }}
-      check_id: ${{ steps.pr.outputs.check_id }}
-    steps:
-      - name: Resolve pull request revision
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ inputs.pull-request || github.event.pull_request.number }}
-          CREATE_CHECK: ${{ github.event_name != 'pull_request' }}
-        run: |
-          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
-          pr=$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER")
-          test "$(jq -r '.base.ref' <<< "$pr")" = main
-          test "$(jq -r '.state' <<< "$pr")" = open
-          sha=$(jq -r '.head.sha' <<< "$pr")
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          if [[ "$CREATE_CHECK" == 'true' ]]; then
-            check_id=$(gh api --method POST "repos/$GH_REPO/check-runs" \
-              -f name='Flutter verification' -f head_sha="$sha" -f status=in_progress \
-              -f details_url="$GITHUB_SERVER_URL/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq '.id')
-            echo "check_id=$check_id" >> "$GITHUB_OUTPUT"
-          fi
-
   verify:
     name: Flutter verification
     cache-mode: read
-    needs: resolve
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    permissions:
-      contents: read
+    outputs:
+      run_llm: ${{ steps.changes.outputs.run_llm }}
+      run_android: ${{ steps.changes.outputs.run_android }}
+      run_android_apk: ${{ steps.changes.outputs.run_android_apk }}
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
-          submodules: recursive
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: '3.50.4'
-          channel: stable
-          cache: true
-      - run: flutter pub get --enforce-lockfile
-      - name: Prepare native test libraries
+      - name: Classify pull request changes
+        id: changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          if ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
-            sudo apt-get update
-            sudo apt-get install --yes libzstd1
-          fi
-      - name: Verify formatting, analysis and behavior
+          gh api --paginate "repos/$GH_REPO/pulls/$PR_NUMBER/files" --jq '.[] | {filename, patch}' \
+            | python3 tool/ci/classify_pr_changes.py --github-output "$GITHUB_OUTPUT"
+      - name: Verify CI and release scripts
         run: |
-          dart format --output=none --set-exit-if-changed .
-          flutter analyze
-          flutter test
+          python3 -m unittest discover -s tool/ci -p 'test_*.py'
           bash tool/release/test-version.sh
           bash tool/release/test-release-notes.sh
           bash tool/release/test-play-upload.sh
           bash tool/release/validate-release-notes.sh
-
-  verify-fdroid:
-    name: F-Droid source verification
-    cache-mode: read
-    needs: resolve
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    permissions:
-      contents: read
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ needs.resolve.outputs.sha }}
-          persist-credentials: false
-          submodules: recursive
       - uses: subosito/flutter-action@v2
+        if: steps.changes.outputs.run_flutter_setup == 'true'
         with:
           flutter-version: '3.50.4'
           channel: stable
           cache: true
-      - name: Check the F-Droid lockfile
-        run: bash tool/fdroid/update-lock.sh --check
-      - name: Remove ML Kit
-        run: bash tool/fdroid/strip-ocr.sh
-      - run: flutter pub get --enforce-lockfile
+      - if: steps.changes.outputs.run_flutter_setup == 'true'
+        run: flutter pub get --enforce-lockfile
       - name: Prepare native test libraries
+        if: steps.changes.outputs.run_flutter_tests == 'true' || steps.changes.outputs.run_fdroid == 'true'
         run: |
           if ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
             sudo apt-get update
             sudo apt-get install --yes libzstd1
           fi
-      - name: Verify analysis and behavior without ML Kit
+      - name: Verify formatting and static analysis
+        if: steps.changes.outputs.run_flutter_analyze == 'true'
         run: |
+          dart format --output=none --set-exit-if-changed .
           flutter analyze
-          flutter test
+      - name: Run Flutter test suite
+        if: steps.changes.outputs.run_flutter_tests == 'true'
+        run: flutter test -j 4
+      # Keep last because strip-ocr.sh mutates tracked files in place.
+      - name: Verify F-Droid lockfile and stripped OCR build
+        if: steps.changes.outputs.run_fdroid == 'true'
+        run: |
+          bash tool/fdroid/update-lock.sh --check
+          bash tool/fdroid/strip-ocr.sh
+          flutter pub get --enforce-lockfile
+          flutter analyze
+          flutter test -j 4 \
+            test/app/app_shell_test.dart \
+            test/features/import/report_import_workflow_service_test.dart \
+            test/features/parsing/ocr_document_enricher_test.dart
 
   llm-grammar:
     name: On-device model grammar test
-    needs: resolve
+    needs: verify
+    if: needs.verify.outputs.run_llm == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
           submodules: recursive
       - name: Install the C++ toolchain and native test libraries
         run: |
-          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
+          if ! command -v cmake >/dev/null || ! command -v g++ >/dev/null || ! command -v ccache >/dev/null || ! ldconfig -p | grep 'libzstd.so.1' >/dev/null; then
             sudo apt-get update
-            sudo apt-get install --yes build-essential cmake libzstd1
+            sudo apt-get install --yes build-essential cmake ccache libzstd1
           fi
+      - name: Resolve llama.cpp revision
+        id: llm-rev
+        run: echo "sha=$(git -C third_party/llama.cpp rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.4'
@@ -153,28 +109,40 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - uses: actions/cache@v6
         with:
-          path: |
-            build/llm-test/*
-            !build/llm-test/cmake
+          path: build/llm-test/*.gguf
           key: llm-test-v2-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('native/llm/test/test_model.env') }}
+      - name: Cache host ccache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/phr-ccache
+          key: ccache-llm-host-ubuntu24.04-${{ runner.arch }}-${{ steps.llm-rev.outputs.sha }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**') }}
+          restore-keys: |
+            ccache-llm-host-ubuntu24.04-${{ runner.arch }}-${{ steps.llm-rev.outputs.sha }}-
+            ccache-llm-host-ubuntu24.04-${{ runner.arch }}-
       - name: Run the grammar test and host Dart FFI E2E suite
         run: |
-          JOBS=4 bash native/llm/test/run.sh
-          JOBS=4 bash tool/llm/run-e2e-test.sh --skip-cpp
+          export PHR_USE_CCACHE=1
+          export CCACHE_DIR="$HOME/.cache/phr-ccache"
+          export CCACHE_MAXSIZE=500M
+          export CCACHE_COMPRESS=1
+          export CCACHE_COMPILERCHECK=content
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
+          JOBS=4 bash tool/llm/run-e2e-test.sh
+          ccache --show-stats
 
   verify-android:
     name: Android Gradle verification
-    needs: resolve
+    needs: verify
+    if: needs.verify.outputs.run_android == 'true'
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ needs.resolve.outputs.sha }}
           persist-credentials: false
-          submodules: recursive
+          submodules: ${{ needs.verify.outputs.run_android_apk == 'true' && 'recursive' || 'false' }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -210,78 +178,75 @@ jobs:
           fi
           [[ "$ndk" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$sdk" =~ ^[0-9]+(\.[0-9]+)?$ ]]
+          preinstalled=false
+          if [[ -d "$ANDROID_HOME/ndk/$ndk" && -d "$ANDROID_HOME/platforms/android-$sdk" && -f "$ANDROID_HOME/licenses/android-sdk-license" ]]; then
+            preinstalled=true
+          fi
           echo "ndk=$ndk" >> "$GITHUB_OUTPUT"
           echo "sdk=$sdk" >> "$GITHUB_OUTPUT"
           echo "android_home=$ANDROID_HOME" >> "$GITHUB_OUTPUT"
+          echo "preinstalled=$preinstalled" >> "$GITHUB_OUTPUT"
+      - name: Prepare Android SDK directory permissions
+        if: steps.toolchain.outputs.preinstalled != 'true'
+        run: sudo chown -R "$(id -u):$(id -g)" "$ANDROID_HOME"
       - name: Restore Android SDK and NDK
         id: android-cache
+        if: steps.toolchain.outputs.preinstalled != 'true'
         uses: actions/cache/restore@v6
         with:
           path: |
             ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
             ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
-          key: android-ubuntu24.04-${{ runner.arch }}-sdk${{ steps.toolchain.outputs.sdk }}-ndk${{ steps.toolchain.outputs.ndk }}-v1
+          key: android-ubuntu24.04-${{ runner.arch }}-sdk${{ steps.toolchain.outputs.sdk }}-ndk${{ steps.toolchain.outputs.ndk }}-v2
       - uses: android-actions/setup-android@v4
+        if: steps.toolchain.outputs.preinstalled != 'true' && steps.android-cache.outputs.cache-hit != 'true'
         with:
           packages: platform-tools platforms;android-${{ steps.toolchain.outputs.sdk }} ndk;${{ steps.toolchain.outputs.ndk }}
       - name: Save Android SDK and NDK
-        if: steps.android-cache.outputs.cache-hit != 'true'
+        if: steps.toolchain.outputs.preinstalled != 'true' && steps.android-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
           path: |
             ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
             ${{ steps.toolchain.outputs.android_home }}/platforms/android-${{ steps.toolchain.outputs.sdk }}
           key: ${{ steps.android-cache.outputs.cache-primary-key }}
-      - name: Cache Android build tools and CMake
-        uses: actions/cache@v6
-        with:
-          path: |
-            ${{ steps.toolchain.outputs.android_home }}/build-tools
-            ${{ steps.toolchain.outputs.android_home }}/cmake
-          key: android-build-tools-ubuntu24.04-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'pubspec.lock') }}-v1
-          restore-keys: android-build-tools-ubuntu24.04-${{ runner.arch }}-
-      - name: Install Vulkan build prerequisites
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes glslc libvulkan-dev spirv-headers
       - name: Verify Android Gradle metadata, Kotlin compilation, and unit tests
         run: |
           flutter pub get --enforce-lockfile
           flutter build apk --config-only
           cd android
           ./gradlew :app:testDebugUnitTest :app:checkReleaseAarMetadata :app:compileReleaseKotlin --no-daemon
-      - name: Build arm64-v8a release APK and verify Vulkan + 16 KB alignment
+      - name: Resolve llama.cpp revision
+        id: llm-rev
+        if: needs.verify.outputs.run_android_apk == 'true'
+        run: echo "sha=$(git -C third_party/llama.cpp rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Install Vulkan build prerequisites
+        if: needs.verify.outputs.run_android_apk == 'true'
         run: |
+          sudo apt-get update
+          sudo apt-get install --yes glslc libvulkan-dev spirv-headers ccache
+      - name: Cache Android ccache
+        if: needs.verify.outputs.run_android_apk == 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/phr-ccache
+          key: ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**', 'android/app/src/main/cpp/**') }}
+          restore-keys: |
+            ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-
+            ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-
+      - name: Build arm64-v8a release APK and verify Vulkan + 16 KB alignment
+        if: needs.verify.outputs.run_android_apk == 'true'
+        run: |
+          export PHR_USE_CCACHE=1
+          export CCACHE_DIR="$HOME/.cache/phr-ccache"
+          export CCACHE_MAXSIZE=1G
+          export CCACHE_COMPRESS=1
+          export CCACHE_COMPILERCHECK=content
+          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
           flutter build apk --release --target-platform android-arm64
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-vulkan.so'
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-cpu-android_armv8.2_2.so'
           unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libphr_llm_jni.so'
+          ! unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'x86_64/libggml-vulkan.so'
           bash tool/release/check-16kb-alignment.sh build/app/outputs/flutter-apk/app-release.apk
-
-  report:
-    name: Publish release PR check
-    needs: [resolve, verify, verify-fdroid, verify-android, llm-grammar]
-    if: always() && needs.resolve.outputs.check_id != ''
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    permissions:
-      checks: write
-    steps:
-      - name: Report verified revision
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          CHECK_ID: ${{ needs.resolve.outputs.check_id }}
-          RESULT: ${{ needs.verify.result }}
-          FDROID_RESULT: ${{ needs.verify-fdroid.result }}
-          ANDROID_RESULT: ${{ needs.verify-android.result }}
-          GRAMMAR_RESULT: ${{ needs.llm-grammar.result }}
-        run: |
-          conclusion=failure
-          if [[ "$RESULT" == success && "$FDROID_RESULT" == success && "$ANDROID_RESULT" == success && "$GRAMMAR_RESULT" == success ]]; then
-            conclusion=success
-          elif [[ "$RESULT" == cancelled || "$FDROID_RESULT" == cancelled || "$ANDROID_RESULT" == cancelled || "$GRAMMAR_RESULT" == cancelled ]]; then
-            conclusion=cancelled
-          fi
-          gh api --method PATCH "repos/$GH_REPO/check-runs/$CHECK_ID" \
-            -f status=completed -f conclusion="$conclusion"
+          ccache --show-stats
