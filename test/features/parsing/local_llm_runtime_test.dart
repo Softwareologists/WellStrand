@@ -360,4 +360,23 @@ void main() {
     );
     runtime.dispose();
   });
+
+  test('scales maxTokens with prompt length and clamps to 768..2048', () async {
+    expect(MethodChannelLocalLlmRuntime.computeJsonMaxTokens('short'), 768);
+    expect(MethodChannelLocalLlmRuntime.computeJsonMaxTokens('a' * 2000), 1200);
+    expect(
+      MethodChannelLocalLlmRuntime.computeJsonMaxTokens('a' * 10000),
+      2048,
+    );
+
+    final runtime = await ready();
+    await runtime.generateStructuredJson(
+      systemPrompt: 's',
+      userPrompt: 'a' * 2000,
+      jsonSchema: '{}',
+    );
+    final gen = calls.singleWhere((c) => c.method == 'generateJson');
+    expect((gen.args as Map)['maxTokens'], 1200);
+    runtime.dispose();
+  });
 }

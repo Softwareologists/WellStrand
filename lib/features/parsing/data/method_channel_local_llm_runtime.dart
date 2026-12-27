@@ -26,6 +26,9 @@ class MethodChannelLocalLlmRuntime
   static const _contextTokens = 4096;
   static const _jsonMaxTokens = 2048;
 
+  static int computeJsonMaxTokens(String userPrompt) =>
+      (userPrompt.length * 0.6).round().clamp(768, _jsonMaxTokens);
+
   final MethodChannel _channel;
   final Duration idleTimeout;
   int threads;
@@ -87,7 +90,7 @@ class MethodChannelLocalLlmRuntime
       'systemPrompt': systemPrompt,
       'userPrompt': userPrompt,
       'jsonSchema': jsonSchema,
-      'maxTokens': _jsonMaxTokens,
+      'maxTokens': computeJsonMaxTokens(userPrompt),
     });
   }
 

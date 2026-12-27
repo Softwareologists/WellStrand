@@ -49,7 +49,7 @@ struct vl_model {
 namespace {
 
 constexpr uint64_t kMinAccelHeadroomBytes = 256ULL * 1024 * 1024;
-constexpr uint64_t kMinRepackHeadroomBytes = 1024ULL * 1024 * 1024;
+constexpr uint64_t kMinRepackHeadroomBytes = 768ULL * 1024 * 1024;
 constexpr size_t kGreedyTopK = 32;
 
 struct accel_candidate {
@@ -504,9 +504,17 @@ bool load_model_and_ctx(const char *path, int32_t n_ctx, int32_t n_threads, ggml
     cp.n_batch = std::min<uint32_t>(cp.n_ctx, 512);
     cp.n_ubatch = cp.n_batch;
     cp.flash_attn_type = LLAMA_FLASH_ATTN_TYPE_AUTO;
+    cp.type_k = GGML_TYPE_Q8_0;
+    cp.type_v = GGML_TYPE_Q8_0;
     cp.n_threads = n_threads > 0 ? n_threads : 1;
     cp.n_threads_batch = cp.n_threads;
     llama_context *ctx = llama_init_from_model(model, cp);
+    if (!ctx) {
+        log_warn("Q8_0 KV cache init failed; retrying with F16");
+        cp.type_k = GGML_TYPE_F16;
+        cp.type_v = GGML_TYPE_F16;
+        ctx = llama_init_from_model(model, cp);
+    }
     if (!ctx) {
         llama_model_free(model);
         set_err(err, err_len, "failed to create context");
@@ -516,6 +524,37 @@ bool load_model_and_ctx(const char *path, int32_t n_ctx, int32_t n_threads, ggml
     out_model = model;
     out_ctx = ctx;
     return true;
+}
+
+// Removes multi-line whitespace from generated JSON grammar so decoding skips indentation tokens.
+void compact_json_grammar(std::string &grammar) {
+    static const std::string kPrefix = "space ::= ";
+    size_t pos = grammar.rfind(kPrefix, 0) == 0 ? 0 : grammar.find("\n" + kPrefix);
+    if (pos == std::string::npos) return;
+    if (grammar[pos] == '\n') ++pos;
+    const size_t line_end = grammar.find('\n', pos);
+    const size_t replace_len = (line_end == std::string::npos ? grammar.size() : line_end) - pos;
+    grammar.replace(pos, replace_len, "space ::= \"\"");
+}
+
+bool has_repetition_loop(const std::string &output) {
+    constexpr size_t kMinPeriod = 24;
+    constexpr size_t kMaxPeriod = 256;
+    constexpr size_t kRepeats = 4;
+    if (output.size() < kMinPeriod * kRepeats) return false;
+    const size_t max_period = std::min(kMaxPeriod, output.size() / kRepeats);
+    for (size_t len = kMinPeriod; len <= max_period; ++len) {
+        const char *tail = output.data() + output.size() - len;
+        bool matched = true;
+        for (size_t r = 1; r < kRepeats; ++r) {
+            if (std::memcmp(tail, tail - r * len, len) != 0) {
+                matched = false;
+                break;
+            }
+        }
+        if (matched) return true;
+    }
+    return false;
 }
 
 /*
@@ -787,6 +826,7 @@ static char *vl_generate_attempt(vl_model *m, const char *system_prompt, const c
             std::string grammar;
             try {
                 grammar = json_schema_to_grammar(nlohmann::ordered_json::parse(schema_str));
+                compact_json_grammar(grammar);
             } catch (const std::exception &) {
                 set_err(err, err_len, "invalid JSON schema");
                 return nullptr;
@@ -875,6 +915,12 @@ static char *vl_generate_attempt(vl_model *m, const char *system_prompt, const c
             output.append(piece, n);
         }
         ++produced;
+        if (produced % 16 == 0 && has_repetition_loop(output)) {
+            log_warn("aborting generation early due to repetition loop at token=" + std::to_string(produced));
+            set_err(err, err_len, "repetition loop detected");
+            ok = false;
+            break;
+        }
         if (produced >= max_tokens) break;
         if (llama_decode(m->ctx, llama_batch_get_one(&tok, 1)) != 0) {
             if (m->cancel.load()) {

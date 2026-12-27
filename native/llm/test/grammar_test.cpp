@@ -62,6 +62,7 @@ int main(int argc, char **argv) {
 
     nlohmann::json parsed = nlohmann::json::parse(json_text, nullptr, false);
     if (parsed.is_discarded()) rc = fail("output is not valid JSON");
+    else if (json_text.find('\n') != std::string::npos) rc = fail("output JSON was not compact single-line");
     else if (!parsed.is_object() || !parsed.contains("observations") || !parsed["observations"].is_array())
         rc = fail("no observations array");
     else if (stats.output_tokens <= 0) rc = fail("output_tokens not positive");
