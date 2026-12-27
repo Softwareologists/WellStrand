@@ -35,8 +35,6 @@ class LlmExtractionJsonParser {
           "textValue": { "type": "string" },
           "unit": { "type": "string" },
           "rawReferenceText": { "type": "string" },
-          "refLow": { "type": "number" },
-          "refHigh": { "type": "number" },
           "section": { "type": "string" },
           "flag": { "type": "string" }
         }
@@ -49,11 +47,11 @@ class LlmExtractionJsonParser {
   static const String systemPrompt =
       'Extract all patient lab observations from the report text as single-line '
       'compact JSON matching {vendorName,reportTitle,reportDate,observations:'
-      '[{label,numericValue,textValue,unit,rawReferenceText,refLow,refHigh,'
+      '[{label,numericValue,textValue,unit,rawReferenceText,'
       'section,flag}]}. Omit absent or null fields. Ignore guideline cutoffs, '
       'interpretation prose, disclaimers, and lab/doctor metadata. Use '
       'YYYY-MM-DD for reportDate when printed. Copy the exact printed range into '
-      'rawReferenceText before deriving refLow/refHigh. Put qualitative or '
+      'rawReferenceText. Put qualitative or '
       'count-range results (e.g. "Nil","1+","2-4 /hpf") in textValue. Set flag '
       'to printed H/L/* and section to the row heading. Never invent values or ranges.';
 

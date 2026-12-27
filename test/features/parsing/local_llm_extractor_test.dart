@@ -941,6 +941,14 @@ Page : 1 of 4
         LlmExtractionJsonParser.extractionJsonSchema,
         isNot(contains('"confidence"')),
       );
+      expect(
+        LlmExtractionJsonParser.extractionJsonSchema,
+        isNot(contains('"refLow"')),
+      );
+      expect(
+        LlmExtractionJsonParser.extractionJsonSchema,
+        isNot(contains('"refHigh"')),
+      );
 
       final compact = jsonParser.parseResponse(
         rawOutput: '{"observations":[{"label":"Hemoglobin","numericValue":14.2,"unit":"g/dL","refLow":13,"refHigh":17}]}',
@@ -967,6 +975,23 @@ Page : 1 of 4
           (legacy as Success<ParsedReportDraft>).value.observations.single;
       expect(legacyObs.sourcePage, 2);
       expect(legacyObs.confidence, 0.91);
+
+      final derived = jsonParser.parseResponse(
+        rawOutput:
+            '{"observations":['
+            '{"label":"Hemoglobin","numericValue":13.8,"unit":"g/dL","rawReferenceText":"13.0 - 17.0"},'
+            '{"label":"Total Cholesterol","numericValue":218,"unit":"mg/dL","rawReferenceText":"< 200"}'
+            ']}',
+        strategy: ExtractionStrategy.localLlm,
+        fallbackFileName: 'sample.pdf',
+      );
+      expect(derived, isA<Success<ParsedReportDraft>>());
+      final derivedObs =
+          (derived as Success<ParsedReportDraft>).value.observations;
+      expect(derivedObs[0].refLow, 13.0);
+      expect(derivedObs[0].refHigh, 17.0);
+      expect(derivedObs[1].refLow, isNull);
+      expect(derivedObs[1].refHigh, 200);
     });
   });
 }
