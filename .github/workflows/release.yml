@@ -202,6 +202,8 @@ jobs:
           restore-keys: |
             ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-
             ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-
+      - name: Fetch ML model bundle
+        run: bash tool/fetch_ml_bundle.sh
       - name: Build signed APK and app bundle
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/phr-release.jks
@@ -303,6 +305,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get --enforce-lockfile
+      - name: Fetch ML model bundle
+        run: bash tool/fetch_ml_bundle.sh
       - name: Build unsigned iOS device app
         run: flutter build ios --release --no-codesign
       - name: Package unsigned iOS app

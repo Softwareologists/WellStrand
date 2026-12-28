@@ -61,6 +61,7 @@ flutter:
     - assets/licenses/
     - assets/loinc/
     - assets/medlineplus/
+    - assets/ml/
 
   fonts:
     - family: Archivo

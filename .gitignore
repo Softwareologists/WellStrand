@@ -61,5 +61,7 @@ app.*.map.json
 tool/ml/.venv/
 tool/ml/.venv-cpu/
 tool/ml/remote/
+assets/ml/*
+!assets/ml/.gitkeep
 tool/ml/**/__pycache__/
 tool/ml/.pytest_cache/
