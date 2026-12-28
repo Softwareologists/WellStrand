@@ -87,6 +87,17 @@ void main() {
       expect(p1.specimen, Specimen.blood);
       expect(p2.lineSections[0], 'Urinalysis');
       expect(p2.specimen, Specimen.urine);
+
+      expect(
+        PageSectionTracker.isLikelyNonLabPage(['Ferritin 45 ng/mL']),
+        isFalse,
+      );
+      final mixed = PageSectionTracker.detectSectionsAndSpecimen([
+        'Thyroid & Glycemic Profile',
+        'FBS: 6.1 mmol/L',
+        'Urine Ketones: Negative',
+      ]);
+      expect(mixed.lineSpecimens[1], Specimen.blood);
     });
   });
 
@@ -245,24 +256,24 @@ void main() {
   group('Stage 3a MetricNormalizer context disambiguation', () {
     test('disambiguates WBC diff % vs absolute count and urine vs blood', () {
       expect(
-        normalizer
-            .resolveMetricWithContext(
-              'NEUTROPHILS',
-              unit: '%',
-              specimen: Specimen.blood,
-            )
-            ?.loincCode,
+        normalizer.resolveLoincCodeWithContext(
+          'NEUTROPHILS',
+          unit: '%',
+          specimen: Specimen.blood,
+        ),
         '770-8',
       );
       expect(
-        normalizer
-            .resolveMetricWithContext(
-              'NEUTROPHILS',
-              unit: 'thou/uL',
-              specimen: Specimen.blood,
-            )
-            ?.loincCode,
+        normalizer.resolveLoincCodeWithContext(
+          'NEUTROPHILS',
+          unit: 'thou/uL',
+          specimen: Specimen.blood,
+        ),
         '751-8',
+      );
+      expect(
+        normalizer.resolveLoincCodeWithContext('HAEMOGLOBIN', unit: 'g/dL'),
+        '718-7',
       );
       expect(
         normalizer
@@ -271,9 +282,10 @@ void main() {
         '718-7',
       );
       expect(
-        normalizer
-            .resolveMetricWithContext('GLUCOSE', specimen: Specimen.urine)
-            ?.loincCode,
+        normalizer.resolveLoincCodeWithContext(
+          'GLUCOSE',
+          specimen: Specimen.urine,
+        ),
         '25428-4',
       );
       expect(UnitNormalizer.canonicalize('thou/uL'), '10*3/uL');

@@ -305,8 +305,9 @@ class MetricNormalizer {
     return normalizeMetricLabel(s);
   }
 
-  /// Resolves a label with unit & specimen disambiguation (Stage 3a fast path).
-  MetricDefinition? resolveMetricWithContext(
+  /// Resolves a label to a LOINC code with unit & specimen disambiguation
+  /// (Stage 3a fast path), including codes not present in `MetricCatalog.builtIn`.
+  String? resolveLoincCodeWithContext(
     String rawLabel, {
     String? unit,
     Specimen specimen = Specimen.unknown,
@@ -324,10 +325,7 @@ class MetricNormalizer {
         cleanKey.startsWith('urine ');
     if (isUrine) {
       final code = _urineExactLoinc[cleanKey];
-      if (code != null) {
-        final def = definitionForCode(code);
-        if (def != null) return def;
-      }
+      if (code != null) return code;
     }
 
     final isAbsLabel =
@@ -341,18 +339,32 @@ class MetricNormalizer {
     final words = cleanKey.split(' ').toSet();
     for (final entry in _wbcDiffLoinc.entries) {
       if (!words.contains(entry.key)) continue;
-      if (isPctUnit && !isAbsLabel) {
-        final def = definitionForCode(entry.value.pct);
-        if (def != null) return def;
-      }
-      if (isCountUnit || isAbsLabel) {
-        final def = definitionForCode(entry.value.abs);
-        if (def != null) return def;
-      }
+      if (isPctUnit && !isAbsLabel) return entry.value.pct;
+      if (isCountUnit || isAbsLabel) return entry.value.abs;
     }
 
+    return (resolveMetric(rawLabel, specimen: specimen) ??
+            resolveMetric(cleanKey, specimen: specimen))
+        ?.loincCode;
+  }
+
+  /// Resolves a label with unit & specimen disambiguation (Stage 3a fast path).
+  MetricDefinition? resolveMetricWithContext(
+    String rawLabel, {
+    String? unit,
+    Specimen specimen = Specimen.unknown,
+  }) {
+    final code = resolveLoincCodeWithContext(
+      rawLabel,
+      unit: unit,
+      specimen: specimen,
+    );
+    if (code != null) {
+      final def = definitionForCode(code);
+      if (def != null) return def;
+    }
     return resolveMetric(rawLabel, specimen: specimen) ??
-        resolveMetric(cleanKey, specimen: specimen);
+        resolveMetric(_normalizeClinicalSpelling(rawLabel), specimen: specimen);
   }
 
   static bool matchesSpecimen(MetricDefinition definition, Specimen specimen) {

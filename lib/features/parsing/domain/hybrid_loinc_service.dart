@@ -53,14 +53,14 @@ class HybridLoincService {
 
     for (var i = 0; i < observations.length; i++) {
       final obs = observations[i];
-      final fast = normalizer.resolveMetricWithContext(
+      final fastCode = normalizer.resolveLoincCodeWithContext(
         obs.rawLabel,
         unit: obs.unit,
         specimen: obs.specimen,
       );
-      if (fast != null) {
+      if (fastCode != null) {
         results[i] = HybridLoincMatchResult(
-          top3Codes: [fast.loincCode],
+          top3Codes: [fastCode],
           tier: 'alias',
           margin: 1.0,
         );

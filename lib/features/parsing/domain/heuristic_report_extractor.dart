@@ -251,6 +251,9 @@ class HeuristicReportExtractor implements ReportExtractor {
       final section = i < tracked.lineSections.length
           ? tracked.lineSections[i]
           : null;
+      final specimen = i < tracked.lineSpecimens.length
+          ? tracked.lineSpecimens[i]
+          : tracked.specimen;
       observations.add(
         _buildObservation(
           index: indexOffset + observations.length + 1,
@@ -265,7 +268,7 @@ class HeuristicReportExtractor implements ReportExtractor {
           sourceSnippet: txt,
           printedFlag: row.flag,
           sectionHeading: section,
-          specimen: tracked.specimen,
+          specimen: specimen,
           needsReview: refAmbiguous,
         ),
       );
@@ -292,13 +295,16 @@ class HeuristicReportExtractor implements ReportExtractor {
       final section = i < tracked.lineSections.length
           ? tracked.lineSections[i]
           : null;
+      final specimen = i < tracked.lineSpecimens.length
+          ? tracked.lineSpecimens[i]
+          : tracked.specimen;
       final parsed = _parseLine(
         lines[i],
         pageNumber: page.pageNumber,
         index: indexOffset + observations.length + 1,
         methodBeforeValue: methodBeforeValue,
         sectionHeading: section,
-        specimen: tracked.specimen,
+        specimen: specimen,
       );
       if (parsed == null) continue;
       if (parsed.refLow != null ||

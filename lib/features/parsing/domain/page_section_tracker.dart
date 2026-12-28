@@ -262,6 +262,10 @@ class PageSectionTracker {
       'electrolyte',
       'vitamin',
       'iron',
+      'diabetes',
+      'glycemic',
+      'glycaemic',
+      'blood sugar',
     ])) {
       return Specimen.blood;
     }
@@ -320,41 +324,52 @@ class PageSectionTracker {
     }
 
     if (hasHeader) return false;
-    if (hasNegCue) return true;
-    if (hasSection && candidateLines >= 1) return false;
-    return candidateLines < 2;
+    if (hasNegCue && !hasSection) return true;
+    return candidateLines == 0;
   }
 
   /// Tracks clinical panel sections and specimen within one page only.
   /// Intentionally resets on every page break to avoid cross-page section bleed.
-  static ({List<String?> lineSections, Specimen specimen})
+  static ({
+    List<String?> lineSections,
+    List<Specimen> lineSpecimens,
+    Specimen specimen,
+  })
   detectSectionsAndSpecimen(List<String> lines) {
-    var specimen = Specimen.unknown;
+    var pageSpecimen = Specimen.unknown;
+    var currentSpecimen = Specimen.unknown;
     String? currentSection;
     final lineSections = <String?>[];
+    final lineSpecimens = <Specimen>[];
 
     for (final raw in lines) {
       final s = raw.trim();
       final sampleMatch = _sampleTypeRegex.firstMatch(s);
-      if (sampleMatch != null && specimen == Specimen.unknown) {
+      if (sampleMatch != null) {
         final inferred = inferSpecimenFromText(sampleMatch.group(1)!);
-        if (inferred != Specimen.unknown) specimen = inferred;
+        if (inferred != Specimen.unknown) {
+          currentSpecimen = inferred;
+          if (pageSpecimen == Specimen.unknown) pageSpecimen = inferred;
+        }
       }
       final section = matchClinicalSection(s);
       if (section != null) {
         currentSection = section;
-        if (specimen == Specimen.unknown) {
-          final inferred = inferSpecimenFromText(section);
-          if (inferred != Specimen.unknown) specimen = inferred;
+        final inferred = inferSpecimenFromText(section);
+        if (inferred != Specimen.unknown) {
+          currentSpecimen = inferred;
+          if (pageSpecimen == Specimen.unknown) pageSpecimen = inferred;
         }
       }
       lineSections.add(currentSection);
+      lineSpecimens.add(currentSpecimen);
     }
 
-    if (specimen == Specimen.unknown) {
-      specimen = inferSpecimenFromText(lines.take(20).join(' '));
-    }
-    return (lineSections: lineSections, specimen: specimen);
+    return (
+      lineSections: lineSections,
+      lineSpecimens: lineSpecimens,
+      specimen: pageSpecimen,
+    );
   }
 
   static bool _containsAny(String haystack, List<String> needles) {
