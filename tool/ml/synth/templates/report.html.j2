@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: {{ page_width_pt }}pt {{ page_height_pt }}pt;
+    margin: {{ margin_top_pt }}pt {{ margin_right_pt }}pt {{ margin_bottom_pt }}pt {{ margin_left_pt }}pt;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: {{ font_family }};
+    font-size: {{ base_font_pt }}pt;
+    line-height: {{ line_height }};
+    color: #1c2430;
+    margin: 0;
+    padding: 0;
+  }
+  .page {
+    page-break-after: always;
+  }
+  .page:last-child {
+    page-break-after: auto;
+  }
+  .lab-header {
+    border-bottom: {{ '2px solid #1e4b8f' if style in ('india_boxed_panel', 'uk_si_cards') else '1px solid #333' }};
+    padding-bottom: 4pt;
+    margin-bottom: 5pt;
+  }
+  .lab-name {
+    font-size: {{ base_font_pt + 3 }}pt;
+    font-weight: 700;
+    color: {{ '#1e4b8f' if style in ('india_boxed_panel', 'uk_si_cards', 'apac_bilingual_cumulative') else '#111' }};
+  }
+  .report-title {
+    font-size: {{ base_font_pt + 1 }}pt;
+    font-weight: 700;
+    margin-top: 1pt;
+  }
+  .meta-grid {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 5pt;
+    font-size: {{ base_font_pt - 0.6 }}pt;
+    background: {{ '#f4f7fb' if style in ('india_boxed_panel', 'uk_si_cards') else 'transparent' }};
+    border: {{ '1px solid #cfd8e3' if style == 'india_boxed_panel' else 'none' }};
+  }
+  .meta-grid td {
+    padding: 1.5pt 4pt;
+    vertical-align: top;
+  }
+  .two-col {
+    display: flex;
+    gap: 10pt;
+  }
+  .two-col > .col {
+    flex: 1;
+  }
+  .section-bar {
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: {{ base_font_pt - 0.3 }}pt;
+    background: {{ '#e8eef7' if style in ('india_boxed_panel', 'apac_bilingual_cumulative') else '#f0f0f0' if style == 'uk_si_cards' else 'transparent' }};
+    padding: {{ '2pt 4pt' if style in ('india_boxed_panel', 'uk_si_cards', 'apac_bilingual_cumulative') else '1.5pt 0' }};
+    margin: 4pt 0 2pt 0;
+    border-bottom: 1px solid #9aa5b1;
+  }
+  table.results {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 3pt;
+  }
+  table.results th {
+    text-align: left;
+    font-size: {{ base_font_pt - 0.8 }}pt;
+    border-top: 1px solid #444;
+    border-bottom: 1px solid #444;
+    padding: 1.5pt 2.5pt;
+    background: {{ '#eef2f7' if style in ('india_boxed_panel', 'apac_bilingual_cumulative') else 'transparent' }};
+  }
+  table.results td {
+    padding: {{ row_pad_pt }}pt 2.5pt;
+    vertical-align: top;
+    border-bottom: {{ '1px solid #e4e7eb' if show_row_borders else 'none' }};
+  }
+  .flag-abn { font-weight: 700; color: #b42318; }
+  .sub-line td {
+    padding-top: 0;
+    padding-bottom: 1.5pt;
+    font-size: {{ base_font_pt - 1.1 }}pt;
+    color: #4a5568;
+  }
+  .guideline-box {
+    margin-top: 8pt;
+    padding: 5pt;
+    border: 1px solid #cbd2d9;
+    background: #fafafa;
+    font-size: {{ base_font_pt - 1 }}pt;
+  }
+  .guideline-box table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 3pt;
+  }
+  .guideline-box td, .guideline-box th {
+    border: 1px solid #d9e2ec;
+    padding: 2pt 4pt;
+    text-align: left;
+  }
+  .interp-note {
+    margin-top: 5pt;
+    font-size: {{ base_font_pt - 1 }}pt;
+    color: #3e4c59;
+  }
+  .footer {
+    margin-top: 12pt;
+    border-top: 1px solid #cbd2d9;
+    padding-top: 4pt;
+    font-size: {{ base_font_pt - 1.2 }}pt;
+    color: #52606d;
+    display: flex;
+    justify-content: space-between;
+  }
+  .negative-card {
+    margin-top: 18pt;
+    padding: 12pt;
+    border: 1px solid #cbd2d9;
+    background: #f8fafc;
+  }
+  .qr-placeholder {
+    display: inline-block;
+    border: 1px dashed #7b8794;
+    padding: 3pt 6pt;
+    font-size: {{ base_font_pt - 1.5 }}pt;
+  }
+</style>
+</head>
+<body>
+{% for page in pages %}
+<div class="page">
+  <div class="lab-header">
+    <div class="lab-name">{{ lab_name }}</div>
+    <div class="report-title">{{ report_title }}</div>
+    <div style="font-size: {{ base_font_pt - 1.2 }}pt;">{{ lab_address }} | {{ accreditation_line }}</div>
+  </div>
+
+  {% if not meta_at_bottom %}
+  <table class="meta-grid">
+    {% for mrow in meta_rows %}
+    <tr>
+      {% for cell in mrow %}<td>{{ cell }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if page.page_type == 'results' %}
+    {% if page.two_column %}
+      <div class="two-col">
+        {% for col_sections in page.columns %}
+        <div class="col">
+          {% for section in col_sections %}
+            <div class="section-bar">{{ section.title }}</div>
+            <table class="results">
+              <thead>
+                <tr>
+                  {% for col_hdr in section.headers %}<th>{{ col_hdr }}</th>{% endfor %}
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in section.rows %}
+                <tr>
+                  {% for cell in row.cells %}
+                    <td class="{{ cell.css_class }}">{{ cell.text }}</td>
+                  {% endfor %}
+                </tr>
+                {% for sub in row.sub_lines %}
+                <tr class="sub-line"><td colspan="{{ section.headers|length }}">{{ sub.text }}</td></tr>
+                {% endfor %}
+                {% endfor %}
+              </tbody>
+            </table>
+          {% endfor %}
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% for section in page.sections %}
+        <div class="section-bar">{{ section.title }}</div>
+        <table class="results">
+          <thead>
+            <tr>
+              {% for col_hdr in section.headers %}<th>{{ col_hdr }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in section.rows %}
+            <tr>
+              {% for cell in row.cells %}
+                <td class="{{ cell.css_class }}">{{ cell.text }}</td>
+              {% endfor %}
+            </tr>
+            {% for sub in row.sub_lines %}
+            <tr class="sub-line"><td colspan="{{ section.headers|length }}">{{ sub.text }}</td></tr>
+            {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
+      {% endfor %}
+    {% endif %}
+
+    {% if page.guideline_table %}
+    <div class="guideline-box">
+      <div><strong>{{ page.guideline_table.title }}</strong></div>
+      <table>
+        <tr><th>Category</th><th>Cutoff</th></tr>
+        {% for g_row in page.guideline_table.rows %}
+        <tr><td>{{ g_row.category }}</td><td>{{ g_row.cutoff }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+    {% endif %}
+
+    {% if page.interp_note %}
+    <div class="interp-note">{{ page.interp_note }}</div>
+    {% endif %}
+
+  {% elif page.page_type == 'cover' %}
+    <div class="negative-card">
+      <h2>{{ page.heading }}</h2>
+      <p>{{ page.body }}</p>
+      <p>Report Status: Complete Final Report</p>
+      <div class="qr-placeholder">QR VERIFY {{ patient_id }}</div>
+    </div>
+
+  {% elif page.page_type == 'summary' %}
+    <div class="negative-card">
+      <h3>{{ page.heading }}</h3>
+      <table class="results">
+        <thead><tr><th>Panel</th><th>Status</th><th>Reported</th></tr></thead>
+        <tbody>
+          {% for item in page.summary_items %}
+          <tr><td>{{ item.panel }}</td><td>{{ item.status }}</td><td>{{ report_date_str }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+  {% elif page.page_type == 'guideline_table' %}
+    <div class="guideline-box">
+      <h3>{{ page.guideline_table.title }}</h3>
+      <p>{{ page.body }}</p>
+      <table>
+        <tr><th>Category</th><th>Cutoff</th><th>Interpretation</th></tr>
+        {% for g_row in page.guideline_table.rows %}
+        <tr><td>{{ g_row.category }}</td><td>{{ g_row.cutoff }}</td><td>{{ g_row.note }}</td></tr>
+        {% endfor %}
+      </table>
+    </div>
+
+  {% elif page.page_type == 'interpretation' %}
+    <div class="negative-card">
+      <h3>{{ page.heading }}</h3>
+      {% for para in page.paragraphs %}
+      <p>{{ para }}</p>
+      {% endfor %}
+    </div>
+
+  {% else %}
+    <div class="negative-card">
+      <h3>{{ page.heading }}</h3>
+      <p>{{ page.body }}</p>
+    </div>
+  {% endif %}
+
+  {% if meta_at_bottom %}
+  <table class="meta-grid" style="margin-top: 8pt;">
+    {% for mrow in meta_rows %}
+    <tr>
+      {% for cell in mrow %}<td>{{ cell }}</td>{% endfor %}
+    </tr>
+    {% endfor %}
+  </table>
+  {% endif %}
+
+  {% if footer_address %}
+  <div style="font-size: {{ base_font_pt - 1.3 }}pt; color: #52606d; margin-top: 4pt;">{{ footer_address }}</div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ lab_name }} Confidential Report</span>
+    <span>{{ footer_note }}</span>
+    <span>Page {{ page.page_number }} of {{ pages|length }}</span>
+  </div>
+</div>
+{% endfor %}
+</body>
+</html>

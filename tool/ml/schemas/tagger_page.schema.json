@@ -1,0 +1,134 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wellstrand.local/schemas/tagger_page.schema.json",
+  "title": "Box-Level Tagger and Linker Page",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "doc_id",
+    "source",
+    "split",
+    "country",
+    "lab_family",
+    "language",
+    "page_number",
+    "page_count",
+    "width",
+    "height",
+    "is_likely_scanned",
+    "boxes"
+  ],
+  "properties": {
+    "doc_id": { "type": "string", "minLength": 1 },
+    "pdf_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "source": {
+      "type": "string",
+      "enum": [
+        "synthetic",
+        "real_volunteer",
+        "public_sample_test_only",
+        "benchmark_corpus"
+      ]
+    },
+    "split": {
+      "type": "string",
+      "enum": [
+        "train",
+        "val",
+        "test_seen_lab",
+        "test_heldout_lab",
+        "test_heldout_country",
+        "unassigned"
+      ]
+    },
+    "country": { "type": "string", "minLength": 2 },
+    "lab_family": { "type": "string", "minLength": 1 },
+    "language": { "type": "string", "minLength": 2 },
+    "page_number": { "type": "integer", "minimum": 1 },
+    "page_count": { "type": "integer", "minimum": 1 },
+    "width": { "type": "number", "exclusiveMinimum": 0 },
+    "height": { "type": "number", "exclusiveMinimum": 0 },
+    "is_likely_scanned": { "type": "boolean" },
+    "phi_scrubbed": { "type": "boolean" },
+    "scrub_report": {
+      "type": "object",
+      "additionalProperties": { "type": "integer", "minimum": 0 }
+    },
+    "page_type": {
+      "type": "string",
+      "enum": [
+        "results",
+        "cover",
+        "summary",
+        "interpretation",
+        "guideline_table",
+        "disclaimer",
+        "unknown"
+      ]
+    },
+    "layout_tags": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "full_text": { "type": "string" },
+    "boxes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "text",
+          "left",
+          "top",
+          "right",
+          "bottom",
+          "role",
+          "row_id",
+          "head_box_id",
+          "link_type"
+        ],
+        "properties": {
+          "id": { "type": "integer", "minimum": 0 },
+          "text": { "type": "string", "minLength": 1 },
+          "left": { "type": "number" },
+          "top": { "type": "number" },
+          "right": { "type": "number" },
+          "bottom": { "type": "number" },
+          "role": {
+            "type": ["string", "null"],
+            "enum": [
+              "test_name",
+              "value",
+              "text_value",
+              "unit",
+              "ref_range",
+              "ref_range_cont",
+              "ref_condition",
+              "flag",
+              "section",
+              "method",
+              "previous_value",
+              "column_header",
+              "interpretation_table",
+              "report_date",
+              "report_title",
+              "lab_name",
+              "patient_meta",
+              "header",
+              "footer",
+              "noise",
+              null
+            ]
+          },
+          "row_id": { "type": ["string", "null"] },
+          "head_box_id": { "type": ["integer", "null"], "minimum": 0 },
+          "link_type": {
+            "type": ["string", "null"],
+            "enum": ["cell_to_row", "row_to_section", null]
+          }
+        }
+      }
+    }
+  }
+}

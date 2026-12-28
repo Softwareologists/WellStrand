@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: {{ page_width_pt }}pt {{ page_height_pt }}pt;
+    margin: 22pt 22pt 22pt 22pt;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: {{ font_family }};
+    font-size: {{ base_font_pt }}pt;
+    line-height: 1.15;
+    color: #18202c;
+    margin: 0;
+    padding: 0;
+  }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .mono { font-family: "Liberation Mono", "DejaVu Sans Mono", monospace; }
+  .hdr {
+    border-bottom: 1.5pt solid #1f2937;
+    padding-bottom: 3pt;
+    margin-bottom: 4pt;
+    display: flex;
+    justify-content: space-between;
+  }
+  .hdr-title { font-weight: 700; font-size: {{ base_font_pt + 2.5 }}pt; }
+  .meta-bar {
+    width: 100%;
+    border-collapse: collapse;
+    border: 0.8pt solid #9ca3af;
+    background: #f8fafc;
+    margin-bottom: 5pt;
+    font-size: {{ base_font_pt - 0.5 }}pt;
+  }
+  .meta-bar td { padding: 1.5pt 4pt; }
+  .sec-bar {
+    font-weight: 700;
+    font-size: {{ base_font_pt - 0.2 }}pt;
+    background: #e5e7eb;
+    padding: 1.8pt 3pt;
+    margin: 3pt 0 1.5pt 0;
+    border-bottom: 0.8pt solid #6b7280;
+    text-transform: uppercase;
+  }
+  table.data {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 3pt;
+  }
+  table.data th {
+    text-align: left;
+    font-size: {{ base_font_pt - 0.7 }}pt;
+    border-top: 1pt solid #111827;
+    border-bottom: 1pt solid #111827;
+    padding: 1.6pt 2.5pt;
+    background: #f3f4f6;
+  }
+  table.data td {
+    padding: 1.3pt 2.5pt;
+    vertical-align: top;
+    border-bottom: 0.4pt solid #e5e7eb;
+  }
+  .abn { font-weight: 700; color: #991b1b; }
+  .two-col { display: flex; gap: 10pt; }
+  .two-col > .col { flex: 1; }
+  .neg-box {
+    border: 0.9pt solid #cbd5e1;
+    padding: 8pt 10pt;
+    background: #f8fafc;
+    margin-top: 6pt;
+  }
+  .footnote {
+    font-size: {{ base_font_pt - 1.0 }}pt;
+    color: #4b5563;
+    margin-top: 4pt;
+  }
+  .footer {
+    margin-top: 10pt;
+    border-top: 0.8pt solid #cbd5e1;
+    padding-top: 3pt;
+    font-size: {{ base_font_pt - 1.0 }}pt;
+    color: #4b5563;
+    display: flex;
+    justify-content: space-between;
+  }
+</style>
+</head>
+<body class="{{ 'mono' if mode == 'fixed_width_monospace' else '' }}">
+{% for page in pages %}
+<div class="page">
+  {% if mode == 'non_lab_negative_doc' %}
+    <div class="hdr">
+      <div>
+        <div class="hdr-title">{{ page.org_name }}</div>
+        <div>{{ page.org_subtitle }}</div>
+      </div>
+      <div style="text-align: right;">
+        <div><strong>{{ page.doc_title }}</strong></div>
+        <div>Date: {{ report_date_str }}</div>
+      </div>
+    </div>
+    <table class="meta-bar">
+      <tr>
+        <td>Name: {{ patient_name }}</td>
+        <td>Account ID: {{ patient_id }}</td>
+        <td>Ref: {{ physician_name }}</td>
+      </tr>
+    </table>
+    {% if page.neg_kind == 'medical_invoice' %}
+      <div class="sec-bar">Itemized Statement of Services</div>
+      <table class="data">
+        <thead><tr><th>Code</th><th>Description</th><th>Qty</th><th>Unit Fee</th><th>Amount</th></tr></thead>
+        <tbody>
+          {% for item in page.line_items %}
+            <tr><td>{{ item.code }}</td><td>{{ item.desc }}</td><td>{{ item.qty }}</td><td>{{ item.unit_fee }}</td><td>{{ item.amount }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="neg-box">
+        <div>Subtotal: {{ page.subtotal }}</div>
+        <div>Tax: {{ page.tax }}</div>
+        <div><strong>Amount Due: {{ page.total }}</strong></div>
+        <div>{{ page.note }}</div>
+      </div>
+    {% elif page.neg_kind == 'patient_registration' %}
+      <div class="sec-bar">Patient Intake and Consent Form</div>
+      <div class="neg-box">
+        {% for row in page.fields %}
+          <p>{{ row }}</p>
+        {% endfor %}
+      </div>
+      <div class="footnote">{{ page.note }}</div>
+    {% else %}
+      <div class="sec-bar">Discharge Summary and Prescription</div>
+      <table class="data">
+        <thead><tr><th>Medication</th><th>Dose</th><th>Frequency</th><th>Duration</th></tr></thead>
+        <tbody>
+          {% for rx in page.meds %}
+            <tr><td>{{ rx.name }}</td><td>{{ rx.dose }}</td><td>{{ rx.freq }}</td><td>{{ rx.days }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="neg-box">{{ page.note }}</div>
+    {% endif %}
+
+  {% else %}
+    <div class="hdr">
+      <div>
+        <div class="hdr-title">{{ lab_name }}</div>
+        <div>{{ accreditation_line }} | Clinical Reference Laboratory</div>
+      </div>
+      <div style="text-align: right;">
+        <div><strong>{{ report_title }}</strong></div>
+        <div>Final Report</div>
+      </div>
+    </div>
+    <table class="meta-bar">
+      <tr>
+        <td>Patient: {{ patient_name }}</td>
+        <td>DOB: {{ patient_dob }}</td>
+        <td>Reported: {{ report_date_str }}</td>
+      </tr>
+      <tr>
+        <td>Patient ID: {{ patient_id }}</td>
+        <td>Sex/Age: {{ patient_sex }}/{{ patient_age }}</td>
+        <td>Physician: {{ physician_name }}</td>
+      </tr>
+    </table>
+
+    {% if page.page_type == 'results' %}
+      {% if mode == 'fixed_width_monospace' %}
+        {% for sec in page.sections %}
+          <div class="sec-bar">{{ sec.title }}</div>
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Code</th><th>Test</th><th>Result</th>
+                {% if page.show_prev %}<th>Previous</th>{% endif %}
+                <th>Flag</th><th>Units</th><th>Reference Interval</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in sec.rows %}
+                <tr>
+                  <td>{{ row.lab_code }}</td>
+                  <td>{{ row.name }}</td>
+                  <td class="{{ 'abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+                  {% if page.show_prev %}<td>{{ row.prev1 }}</td>{% endif %}
+                  <td class="{{ 'abn' if row.flag else '' }}">{{ row.flag or '' }}</td>
+                  <td>{{ row.unit }}</td>
+                  <td>{{ row.raw_ref }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endfor %}
+        {% if page.footnote %}<div class="footnote">{{ page.footnote }}</div>{% endif %}
+
+      {% elif mode == 'cumulative_3visit' %}
+        {% for sec in page.sections %}
+          <div class="sec-bar">{{ sec.title }}</div>
+          <table class="data">
+            <thead>
+              <tr>
+                <th>Test Name</th><th>Current</th><th>{{ page.prior1_date }}</th><th>{{ page.prior2_date }}</th><th>Unit</th><th>Reference Range</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in sec.rows %}
+                <tr>
+                  <td>{{ row.name }}</td>
+                  <td class="{{ 'abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+                  <td>{{ row.prev1 }}</td>
+                  <td>{{ row.prev2 }}</td>
+                  <td>{{ row.unit }}</td>
+                  <td>{{ row.raw_ref }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        {% endfor %}
+        {% if page.footnote %}<div class="footnote">{{ page.footnote }}</div>{% endif %}
+
+      {% elif mode == 'compact_two_col_eu' %}
+        <div class="two-col">
+          {% for col_sections in page.columns %}
+            <div class="col">
+              {% for sec in col_sections %}
+                <div class="sec-bar">{{ sec.title }}</div>
+                <table class="data">
+                  <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Ref</th></tr></thead>
+                  <tbody>
+                    {% for row in sec.rows %}
+                      <tr>
+                        <td>{{ row.name }}</td>
+                        <td class="{{ 'abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+                        <td>{{ row.unit }}</td>
+                        <td>{{ row.raw_ref }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              {% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+        {% if page.footnote %}<div class="footnote">{{ page.footnote }}</div>{% endif %}
+      {% endif %}
+
+    {% elif page.page_type == 'guideline_table' %}
+      <div class="neg-box">
+        <div class="sec-bar">{{ page.heading }}</div>
+        <table class="data">
+          <thead><tr><th>Category</th><th>Threshold</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for g in page.guideline_rows %}
+              <tr><td>{{ g.category }}</td><td>{{ g.cutoff }}</td><td>{{ g.action }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <div class="neg-box">
+        <div class="sec-bar">{{ page.heading }}</div>
+        {% for para in page.paragraphs %}
+          <p>{{ para }}</p>
+        {% endfor %}
+      </div>
+    {% endif %}
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ lab_name }} Confidential</span>
+    <span>{{ footer_note }}</span>
+    <span>Page {{ page.page_number }} of {{ pages|length }}</span>
+  </div>
+</div>
+{% endfor %}
+</body>
+</html>

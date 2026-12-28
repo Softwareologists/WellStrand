@@ -54,3 +54,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# ML datasets, checkpoints, PDFs, PHI, and Python tooling
+/data/
+/checkpoints/
+tool/ml/.venv/
+tool/ml/.venv-cpu/
+tool/ml/remote/
+tool/ml/**/__pycache__/
+tool/ml/.pytest_cache/
