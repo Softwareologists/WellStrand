@@ -76,17 +76,22 @@ void main() {
       );
 
       final p1 = PageSectionTracker.detectSectionsAndSpecimen([
+        'Sample Type: Whole Blood',
         'ABSOLUTE LEUCOCYTE COUNT',
         'Neutrophils  4.2  10*3/uL',
       ]);
       final p2 = PageSectionTracker.detectSectionsAndSpecimen([
         'URINALYSIS',
         'Glucose  Negative',
+        'LIPID PROFILE',
+        'Cholesterol  180  mg/dL',
       ]);
-      expect(p1.lineSections[0], 'Hematology');
+      expect(p1.lineSections[1], 'Hematology');
       expect(p1.specimen, Specimen.blood);
       expect(p2.lineSections[0], 'Urinalysis');
       expect(p2.specimen, Specimen.urine);
+      expect(p2.lineSpecimens[1], Specimen.urine);
+      expect(p2.lineSpecimens[3], Specimen.unknown);
 
       expect(
         PageSectionTracker.isLikelyNonLabPage(['Ferritin 45 ng/mL']),
@@ -97,7 +102,7 @@ void main() {
         'FBS: 6.1 mmol/L',
         'Urine Ketones: Negative',
       ]);
-      expect(mixed.lineSpecimens[1], Specimen.blood);
+      expect(mixed.lineSpecimens[1], Specimen.unknown);
     });
   });
 
@@ -251,30 +256,33 @@ void main() {
         expect(obs[3].unit, '/hpf');
       },
     );
+
+    test(
+      'falls back to text extraction for single-block pipe-delimited pages',
+      () {
+        final page = IngestedPdfPage(
+          pageNumber: 1,
+          width: 595,
+          height: 842,
+          fullText:
+              'Test | Result | Unit | Reference Range\n'
+              'Hemoglobin | 14.2 | g/dL | 12.0 - 15.5',
+          isLikelyScanned: false,
+          blocks: [
+            _block('Test | Result | Unit | Reference Range', 40, 100, 320, 112),
+            _block('Hemoglobin | 14.2 | g/dL | 12.0 - 15.5', 40, 120, 320, 132),
+          ],
+        );
+        final obs = extractor.extractPageObservations(page);
+        expect(obs, hasLength(1));
+        expect(obs.first.canonicalCode, '718-7');
+        expect(obs.first.numericValue, 14.2);
+      },
+    );
   });
 
   group('Stage 3a MetricNormalizer context disambiguation', () {
-    test('disambiguates WBC diff % vs absolute count and urine vs blood', () {
-      expect(
-        normalizer.resolveLoincCodeWithContext(
-          'NEUTROPHILS',
-          unit: '%',
-          specimen: Specimen.blood,
-        ),
-        '770-8',
-      );
-      expect(
-        normalizer.resolveLoincCodeWithContext(
-          'NEUTROPHILS',
-          unit: 'thou/uL',
-          specimen: Specimen.blood,
-        ),
-        '751-8',
-      );
-      expect(
-        normalizer.resolveLoincCodeWithContext('HAEMOGLOBIN', unit: 'g/dL'),
-        '718-7',
-      );
+    test('normalizes clinical spelling and filters urine specimen', () {
       expect(
         normalizer
             .resolveMetricWithContext('HAEMOGLOBIN', unit: 'g/dL')
@@ -282,11 +290,18 @@ void main() {
         '718-7',
       );
       expect(
-        normalizer.resolveLoincCodeWithContext(
-          'GLUCOSE',
-          specimen: Specimen.urine,
-        ),
-        '25428-4',
+        normalizer
+            .resolveMetricWithContext(
+              'GLUCOSE',
+              unit: 'mg/dL',
+              specimen: Specimen.blood,
+            )
+            ?.loincCode,
+        '2345-7',
+      );
+      expect(
+        normalizer.resolveMetricWithContext('GLUCOSE', unit: '/hpf'),
+        isNull,
       );
       expect(UnitNormalizer.canonicalize('thou/uL'), '10*3/uL');
       expect(UnitNormalizer.canonicalize('mm / hr'), 'mm/h');

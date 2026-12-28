@@ -102,7 +102,11 @@ class HeuristicReportExtractor implements ReportExtractor {
     int indexOffset = 0,
   }) {
     if (page.blocks.isNotEmpty) {
-      return _extractBlockPageObservations(page, indexOffset: indexOffset);
+      final blockObservations = _extractBlockPageObservations(
+        page,
+        indexOffset: indexOffset,
+      );
+      if (blockObservations.isNotEmpty) return blockObservations;
     }
     return _extractTextPageObservations(page, indexOffset: indexOffset);
   }

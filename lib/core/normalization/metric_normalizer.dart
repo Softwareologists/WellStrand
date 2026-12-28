@@ -246,50 +246,6 @@ class MetricNormalizer {
     return byAlias;
   }
 
-  static const Map<String, ({String pct, String abs})> _wbcDiffLoinc = {
-    'neutrophil': (pct: '770-8', abs: '751-8'),
-    'neutrophils': (pct: '770-8', abs: '751-8'),
-    'lymphocyte': (pct: '736-9', abs: '731-0'),
-    'lymphocytes': (pct: '736-9', abs: '731-0'),
-    'monocyte': (pct: '5905-5', abs: '742-7'),
-    'monocytes': (pct: '5905-5', abs: '742-7'),
-    'eosinophil': (pct: '713-8', abs: '711-2'),
-    'eosinophils': (pct: '713-8', abs: '711-2'),
-    'basophil': (pct: '706-2', abs: '704-7'),
-    'basophils': (pct: '706-2', abs: '704-7'),
-  };
-
-  static const Map<String, String> _urineExactLoinc = {
-    'glucose': '25428-4',
-    'urine glucose': '25428-4',
-    'protein': '2888-6',
-    'urine protein': '2888-6',
-    'ketone': '2514-8',
-    'ketones': '2514-8',
-    'urine ketones': '2514-8',
-    'ph': '5803-2',
-    'urine ph': '5803-2',
-    'specific gravity': '5811-5',
-  };
-
-  static const Set<String> _countUnitTokens = {
-    '10*3/ul',
-    '10^3/ul',
-    'x10^3/ul',
-    'x10e3/ul',
-    'thou/ul',
-    'k/ul',
-    '10*9/l',
-    '10^9/l',
-    'cells/cumm',
-    'cells/cu.mm',
-    'cells/ul',
-    '/cumm',
-    '/cu.mm',
-    '/ul',
-    'cumm',
-  };
-
   static String _normalizeClinicalSpelling(String raw) {
     var s = raw
         .trim()
@@ -305,9 +261,8 @@ class MetricNormalizer {
     return normalizeMetricLabel(s);
   }
 
-  /// Resolves a label to a LOINC code with unit & specimen disambiguation
-  /// (Stage 3a fast path), including codes not present in `MetricCatalog.builtIn`.
-  String? resolveLoincCodeWithContext(
+  /// Resolves a label with spelling normalization and specimen filtering.
+  MetricDefinition? resolveMetricWithContext(
     String rawLabel, {
     String? unit,
     Specimen specimen = Specimen.unknown,
@@ -318,53 +273,16 @@ class MetricNormalizer {
     final normUnit = unit != null
         ? UnitNormalizer.canonicalize(unit).toLowerCase().replaceAll(' ', '')
         : '';
-    final isUrine =
-        specimen == Specimen.urine ||
-        normUnit == '/hpf' ||
-        normUnit == '/lpf' ||
-        cleanKey.startsWith('urine ');
-    if (isUrine) {
-      final code = _urineExactLoinc[cleanKey];
-      if (code != null) return code;
-    }
+    final effectiveSpecimen =
+        specimen == Specimen.unknown &&
+            (normUnit == '/hpf' ||
+                normUnit == '/lpf' ||
+                cleanKey.startsWith('urine '))
+        ? Specimen.urine
+        : specimen;
 
-    final isAbsLabel =
-        cleanKey.contains('absolute') || cleanKey.startsWith('abs ');
-    final isPctUnit = normUnit == '%';
-    final isCountUnit =
-        _countUnitTokens.contains(normUnit) ||
-        normUnit.contains('/cu') ||
-        normUnit.contains('10*3') ||
-        normUnit.contains('thou/');
-    final words = cleanKey.split(' ').toSet();
-    for (final entry in _wbcDiffLoinc.entries) {
-      if (!words.contains(entry.key)) continue;
-      if (isPctUnit && !isAbsLabel) return entry.value.pct;
-      if (isCountUnit || isAbsLabel) return entry.value.abs;
-    }
-
-    return (resolveMetric(rawLabel, specimen: specimen) ??
-            resolveMetric(cleanKey, specimen: specimen))
-        ?.loincCode;
-  }
-
-  /// Resolves a label with unit & specimen disambiguation (Stage 3a fast path).
-  MetricDefinition? resolveMetricWithContext(
-    String rawLabel, {
-    String? unit,
-    Specimen specimen = Specimen.unknown,
-  }) {
-    final code = resolveLoincCodeWithContext(
-      rawLabel,
-      unit: unit,
-      specimen: specimen,
-    );
-    if (code != null) {
-      final def = definitionForCode(code);
-      if (def != null) return def;
-    }
-    return resolveMetric(rawLabel, specimen: specimen) ??
-        resolveMetric(_normalizeClinicalSpelling(rawLabel), specimen: specimen);
+    return resolveMetric(rawLabel, specimen: effectiveSpecimen) ??
+        resolveMetric(cleanKey, specimen: effectiveSpecimen);
   }
 
   static bool matchesSpecimen(MetricDefinition definition, Specimen specimen) {

@@ -238,35 +238,7 @@ class PageSectionTracker {
     if (_containsAny(low, const ['stool', 'faecal', 'fecal'])) {
       return Specimen.stool;
     }
-    if (_containsAny(low, const [
-      'whole blood',
-      'edta',
-      'cbc',
-      'hemogram',
-      'haemogram',
-      'hematology',
-      'haematology',
-      'hba1c',
-      'esr',
-      'serum',
-      'plasma',
-      'biochemistry',
-      'lft',
-      'kft',
-      'rft',
-      'lipid',
-      'thyroid',
-      'liver function',
-      'renal function',
-      'kidney function',
-      'electrolyte',
-      'vitamin',
-      'iron',
-      'diabetes',
-      'glycemic',
-      'glycaemic',
-      'blood sugar',
-    ])) {
+    if (_containsAny(low, const ['blood', 'serum', 'plasma', 'edta'])) {
       return Specimen.blood;
     }
     return Specimen.unknown;
@@ -356,9 +328,12 @@ class PageSectionTracker {
       if (section != null) {
         currentSection = section;
         final inferred = inferSpecimenFromText(section);
-        if (inferred != Specimen.unknown) {
+        if (inferred == Specimen.urine || inferred == Specimen.stool) {
           currentSpecimen = inferred;
           if (pageSpecimen == Specimen.unknown) pageSpecimen = inferred;
+        } else if (currentSpecimen == Specimen.urine ||
+            currentSpecimen == Specimen.stool) {
+          currentSpecimen = Specimen.unknown;
         }
       }
       lineSections.add(currentSection);
