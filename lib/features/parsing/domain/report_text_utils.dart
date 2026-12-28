@@ -67,18 +67,27 @@ class ReportTextUtils {
   }
 
   static final RegExp numberPrefixRegex = RegExp(
-    r'^([+-]?\d+(?:\.\d+)?)(?:\s+(.*))?$',
+    r'^(?:[<>]=?|≤|≥)?\s*([+-]?\d{1,3}(?:,\d{3})+(?:\.\d+)?|[+-]?\d+(?:[.,]\d+)?)(?:\s+(.*))?$',
   );
   static final RegExp rangePatternRegex = RegExp(
-    r'(?:-?\d+(?:\.\d+)?\s*(?:-|–|—|\bto\b)\s*-?\d+(?:\.\d+)?)|'
-    r'(?:^(?:<=|<|>=|>|≤|≥)\s*-?\d+(?:\.\d+)?)',
+    r'(?:-?\d+(?:[.,]\d+)?\s*(?:-|–|—|\bto\b)\s*-?\d+(?:[.,]\d+)?)|'
+    r'(?:^(?:<\s*or\s*=|>\s*or\s*=|<=|<|>=|>|≤|≥|\bup\s*to\b|\bupto\b|\bbelow\b|\babove\b)\s*-?\d+(?:[.,]\d+)?)',
     caseSensitive: false,
   );
   static final RegExp _knownUnitRegex = RegExp(
-    r'^(%|mg/dL|mmol/L|mmol/mol|g/dL|g/L|ng/dL|ng/mL|pg/mL|'
+    r'^(%|percent|cumm|mg/dL|mmol/L|mmol/mol|g/dL|g/L|ng/dL|ng/mL|pg/mL|'
     r'uIU/mL|mIU/L|µIU/mL|U/L|IU/L|umol/L|µmol/L|pmol/L|10\*3/uL|'
-    r'10\^3/uL|10\*9/L|10\^9/L|K/uL|/uL|mL/min/1\.73m2|mm\[?Hg\]?|'
-    r'bpm|/min|kg|lbs?|steps|fl|fL|pg|mEq/L|sec|s)$',
+    r'10\^3/uL|x10\^3/uL|10\*6/uL|10\^6/uL|x10\^6/uL|10\*9/L|10\^9/L|'
+    r'10\*12/L|thou/uL|mil/uL|K/uL|/uL|/hpf|/lpf|mL/min/1\.73m2|mm/h|mm/hr|'
+    r'mm\[?Hg\]?|bpm|/min|kg|lbs?|steps|fl|fL|pg|mEq/L|sec|s)$',
+    caseSensitive: false,
+  );
+  static final RegExp _compoundUnitRegex = RegExp(
+    r'^(?:mm\s+at\s+(?:the\s+)?end\s+of\s+1\s+hour|mm\s+at\s+1\s*hr|'
+    r'mm\s*/\s*hr|mm\s*/\s*h|x\s*10\^?[369]\s*/\s*[uµμ]l|'
+    r'10\^?[369]\s*/\s*[uµμ]?l|cells?\s*/\s*cu\.?\s*mm|'
+    r'million\s*/\s*cu\.?\s*mm|ml\s*/\s*min\s*/\s*1\.73\s*m\^?2|'
+    r'/[hl]pf|percent|cumm)$',
     caseSensitive: false,
   );
   static final RegExp _trailingFlagRegex = RegExp(
@@ -94,11 +103,11 @@ class ReportTextUtils {
     caseSensitive: false,
   );
   static final RegExp _rangeUpperRegex = RegExp(
-    r'(?:<=|<|≤|\bup\s+to\b|\bbelow\b)\s*(-?\d+(?:\.\d+)?)',
+    r'(?:<\s*or\s*=|<=|<|≤|\bup\s*to\b|\bupto\b|\bbelow\b|\bless\s+than\b)\s*(-?\d+(?:[.,]\d+)?)',
     caseSensitive: false,
   );
   static final RegExp _rangeLowerRegex = RegExp(
-    r'(?:>=|>|≥|\babove\b)\s*(-?\d+(?:\.\d+)?)',
+    r'(?:>\s*or\s*=|>=|>|≥|\babove\b|\bgreater\s+than\b|\bmore\s+than\b)\s*(-?\d+(?:[.,]\d+)?)',
     caseSensitive: false,
   );
   static final RegExp _trailingBracketRangeRegex = RegExp(
@@ -173,12 +182,38 @@ class ReportTextUtils {
     return true;
   }
 
+  static double? parseFlexibleNumber(String raw) {
+    var s = raw.trim().replaceAll(' ', '');
+    if (s.isEmpty) return null;
+    if (s.contains(',') && s.contains('.')) {
+      s = s.replaceAll(',', '');
+    } else if (s.contains(',')) {
+      final parts = s.split(',');
+      if (parts.length == 2 &&
+          parts[1].length == 3 &&
+          RegExp(r'^[+-]?\d+$').hasMatch(parts[0])) {
+        s = parts.join();
+      } else if (parts.length == 2 && parts[1].length <= 2) {
+        s = s.replaceAll(',', '.');
+      } else {
+        s = s.replaceAll(',', '');
+      }
+    }
+    return double.tryParse(s);
+  }
+
   static bool looksLikeUnit(String text) {
-    if (text.length > 20 || flagTokenRegex.hasMatch(text)) return false;
-    if (_bandWordsRegex.hasMatch(text)) return false;
-    return _knownUnitRegex.hasMatch(text.replaceAll(' ', '')) ||
-        text.contains('/') ||
-        text == '%';
+    final trimmed = text.trim();
+    if (trimmed.isEmpty ||
+        trimmed.length > 30 ||
+        flagTokenRegex.hasMatch(trimmed)) {
+      return false;
+    }
+    if (_compoundUnitRegex.hasMatch(trimmed)) return true;
+    if (_bandWordsRegex.hasMatch(trimmed)) return false;
+    return _knownUnitRegex.hasMatch(trimmed.replaceAll(' ', '')) ||
+        trimmed.contains('/') ||
+        trimmed == '%';
   }
 
   static String stripAbnormalFlag(String raw) {
@@ -211,14 +246,14 @@ class ReportTextUtils {
     final upper = _rangeUpperRegex.firstMatch(cleaned);
     final lower = _rangeLowerRegex.firstMatch(cleaned);
     if (upper != null && lower == null) {
-      return (low: null, high: double.tryParse(upper.group(1)!));
+      return (low: null, high: parseFlexibleNumber(upper.group(1)!));
     }
     if (lower != null && upper == null) {
-      return (low: double.tryParse(lower.group(1)!), high: null);
+      return (low: parseFlexibleNumber(lower.group(1)!), high: null);
     }
     // Combined cutoffs like "≥5.0 <5.0" encode undesirable vs. desirable upper bound.
     if (upper != null && lower != null) {
-      return (low: null, high: double.tryParse(upper.group(1)!));
+      return (low: null, high: parseFlexibleNumber(upper.group(1)!));
     }
     return null;
   }

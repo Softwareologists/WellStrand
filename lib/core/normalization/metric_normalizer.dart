@@ -64,6 +64,7 @@ class UnitNormalizer {
     '10*3/ul': '10*3/uL',
     '10^3/ul': '10*3/uL',
     'x10^3/ul': '10*3/uL',
+    'x103/ul': '10*3/uL',
     'k/ul': '10*3/uL',
     'thou/ul': '10*3/uL',
     '10*9/l': '10*9/L',
@@ -83,9 +84,12 @@ class UnitNormalizer {
     '10^6/ul': '10*6/uL',
     '10*6/ul': '10*6/uL',
     'x10^6/ul': '10*6/uL',
+    'x106/ul': '10*6/uL',
+    'mil/ul': '10*6/uL',
     '10*12/l': '10*12/L',
     'mm/h': 'mm/h',
     'mm/hr': 'mm/h',
+    'mm/1sthr': 'mm/h',
     'mmhg': 'mm[Hg]',
     'mm[hg]': 'mm[Hg]',
     '/min': '/min',
@@ -240,6 +244,115 @@ class MetricNormalizer {
     final byAlias = _byAlias[normalized];
     if (byAlias == null || !matchesSpecimen(byAlias, specimen)) return null;
     return byAlias;
+  }
+
+  static const Map<String, ({String pct, String abs})> _wbcDiffLoinc = {
+    'neutrophil': (pct: '770-8', abs: '751-8'),
+    'neutrophils': (pct: '770-8', abs: '751-8'),
+    'lymphocyte': (pct: '736-9', abs: '731-0'),
+    'lymphocytes': (pct: '736-9', abs: '731-0'),
+    'monocyte': (pct: '5905-5', abs: '742-7'),
+    'monocytes': (pct: '5905-5', abs: '742-7'),
+    'eosinophil': (pct: '713-8', abs: '711-2'),
+    'eosinophils': (pct: '713-8', abs: '711-2'),
+    'basophil': (pct: '706-2', abs: '704-7'),
+    'basophils': (pct: '706-2', abs: '704-7'),
+  };
+
+  static const Map<String, String> _urineExactLoinc = {
+    'glucose': '25428-4',
+    'urine glucose': '25428-4',
+    'protein': '2888-6',
+    'urine protein': '2888-6',
+    'ketone': '2514-8',
+    'ketones': '2514-8',
+    'urine ketones': '2514-8',
+    'ph': '5803-2',
+    'urine ph': '5803-2',
+    'specific gravity': '5811-5',
+  };
+
+  static const Set<String> _countUnitTokens = {
+    '10*3/ul',
+    '10^3/ul',
+    'x10^3/ul',
+    'x10e3/ul',
+    'thou/ul',
+    'k/ul',
+    '10*9/l',
+    '10^9/l',
+    'cells/cumm',
+    'cells/cu.mm',
+    'cells/ul',
+    '/cumm',
+    '/cu.mm',
+    '/ul',
+    'cumm',
+  };
+
+  static String _normalizeClinicalSpelling(String raw) {
+    var s = raw
+        .trim()
+        .toLowerCase()
+        .replaceAll('haemoglobin', 'hemoglobin')
+        .replaceAll('haematocrit', 'hematocrit')
+        .replaceAll('leucocyte', 'leukocyte')
+        .replaceAll('colour', 'color');
+    s = s.replaceAllMapped(
+      RegExp(r'\b(?:[a-z]\.){2,}[a-z]?\b'),
+      (m) => m.group(0)!.replaceAll('.', ''),
+    );
+    return normalizeMetricLabel(s);
+  }
+
+  /// Resolves a label with unit & specimen disambiguation (Stage 3a fast path).
+  MetricDefinition? resolveMetricWithContext(
+    String rawLabel, {
+    String? unit,
+    Specimen specimen = Specimen.unknown,
+  }) {
+    final cleanKey = _normalizeClinicalSpelling(rawLabel);
+    if (cleanKey.isEmpty) return null;
+
+    final normUnit = unit != null
+        ? UnitNormalizer.canonicalize(unit).toLowerCase().replaceAll(' ', '')
+        : '';
+    final isUrine =
+        specimen == Specimen.urine ||
+        normUnit == '/hpf' ||
+        normUnit == '/lpf' ||
+        cleanKey.startsWith('urine ');
+    if (isUrine) {
+      final code = _urineExactLoinc[cleanKey];
+      if (code != null) {
+        final def = definitionForCode(code);
+        if (def != null) return def;
+      }
+    }
+
+    final isAbsLabel =
+        cleanKey.contains('absolute') || cleanKey.startsWith('abs ');
+    final isPctUnit = normUnit == '%';
+    final isCountUnit =
+        _countUnitTokens.contains(normUnit) ||
+        normUnit.contains('/cu') ||
+        normUnit.contains('10*3') ||
+        normUnit.contains('thou/');
+    final words = cleanKey.split(' ').toSet();
+    for (final entry in _wbcDiffLoinc.entries) {
+      if (!words.contains(entry.key)) continue;
+      if (isPctUnit && !isAbsLabel) {
+        final def = definitionForCode(entry.value.pct);
+        if (def != null) return def;
+      }
+      if (isCountUnit || isAbsLabel) {
+        final def = definitionForCode(entry.value.abs);
+        if (def != null) return def;
+      }
+    }
+
+    return resolveMetric(rawLabel, specimen: specimen) ??
+        resolveMetric(cleanKey, specimen: specimen);
   }
 
   static bool matchesSpecimen(MetricDefinition definition, Specimen specimen) {
