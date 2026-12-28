@@ -269,8 +269,7 @@ Future<List<Override>> createAppOverrides() async {
         ),
         knowledgeBase: () => ref.read(loincKnowledgeBaseProvider.future),
         matchAdvisor: MetricMatchAiAdvisor(generator: () => matchModel(ref)),
-        hybridLoincService: () async =>
-            (await ref.read(mlBundleProvider.future))?.loincService,
+        mlBundle: () => ref.read(mlBundleProvider.future),
       ),
     ),
   ];

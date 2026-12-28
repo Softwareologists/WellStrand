@@ -1,29 +1,14 @@
 import 'package:flutter/services.dart';
+import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
+import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
 
-class LoadedMlBundle {
-  const LoadedMlBundle({
-    required this.loincService,
-    required this.acceptGate,
-    this.tier1Session,
-    this.tier1CalibrationJson,
-  });
-
-  final HybridLoincService loincService;
-  final LgbmTreeEvaluator acceptGate;
-  final OnnxSessionPort? tier1Session;
-  final String? tier1CalibrationJson;
-
-  Future<void> dispose() async {
-    await loincService.encoderSession.dispose();
-    await tier1Session?.dispose();
-  }
-}
+export 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 
 /// Loads the build-time bundled ML artifacts from `assets/ml/`.
 /// Returns `null` when binaries are absent (e.g. local dev checkout without
@@ -41,6 +26,7 @@ class AssetMlBundleLoader {
   final String assetPrefix;
 
   Future<LoadedMlBundle?> tryLoad({AssetBundle? bundle}) async {
+    final sw = Stopwatch()..start();
     final assets = bundle ?? rootBundle;
     final String tokenizerJson;
     final String rankerText;
@@ -62,6 +48,11 @@ class AssetMlBundleLoader {
       scaleData = await assets.load('$assetPrefix/loinc_index_scales_f16.bin');
       metaData = await assets.load('$assetPrefix/loinc_index_meta.json.gz');
     } on Object {
+      sw.stop();
+      logMl('bundle_unavailable', {
+        'ms': sw.elapsedMilliseconds,
+        'reason': 'assets_missing',
+      });
       return null;
     }
 
@@ -71,6 +62,11 @@ class AssetMlBundleLoader {
         '$assetPrefix/loinc_encoder_int8.onnx',
       );
     } on Object {
+      sw.stop();
+      logMl('bundle_unavailable', {
+        'ms': sw.elapsedMilliseconds,
+        'reason': 'onnx_init_failed',
+      });
       return null;
     }
     OnnxSessionPort? tier1Session;
@@ -107,6 +103,15 @@ class AssetMlBundleLoader {
       gateText,
       calibrationJson: gateCalJson,
     );
+
+    sw.stop();
+    logMl('bundle_loaded', {
+      'ms': sw.elapsedMilliseconds,
+      'loinc_records': index.records.length,
+      'has_tier1': tier1Session != null,
+      'gate_trees': acceptGate.trees.length,
+      'gate_threshold': acceptGate.acceptThreshold,
+    });
 
     return LoadedMlBundle(
       loincService: HybridLoincService(

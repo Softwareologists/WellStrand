@@ -271,9 +271,8 @@ final parsingPipelineProvider = Provider<ParsingPipeline>(
   (ref) => ParsingPipeline(
     extractors: [
       ref.watch(learnedTemplateExtractorProvider),
-      ref.watch(localLlmExtractorProvider),
-      if (kCloudAiEnabled) ref.watch(byokLlmExtractorProvider),
       ref.watch(heuristicReportExtractorProvider),
+      if (kCloudAiEnabled) ref.watch(byokLlmExtractorProvider),
     ],
   ),
 );

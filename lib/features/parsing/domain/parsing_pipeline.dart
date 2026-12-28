@@ -256,6 +256,9 @@ class ParsingPipeline {
             sourceSnippet: obs.sourceSnippet,
             needsReview: obs.needsReview,
             reviewReasons: obs.reviewReasons,
+            colAligned: obs.colAligned,
+            refIsMultiline: obs.refIsMultiline,
+            refAmbiguous: obs.refAmbiguous,
           ),
         );
       }

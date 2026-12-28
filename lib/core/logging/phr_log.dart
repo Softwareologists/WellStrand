@@ -3,6 +3,10 @@ import 'dart:developer' as developer;
 /// Replaces the `dart:developer` output; tests use it to observe events.
 void Function(String event, Map<String, Object?> fields)? localLlmLogSink;
 
+/// Replaces the `dart:developer` output for ML pipeline events; tests use it
+/// to observe events.
+void Function(String event, Map<String, Object?> fields)? mlLogSink;
+
 /// Receives the console line of every log event when [logToConsole] is true.
 void Function(String line)? consoleLogSink;
 
@@ -30,4 +34,15 @@ void logLocalLlm(String event, Map<String, Object?> fields) {
     return;
   }
   writePhrLog('phr.local_llm', event, fields);
+}
+
+/// Logs an ML pipeline event. Fields carry counts, durations, thresholds, and
+/// booleans only; callers must never pass patient data, labels, or values.
+void logMl(String event, Map<String, Object?> fields) {
+  final sink = mlLogSink;
+  if (sink != null) {
+    sink(event, fields);
+    return;
+  }
+  writePhrLog('phr.ml', event, fields);
 }

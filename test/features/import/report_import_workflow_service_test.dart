@@ -22,6 +22,7 @@ import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/match_rule_providers.dart';
@@ -54,7 +55,10 @@ import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
+import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
 import 'package:phr/features/parsing/domain/llm_page_extraction_runner.dart';
+import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
+import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
@@ -1344,6 +1348,241 @@ void main() {
     expect(ambig.canonicalCode, isNull);
     expect(ambig.matchSuggestions.map((c) => c.code), ['770-8', '751-8']);
   });
+
+  test('hybrid ML bundle handles box layout, multi-line ranges, header filtering, accept gate, logs without PII, and skips LocalLlmExtractor', () async {
+    final mlLogs = <({String event, Map<String, Object?> fields})>[];
+    final previousSink = mlLogSink;
+    mlLogSink = (event, fields) => mlLogs.add((event: event, fields: fields));
+    addTearDown(() => mlLogSink = previousSink);
+
+    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
+    final tokenizer = WordPieceTokenizer(
+      vocab: {
+        '[PAD]': 0,
+        '[UNK]': 1,
+        '[CLS]': 2,
+        '[SEP]': 3,
+        'neutrophils': 4,
+        'mystery': 5,
+      },
+    );
+    final index = LoincInt8Index(
+      dim: 2,
+      vectorsInt8: Int8List.fromList([100, 0, 100, 0]),
+      scalesFloat32: Float32List.fromList([0.01, 0.01]),
+      records: const [
+        LoincIndexRecord(
+          code: '770-8',
+          component: 'Neutrophils/100 leukocytes',
+          shortName: 'Neutrophils %',
+          longCommonName: 'Neutrophils/100 leukocytes in Blood',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['%'],
+          commonTestRank: 10,
+          relatedNames: ['neutrophils'],
+        ),
+        LoincIndexRecord(
+          code: '751-8',
+          component: 'Neutrophils',
+          shortName: 'Neutrophils #',
+          longCommonName: 'Neutrophils [#/volume] in Blood',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['10*3/uL'],
+          commonTestRank: 12,
+          relatedNames: ['neutrophils'],
+        ),
+      ],
+    );
+    final hybrid = HybridLoincService(
+      normalizer: normalizer,
+      encoderSession: session,
+      tokenizer: tokenizer,
+      index: index,
+    );
+    // Split on feature 9 (loinc_is_alias <= 0.5): non-alias -> low prob, alias -> high prob.
+    const gate = LgbmTreeEvaluator(
+      trees: [
+        LgbmTree(
+          splitFeature: [9],
+          threshold: [0.5],
+          leftChild: [-1],
+          rightChild: [-2],
+          leafValue: [-2.0, 3.0],
+          defaultLeft: [true],
+        ),
+      ],
+      plattA: 1.0,
+      plattB: 0.0,
+      acceptThreshold: 0.89,
+    );
+    final bundle = LoadedMlBundle(loincService: hybrid, acceptGate: gate);
+
+    final stubLlm = _NeverCallLocalLlmExtractor();
+    final wf = ReportImportWorkflowService(
+      pdfIngestionService: workflow.pdfIngestionService,
+      parsingPipeline: ParsingPipeline(
+        extractors: [HeuristicReportExtractor(normalizer), stubLlm],
+      ),
+      draftToFhirMapper: workflow.draftToFhirMapper,
+      layoutTemplateLearner: workflow.layoutTemplateLearner,
+      retentionSettingsRepository: workflow.retentionSettingsRepository,
+      metricNormalizer: normalizer,
+      mlBundle: () async => bundle,
+    );
+
+    PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+        PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+
+    IngestedPdfPage labPage(int number, {bool includeRows = true}) =>
+        IngestedPdfPage(
+          pageNumber: number,
+          width: 595,
+          height: 842,
+          fullText: 'CIN U00000XX2000PLC000001\nPatient: Priya Sharma',
+          isLikelyScanned: false,
+          blocks: [
+            blk('CIN U00000XX2000PLC000001', 40, 20, 220, 32),
+            blk('Page Footer Chrome', 40, 810, 220, 822),
+            if (includeRows) ...[
+              blk('Test Name', 40, 120, 130, 132),
+              blk('Result', 220, 120, 260, 132),
+              blk('Unit', 310, 120, 340, 132),
+              blk('Bio. Ref. Interval', 400, 120, 510, 132),
+              blk('Hemoglobin', 40, 150, 120, 162),
+              blk('14.2', 220, 150, 250, 162),
+              blk('g/dL', 310, 150, 340, 162),
+              blk('Male: 13.0 - 17.0', 400, 164, 510, 176),
+              blk('Female: 12.0 - 15.5', 400, 178, 510, 190),
+              blk('Neutrophils', 40, 210, 120, 222),
+              blk('62', 220, 210, 240, 222),
+              blk('%', 310, 210, 325, 222),
+              blk('40 - 70', 400, 210, 450, 222),
+              blk('Mystery Marker', 40, 240, 135, 252),
+              blk('5.0', 220, 240, 240, 252),
+              blk('mg/dL', 310, 240, 345, 252),
+              blk('1 - 10', 400, 240, 440, 252),
+            ],
+          ],
+        );
+
+    final doc = IngestedPdfDocument(
+      fileName: 'box_report.pdf',
+      sha256: 'box-sha',
+      sizeBytes: 1024,
+      pages: [
+        labPage(1),
+        labPage(2, includeRows: false),
+        labPage(3, includeRows: false),
+      ],
+    );
+
+    final fastRes = (await wf.runFastPass(
+      document: doc,
+      pdfBytes: Uint8List(0),
+    ) as Success<FastPassResult>).value;
+
+    expect(fastRes.aiCandidatePageNumbers, isEmpty);
+    expect(stubLlm.calls, 0);
+
+    final rows = fastRes.draft.observations;
+    expect(rows.any((o) => o.rawLabel.contains('CIN')), isFalse);
+    expect(rows.any((o) => o.rawLabel.contains('Footer')), isFalse);
+    expect(rows.every((o) => !o.matchPending), isTrue);
+
+    final hb = rows.firstWhere((o) => o.rawLabel == 'Hemoglobin');
+    expect(hb.canonicalCode, '718-7');
+    expect(hb.colAligned, isTrue);
+    expect(hb.refIsMultiline, isTrue);
+    expect(hb.rawReferenceText, isNotNull);
+    expect(hb.needsReview, isFalse);
+
+    final neut = rows.firstWhere((o) => o.rawLabel == 'Neutrophils');
+    expect(neut.canonicalCode, '770-8');
+    expect(neut.automaticMatch.first.tier, MatchTier.loinc);
+    expect(neut.needsReview, isFalse);
+
+    final mystery = rows.firstWhere((o) => o.rawLabel == 'Mystery Marker');
+    expect(mystery.canonicalCode, isNull);
+    expect(mystery.matchSuggestions.map((c) => c.code), ['770-8', '751-8']);
+    expect(mystery.needsReview, isTrue);
+
+    final eventNames = mlLogs.map((e) => e.event).toSet();
+    expect(
+      eventNames,
+      containsAll(['loinc_match', 'accept_gate', 'fast_pass']),
+    );
+    final serialized = mlLogs.map((e) => '${e.event}:${e.fields}').join('\n');
+    for (final pii in [
+      'Priya',
+      'Sharma',
+      'Hemoglobin',
+      'Mystery',
+      '14.2',
+      '62',
+      '5.0',
+    ]) {
+      expect(serialized, isNot(contains(pii)));
+    }
+
+    // Also verify runExtraction applies the calibrated accept gate and never calls LLM.
+    final extRes =
+        (await wf.runExtraction(document: doc, pdfBytes: Uint8List(0))
+                as Success<
+                  ({IngestedPdfDocument document, ParsedReportDraft draft})
+                >)
+            .value;
+    expect(stubLlm.calls, 0);
+    expect(
+      extRes.draft.observations
+          .firstWhere((o) => o.rawLabel == 'Mystery Marker')
+          .needsReview,
+      isTrue,
+    );
+  });
+}
+
+class _NeverCallLocalLlmExtractor extends Fake implements LocalLlmExtractor {
+  int calls = 0;
+
+  @override
+  String get extractorId => 'local_llm_stub';
+
+  @override
+  ExtractionStrategy get strategy => ExtractionStrategy.localLlm;
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  Future<void> ensureReady() async {}
+
+  @override
+  Future<Result<ParsedReportDraft>> extract(
+    IngestedPdfDocument document,
+  ) async {
+    calls++;
+    throw StateError(
+      'LocalLlmExtractor must not be invoked when hybrid ML bundle is active',
+    );
+  }
+
+  @override
+  Future<Result<LlmPageExtractionOutput>> extractPage(
+    IngestedPdfDocument document,
+    IngestedPdfPage page, {
+    int observationIdOffset = 0,
+  }) async {
+    calls++;
+    throw StateError(
+      'LocalLlmExtractor.extractPage must not be invoked when hybrid ML bundle is active',
+    );
+  }
 }
 
 class _StubOnnxSession implements OnnxSessionPort {

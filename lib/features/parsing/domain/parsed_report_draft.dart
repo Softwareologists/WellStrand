@@ -41,6 +41,9 @@ class ExtractedObservationDraft extends Equatable {
     this.matchPending = false,
     this.aiRanked = false,
     this.aiRefinementStatus = AiRefinementStatus.fastPass,
+    this.colAligned = false,
+    this.refIsMultiline = false,
+    this.refAmbiguous = false,
   });
 
   final String id;
@@ -83,6 +86,11 @@ class ExtractedObservationDraft extends Equatable {
   /// discovered this row relative to the fast heuristic pass.
   final AiRefinementStatus aiRefinementStatus;
 
+  /// Structural extraction signals consumed by the calibrated accept gate.
+  final bool colAligned;
+  final bool refIsMultiline;
+  final bool refAmbiguous;
+
   bool get hasValue =>
       numericValue != null ||
       (textValue != null && textValue!.trim().isNotEmpty);
@@ -119,6 +127,9 @@ class ExtractedObservationDraft extends Equatable {
     bool? matchPending,
     bool? aiRanked,
     AiRefinementStatus? aiRefinementStatus,
+    bool? colAligned,
+    bool? refIsMultiline,
+    bool? refAmbiguous,
   }) {
     return ExtractedObservationDraft(
       id: id,
@@ -153,6 +164,9 @@ class ExtractedObservationDraft extends Equatable {
       matchPending: matchPending ?? this.matchPending,
       aiRanked: aiRanked ?? this.aiRanked,
       aiRefinementStatus: aiRefinementStatus ?? this.aiRefinementStatus,
+      colAligned: colAligned ?? this.colAligned,
+      refIsMultiline: refIsMultiline ?? this.refIsMultiline,
+      refAmbiguous: refAmbiguous ?? this.refAmbiguous,
     );
   }
 

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/match_rules.dart';
@@ -19,6 +20,7 @@ import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
 import 'package:phr/features/ingestion/domain/pdf_ingestion_service.dart';
 import 'package:phr/features/ingestion/domain/pdf_retention_policy.dart';
+import 'package:phr/features/parsing/domain/accept_gate_scorer.dart';
 import 'package:phr/features/parsing/domain/byok_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/draft_to_fhir_mapper.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
@@ -28,6 +30,7 @@ import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
 import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
 import 'package:phr/features/parsing/domain/llm_page_extraction_runner.dart';
+import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
@@ -47,6 +50,7 @@ class ReportImportWorkflowService {
     this.ocrDocumentEnricher,
     this.knowledgeBase,
     this.matchAdvisor,
+    this.mlBundle,
     this.hybridLoincService,
   });
 
@@ -59,6 +63,7 @@ class ReportImportWorkflowService {
   final OcrDocumentEnricher? ocrDocumentEnricher;
   final Future<LoincKnowledgeBase> Function()? knowledgeBase;
   final MetricMatchAiAdvisor? matchAdvisor;
+  final Future<LoadedMlBundle?> Function()? mlBundle;
   final Future<HybridLoincService?> Function()? hybridLoincService;
 
   static const double _hybridAutoMatchMargin = 1.5;
@@ -130,29 +135,16 @@ class ReportImportWorkflowService {
             : extracted.error,
       );
     }
-    final rawDraft = await layoutTemplateLearner.applyRememberedRanges(
-      document: effectiveDocument,
-      draft: (extracted as Success<ParsedReportDraft>).value,
-      reason: rememberedRangeReason,
-    );
     final kb = await _loadKnowledgeBase();
-    final sectionedDraft = _applySections(rawDraft, effectiveDocument, kb);
-    final matchedDraft = await _applyMatching(sectionedDraft, kb);
-    final auditedDraft = _auditDraftUnits(matchedDraft);
-    final extractorWarnings = skipsScannedPages
-        ? auditedDraft.warnings
-              .where((w) => w != scannedPagesIncompleteTextWarning)
-              .toList()
-        : auditedDraft.warnings;
-    final leadingWarnings = [
-      if (skipsScannedPages) scannedPagesUnreadableWarning,
-      ...ocrWarnings,
-    ];
-    final draft = leadingWarnings.isEmpty
-        ? auditedDraft
-        : auditedDraft.copyWith(
-            warnings: [...leadingWarnings, ...extractorWarnings],
-          );
+    final bundle = await _loadMlBundle();
+    final draft = await _finalizeDraft(
+      document: effectiveDocument,
+      rawDraft: (extracted as Success<ParsedReportDraft>).value,
+      kb: kb,
+      skipsScannedPages: skipsScannedPages,
+      ocrWarnings: ocrWarnings,
+      mlBundle: bundle,
+    );
 
     return Success((document: effectiveDocument, draft: draft));
   }
@@ -165,6 +157,7 @@ class ReportImportWorkflowService {
     required IngestedPdfDocument document,
     required Uint8List pdfBytes,
   }) async {
+    final sw = Stopwatch()..start();
     var effectiveDocument = document;
     final ocrWarnings = <String>[];
 
@@ -190,7 +183,10 @@ class ReportImportWorkflowService {
       for (final e in parsingPipeline.extractors)
         if (!_isAiExtractor(e)) e,
     ];
-    final aiExtractor = await _firstReadyAiExtractor();
+    final bundle = await _loadMlBundle();
+    final aiExtractor = await _firstReadyAiExtractor(
+      allowLocalLlm: bundle == null,
+    );
 
     final coveredPages = <int>{};
     final partialMatchedDrafts = <ParsedReportDraft>[];
@@ -311,6 +307,7 @@ class ReportImportWorkflowService {
       kb: kb,
       skipsScannedPages: skipsScannedPages,
       ocrWarnings: ocrWarnings,
+      mlBundle: bundle,
     );
 
     final initialObsByPage = <int, List<ExtractedObservationDraft>>{};
@@ -402,6 +399,14 @@ class ReportImportWorkflowService {
       }
     }
     final aiCandidatePages = [...resultCandidatePages, ...otherCandidatePages];
+    sw.stop();
+    logMl('fast_pass', {
+      'pages': effectiveDocument.pages.length,
+      'rows': draft.observations.length,
+      'ai_candidate_pages': aiCandidatePages.length,
+      'bundle_active': bundle != null,
+      'ms': sw.elapsedMilliseconds,
+    });
 
     return Success(
       FastPassResult(
@@ -428,9 +433,12 @@ class ReportImportWorkflowService {
   }) async {
     var currentDraft = initialDraft;
     final kb = await _loadKnowledgeBase();
+    final bundle = await _loadMlBundle();
     final completedPages = <int>{};
     final failedPages = <int>{};
-    final aiExtractor = await _firstReadyAiExtractor();
+    final aiExtractor = await _firstReadyAiExtractor(
+      allowLocalLlm: bundle == null,
+    );
 
     ImportProcessingProgress buildProgress({
       required ImportProcessingPhase phase,
@@ -615,6 +623,7 @@ class ReportImportWorkflowService {
           kb: kb,
           skipsScannedPages: false,
           ocrWarnings: const [],
+          mlBundle: bundle,
         );
         completedPages.add(pageNumber);
         onProgress(
@@ -894,6 +903,7 @@ class ReportImportWorkflowService {
     required LoincKnowledgeBase? kb,
     required bool skipsScannedPages,
     required List<String> ocrWarnings,
+    LoadedMlBundle? mlBundle,
   }) async {
     final withRanges = await layoutTemplateLearner.applyRememberedRanges(
       document: document,
@@ -901,8 +911,25 @@ class ReportImportWorkflowService {
       reason: rememberedRangeReason,
     );
     final sectioned = _applySections(withRanges, document, kb);
-    final matched = await _applyMatching(sectioned, kb);
-    final audited = _auditDraftUnits(matched);
+    final matched = await _applyMatching(sectioned, kb, mlBundle: mlBundle);
+    var audited = _auditDraftUnits(matched.draft);
+    if (mlBundle != null) {
+      final gateSw = Stopwatch()..start();
+      final gated = AcceptGateScorer.apply(
+        draft: audited,
+        acceptGate: mlBundle.acceptGate,
+        loincMetaById: matched.loincMetaById,
+      );
+      gateSw.stop();
+      logMl('accept_gate', {
+        'rows': gated.draft.observations.length,
+        'auto_accepted': gated.autoAccepted,
+        'needs_review': gated.needsReview,
+        'threshold': mlBundle.acceptGate.acceptThreshold,
+        'ms': gateSw.elapsedMilliseconds,
+      });
+      audited = gated.draft;
+    }
     final extractorWarnings = skipsScannedPages
         ? audited.warnings
               .where((w) => w != scannedPagesIncompleteTextWarning)
@@ -923,9 +950,14 @@ class ReportImportWorkflowService {
       extractor.strategy == ExtractionStrategy.localLlm ||
       extractor.strategy == ExtractionStrategy.byokLlm;
 
-  Future<ReportExtractor?> _firstReadyAiExtractor() async {
+  Future<ReportExtractor?> _firstReadyAiExtractor({
+    bool allowLocalLlm = true,
+  }) async {
     for (final extractor in parsingPipeline.extractors) {
       if (!_isAiExtractor(extractor)) continue;
+      if (!allowLocalLlm && extractor.strategy == ExtractionStrategy.localLlm) {
+        continue;
+      }
       if (extractor is LocalLlmExtractor) await extractor.ensureReady();
       final available = extractor is ByokLlmExtractor
           ? await extractor.ensureReady()
@@ -1038,6 +1070,9 @@ class ReportImportWorkflowService {
             matchPending: obs.matchPending,
             aiRanked: obs.aiRanked,
             aiRefinementStatus: obs.aiRefinementStatus,
+            colAligned: obs.colAligned,
+            refIsMultiline: obs.refIsMultiline,
+            refAmbiguous: obs.refAmbiguous,
           ),
         );
       }
@@ -1120,16 +1155,23 @@ class ReportImportWorkflowService {
 
   /// Runs the matching tiers on every row: matches set the row's code,
   /// suggestions wait for the user, and rows with several suggestions or
-  /// nothing matched are marked for the AI tier when a model is ready.
-  Future<ParsedReportDraft> _applyMatching(
+  /// nothing matched are marked for the AI tier when a model is ready and the
+  /// hybrid ML bundle is not active.
+  Future<({ParsedReportDraft draft, Map<String, LoincGateMeta> loincMetaById})>
+  _applyMatching(
     ParsedReportDraft draft,
-    LoincKnowledgeBase? kb,
-  ) async {
+    LoincKnowledgeBase? kb, {
+    LoadedMlBundle? mlBundle,
+  }) async {
     final resolver = await _resolver(kb);
+    final mlService = mlBundle?.loincService ?? await _loadHybridLoincService();
     final advisor = matchAdvisor;
-    final aiReady = advisor != null && await advisor.isAvailable();
+    final aiReady =
+        mlService == null && advisor != null && await advisor.isAvailable();
     final updated = <ExtractedObservationDraft>[];
     final keptSeparateIndices = <int>{};
+    final loincMetaById = <String, LoincGateMeta>{};
+    var aliasHits = 0;
     for (var i = 0; i < draft.observations.length; i++) {
       final obs = draft.observations[i];
       final isStatus = obs.numericValue == null;
@@ -1142,6 +1184,11 @@ class ReportImportWorkflowService {
       final unclearSpecimen = obs.reviewReasons.contains(specimenUnclearReason);
       if (outcome is NoMatchOutcome && outcome.keptSeparate) {
         keptSeparateIndices.add(i);
+      }
+      if (outcome is MatchedOutcome ||
+          (outcome is AutoMatchedOutcome && !unclearSpecimen)) {
+        aliasHits++;
+        loincMetaById[obs.id] = (isAlias: true, margin: 1.0);
       }
       updated.add(switch (outcome) {
         AutoMatchedOutcome(:final candidates) when unclearSpecimen =>
@@ -1188,18 +1235,14 @@ class ReportImportWorkflowService {
             !keptSeparateIndices.contains(i))
           i,
     ];
-    final mlLoader = hybridLoincService;
-    if (mlCandidateIndices.isNotEmpty && mlLoader != null) {
-      HybridLoincService? service;
-      try {
-        service = await mlLoader();
-      } on Object {
-        service = null;
-      }
-      if (service != null) {
+    if (mlService != null) {
+      final sw = Stopwatch()..start();
+      var autoMatched = 0;
+      var suggested = 0;
+      if (mlCandidateIndices.isNotEmpty) {
         List<HybridLoincMatchResult>? mlResults;
         try {
-          mlResults = await service.matchBatch([
+          mlResults = await mlService.matchBatch([
             for (final idx in mlCandidateIndices) updated[idx],
           ]);
         } on Object {
@@ -1210,15 +1253,19 @@ class ReportImportWorkflowService {
             final idx = mlCandidateIndices[k];
             final obs = updated[idx];
             final ml = mlResults[k];
+            final isAlias = ml.tier == 'alias';
+            if (isAlias) aliasHits++;
+            loincMetaById[obs.id] = (isAlias: isAlias, margin: ml.margin);
             if (ml.top3Codes.isEmpty) continue;
             final candidates = <MatchCandidate>[
               for (final code in ml.top3Codes)
-                _matchCandidateForLoinc(code, kb: kb, index: service.index),
+                _matchCandidateForLoinc(code, kb: kb, index: mlService.index),
             ];
             final unclearSpecimen = obs.reviewReasons.contains(
               specimenUnclearReason,
             );
             if (!unclearSpecimen && ml.margin >= _hybridAutoMatchMargin) {
+              autoMatched++;
               updated[idx] = obs.copyWith(
                 canonicalCode: candidates.first.code,
                 canonicalName: candidates.first.name,
@@ -1227,18 +1274,55 @@ class ReportImportWorkflowService {
                 matchPending: false,
               );
             } else {
+              suggested++;
               final seen = <String>{};
               final merged = <MatchCandidate>[
                 for (final c in [...candidates, ...obs.matchSuggestions])
                   if (seen.add(c.code)) c,
               ].take(MetricResolver.maxSuggestions).toList();
-              updated[idx] = obs.copyWith(matchSuggestions: merged);
+              updated[idx] = obs.copyWith(
+                matchSuggestions: merged,
+                matchPending: false,
+                aiRanked: true,
+              );
             }
           }
         }
       }
+      sw.stop();
+      logMl('loinc_match', {
+        'rows': updated.length,
+        'ml_candidates': mlCandidateIndices.length,
+        'alias_hits': aliasHits,
+        'auto_matched': autoMatched,
+        'suggested': suggested,
+        'ms': sw.elapsedMilliseconds,
+      });
     }
-    return draft.copyWith(observations: updated);
+    return (
+      draft: draft.copyWith(observations: updated),
+      loincMetaById: loincMetaById,
+    );
+  }
+
+  Future<LoadedMlBundle?> _loadMlBundle() async {
+    final load = mlBundle;
+    if (load == null) return null;
+    try {
+      return await load();
+    } on Object {
+      return null;
+    }
+  }
+
+  Future<HybridLoincService?> _loadHybridLoincService() async {
+    final load = hybridLoincService;
+    if (load == null) return null;
+    try {
+      return await load();
+    } on Object {
+      return null;
+    }
   }
 
   MatchCandidate _matchCandidateForLoinc(
