@@ -32,4 +32,24 @@ void main() {
       expect(declared, expected);
     },
   );
+
+  test(
+    'main manifest does not request internet or background LLM permissions',
+    () {
+      final manifest = File('android/app/src/main/AndroidManifest.xml')
+          .readAsStringSync();
+      for (final permission in [
+        'android.permission.INTERNET',
+        'android.permission.FOREGROUND_SERVICE',
+        'android.permission.FOREGROUND_SERVICE_DATA_SYNC',
+        'android.permission.POST_NOTIFICATIONS',
+        'android.permission.WAKE_LOCK',
+      ]) {
+        expect(manifest, isNot(contains(permission)));
+      }
+      expect(manifest, isNot(contains('networkSecurityConfig')));
+      expect(manifest, isNot(contains('ImportProcessingService')));
+      expect(manifest, isNot(contains('SystemForegroundService')));
+    },
+  );
 }

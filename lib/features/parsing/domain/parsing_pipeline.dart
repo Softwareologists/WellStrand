@@ -1,9 +1,6 @@
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
-import 'package:phr/features/parsing/domain/byok_llm_extractor.dart';
-import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
-import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 
@@ -31,18 +28,7 @@ class ParsingPipeline {
 
     for (var i = 0; i < extractors.length; i++) {
       final extractor = extractors[i];
-      if (extractor is LocalLlmExtractor) await extractor.ensureReady();
-      final available = extractor is ByokLlmExtractor
-          ? await extractor.ensureReady()
-          : extractor.isAvailable;
-      if (!available) {
-        if (extractor is! LocalLlmExtractor) continue;
-        logLocalLlm('extractor_skipped', {
-          'id': extractor.extractorId,
-          'reason': 'no_active_model',
-        });
-        continue;
-      }
+      if (!extractor.isAvailable) continue;
 
       if (extractor is PartialPageExtractor) {
         Result<PartialExtractionResult> partialResult;
@@ -54,9 +40,6 @@ class ParsingPipeline {
         }
 
         if (partialResult is Failure<PartialExtractionResult>) {
-          if (partialResult.error is CancelledFailure) {
-            return Failure(partialResult.error);
-          }
           warnings.add(
             '${extractor.extractorId} failed: ${partialResult.error.message}',
           );
@@ -110,10 +93,6 @@ class ParsingPipeline {
           minConfidenceThreshold: minConfidenceThreshold,
         );
         final fallbackResult = await subPipeline.extract(remainingDoc);
-        if (fallbackResult is Failure<ParsedReportDraft> &&
-            fallbackResult.error is CancelledFailure) {
-          return fallbackResult;
-        }
 
         if (fallbackResult is Success<ParsedReportDraft>) {
           final fallbackDraft = fallbackResult.value;
@@ -166,7 +145,6 @@ class ParsingPipeline {
       }
 
       if (outcome is Failure<ParsedReportDraft>) {
-        if (outcome.error is CancelledFailure) return Failure(outcome.error);
         warnings.add(
           '${extractor.extractorId} failed: ${outcome.error.message}',
         );

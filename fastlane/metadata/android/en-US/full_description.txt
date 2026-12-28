@@ -15,10 +15,10 @@ WellStrand keeps your health records in an encrypted vault on your phone. Nothin
 </ul>
 
 <b>Privacy</b>
-The vault is a SQLCipher database. Records stay on the device. An optional AI model runs on the phone to help read reports. WellStrand downloads it once from Hugging Face, and no report text is sent anywhere.
+The vault is a SQLCipher database. Records stay on the device. Nothing is sent anywhere.
 
 <b>Scanned reports</b>
 This F-Droid build does not include text recognition, because the recognizer the app uses elsewhere is proprietary. Reports saved as text PDFs import normally. For scanned pages, you enter the results by hand.
 
 <b>Medical disclaimer</b>
-WellStrand is a personal health record organizer, not a medical device. It does not diagnose, treat, cure, or prevent any medical condition, and its explanations and summaries are for informational purposes only. Automated report extraction and optional on-device AI may make mistakes — always verify extracted results against the original report and consult a qualified healthcare professional for medical advice.
+WellStrand is a personal health record organizer, not a medical device. It does not diagnose, treat, cure, or prevent any medical condition, and its explanations and summaries are for informational purposes only. Automated report extraction may make mistakes — always verify extracted results against the original report and consult a qualified healthcare professional for medical advice.

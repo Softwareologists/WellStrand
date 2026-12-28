@@ -2,15 +2,11 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:isolate';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart';
-import 'package:phr/core/feature_flags.dart';
 import 'package:phr/core/normalization/loinc_providers.dart';
 import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/fhir/fhir_providers.dart';
-import 'package:phr/features/parsing/domain/byok_models.dart';
-import 'package:phr/features/parsing/domain/llm_page_extraction_runner.dart';
 import 'package:phr/core/normalization/drift_unit_preferences_repository.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
 import 'package:phr/core/security/method_channel_secure_key_store.dart';
@@ -33,7 +29,6 @@ import 'package:phr/features/explanations/data/explanations_providers.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
 import 'package:phr/features/health_sync/data/health_sync_providers.dart';
 import 'package:phr/features/health_sync/presentation/health_sync_controller.dart';
-import 'package:phr/features/import/domain/metric_match_ai.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/ingestion/data/ingestion_providers.dart';
@@ -53,12 +48,6 @@ import 'package:phr/features/qr_transfer/presentation/qr_transfer_controller.dar
 import 'package:phr/features/records/presentation/records_controller.dart';
 import 'package:phr/features/security/data/security_feature_providers.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
-import 'package:phr/features/parsing/data/method_channel_local_llm_runtime.dart';
-import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
-import 'package:phr/features/parsing/domain/local_model_models.dart';
-import 'package:phr/features/parsing/data/drift_ai_model_decision_store.dart';
-import 'package:phr/features/parsing/presentation/ai_model_prompt_controller.dart';
-import 'package:phr/features/parsing/presentation/on_device_ai_controller.dart';
 import 'package:phr/features/visit_prep/data/visit_prep_providers.dart';
 import 'package:phr/features/visit_prep/presentation/visit_prep_controller.dart';
 import 'package:path/path.dart' as p;
@@ -107,33 +96,6 @@ Future<List<Override>> createAppOverrides() async {
     ),
     layoutTemplateRepositoryPortProvider.overrideWith(
       (ref) => ref.watch(layoutTemplateRepositoryProvider),
-    ),
-    onDeviceAiRecommendationPortProvider.overrideWith(
-      (ref) => () {
-        ref.invalidate(deviceProfileRecommendationProvider);
-        return ref.read(deviceProfileRecommendationProvider.future);
-      },
-    ),
-    onDeviceAiModelManagerPortProvider.overrideWith(
-      (ref) => ref.watch(localModelManagerProvider.future),
-    ),
-    onDeviceAiSchedulerPortProvider.overrideWith(
-      (ref) => ref.watch(modelDownloadSchedulerProvider),
-    ),
-    onDeviceAiReconcilePortProvider.overrideWith(
-      (ref) =>
-          () async =>
-              (await ref.read(modelDownloadReconcilerServiceProvider.future))
-                  .reconcile(),
-    ),
-    aiModelDecisionStorePortProvider.overrideWith(
-      (ref) => DriftAiModelDecisionStore(ref.watch(appDatabaseProvider)),
-    ),
-    aiModelPromptSupportedPortProvider.overrideWith(
-      (ref) => ref.watch(localLlmRuntimeProvider).isSupported,
-    ),
-    onDeviceAiRuntimePortProvider.overrideWith(
-      (ref) => _RuntimeAdapter(ref.watch(localLlmRuntimeProvider)),
     ),
     labTestKnowledgePortProvider.overrideWith(
       (ref) => ref.watch(labTestKnowledgeRepositoryProvider.future),
@@ -247,12 +209,6 @@ Future<List<Override>> createAppOverrides() async {
     qrScannerPortProvider.overrideWith(
       (ref) => ref.watch(qrScannerConcreteProvider),
     ),
-    importBackgroundWorkLeaseProvider.overrideWith(
-      (ref) => (
-        begin: () => ref.read(localLlmRuntimeProvider).beginBackgroundWork(),
-        end: () => ref.read(localLlmRuntimeProvider).endBackgroundWork(),
-      ),
-    ),
     reportImportWorkflowServicePortProvider.overrideWith(
       (ref) => ReportImportWorkflowService(
         pdfIngestionService: ref.watch(pdfIngestionServiceProvider),
@@ -268,7 +224,6 @@ Future<List<Override>> createAppOverrides() async {
           ocrEngine: ref.watch(ocrEngineProvider),
         ),
         knowledgeBase: () => ref.read(loincKnowledgeBaseProvider.future),
-        matchAdvisor: MetricMatchAiAdvisor(generator: () => matchModel(ref)),
         mlBundle: () => ref.read(mlBundleProvider.future),
       ),
     ),
@@ -309,55 +264,4 @@ Future<void> _excludeFromBackup(String dbPath, String stagingPath) async {
   } on Object {
     return;
   }
-}
-
-Future<LlmStructuredJsonGenerator?> _byokMatchModel(Ref ref) async {
-  final settings = ref.read(byokSettingsRepositoryProvider);
-  final config = await settings.loadConfig();
-  if (config is Success<ByokConfig> &&
-      config.value.isEnabled &&
-      config.value.privacyConsentAccepted) {
-    final key = await settings.readApiKey(config.value.provider);
-    final apiKey = key is Success<String?> ? key.value : null;
-    if (apiKey != null && apiKey.isNotEmpty) {
-      final client = ref.read(byokLlmClientProvider);
-      return ({
-        required String systemPrompt,
-        required String userPrompt,
-        required String jsonSchema,
-      }) => client.generateStructuredJson(
-        config: config.value,
-        apiKey: apiKey,
-        systemPrompt: systemPrompt,
-        userPrompt: userPrompt,
-        jsonSchema: jsonSchema,
-      );
-    }
-  }
-  return null;
-}
-
-/// The model for test name suggestions: BYOK whenever cloud AI is on and it is
-/// set up and consented to, otherwise the on-device model when it is loaded.
-@visibleForTesting
-Future<LlmStructuredJsonGenerator?> matchModel(Ref ref) async {
-  final byok = kCloudAiEnabled ? await _byokMatchModel(ref) : null;
-  if (byok != null) return byok;
-  final local = ref.read(localLlmRuntimeProvider);
-  await local.ready;
-  if (local.isAvailable) return local.generateStructuredJson;
-  return null;
-}
-
-class _RuntimeAdapter implements OnDeviceAiRuntime {
-  _RuntimeAdapter(this._runtime);
-
-  final MethodChannelLocalLlmRuntime _runtime;
-
-  @override
-  Future<void> setActiveModel(LocalModelSpec? spec, String? path) =>
-      _runtime.setActiveModel(spec, path);
-
-  @override
-  Future<void> unload(LlmUnloadReason reason) => _runtime.unload(reason);
 }

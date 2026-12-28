@@ -11,7 +11,6 @@ import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
-import 'package:phr/features/import/presentation/import_processing_view.dart';
 import 'package:phr/features/import/presentation/observation_check_page.dart';
 import 'package:phr/features/import/presentation/observation_editor_sheet.dart';
 import 'package:phr/features/import/presentation/observation_review_card.dart';
@@ -40,7 +39,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   final _vendorController = TextEditingController();
   Object? _syncedDraftKey;
   bool _isConfirmingDiscard = false;
-  PdfImportController? _importController;
   List<ExtractedObservationDraft>? _cachedTagObservations;
   Object? _cachedTagKnowledgeBase;
   SpecimenTagPolicy? _cachedTagPolicy;
@@ -67,8 +65,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   @override
   void initState() {
     super.initState();
-    _importController = ref.read(pdfImportControllerProvider.notifier);
-    _importController?.setImportScreenVisible(true);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted &&
           ref.read(pdfImportControllerProvider).stage == PdfImportStage.idle) {
@@ -79,7 +75,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
 
   @override
   void dispose() {
-    _importController?.setImportScreenVisible(false);
     _titleController.dispose();
     _vendorController.dispose();
     super.dispose();
@@ -300,7 +295,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     _syncMetadataControllers(state);
 
     final isReviewing = state.stage == PdfImportStage.reviewing;
-    final isProcessingAi = state.stage == PdfImportStage.processingAi;
 
     return PopScope(
       canPop: !isReviewing,
@@ -312,16 +306,10 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            tooltip: isProcessingAi
-                ? 'Continue in background'
-                : 'Cancel import',
-            icon: Icon(
-              isProcessingAi ? Icons.arrow_back_rounded : Icons.close_rounded,
-            ),
+            tooltip: 'Cancel import',
+            icon: const Icon(Icons.close_rounded),
             onPressed: isReviewing
                 ? _confirmDiscard
-                : isProcessingAi
-                ? () => _closeScreen()
                 : () {
                     ref.read(pdfImportControllerProvider.notifier).discard();
                     _closeScreen();
@@ -330,9 +318,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                isProcessingAi ? 'Processing Lab Report' : 'Review Lab Report',
-              ),
+              const Text('Review Lab Report'),
               Text(
                 'For ${widget.targetProfile.displayName}',
                 style: Theme.of(context).textTheme.bodySmall,
@@ -340,11 +326,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
             ],
           ),
           actions: [
-            if (isProcessingAi)
-              TextButton(
-                onPressed: _confirmDiscard,
-                child: const Text('Cancel'),
-              ),
             if (isReviewing && state.document != null)
               Padding(
                 padding: const EdgeInsets.only(right: 8),
@@ -371,15 +352,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
       case PdfImportStage.extracting:
       case PdfImportStage.saving:
         return _buildProgressState(context, state);
-      case PdfImportStage.processingAi:
-        return ImportProcessingView(
-          fileName: state.fileName,
-          draft: state.draft,
-          progress: state.processingProgress,
-          onContinueInBackground: () => _closeScreen(),
-          onSkipAndReview: () =>
-              ref.read(pdfImportControllerProvider.notifier).skipAiAndReview(),
-        );
       case PdfImportStage.error:
         return _buildErrorState(context, state);
       case PdfImportStage.reviewing:
@@ -521,10 +493,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     filterLowConfidenceOnly: state.filterLowConfidenceOnly,
                     onToggleFilter: controller.setFilterLowConfidenceOnly,
                   ),
-                  if (state.aiRefinementAttempted) ...[
-                    const SizedBox(height: 10),
-                    _buildAiSummaryStrip(context, state),
-                  ],
                   SizedBox(height: layout.sectionSpacing),
                   _buildMetadataCard(
                     context,
@@ -618,7 +586,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                       key: ValueKey(obs.id),
                       observation: obs,
                       displayLabel: tagPolicy.label(obs.rawLabel, obs.specimen),
-                      showAiProvenance: state.aiRefinementAttempted,
                       interpretation: controller.evaluateInterpretation(obs),
                       onCheck: () => _openCheckPage(obs),
                       onRemove: () => _removeObservation(obs),
@@ -676,76 +643,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     );
   }
 
-  Widget _buildAiSummaryStrip(BuildContext context, PdfImportState state) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final layout = context.layoutTokens;
-    final observations = state.draft?.observations ?? const [];
-
-    var verified = 0;
-    var refined = 0;
-    var added = 0;
-    var fastPass = 0;
-    for (final obs in observations) {
-      switch (obs.aiRefinementStatus) {
-        case AiRefinementStatus.aiVerified:
-          verified++;
-        case AiRefinementStatus.aiRefined:
-          refined++;
-        case AiRefinementStatus.foundByAi:
-          added++;
-        case AiRefinementStatus.fastPass:
-          fastPass++;
-      }
-    }
-    final parts = <String>[
-      if (verified > 0) '$verified Checked by AI',
-      if (refined > 0) '$refined AI refined',
-      if (added > 0) '$added found by AI',
-      if (fastPass > 0) '$fastPass fast pass',
-    ];
-    final failedPages =
-        (state.processingProgress?.failedPages ?? const <int>{}).toList()
-          ..sort();
-    final message = state.aiRefinementSkipped
-        ? 'AI stopped early — showing completed AI checks and fast-pass results.'
-        : failedPages.isNotEmpty && parts.isNotEmpty
-        ? '${parts.join(' · ')} · AI couldn\'t finish page(s) ${failedPages.join(', ')}'
-        : failedPages.isNotEmpty
-        ? 'AI couldn\'t finish page(s) ${failedPages.join(', ')} — showing fast-pass results there.'
-        : parts.isEmpty
-        ? 'AI checked this report.'
-        : parts.join(' · ');
-
-    return Container(
-      key: const ValueKey('ai_refinement_summary_strip'),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: colors.secondaryContainer.withValues(alpha: 0.65),
-        borderRadius: BorderRadius.circular(layout.cardRadius),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            Icons.auto_awesome_outlined,
-            size: 16,
-            color: colors.onSecondaryContainer,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              message,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSecondaryContainer,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildAccuracyDisclaimerStrip(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -767,8 +664,8 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Automated text extraction and on-device AI can make mistakes — '
-              'check every value against your original report before saving.',
+              'Automated extraction can make mistakes — check every value '
+              'against your original report before saving.',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -793,8 +690,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
 
     final strategyLabel = switch (draft.strategyUsed) {
       ExtractionStrategy.learnedTemplate => 'Matched saved lab format',
-      ExtractionStrategy.localLlm => 'Extracted on this device',
-      ExtractionStrategy.byokLlm => 'Extracted with your AI provider',
       ExtractionStrategy.heuristic => 'Extracted automatically',
     };
 

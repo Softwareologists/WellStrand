@@ -11,7 +11,7 @@ _actionLabelWidthCache = {};
 
 /// One result of the import review list. A result the matcher could not
 /// settle shows its suggested metrics with Accept and Keep separate in place of
-/// Approve, and a result still being matched shows a Checking hint.
+/// Approve.
 class ObservationReviewCard extends StatefulWidget {
   const ObservationReviewCard({
     super.key,
@@ -23,7 +23,6 @@ class ObservationReviewCard extends StatefulWidget {
     required this.onAcceptMatch,
     required this.onKeepSeparate,
     this.displayLabel,
-    this.showAiProvenance = false,
   });
 
   final ExtractedObservationDraft observation;
@@ -34,7 +33,6 @@ class ObservationReviewCard extends StatefulWidget {
   final ValueChanged<MatchCandidate> onAcceptMatch;
   final VoidCallback onKeepSeparate;
   final String? displayLabel;
-  final bool showAiProvenance;
 
   @override
   State<ObservationReviewCard> createState() => _ObservationReviewCardState();
@@ -163,10 +161,6 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                   ),
               ],
             ),
-            if (widget.showAiProvenance) ...[
-              const SizedBox(height: 6),
-              AiProvenanceChip(status: observation.aiRefinementStatus),
-            ],
             if (selectedMatch != null) ...[
               const SizedBox(height: 8),
               MatchSuggestionLine(
@@ -183,9 +177,6 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                 testName: displayLabel ?? observation.rawLabel,
                 onChange: () => setState(() => _changingMatch = true),
               ),
-            ] else if (observation.matchPending) ...[
-              const SizedBox(height: 8),
-              const MatchCheckingHint(),
             ],
             if (needsAttention && observation.reviewReasons.isNotEmpty) ...[
               const SizedBox(height: 8),
@@ -399,65 +390,6 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
   }
 }
 
-class AiProvenanceChip extends StatelessWidget {
-  const AiProvenanceChip({super.key, required this.status});
-
-  final AiRefinementStatus status;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final (label, icon, bg, fg) = switch (status) {
-      AiRefinementStatus.aiVerified => (
-        'Checked by AI',
-        Icons.verified_outlined,
-        colors.secondaryContainer,
-        colors.onSecondaryContainer,
-      ),
-      AiRefinementStatus.aiRefined => (
-        'AI refined',
-        Icons.auto_awesome_outlined,
-        colors.primaryContainer,
-        colors.onPrimaryContainer,
-      ),
-      AiRefinementStatus.foundByAi => (
-        'Found by AI',
-        Icons.auto_awesome_rounded,
-        colors.tertiaryContainer,
-        colors.onTertiaryContainer,
-      ),
-      AiRefinementStatus.fastPass => (
-        'Fast pass',
-        Icons.bolt_outlined,
-        colors.surfaceContainerHighest,
-        colors.onSurfaceVariant,
-      ),
-    };
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: fg),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelSmall?.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w600,
-              fontSize: 12,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// The "Looks like" line for a result with suggested metrics: one line for a
 /// single candidate, otherwise one choice chip per candidate in a row that
 /// scrolls sideways, so long metric names show whole.
@@ -541,27 +473,6 @@ class AutomaticMatchLine extends StatelessWidget {
           onTap: onChange,
           child: TextButton(onPressed: onChange, child: const Text('Change')),
         ),
-      ],
-    );
-  }
-}
-
-/// A small inline hint that the AI match is still running for a result.
-class MatchCheckingHint extends StatelessWidget {
-  const MatchCheckingHint({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const SizedBox(
-          width: 12,
-          height: 12,
-          child: CircularProgressIndicator(strokeWidth: 2),
-        ),
-        const SizedBox(width: 8),
-        Text('Checking…', style: Theme.of(context).textTheme.bodySmall),
       ],
     );
   }

@@ -1,6 +1,6 @@
 # WellStrand privacy policy
 
-Last updated: 18 December 2026
+Last updated: 28 December 2026
 
 WellStrand keeps your health data on your phone, and we never receive it. We will never sell your data.
 
@@ -28,7 +28,7 @@ If you use WellStrand on an iPhone, the same rules apply to Apple Health.
 
 ### Phone permissions
 
-WellStrand asks before it uses Health Connect, notifications or your fingerprint. You can say no to any of them. The app still works, but the feature that needs the permission won't.
+WellStrand asks before it uses Health Connect or your fingerprint. You can say no to either. The app still works, but the feature that needs the permission won't.
 
 ## When data leaves your phone
 
@@ -51,10 +51,6 @@ Once you set a backup passphrase, WellStrand writes an encrypted backup file of 
 ### Scanned pages
 
 WellStrand reads scanned report pages with Google ML Kit, which runs on your phone. ML Kit does not send the pages or their text to Google. It may send Google anonymous usage and performance data, as the [ML Kit terms](https://developers.google.com/ml-kit/terms) describe.
-
-### AI helper download
-
-If you download the optional AI helper, WellStrand asks Hugging Face for the file. Hugging Face hosts the file. No health data goes with the request.
 
 ## How your data is protected
 

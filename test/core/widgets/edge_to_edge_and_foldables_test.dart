@@ -28,10 +28,7 @@ import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/import/presentation/source_page_inspector_sheet.dart';
 import 'package:phr/features/import/presentation/source_page_view.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
-import 'package:phr/features/parsing/domain/local_model_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/presentation/ai_model_prompt_controller.dart';
-import 'package:phr/features/parsing/presentation/ai_model_prompt_screen.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/onboarding_profile_screen.dart';
 import 'package:phr/features/profiles/presentation/profile_editor_dialog.dart';
@@ -258,17 +255,6 @@ final _sampleTrendOverview = TrendsOverviewData(
   flaggedMetricCount: 1,
 );
 
-const _sampleModelSpec = LocalModelSpec(
-  id: 'test-model',
-  displayName: 'Test Model',
-  fileName: 'test.gguf',
-  downloadUrl: 'https://example.invalid/test.gguf',
-  expectedSizeBytes: 1024,
-  sha256: 'abc',
-  minRamMb: 1,
-  tier: ModelRamTier.lightweight,
-);
-
 const _lockedState = AppLockState(
   isLockEnabled: true,
   isLocked: true,
@@ -334,7 +320,6 @@ void main() {
           final screens = <Widget>[
             const OnboardingProfileScreen(),
             const AppLockScreen(),
-            const AiModelPromptScreen(),
             const RestoreBackupScreen(),
           ];
 
@@ -344,9 +329,6 @@ void main() {
                 overrides: [
                   appLockControllerProvider.overrideWith(
                     () => _FixedAppLockController(_lockedState),
-                  ),
-                  aiModelPromptSpecProvider.overrideWith(
-                    (ref) async => _sampleModelSpec,
                   ),
                   pendingRestoreProvider.overrideWith(
                     () => _FixedPendingRestore(null),

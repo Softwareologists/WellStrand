@@ -43,7 +43,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          submodules: recursive
           ref: ${{ format('refs/tags/{0}', inputs.tag || github.ref_name) }}
           fetch-depth: 0
       - name: Validate tag and version contracts
@@ -187,21 +186,6 @@ jobs:
           : "${ANDROID_KEY_PASSWORD:?Missing ANDROID_KEY_PASSWORD}"
           umask 077
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/phr-release.jks"
-      - name: Resolve llama.cpp revision
-        id: llm-rev
-        run: echo "sha=$(git -C third_party/llama.cpp rev-parse --short HEAD)" >> "$GITHUB_OUTPUT"
-      - name: Install Vulkan build prerequisites
-        run: |
-          sudo apt-get update
-          sudo apt-get install --yes glslc libvulkan-dev spirv-headers ccache
-      - name: Cache Android ccache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/phr-ccache
-          key: ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**', 'android/app/src/main/cpp/**') }}
-          restore-keys: |
-            ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ steps.llm-rev.outputs.sha }}-
-            ccache-android-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-
       - name: Fetch ML model bundle
         run: bash tool/fetch_ml_bundle.sh
       - name: Build signed APK and app bundle
@@ -211,18 +195,10 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          export PHR_USE_CCACHE=1
-          export CCACHE_DIR="$HOME/.cache/phr-ccache"
-          export CCACHE_MAXSIZE=1G
-          export CCACHE_COMPRESS=1
-          export CCACHE_COMPILERCHECK=content
-          export CCACHE_BASEDIR="$GITHUB_WORKSPACE"
           flutter build apk --release
           flutter build appbundle --release
-          ccache --show-stats
       - name: Verify 16 KB native library alignment
         run: |
-          unzip -l build/app/outputs/flutter-apk/app-release.apk | grep 'arm64-v8a/libggml-vulkan.so'
           bash tool/release/check-16kb-alignment.sh \
             build/app/outputs/flutter-apk/app-release.apk \
             build/app/outputs/bundle/release/app-release.aab
@@ -293,7 +269,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          submodules: recursive
           ref: ${{ format('refs/tags/{0}', inputs.tag || github.ref_name) }}
       - name: Validate tag
         env:
@@ -331,7 +306,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          submodules: recursive
           ref: ${{ format('refs/tags/{0}', inputs.tag || github.ref_name) }}
       - name: Validate tag
         env:
@@ -352,7 +326,6 @@ jobs:
           echo "flutter_version=$FLUTTER_VERSION" >> "$GITHUB_OUTPUT"
           echo "ndk_version=$ANDROID_NDK_VERSION" >> "$GITHUB_OUTPUT"
           echo "pdfium_key=$pdfium_key" >> "$GITHUB_OUTPUT"
-          echo "llama_commit=$LLAMA_CPP_COMMIT" >> "$GITHUB_OUTPUT"
           echo "sqlite3_version=$sqlite3_version" >> "$GITHUB_OUTPUT"
       - name: Cache prebuilt SQLCipher
         uses: actions/cache@v6
@@ -381,33 +354,18 @@ jobs:
           path: ~/.cache/fdroid-gradle
           key: fdroid-gradle-${{ runner.arch }}-${{ hashFiles('android/**/*.gradle.kts', 'android/gradle/wrapper/gradle-wrapper.properties', 'tool/fdroid/pubspec.lock') }}
           restore-keys: fdroid-gradle-${{ runner.arch }}-
-      - name: Cache F-Droid ccache
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/fdroid-ccache
-          key: fdroid-ccache-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-${{ steps.fdroid-pins.outputs.llama_commit }}-${{ hashFiles('native/llm/CMakeLists.txt', 'native/llm/src/**', 'native/llm/include/**', 'android/app/src/main/cpp/**') }}
-          restore-keys: |
-            fdroid-ccache-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-${{ steps.fdroid-pins.outputs.llama_commit }}-
-            fdroid-ccache-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.fdroid-pins.outputs.ndk_version }}-
       - name: Build the F-Droid APK in the F-Droid buildserver image
         run: |
-          mkdir -p "$HOME/.cache/fdroid-ccache" "$HOME/.cache/fdroid-gradle" "$HOME/.cache/fdroid-flutter"
+          mkdir -p "$HOME/.cache/fdroid-gradle" "$HOME/.cache/fdroid-flutter"
           docker run --rm \
             -e FDROID_REUSE_PREBUILT=1 \
-            -e PHR_USE_CCACHE=1 \
-            -e CCACHE_DIR=/home/vagrant/.cache/phr-ccache \
-            -e CCACHE_MAXSIZE=1G \
-            -e CCACHE_COMPRESS=1 \
-            -e CCACHE_COMPILERCHECK=content \
-            -e CCACHE_BASEDIR=/home/vagrant/build/tech.softwareologists.phr \
             -e GRADLE_USER_HOME=/home/vagrant/.gradle \
             -v "$GITHUB_WORKSPACE:/home/vagrant/build/tech.softwareologists.phr" \
             -v "$HOME/.cache/fdroid-flutter:/home/vagrant/build/srclib/flutter" \
-            -v "$HOME/.cache/fdroid-ccache:/home/vagrant/.cache/phr-ccache" \
             -v "$HOME/.cache/fdroid-gradle:/home/vagrant/.gradle" \
             registry.gitlab.com/fdroid/fdroidserver:buildserver-trixie \
             bash /home/vagrant/build/tech.softwareologists.phr/tool/fdroid/buildserver-build.sh
-          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" "$HOME/.cache/fdroid-ccache" "$HOME/.cache/fdroid-gradle" "$HOME/.cache/fdroid-flutter"
+          sudo chown -R "$(id -u):$(id -g)" "$GITHUB_WORKSPACE" "$HOME/.cache/fdroid-gradle" "$HOME/.cache/fdroid-flutter"
       - name: Sign the F-Droid APK
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}

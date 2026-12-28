@@ -129,9 +129,9 @@ class ClassifyPrChangesTest(unittest.TestCase):
             ),
         )
 
-    def test_parsing_dart_pr_runs_tests_fdroid_and_llm_only(self) -> None:
+    def test_parsing_dart_pr_runs_tests_and_fdroid_only(self) -> None:
         files = [
-            {"filename": "lib/features/parsing/domain/llm_extraction_json_parser.dart", "patch": "+x"},
+            {"filename": "lib/features/parsing/domain/heuristic_report_extractor.dart", "patch": "+x"},
         ]
         self.assertEqual(
             classifier.classify_files(files),
@@ -140,11 +140,10 @@ class ClassifyPrChangesTest(unittest.TestCase):
                 run_flutter_analyze=True,
                 run_flutter_tests=True,
                 run_fdroid=True,
-                run_llm=True,
             ),
         )
 
-    def test_android_kotlin_only_skips_apk_and_llm(self) -> None:
+    def test_android_kotlin_only_skips_apk(self) -> None:
         files = [
             {
                 "filename": "android/app/src/main/kotlin/tech/softwareologists/phr/MainActivity.kt",
@@ -162,14 +161,6 @@ class ClassifyPrChangesTest(unittest.TestCase):
             classifier.classify_files(files),
             make_flags(run_android=True, run_android_apk=True),
         )
-
-    def test_native_llm_change_runs_llm_android_and_apk(self) -> None:
-        for path in ("native/llm/src/phr_llm.cpp", "third_party/llama.cpp"):
-            with self.subTest(path=path):
-                self.assertEqual(
-                    classifier.classify_files([{"filename": path, "patch": "+x"}]),
-                    make_flags(run_llm=True, run_android=True, run_android_apk=True),
-                )
 
     def test_ci_meta_paths_run_all_jobs(self) -> None:
         for path in (".github/workflows/verify.yml", "tool/ci/classify_pr_changes.py"):
@@ -231,7 +222,6 @@ class ClassifyPrChangesTest(unittest.TestCase):
                 "run_flutter_analyze": "true",
                 "run_flutter_tests": "false",
                 "run_fdroid": "false",
-                "run_llm": "false",
                 "run_android": "false",
                 "run_android_apk": "false",
             },

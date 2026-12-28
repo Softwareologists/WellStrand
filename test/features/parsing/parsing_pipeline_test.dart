@@ -4,9 +4,6 @@ import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
-import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
-import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
-import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
@@ -53,8 +50,8 @@ void main() {
       ),
     );
     final fallback = _FakeExtractor(
-      id: 'local_llm',
-      strategy: ExtractionStrategy.localLlm,
+      id: 'heuristic_fallback',
+      strategy: ExtractionStrategy.heuristic,
       isAvailable: true,
       outcome: const Failure(ParsingFailure('should not be called')),
     );
@@ -71,44 +68,17 @@ void main() {
     expect(fallback.callCount, equals(0));
   });
 
-  test(
-    'a cancelled extractor stops the pipeline before the next one runs',
-    () async {
-      final cancelled = _FakeExtractor(
-        id: 'local_llm',
-        strategy: ExtractionStrategy.localLlm,
-        isAvailable: true,
-        outcome: const Failure(CancelledFailure('cancelled')),
-      );
-      final next = _FakeExtractor(
-        id: 'byok',
-        strategy: ExtractionStrategy.byokLlm,
-        isAvailable: true,
-        outcome: const Failure(ParsingFailure('must not run')),
-      );
-
-      final result = await ParsingPipeline(extractors: [cancelled, next])
-          .extract(sampleDoc);
-
-      expect(
-        (result as Failure<ParsedReportDraft>).error,
-        isA<CancelledFailure>(),
-      );
-      expect(next.callCount, 0);
-    },
-  );
-
   test('falls back through unavailable, failing, and low-confidence extractors to baseline heuristic', () async {
     final unavailable = _FakeExtractor(
-      id: 'byok',
-      strategy: ExtractionStrategy.byokLlm,
+      id: 'unavailable_template',
+      strategy: ExtractionStrategy.learnedTemplate,
       isAvailable: false,
-      outcome: const Failure(NetworkFailure('disabled')),
+      outcome: const Failure(ParsingFailure('disabled')),
     );
     final crashing = _ThrowingExtractor();
     final lowConfidence = _FakeExtractor(
-      id: 'local_llm',
-      strategy: ExtractionStrategy.localLlm,
+      id: 'low_conf_template',
+      strategy: ExtractionStrategy.learnedTemplate,
       isAvailable: true,
       outcome: const Success(
         ParsedReportDraft(
@@ -123,7 +93,7 @@ void main() {
               sourcePage: 1,
             ),
           ],
-          strategyUsed: ExtractionStrategy.localLlm,
+          strategyUsed: ExtractionStrategy.learnedTemplate,
           overallConfidence: 0.40,
         ),
       ),
@@ -195,42 +165,6 @@ void main() {
       expect(draft.warnings, isEmpty);
     },
   );
-  test('skip logs name the local model only, never other extractors', () async {
-    final events = <Map<String, Object?>>[];
-    localLlmLogSink = (event, fields) {
-      if (event == 'extractor_skipped') events.add(fields);
-    };
-    addTearDown(() => localLlmLogSink = null);
-    final local = LocalLlmExtractor(
-      runtime: _JsonRuntime('{}', available: false),
-      jsonParser: LlmExtractionJsonParser(MetricNormalizer()),
-    );
-    final other = _FakeExtractor(
-      id: 'learned_template',
-      strategy: ExtractionStrategy.learnedTemplate,
-      isAvailable: false,
-      outcome: const Failure(ParsingFailure('unused')),
-    );
-    await ParsingPipeline(extractors: [other, local]).extract(sampleDoc);
-    expect(events, [
-      {'id': 'local_llm', 'reason': 'no_active_model'},
-    ]);
-  });
-
-  test('an available local model extracts the report', () async {
-    final extractor = LocalLlmExtractor(
-      runtime: _JsonRuntime(
-        '{"vendorName":"Quest","reportTitle":"CBC","observations":['
-        '{"label":"Hemoglobin","numericValue":14.1,"unit":"g/dL",'
-        '"refLow":12.0,"refHigh":17.5,"sourcePage":1,"confidence":0.95}]}',
-      ),
-      jsonParser: LlmExtractionJsonParser(MetricNormalizer()),
-    );
-    final result = await ParsingPipeline(extractors: [extractor])
-        .extract(sampleDoc);
-    final draft = (result as Success<ParsedReportDraft>).value;
-    expect(draft.strategyUsed, ExtractionStrategy.localLlm);
-  });
 }
 
 class _FakeExtractor implements ReportExtractor {
@@ -305,24 +239,4 @@ class _UnmatchedPartialExtractor implements PartialPageExtractor {
       PartialExtractionResult(matchedDraft: null, remainingPageNumbers: [1]),
     );
   }
-}
-
-class _JsonRuntime implements LocalLlmRuntime {
-  _JsonRuntime(this.json, {this.available = true});
-
-  final String json;
-  final bool available;
-
-  @override
-  bool get isAvailable => available;
-
-  @override
-  Future<Result<String>> generateStructuredJson({
-    required String systemPrompt,
-    required String userPrompt,
-    required String jsonSchema,
-  }) async => Success(json);
-
-  @override
-  Future<void> unload(LlmUnloadReason reason) async {}
 }

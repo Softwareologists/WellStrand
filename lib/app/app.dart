@@ -8,9 +8,6 @@ import 'package:phr/app/theme.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/theme/system_ui.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
-import 'package:phr/features/import/presentation/pdf_import_controller.dart';
-import 'package:phr/features/parsing/data/parsing_providers.dart';
-import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
 import 'package:phr/features/security/presentation/app_lock_screen.dart';
 
@@ -26,8 +23,6 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    ref.read(localLlmRuntimeProvider);
-    ref.read(modelDownloadReconcilerProvider);
     ref.read(autoBackupServiceProvider)?.start();
   }
 
@@ -56,16 +51,8 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
       case AppLifecycleState.paused:
       case AppLifecycleState.hidden:
         notifier.onAppBackgrounded();
-        ref.read(pdfImportControllerProvider.notifier).setAppInBackground(true);
-        unawaited(
-          ref.read(localLlmRuntimeProvider).unload(LlmUnloadReason.background),
-        );
       case AppLifecycleState.resumed:
         notifier.onAppResumed();
-        ref
-            .read(pdfImportControllerProvider.notifier)
-            .setAppInBackground(false);
-        ref.read(localLlmRuntimeProvider).enterForeground();
       case AppLifecycleState.inactive:
       case AppLifecycleState.detached:
         // Ignore inactive so OS biometric prompts do not trigger background locking.

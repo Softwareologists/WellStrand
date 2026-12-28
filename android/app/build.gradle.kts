@@ -30,32 +30,6 @@ android {
         // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-        val targetPlatformAbiMap = mapOf(
-            "android-arm" to "armeabi-v7a",
-            "android-arm64" to "arm64-v8a",
-            "android-x64" to "x86_64",
-        )
-        val cmakeTargetAbis = providers.gradleProperty("target-platform").orNull
-            ?.split(",")
-            ?.mapNotNull { targetPlatformAbiMap[it.trim()] }
-            .orEmpty()
-        externalNativeBuild {
-            cmake {
-                arguments(
-                    "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON",
-                    "-DANDROID_STL=c++_shared",
-                )
-                if (System.getenv("PHR_USE_CCACHE") == "1") {
-                    arguments(
-                        "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-                        "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
-                    )
-                }
-                if (cmakeTargetAbis.isNotEmpty()) {
-                    abiFilters.addAll(cmakeTargetAbis)
-                }
-            }
-        }
     }
 
     val releaseKeystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -67,12 +41,6 @@ android {
                 keyAlias = requireNotNull(System.getenv("ANDROID_KEY_ALIAS"))
                 keyPassword = requireNotNull(System.getenv("ANDROID_KEY_PASSWORD"))
             }
-        }
-    }
-
-    externalNativeBuild {
-        cmake {
-            path = file("src/main/cpp/CMakeLists.txt")
         }
     }
 
@@ -103,7 +71,6 @@ dependencies {
     implementation("androidx.core:core-splashscreen:1.2.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
-    implementation("androidx.work:work-runtime-ktx:2.12.0")
     testImplementation("junit:junit:4.13.2")
 }
 

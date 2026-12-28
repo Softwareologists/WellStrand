@@ -1,8 +1,5 @@
 import 'dart:developer' as developer;
 
-/// Replaces the `dart:developer` output; tests use it to observe events.
-void Function(String event, Map<String, Object?> fields)? localLlmLogSink;
-
 /// Replaces the `dart:developer` output for ML pipeline events; tests use it
 /// to observe events.
 void Function(String event, Map<String, Object?> fields)? mlLogSink;
@@ -23,17 +20,6 @@ void writePhrLog(String name, String event, Map<String, Object?> fields) {
   if (logToConsole) {
     consoleLogSink?.call('$name: $message');
   }
-}
-
-/// Logs a local LLM lifecycle event. Fields carry ids, counts, durations and
-/// reasons only; callers must never pass prompt, schema or output text.
-void logLocalLlm(String event, Map<String, Object?> fields) {
-  final sink = localLlmLogSink;
-  if (sink != null) {
-    sink(event, fields);
-    return;
-  }
-  writePhrLog('phr.local_llm', event, fields);
 }
 
 /// Logs an ML pipeline event. Fields carry counts, durations, thresholds, and

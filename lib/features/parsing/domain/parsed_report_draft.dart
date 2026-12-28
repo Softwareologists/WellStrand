@@ -4,16 +4,12 @@ import 'package:phr/core/normalization/specimen.dart';
 
 enum ExtractionStrategy {
   learnedTemplate('learned_template'),
-  localLlm('local_llm'),
-  byokLlm('byok_llm'),
   heuristic('heuristic');
 
   const ExtractionStrategy(this.wireValue);
 
   final String wireValue;
 }
-
-enum AiRefinementStatus { fastPass, aiVerified, aiRefined, foundByAi }
 
 class ExtractedObservationDraft extends Equatable {
   const ExtractedObservationDraft({
@@ -38,9 +34,7 @@ class ExtractedObservationDraft extends Equatable {
     this.printedFlag,
     this.matchSuggestions = const [],
     this.automaticMatch = const [],
-    this.matchPending = false,
     this.aiRanked = false,
-    this.aiRefinementStatus = AiRefinementStatus.fastPass,
     this.colAligned = false,
     this.refIsMultiline = false,
     this.refAmbiguous = false,
@@ -76,15 +70,8 @@ class ExtractedObservationDraft extends Equatable {
   /// alternatives. Empty when the row was not matched automatically.
   final List<MatchCandidate> automaticMatch;
 
-  /// True while the AI tier is still looking for a match for this row.
-  final bool matchPending;
-
-  /// True when [matchSuggestions] are in the AI's order, best first.
+  /// True when [matchSuggestions] are in the ML ranker's order, best first.
   final bool aiRanked;
-
-  /// Tracks whether the on-device/cloud AI pass checked, changed, or
-  /// discovered this row relative to the fast heuristic pass.
-  final AiRefinementStatus aiRefinementStatus;
 
   /// Structural extraction signals consumed by the calibrated accept gate.
   final bool colAligned;
@@ -124,9 +111,7 @@ class ExtractedObservationDraft extends Equatable {
     String? printedFlag,
     List<MatchCandidate>? matchSuggestions,
     List<MatchCandidate>? automaticMatch,
-    bool? matchPending,
     bool? aiRanked,
-    AiRefinementStatus? aiRefinementStatus,
     bool? colAligned,
     bool? refIsMultiline,
     bool? refAmbiguous,
@@ -161,9 +146,7 @@ class ExtractedObservationDraft extends Equatable {
       printedFlag: printedFlag ?? this.printedFlag,
       matchSuggestions: matchSuggestions ?? this.matchSuggestions,
       automaticMatch: automaticMatch ?? this.automaticMatch,
-      matchPending: matchPending ?? this.matchPending,
       aiRanked: aiRanked ?? this.aiRanked,
-      aiRefinementStatus: aiRefinementStatus ?? this.aiRefinementStatus,
       colAligned: colAligned ?? this.colAligned,
       refIsMultiline: refIsMultiline ?? this.refIsMultiline,
       refAmbiguous: refAmbiguous ?? this.refAmbiguous,
@@ -193,9 +176,7 @@ class ExtractedObservationDraft extends Equatable {
     printedFlag,
     matchSuggestions,
     automaticMatch,
-    matchPending,
     aiRanked,
-    aiRefinementStatus,
   ];
 }
 
