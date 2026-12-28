@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
@@ -62,13 +61,18 @@ class AssetMlBundleLoader {
       vecData = await assets.load('$assetPrefix/loinc_index_int8.bin');
       scaleData = await assets.load('$assetPrefix/loinc_index_scales_f16.bin');
       metaData = await assets.load('$assetPrefix/loinc_index_meta.json.gz');
-    } on FlutterError {
+    } on Object {
       return null;
     }
 
-    final encoderSession = await runtime.createSessionFromAsset(
-      '$assetPrefix/loinc_encoder_int8.onnx',
-    );
+    final OnnxSessionPort encoderSession;
+    try {
+      encoderSession = await runtime.createSessionFromAsset(
+        '$assetPrefix/loinc_encoder_int8.onnx',
+      );
+    } on Object {
+      return null;
+    }
     OnnxSessionPort? tier1Session;
     String? tier1CalJson;
     try {

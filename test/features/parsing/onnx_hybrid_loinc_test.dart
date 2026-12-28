@@ -121,6 +121,8 @@ void main() {
       final top = index.searchTopK(Float32List.fromList([0.1, 0.9]), topK: 2);
       expect(top.first.index, 1);
       expect(index.lexicalCandidates('alpha'), [0]);
+      expect(index.recordForCode('100-1')?.component, 'Alpha test');
+      expect(index.recordForCode('999-9'), isNull);
     },
   );
 
@@ -200,6 +202,79 @@ void main() {
     expect(mlOut.first.tier, 'ml');
     expect(mlOut.first.top3Codes.first, '900-2');
     expect(fakeSession.calls, 1);
+  });
+
+  test('HybridLoincService disambiguates % vs count from index metadata without hardcoded maps', () async {
+    final fakeSession = _FakeOnnxSession(Float32List.fromList([0.7, 0.7]));
+    final tok = WordPieceTokenizer(
+      vocab: {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3, 'neutrophils': 4},
+    );
+    final index = LoincInt8Index(
+      dim: 2,
+      vectorsInt8: Int8List.fromList([100, 100, 100, 100]),
+      scalesFloat32: Float32List.fromList([0.01, 0.01]),
+      records: const [
+        LoincIndexRecord(
+          code: '770-8',
+          component: 'Neutrophils/100 leukocytes',
+          shortName: 'Neutrophils %',
+          longCommonName: 'Neutrophils/100 leukocytes in Blood',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['%'],
+          commonTestRank: 10,
+          relatedNames: ['neutrophils'],
+        ),
+        LoincIndexRecord(
+          code: '751-8',
+          component: 'Neutrophils',
+          shortName: 'Neutrophils #',
+          longCommonName: 'Neutrophils [#/volume] in Blood',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['10*3/uL'],
+          commonTestRank: 12,
+          relatedNames: ['neutrophils'],
+        ),
+      ],
+    );
+    final service = HybridLoincService(
+      normalizer: MetricNormalizer(),
+      encoderSession: fakeSession,
+      tokenizer: tok,
+      index: index,
+    );
+
+    final pctOut = await service.matchBatch(const [
+      ExtractedObservationDraft(
+        id: '1',
+        rawLabel: 'NEUTROPHILS',
+        numericValue: 62.0,
+        unit: '%',
+        confidence: 0.9,
+        sourcePage: 1,
+        specimen: Specimen.blood,
+      ),
+    ]);
+    final countOut = await service.matchBatch(const [
+      ExtractedObservationDraft(
+        id: '2',
+        rawLabel: 'NEUTROPHILS',
+        numericValue: 4.2,
+        unit: '10*3/uL',
+        confidence: 0.9,
+        sourcePage: 1,
+        specimen: Specimen.blood,
+      ),
+    ]);
+    expect(pctOut.first.tier, 'ml');
+    expect(pctOut.first.top3Codes.first, '770-8');
+    expect(countOut.first.tier, 'ml');
+    expect(countOut.first.top3Codes.first, '751-8');
   });
 
   test('HybridLoincService disambiguates % vs count from index metadata without hardcoded maps', () async {

@@ -22,6 +22,7 @@ import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/normalization/match_rule_repository.dart';
@@ -49,13 +50,16 @@ import 'package:phr/features/parsing/data/drift_layout_template_repository.dart'
 import 'package:phr/features/parsing/domain/draft_to_fhir_mapper.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
+import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/llm_page_extraction_runner.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
+import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
+import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart' as pw_pdf;
 import 'package:pdf/widgets.dart' as pw;
@@ -1243,6 +1247,126 @@ void main() {
       expect(prompts.single, isNot(contains(secret)));
     }
   });
+
+  test('hybridLoincService auto-matches high-margin unmatched rows, suggests low-margin rows, and skips matched rows', () async {
+    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
+    final tokenizer = WordPieceTokenizer(
+      vocab: {
+        '[PAD]': 0,
+        '[UNK]': 1,
+        '[CLS]': 2,
+        '[SEP]': 3,
+        'neutrophils': 4,
+        'ambig': 5,
+      },
+    );
+    final index = LoincInt8Index(
+      dim: 2,
+      vectorsInt8: Int8List.fromList([100, 0, 100, 0]),
+      scalesFloat32: Float32List.fromList([0.01, 0.01]),
+      records: const [
+        LoincIndexRecord(
+          code: '770-8',
+          component: 'Neutrophils/100 leukocytes',
+          shortName: 'Neutrophils %',
+          longCommonName: 'Neutrophils/100 leukocytes in Blood',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['%'],
+          commonTestRank: 10,
+          relatedNames: ['neutrophils'],
+        ),
+        LoincIndexRecord(
+          code: '751-8',
+          component: 'Neutrophils',
+          shortName: 'Neutrophils #',
+          longCommonName: 'Neutrophils [#/volume] in Blood',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['10*3/uL'],
+          commonTestRank: 12,
+          relatedNames: ['neutrophils'],
+        ),
+      ],
+    );
+    final hybrid = HybridLoincService(
+      normalizer: normalizer,
+      encoderSession: session,
+      tokenizer: tokenizer,
+      index: index,
+    );
+    final wf = ReportImportWorkflowService(
+      pdfIngestionService: workflow.pdfIngestionService,
+      parsingPipeline: workflow.parsingPipeline,
+      draftToFhirMapper: workflow.draftToFhirMapper,
+      layoutTemplateLearner: workflow.layoutTemplateLearner,
+      retentionSettingsRepository: workflow.retentionSettingsRepository,
+      metricNormalizer: normalizer,
+      hybridLoincService: () async => hybrid,
+    );
+
+    final highMarginPdf = await _buildPipeLabPdf(
+      vendorHeader: 'Metro Lab',
+      dateLine: 'Date: 2026-09-12',
+      rows: const [
+        'Test | Result | Unit | Reference Range',
+        'Hemoglobin | 14.2 | g/dL | 12.0 - 15.5',
+        'Neutrophils | 62 | % | 40 - 70',
+      ],
+    );
+    final res1 = (await wf.extractFromPdf(
+      file: PickedPdfFile(fileName: 'h.pdf', bytes: highMarginPdf),
+    ) as Success<PreparedPdfImport>).value;
+    final hb = res1.initialDraft.observations[0];
+    final neut = res1.initialDraft.observations[1];
+    expect(hb.canonicalCode, '718-7');
+    expect(neut.canonicalCode, '770-8');
+    expect(neut.automaticMatch.first.tier, MatchTier.loinc);
+    // Only the unmatched row hit the ONNX encoder.
+    expect(session.batchSizes, [1]);
+
+    final lowMarginPdf = await _buildPipeLabPdf(
+      vendorHeader: 'Metro Lab',
+      dateLine: 'Date: 2026-09-12',
+      rows: const [
+        'Test | Result | Unit | Reference Range',
+        'Ambig Marker | 5.0 | mg/dL | 1 - 10',
+      ],
+    );
+    final res2 = (await wf.extractFromPdf(
+      file: PickedPdfFile(fileName: 'l.pdf', bytes: lowMarginPdf),
+    ) as Success<PreparedPdfImport>).value;
+    final ambig = res2.initialDraft.observations.single;
+    expect(ambig.canonicalCode, isNull);
+    expect(ambig.matchSuggestions.map((c) => c.code), ['770-8', '751-8']);
+  });
+}
+
+class _StubOnnxSession implements OnnxSessionPort {
+  _StubOnnxSession(this._embedding);
+
+  final Float32List _embedding;
+  final List<int> batchSizes = [];
+
+  @override
+  Future<Map<String, OnnxTensor>> run(Map<String, OnnxTensor> inputs) async {
+    final batchSize = inputs['input_ids']!.shape.first;
+    batchSizes.add(batchSize);
+    final out = Float32List(batchSize * _embedding.length);
+    for (var i = 0; i < batchSize; i++) {
+      out.setAll(i * _embedding.length, _embedding);
+    }
+    return {
+      'embedding': OnnxTensor.float32(out, [batchSize, _embedding.length]),
+    };
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 Future<Uint8List> _buildPagedLabPdf(List<List<String>> pages) async {

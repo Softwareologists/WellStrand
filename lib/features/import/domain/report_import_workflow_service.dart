@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
@@ -21,6 +22,7 @@ import 'package:phr/features/ingestion/domain/pdf_retention_policy.dart';
 import 'package:phr/features/parsing/domain/byok_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/draft_to_fhir_mapper.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
+import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
@@ -45,6 +47,7 @@ class ReportImportWorkflowService {
     this.ocrDocumentEnricher,
     this.knowledgeBase,
     this.matchAdvisor,
+    this.hybridLoincService,
   });
 
   final PdfIngestionService pdfIngestionService;
@@ -56,6 +59,9 @@ class ReportImportWorkflowService {
   final OcrDocumentEnricher? ocrDocumentEnricher;
   final Future<LoincKnowledgeBase> Function()? knowledgeBase;
   final MetricMatchAiAdvisor? matchAdvisor;
+  final Future<HybridLoincService?> Function()? hybridLoincService;
+
+  static const double _hybridAutoMatchMargin = 1.5;
 
   static const specimenUnclearReason = 'Specimen unclear';
 
@@ -1123,7 +1129,9 @@ class ReportImportWorkflowService {
     final advisor = matchAdvisor;
     final aiReady = advisor != null && await advisor.isAvailable();
     final updated = <ExtractedObservationDraft>[];
-    for (final obs in draft.observations) {
+    final keptSeparateIndices = <int>{};
+    for (var i = 0; i < draft.observations.length; i++) {
+      final obs = draft.observations[i];
       final isStatus = obs.numericValue == null;
       final outcome = resolver.resolve(
         label: obs.rawLabel,
@@ -1132,6 +1140,9 @@ class ReportImportWorkflowService {
         isStatus: isStatus,
       );
       final unclearSpecimen = obs.reviewReasons.contains(specimenUnclearReason);
+      if (outcome is NoMatchOutcome && outcome.keptSeparate) {
+        keptSeparateIndices.add(i);
+      }
       updated.add(switch (outcome) {
         AutoMatchedOutcome(:final candidates) when unclearSpecimen =>
           obs.copyWith(
@@ -1170,7 +1181,88 @@ class ReportImportWorkflowService {
               : obs,
       });
     }
+
+    final mlCandidateIndices = [
+      for (var i = 0; i < updated.length; i++)
+        if (updated[i].canonicalCode == null &&
+            !keptSeparateIndices.contains(i))
+          i,
+    ];
+    final mlLoader = hybridLoincService;
+    if (mlCandidateIndices.isNotEmpty && mlLoader != null) {
+      HybridLoincService? service;
+      try {
+        service = await mlLoader();
+      } on Object {
+        service = null;
+      }
+      if (service != null) {
+        List<HybridLoincMatchResult>? mlResults;
+        try {
+          mlResults = await service.matchBatch([
+            for (final idx in mlCandidateIndices) updated[idx],
+          ]);
+        } on Object {
+          mlResults = null;
+        }
+        if (mlResults != null) {
+          for (var k = 0; k < mlCandidateIndices.length; k++) {
+            final idx = mlCandidateIndices[k];
+            final obs = updated[idx];
+            final ml = mlResults[k];
+            if (ml.top3Codes.isEmpty) continue;
+            final candidates = <MatchCandidate>[
+              for (final code in ml.top3Codes)
+                _matchCandidateForLoinc(code, kb: kb, index: service.index),
+            ];
+            final unclearSpecimen = obs.reviewReasons.contains(
+              specimenUnclearReason,
+            );
+            if (!unclearSpecimen && ml.margin >= _hybridAutoMatchMargin) {
+              updated[idx] = obs.copyWith(
+                canonicalCode: candidates.first.code,
+                canonicalName: candidates.first.name,
+                automaticMatch: candidates,
+                matchSuggestions: const [],
+                matchPending: false,
+              );
+            } else {
+              final seen = <String>{};
+              final merged = <MatchCandidate>[
+                for (final c in [...candidates, ...obs.matchSuggestions])
+                  if (seen.add(c.code)) c,
+              ].take(MetricResolver.maxSuggestions).toList();
+              updated[idx] = obs.copyWith(matchSuggestions: merged);
+            }
+          }
+        }
+      }
+    }
     return draft.copyWith(observations: updated);
+  }
+
+  MatchCandidate _matchCandidateForLoinc(
+    String code, {
+    required LoincKnowledgeBase? kb,
+    required LoincInt8Index index,
+  }) {
+    final def = metricNormalizer.definitionForCode(code);
+    final kbTerm = kb?.byCode(code);
+    final idxRec = index.recordForCode(code);
+    final name =
+        def?.canonicalName ??
+        (kbTerm != null && kbTerm.component.isNotEmpty
+            ? kbTerm.component
+            : null) ??
+        (idxRec != null && idxRec.component.isNotEmpty
+            ? idxRec.component
+            : code);
+    return MatchCandidate(
+      code: code,
+      name: name,
+      tier: MatchTier.loinc,
+      panelName: def?.panelName,
+    );
   }
 
   /// Asks the AI tier to rank the candidates of the rows marked pending in

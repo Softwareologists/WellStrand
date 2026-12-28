@@ -8,8 +8,10 @@ import 'package:phr/core/fhir/fhir_providers.dart';
 import 'package:phr/core/security/security_providers.dart';
 import 'package:phr/core/storage/storage_providers.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/parsing/data/asset_ml_bundle_loader.dart';
 import 'package:phr/features/parsing/data/drift_layout_template_repository.dart';
 import 'package:phr/features/parsing/data/file_local_model_manager.dart';
+import 'package:phr/features/parsing/data/flutter_onnx_runtime_adapter.dart';
 import 'package:phr/features/parsing/data/http_byok_llm_client.dart';
 import 'package:phr/features/parsing/data/method_channel_device_capability_service.dart';
 import 'package:phr/features/parsing/data/method_channel_local_llm_runtime.dart';
@@ -35,6 +37,7 @@ import 'package:phr/features/parsing/domain/local_model_models.dart';
 import 'package:phr/features/parsing/domain/model_download.dart';
 import 'package:phr/features/parsing/domain/model_compatibility_evaluator.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
+import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -278,3 +281,21 @@ final parsingPipelineProvider = Provider<ParsingPipeline>(
 final draftToFhirMapperProvider = Provider<DraftToFhirMapper>(
   (ref) => DraftToFhirMapper(ref.watch(metricNormalizerProvider)),
 );
+
+final onnxRuntimeProvider = Provider<OnnxRuntimePort>(
+  (ref) => FlutterOnnxRuntimeAdapter(),
+);
+
+final mlBundleProvider = FutureProvider<LoadedMlBundle?>((ref) async {
+  final loader = AssetMlBundleLoader(
+    runtime: ref.watch(onnxRuntimeProvider),
+    normalizer: ref.watch(metricNormalizerProvider),
+  );
+  final loaded = await loader.tryLoad();
+  if (loaded != null) {
+    ref.onDispose(() {
+      unawaited(loaded.dispose());
+    });
+  }
+  return loaded;
+});
