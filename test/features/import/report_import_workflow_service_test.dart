@@ -1405,11 +1405,11 @@ void main() {
       tokenizer: tokenizer,
       index: index,
     );
-    // Split on feature 9 (loinc_is_alias <= 0.5): non-alias -> low prob, alias -> high prob.
+    // Split on feature 10 (loinc_margin <= 0.5): low margin -> low prob, high margin -> high prob.
     const gate = LgbmTreeEvaluator(
       trees: [
         LgbmTree(
-          splitFeature: [9],
+          splitFeature: [10],
           threshold: [0.5],
           leftChild: [-1],
           rightChild: [-2],
@@ -1499,17 +1499,21 @@ void main() {
     expect(hb.canonicalCode, '718-7');
     expect(hb.colAligned, isTrue);
     expect(hb.refIsMultiline, isTrue);
+    expect(hb.refAmbiguous, isTrue);
     expect(hb.rawReferenceText, isNotNull);
-    expect(hb.needsReview, isFalse);
+    expect(hb.confidence, greaterThan(0.89));
+    expect(hb.needsReview, isTrue);
 
     final neut = rows.firstWhere((o) => o.rawLabel == 'Neutrophils');
     expect(neut.canonicalCode, '770-8');
     expect(neut.automaticMatch.first.tier, MatchTier.loinc);
+    expect(neut.confidence, greaterThan(0.89));
     expect(neut.needsReview, isFalse);
 
     final mystery = rows.firstWhere((o) => o.rawLabel == 'Mystery Marker');
     expect(mystery.canonicalCode, isNull);
     expect(mystery.matchSuggestions.map((c) => c.code), ['770-8', '751-8']);
+    expect(mystery.confidence, lessThan(0.89));
     expect(mystery.needsReview, isTrue);
 
     final eventNames = mlLogs.map((e) => e.event).toSet();
