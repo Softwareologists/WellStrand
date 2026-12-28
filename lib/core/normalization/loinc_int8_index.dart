@@ -98,6 +98,12 @@ class LoincInt8Index {
   }
 
   final List<LoincIndexRecord> records;
+
+  LoincIndexRecord? recordForCode(String code) {
+    final idx = codeToIndex[code];
+    return idx == null ? null : records[idx];
+  }
+
   final Int8List vectorsInt8;
   final Float32List scalesFloat32;
   final int dim;

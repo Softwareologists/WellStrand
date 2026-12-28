@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/features/parsing/domain/accept_gate_scorer.dart';
 import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
+import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
@@ -121,6 +123,8 @@ void main() {
       final top = index.searchTopK(Float32List.fromList([0.1, 0.9]), topK: 2);
       expect(top.first.index, 1);
       expect(index.lexicalCandidates('alpha'), [0]);
+      expect(index.recordForCode('100-1')?.component, 'Alpha test');
+      expect(index.recordForCode('999-9'), isNull);
     },
   );
 
@@ -273,5 +277,102 @@ void main() {
     expect(pctOut.first.top3Codes.first, '770-8');
     expect(countOut.first.tier, 'ml');
     expect(countOut.first.top3Codes.first, '751-8');
+  });
+
+  test('AcceptGateScorer builds exact 14-feature vector and preserves hard audit flags', () {
+    const obs = ExtractedObservationDraft(
+      id: 'row-1',
+      rawLabel: 'Hemoglobin',
+      canonicalCode: '718-7',
+      numericValue: 13.8,
+      unit: 'g/dL',
+      refLow: 12.0,
+      refHigh: 15.5,
+      rawReferenceText: '12.0 - 15.5',
+      confidence: 0.91,
+      sourcePage: 1,
+      colAligned: true,
+      refIsMultiline: true,
+      refAmbiguous: false,
+    );
+    final features = AcceptGateScorer.buildFeatures(
+      obs,
+      isDeterministic: true,
+      loincMeta: (isAlias: false, margin: 0.42),
+      pageMlFallback: false,
+      pageRowCount: 5,
+    );
+    expect(features, [
+      1.0, // is_deterministic
+      1.0, // col_aligned
+      1.0, // has_numeric_value
+      0.0, // has_text_value
+      1.0, // has_unit
+      1.0, // unit_in_lexicon
+      1.0, // has_ref
+      1.0, // ref_is_multiline
+      0.0, // ref_ambiguous
+      0.0, // loinc_is_alias
+      0.42, // loinc_margin
+      0.0, // page_ml_fallback
+      5.0, // page_row_count
+      0.91, // raw_conf
+    ]);
+
+    // Split on feature 10 (loinc_margin <= 0.5): low margin -> logit -2.0, high margin -> +3.0.
+    const gate = LgbmTreeEvaluator(
+      trees: [
+        LgbmTree(
+          splitFeature: [10],
+          threshold: [0.5],
+          leftChild: [-1],
+          rightChild: [-2],
+          leafValue: [-2.0, 3.0],
+          defaultLeft: [true],
+        ),
+      ],
+      plattA: 1.0,
+      plattB: 0.0,
+      acceptThreshold: 0.89,
+    );
+
+    final draft = ParsedReportDraft(
+      reportTitle: 'CBC',
+      vendorName: 'Lab',
+      strategyUsed: ExtractionStrategy.heuristic,
+      overallConfidence: 0.9,
+      observations: [
+        obs,
+        obs.copyWith(needsReview: true),
+        const ExtractedObservationDraft(
+          id: 'row-3',
+          rawLabel: 'Ferritin',
+          canonicalCode: '2276-4',
+          numericValue: 45.0,
+          unit: 'ng/mL',
+          confidence: 0.95,
+          sourcePage: 1,
+          colAligned: true,
+        ),
+      ],
+    );
+    final gated = AcceptGateScorer.apply(
+      draft: draft,
+      acceptGate: gate,
+      loincMetaById: const {
+        'row-1': (isAlias: false, margin: 0.2),
+        'row-3': (isAlias: true, margin: 1.0),
+      },
+    );
+
+    expect(gated.draft.observations[0].needsReview, isTrue);
+    expect(gated.draft.observations[0].confidence, lessThan(0.89));
+    // Hard audit flag on row-2 must remain true even when loinc_margin is high.
+    final row2 = gated.draft.observations[1];
+    expect(row2.needsReview, isTrue);
+    expect(gated.draft.observations[2].needsReview, isFalse);
+    expect(gated.draft.observations[2].confidence, greaterThan(0.89));
+    expect(gated.autoAccepted, 1);
+    expect(gated.needsReview, 2);
   });
 }

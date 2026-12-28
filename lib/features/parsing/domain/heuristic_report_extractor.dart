@@ -175,11 +175,13 @@ class HeuristicReportExtractor implements ReportExtractor {
       }
 
       _ParsedBlockRow? row;
+      var colAligned = false;
       if (colRanges != null &&
           colRanges.containsKey('name') &&
           colRanges.containsKey('value')) {
         final buckets = _assignBlocksToColumns(lnBlocks, colRanges);
         row = _parseBlockRowFromColumns(buckets);
+        if (row != null) colAligned = true;
       }
       row ??= _parseBlockRowFromCells(
         lnBlocks,
@@ -203,6 +205,7 @@ class HeuristicReportExtractor implements ReportExtractor {
       }
 
       var refAmbiguous = false;
+      var refIsMultiline = false;
       final refCol = colRanges?['ref'];
       if (row.rawRef == null) {
         final blockRef = MultiLineRangeParser.collectBelowRowRefBlock(
@@ -213,6 +216,7 @@ class HeuristicReportExtractor implements ReportExtractor {
           isNextAnalyte: looksLikeRow,
         );
         if (blockRef.clauses.isNotEmpty) {
+          refIsMultiline = true;
           final picked = MultiLineRangeParser.parseReferenceClauses(
             blockRef.clauses,
           );
@@ -233,6 +237,7 @@ class HeuristicReportExtractor implements ReportExtractor {
           isNextAnalyte: looksLikeRow,
         );
         if (blockRef.clauses.isNotEmpty) {
+          refIsMultiline = true;
           final combined = [
             RefClause(
               text: row.rawRef!,
@@ -274,6 +279,9 @@ class HeuristicReportExtractor implements ReportExtractor {
           sectionHeading: section,
           specimen: specimen,
           needsReview: refAmbiguous,
+          colAligned: colAligned,
+          refIsMultiline: refIsMultiline,
+          refAmbiguous: refAmbiguous,
         ),
       );
       i += 1 + consumed;
@@ -823,6 +831,9 @@ class HeuristicReportExtractor implements ReportExtractor {
     String? sectionHeading,
     Specimen specimen = Specimen.unknown,
     bool needsReview = false,
+    bool colAligned = false,
+    bool refIsMultiline = false,
+    bool refAmbiguous = false,
   }) {
     final normalizedUnit = rawUnit != null && rawUnit.isNotEmpty
         ? UnitNormalizer.canonicalize(rawUnit)
@@ -857,6 +868,9 @@ class HeuristicReportExtractor implements ReportExtractor {
       sectionHeading: sectionHeading,
       specimen: specimen,
       needsReview: needsReview,
+      colAligned: colAligned,
+      refIsMultiline: refIsMultiline,
+      refAmbiguous: refAmbiguous,
     );
   }
 
