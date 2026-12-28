@@ -14,7 +14,6 @@ flutter_ios_podfile_setup
 target 'Runner' do
   use_frameworks!
   flutter_install_all_ios_pods __dir__
-  pod 'PhrLlm', :path => '../native/llm'
   target 'RunnerTests' do
     inherit! :search_paths
   end

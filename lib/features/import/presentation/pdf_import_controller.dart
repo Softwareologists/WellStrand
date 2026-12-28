@@ -9,24 +9,13 @@ import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/normalization/match_rule_service.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
-import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
-import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
-
-typedef BackgroundWorkLease = ({
-  void Function() begin,
-  Future<void> Function() end,
-});
-
-final importBackgroundWorkLeaseProvider = Provider<BackgroundWorkLease>(
-  (ref) => (begin: () {}, end: () async {}),
-);
 
 final pdfFilePickerPortProvider = Provider<PdfFilePicker>(
   (ref) => throw UnimplementedError(
@@ -41,15 +30,7 @@ final reportImportWorkflowServicePortProvider =
       ),
     );
 
-enum PdfImportStage {
-  idle,
-  picking,
-  extracting,
-  processingAi,
-  reviewing,
-  saving,
-  error,
-}
+enum PdfImportStage { idle, picking, extracting, reviewing, saving, error }
 
 class PdfImportState extends Equatable {
   const PdfImportState({
@@ -61,9 +42,6 @@ class PdfImportState extends Equatable {
     this.document,
     this.draft,
     this.targetProfile,
-    this.processingProgress,
-    this.aiRefinementAttempted = false,
-    this.aiRefinementSkipped = false,
     this.retainPdf = true,
     this.filterLowConfidenceOnly = false,
     this.nextManualIdCounter = 1,
@@ -80,9 +58,6 @@ class PdfImportState extends Equatable {
   final IngestedPdfDocument? document;
   final ParsedReportDraft? draft;
   final ProfileSummary? targetProfile;
-  final ImportProcessingProgress? processingProgress;
-  final bool aiRefinementAttempted;
-  final bool aiRefinementSkipped;
   final bool retainPdf;
   final bool filterLowConfidenceOnly;
   final int nextManualIdCounter;
@@ -121,10 +96,6 @@ class PdfImportState extends Equatable {
     bool clearDraft = false,
     ProfileSummary? targetProfile,
     bool clearTargetProfile = false,
-    ImportProcessingProgress? processingProgress,
-    bool clearProcessingProgress = false,
-    bool? aiRefinementAttempted,
-    bool? aiRefinementSkipped,
     bool? retainPdf,
     bool? filterLowConfidenceOnly,
     int? nextManualIdCounter,
@@ -145,12 +116,6 @@ class PdfImportState extends Equatable {
       targetProfile: clearTargetProfile
           ? null
           : (targetProfile ?? this.targetProfile),
-      processingProgress: clearProcessingProgress
-          ? null
-          : (processingProgress ?? this.processingProgress),
-      aiRefinementAttempted:
-          aiRefinementAttempted ?? this.aiRefinementAttempted,
-      aiRefinementSkipped: aiRefinementSkipped ?? this.aiRefinementSkipped,
       retainPdf: retainPdf ?? this.retainPdf,
       filterLowConfidenceOnly:
           filterLowConfidenceOnly ?? this.filterLowConfidenceOnly,
@@ -169,9 +134,6 @@ class PdfImportState extends Equatable {
     document,
     draft,
     targetProfile,
-    processingProgress,
-    aiRefinementAttempted,
-    aiRefinementSkipped,
     retainPdf,
     filterLowConfidenceOnly,
     nextManualIdCounter,
@@ -181,25 +143,13 @@ class PdfImportState extends Equatable {
 
 class PdfImportController extends Notifier<PdfImportState> {
   bool _disposed = false;
-  bool _isScreenVisible = false;
-  bool _isAppInBackground = false;
   int _importGeneration = 0;
-  LlmCancelToken _cancelToken = LlmCancelToken();
-
-  void setImportScreenVisible(bool visible) {
-    _isScreenVisible = visible;
-  }
-
-  void setAppInBackground(bool inBackground) {
-    _isAppInBackground = inBackground;
-  }
 
   @override
   PdfImportState build() {
     _disposed = false;
     ref.onDispose(() {
       _disposed = true;
-      _cancelToken.cancel();
     });
     return PdfImportState.initial();
   }
@@ -207,9 +157,6 @@ class PdfImportController extends Notifier<PdfImportState> {
   Future<bool> pickAndExtract({ProfileSummary? targetProfile}) async {
     _importGeneration += 1;
     final generation = _importGeneration;
-    _cancelToken.cancel();
-    _cancelToken = LlmCancelToken();
-    final cancelToken = _cancelToken;
     state = PdfImportState.initial().copyWith(
       stage: PdfImportStage.picking,
       targetProfile: targetProfile,
@@ -269,194 +216,41 @@ class PdfImportController extends Notifier<PdfImportState> {
       retainPdf: inspected.defaultRetainPdf,
       statusMessage:
           inspected.document.hasScannedPages && workflow.canReadScannedPages
-          ? 'Reading scanned pages & running fast pass...'
-          : 'Scanning lab results...',
+          ? 'Reading scanned pages & extracting results...'
+          : 'Extracting lab results...',
     );
 
-    final fastPassResult = await cancelToken.run(
-      () => workflow.runFastPass(
-        document: inspected.document,
-        pdfBytes: picked.bytes,
-      ),
+    final extractedResult = await workflow.runExtraction(
+      document: inspected.document,
+      pdfBytes: picked.bytes,
     );
     if (_disposed || generation != _importGeneration) return false;
-    if (fastPassResult is Failure<FastPassResult>) {
+    if (extractedResult
+        is Failure<({IngestedPdfDocument document, ParsedReportDraft draft})>) {
       state = state.copyWith(
         stage: PdfImportStage.error,
         clearStatusMessage: true,
         clearDraft: true,
-        errorMessage: fastPassResult.error.message,
+        errorMessage: extractedResult.error.message,
       );
       return true;
     }
 
-    final fastPass = (fastPassResult as Success<FastPassResult>).value;
-    final needsAiPass =
-        fastPass.aiCandidatePageNumbers.isNotEmpty ||
-        fastPass.draft.observations.any((o) => o.matchPending);
-
-    if (!needsAiPass) {
-      state = state.copyWith(
-        stage: PdfImportStage.reviewing,
-        document: fastPass.document,
-        draft: fastPass.draft,
-        filterLowConfidenceOnly: false,
-        aiRefinementAttempted: false,
-        aiRefinementSkipped: false,
-        clearProcessingProgress: true,
-        clearStatusMessage: true,
-        clearErrorMessage: true,
-      );
-      return true;
-    }
-
-    final initialProgress = ImportProcessingProgress(
-      phase: fastPass.aiCandidatePageNumbers.isNotEmpty
-          ? ImportProcessingPhase.refiningWithAi
-          : ImportProcessingPhase.rankingMatches,
-      totalPages: fastPass.document.pages.length,
-      aiTargetPages: fastPass.aiCandidatePageNumbers,
-      currentAiPage: fastPass.aiCandidatePageNumbers.isEmpty
-          ? null
-          : fastPass.aiCandidatePageNumbers.first,
-    );
-
+    final extracted =
+        (extractedResult
+                as Success<
+                  ({IngestedPdfDocument document, ParsedReportDraft draft})
+                >)
+            .value;
     state = state.copyWith(
-      stage: PdfImportStage.processingAi,
-      document: fastPass.document,
-      draft: fastPass.draft,
-      processingProgress: initialProgress,
-      aiRefinementAttempted: true,
-      aiRefinementSkipped: false,
+      stage: PdfImportStage.reviewing,
+      document: extracted.document,
+      draft: extracted.draft,
       filterLowConfidenceOnly: false,
       clearStatusMessage: true,
       clearErrorMessage: true,
     );
-
-    final notifications = ref.read(backgroundProcessingServiceProvider);
-    final backgroundLease = ref.read(importBackgroundWorkLeaseProvider);
-    backgroundLease.begin();
-    var foregroundStarted = false;
-
-    try {
-      await notifications.requestNotificationPermission();
-      if (_disposed ||
-          generation != _importGeneration ||
-          cancelToken.isCancelled ||
-          state.stage != PdfImportStage.processingAi) {
-        return true;
-      }
-      await notifications.startImportForeground(
-        title: 'Processing lab report',
-        body: _progressBody(initialProgress),
-        current: initialProgress.doneCount,
-        total: initialProgress.targetCount,
-      );
-      foregroundStarted = true;
-      if (_disposed ||
-          generation != _importGeneration ||
-          cancelToken.isCancelled ||
-          state.stage != PdfImportStage.processingAi) {
-        return true;
-      }
-
-      final refinedDraft = await cancelToken.run(
-        () => workflow.refineDraftWithAi(
-          document: fastPass.document,
-          initialDraft: fastPass.draft,
-          aiCandidatePageNumbers: fastPass.aiCandidatePageNumbers,
-          cancelToken: cancelToken,
-          onProgress: (updatedDraft, progress) {
-            if (_disposed ||
-                generation != _importGeneration ||
-                cancelToken.isCancelled ||
-                state.stage != PdfImportStage.processingAi) {
-              return;
-            }
-            state = state.copyWith(
-              draft: updatedDraft,
-              processingProgress: progress,
-            );
-            unawaited(
-              notifications.updateImportProgress(
-                title: 'Processing lab report',
-                body: _progressBody(progress),
-                current: progress.doneCount,
-                total: progress.targetCount,
-              ),
-            );
-          },
-        ),
-      );
-      if (_disposed ||
-          generation != _importGeneration ||
-          cancelToken.isCancelled ||
-          state.stage != PdfImportStage.processingAi) {
-        return true;
-      }
-
-      state = state.copyWith(
-        stage: PdfImportStage.reviewing,
-        draft: refinedDraft,
-        aiRefinementAttempted: true,
-        clearStatusMessage: true,
-        clearErrorMessage: true,
-      );
-
-      if (_isAppInBackground || !_isScreenVisible) {
-        unawaited(
-          notifications.showImportReadyNotification(
-            title: 'Lab report ready to review',
-            body: 'Tap to review and save your results.',
-          ),
-        );
-      }
-    } finally {
-      if (foregroundStarted && generation == _importGeneration) {
-        await notifications.stopImportForeground();
-      }
-      await backgroundLease.end();
-    }
     return true;
-  }
-
-  /// Stops remaining AI pages while keeping everything already refined plus
-  /// fast-pass results for the rest, and opens the Review screen immediately.
-  void skipAiAndReview() {
-    if (state.stage != PdfImportStage.processingAi) return;
-    _cancelToken.cancel();
-    unawaited(
-      ref.read(backgroundProcessingServiceProvider).stopImportForeground(),
-    );
-    final currentDraft = state.draft;
-    final settledDraft =
-        currentDraft != null &&
-            currentDraft.observations.any((o) => o.matchPending)
-        ? currentDraft.copyWith(
-            observations: [
-              for (final obs in currentDraft.observations)
-                obs.matchPending ? obs.copyWith(matchPending: false) : obs,
-            ],
-          )
-        : currentDraft;
-    state = state.copyWith(
-      stage: PdfImportStage.reviewing,
-      draft: settledDraft,
-      aiRefinementAttempted: true,
-      aiRefinementSkipped: true,
-      clearStatusMessage: true,
-      clearErrorMessage: true,
-    );
-  }
-
-  static String _progressBody(ImportProcessingProgress progress) {
-    if (progress.phase == ImportProcessingPhase.rankingMatches) {
-      return 'Ranking test name matches...';
-    }
-    if (progress.targetCount > 0) {
-      return 'Page ${progress.currentStepNumber} of ${progress.targetCount}';
-    }
-    return 'Refining results on device...';
   }
 
   /// Joins the entry to [candidate] and saves the match as a rule, so past
@@ -475,7 +269,6 @@ class PdfImportController extends Notifier<PdfImportState> {
         canonicalName: candidate.name,
         matchSuggestions: const [],
         automaticMatch: const [],
-        matchPending: false,
         aiRanked: false,
       ),
       (service) => service.acceptMatch(
@@ -502,7 +295,6 @@ class PdfImportController extends Notifier<PdfImportState> {
     final decided = row.copyWith(
       matchSuggestions: const [],
       automaticMatch: const [],
-      matchPending: false,
       aiRanked: false,
     );
     return _decide(
@@ -740,19 +532,12 @@ class PdfImportController extends Notifier<PdfImportState> {
       return result;
     }
 
-    unawaited(
-      ref.read(backgroundProcessingServiceProvider).cancelImportNotifications(),
-    );
     state = PdfImportState.initial();
     return result;
   }
 
   void discard() {
     _importGeneration += 1;
-    _cancelToken.cancel();
-    unawaited(
-      ref.read(backgroundProcessingServiceProvider).cancelImportNotifications(),
-    );
     state = PdfImportState.initial();
   }
 }

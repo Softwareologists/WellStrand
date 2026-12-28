@@ -1,19 +1,12 @@
 package tech.softwareologists.phr
 
-import android.Manifest
 import android.app.Activity
-import android.app.ActivityManager
-import android.app.AlertDialog
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.StatFs
 import android.provider.OpenableColumns
 import android.provider.Settings
 import android.security.keystore.KeyGenParameterSpec
@@ -27,15 +20,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.AuthenticationRequest
 import androidx.biometric.BiometricManager
 import androidx.biometric.registerForAuthenticationResult
-import androidx.core.app.ActivityCompat
-import androidx.core.app.NotificationCompat
-import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
-import androidx.lifecycle.Lifecycle
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
@@ -55,7 +43,6 @@ import kotlinx.coroutines.withContext
 
 class MainActivity : FlutterFragmentActivity() {
     companion object {
-        private const val DEVICE_CAPABILITY_CHANNEL = "tech.softwareologists.phr/device_capability"
         private const val PDF_PICKER_CHANNEL = "tech.softwareologists.phr/pdf_picker"
         private const val BACKUP_FILES_CHANNEL = "tech.softwareologists.phr/backup_files"
         private const val BACKUP_SCOPE_CHANNEL = "tech.softwareologists.phr/backup_scope"
@@ -64,14 +51,8 @@ class MainActivity : FlutterFragmentActivity() {
         private const val SCREEN_SECURITY_CHANNEL = "tech.softwareologists.phr/screen_security"
         private const val BIOMETRIC_AUTH_CHANNEL = "tech.softwareologists.phr/biometric_auth"
         private const val HEALTH_CONNECT_CHANNEL = "tech.softwareologists.phr/health_connect"
-        private const val LOCAL_LLM_CHANNEL = "tech.softwareologists.phr/local_llm"
-        private const val MODEL_DOWNLOAD_CHANNEL = "tech.softwareologists.phr/model_download"
-        private const val BACKGROUND_PROCESSING_CHANNEL =
-            "tech.softwareologists.phr/background_processing"
         private const val APP_PREFS_NAME = "phr_app_prefs"
         private const val KEY_BLOCK_SCREENSHOTS = "block_screenshots"
-        private const val NOTIFICATION_PERMISSION_REQUEST_CODE = 10413
-        private const val BYTES_PER_MIB = 1024L * 1024L
         private const val SHARED_CACHE_MAX_AGE_MS = 24L * 60L * 60L * 1000L
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
         private const val MASTER_KEY_ALIAS = "tech.softwareologists.phr.secure_storage.master_key"
@@ -82,14 +63,11 @@ class MainActivity : FlutterFragmentActivity() {
 
     private val activityScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val healthConnectBridge = HealthConnectBridge(this)
-    private val localLlmBridge = LocalLlmBridge(this)
-    private var modelDownloadBridge: ModelDownloadBridge? = null
 
     private var pendingPdfPickerResult: MethodChannel.Result? = null
     private var pendingFilePickerResult: MethodChannel.Result? = null
     private var pendingFileSaveResult: MethodChannel.Result? = null
     private var pendingSaveBytes: ByteArray? = null
-    private var pendingNotificationPermissionResult: MethodChannel.Result? = null
     private var pendingBiometricAuthResult: MethodChannel.Result? = null
 
     private val biometricAuthLauncher = registerForAuthenticationResult { authResult ->
@@ -174,28 +152,8 @@ class MainActivity : FlutterFragmentActivity() {
         }
     }
 
-    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
-        modelDownloadBridge?.close()
-        modelDownloadBridge = null
-        super.cleanUpFlutterEngine(flutterEngine)
-    }
-
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            DEVICE_CAPABILITY_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            if (call.method == "getDeviceCapabilities") {
-                activityScope.launch {
-                    val caps = withContext(Dispatchers.IO) { readDeviceCapabilities() }
-                    result.success(caps)
-                }
-            } else {
-                result.notImplemented()
-            }
-        }
-
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             PDF_PICKER_CHANNEL,
@@ -255,26 +213,6 @@ class MainActivity : FlutterFragmentActivity() {
 
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
-            LOCAL_LLM_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            localLlmBridge.handle(call, result)
-        }
-
-        val downloadBridge = ModelDownloadBridge(applicationContext)
-        modelDownloadBridge = downloadBridge
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            MODEL_DOWNLOAD_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            downloadBridge.handle(call, result)
-        }
-        EventChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            "$MODEL_DOWNLOAD_CHANNEL/events",
-        ).setStreamHandler(downloadBridge)
-
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
             BACKUP_FILES_CHANNEL,
         ).setMethodCallHandler { call, result ->
             handleBackupFilesCall(call, result)
@@ -293,163 +231,6 @@ class MainActivity : FlutterFragmentActivity() {
         ).setMethodCallHandler { call, result ->
             handleBackupScopeCall(call, result)
         }
-
-        NotificationChannels.ensureAll(this)
-        MethodChannel(
-            flutterEngine.dartExecutor.binaryMessenger,
-            BACKGROUND_PROCESSING_CHANNEL,
-        ).setMethodCallHandler { call, result ->
-            handleBackgroundProcessingCall(call, result)
-        }
-    }
-
-    private fun handleBackgroundProcessingCall(call: MethodCall, result: MethodChannel.Result) {
-        when (call.method) {
-            "requestNotificationPermission" -> requestNotificationPermission(result)
-            "startImportForeground" -> {
-                val title = call.argument<String>("title") ?: "Processing lab report"
-                val body = call.argument<String>("body") ?: "Refining results on device..."
-                val current = call.argument<Int>("current") ?: 0
-                val total = call.argument<Int>("total") ?: 0
-                ImportProcessingService.start(applicationContext, title, body, current, total)
-                result.success(null)
-            }
-            "updateImportProgress" -> {
-                val title = call.argument<String>("title") ?: "Processing lab report"
-                val body = call.argument<String>("body") ?: "Refining results on device..."
-                val current = call.argument<Int>("current") ?: 0
-                val total = call.argument<Int>("total") ?: 0
-                ImportProcessingService.update(applicationContext, title, body, current, total)
-                result.success(null)
-            }
-            "stopImportForeground" -> {
-                ImportProcessingService.stop(applicationContext)
-                result.success(null)
-            }
-            "showImportReadyNotification" -> {
-                val title = call.argument<String>("title") ?: "Lab report ready to review"
-                val body =
-                    call.argument<String>("body") ?: "Tap to review and save your results."
-                showImportReadyNotification(title, body)
-                result.success(null)
-            }
-            "cancelImportNotifications" -> {
-                ImportProcessingService.stop(applicationContext)
-                val manager =
-                    getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                manager?.cancel(NotificationChannels.IMPORT_PROCESSING_NOTIFICATION_ID)
-                manager?.cancel(NotificationChannels.IMPORT_READY_NOTIFICATION_ID)
-                result.success(null)
-            }
-            else -> result.notImplemented()
-        }
-    }
-
-    private fun requestNotificationPermission(result: MethodChannel.Result) {
-        NotificationChannels.ensureAll(this)
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            result.success(true)
-            return
-        }
-        val granted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) == PackageManager.PERMISSION_GRANTED
-        if (granted) {
-            result.success(true)
-            return
-        }
-        if (pendingNotificationPermissionResult != null) {
-            result.success(false)
-            return
-        }
-        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-            result.success(false)
-            return
-        }
-        if (ActivityCompat.shouldShowRequestPermissionRationale(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS,
-            )
-        ) {
-            AlertDialog.Builder(this)
-                .setTitle("Notifications for lab imports")
-                .setMessage(
-                    "WellStrand uses notifications to show progress while reading a lab report " +
-                        "and tell you when it is ready to review. Notification text never " +
-                        "includes lab names, test names, or values.",
-                )
-                .setNegativeButton("Not now") { _, _ -> result.success(false) }
-                .setPositiveButton("Continue") { _, _ ->
-                    launchNotificationPermissionRequest(result)
-                }
-                .setOnCancelListener { result.success(false) }
-                .show()
-            return
-        }
-        launchNotificationPermissionRequest(result)
-    }
-
-    private fun launchNotificationPermissionRequest(result: MethodChannel.Result) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-            result.success(true)
-            return
-        }
-        pendingNotificationPermissionResult = result
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            NOTIFICATION_PERMISSION_REQUEST_CODE,
-        )
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray,
-    ) {
-        if (requestCode == NOTIFICATION_PERMISSION_REQUEST_CODE) {
-            val callback = pendingNotificationPermissionResult
-            pendingNotificationPermissionResult = null
-            val granted =
-                grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
-            callback?.success(granted)
-            return
-        }
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-    }
-
-    private fun showImportReadyNotification(title: String, body: String) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                this,
-                Manifest.permission.POST_NOTIFICATIONS,
-            ) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        NotificationChannels.ensureAll(this)
-        val manager =
-            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
-        val launchIntent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val pendingIntent = PendingIntent.getActivity(
-            this,
-            NotificationChannels.IMPORT_READY_NOTIFICATION_ID,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-        val notification = NotificationCompat.Builder(this, NotificationChannels.REPORT_READY)
-            .setSmallIcon(R.drawable.ic_stat_wellstrand)
-            .setContentTitle(title)
-            .setContentText(body)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setAutoCancel(true)
-            .setContentIntent(pendingIntent)
-            .build()
-        manager.notify(NotificationChannels.IMPORT_READY_NOTIFICATION_ID, notification)
     }
 
     /** The manifest backup rules already scope the backup, so only the settings screen needs native code. */
@@ -830,55 +611,11 @@ class MainActivity : FlutterFragmentActivity() {
         return "report.pdf"
     }
 
-    private fun readDeviceCapabilities(): Map<String, Any?> {
-        val activityManager =
-            getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val memoryInfo = ActivityManager.MemoryInfo()
-        activityManager.getMemoryInfo(memoryInfo)
-
-        val statFs = StatFs(filesDir.absolutePath)
-        val freeStorageMb = (statFs.availableBytes / BYTES_PER_MIB).toInt()
-        val totalRamMb = (memoryInfo.totalMem / BYTES_PER_MIB).toInt()
-        val availableRamMb = (memoryInfo.availMem / BYTES_PER_MIB).toInt()
-
-        val rawSocModel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            Build.SOC_MODEL
-        } else {
-            Build.HARDWARE
-        }
-        val socModel = if (
-            rawSocModel.isNullOrBlank() ||
-            rawSocModel.equals("unknown", ignoreCase = true)
-        ) {
-            Build.HARDWARE
-        } else {
-            rawSocModel
-        }
-
-        return mapOf(
-            "totalRamMb" to totalRamMb,
-            "availableRamMb" to availableRamMb,
-            "freeStorageMb" to freeStorageMb,
-            "isLowRamDevice" to activityManager.isLowRamDevice,
-            "socModel" to socModel,
-            "cpuCores" to Runtime.getRuntime().availableProcessors(),
-            "platform" to "android",
-        )
-    }
-
-    override fun onTrimMemory(level: Int) {
-        super.onTrimMemory(level)
-        localLlmBridge.onTrimMemory(level)
-    }
-
     override fun onDestroy() {
         activityScope.cancel()
-        pendingNotificationPermissionResult?.success(false)
-        pendingNotificationPermissionResult = null
         pendingBiometricAuthResult?.success("cancelled")
         pendingBiometricAuthResult = null
         healthConnectBridge.close()
-        localLlmBridge.close()
         super.onDestroy()
     }
 }

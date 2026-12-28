@@ -2,10 +2,6 @@ AntiFeatures:
   NonFreeAssets:
     en-US: Bundles a subset of the LOINC lab test database, which is free to use
       but may not be modified.
-  NonFreeNet:
-    en-US: Optional on-device AI lab report parsing downloads model files from
-      Hugging Face when you choose to enable it. No health records or report
-      text are uploaded.
 Categories:
   - Health Manager
 License: Apache-2.0
@@ -25,18 +21,14 @@ Builds:
   - versionName: 1.4.0
     versionCode: 8
     commit: 5a7c75304675d32b990313c94e78b729e1348bd4
-    submodules: true
     sudo:
       - apt-get update
-      - apt-get install -y tcl make gcc g++ libc6-dev perl unzip curl git python3 glslc libvulkan-dev spirv-headers
+      - apt-get install -y tcl make gcc g++ libc6-dev perl unzip curl git python3
     output: build/app/outputs/flutter-apk/app-release.apk
     srclibs:
       - flutter@3.50.4
     rm:
       - ios
-      - third_party/llama.cpp/docs/development/llama-star/idea-arch.key
-    scandelete:
-      - third_party/llama.cpp/examples
     build: tool/fdroid/build.sh $$flutter$$
     ndk: r28c
 

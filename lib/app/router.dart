@@ -4,10 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/app_shell.dart';
 import 'package:phr/app/route_wrappers.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
-import 'package:phr/features/parsing/presentation/ai_model_prompt_controller.dart';
-import 'package:phr/features/parsing/presentation/ai_model_prompt_screen.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_screen.dart';
-import 'package:phr/features/parsing/presentation/on_device_ai_screen.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/manage_profiles_screen.dart';
 import 'package:phr/features/profiles/presentation/onboarding_profile_screen.dart';
@@ -18,23 +15,6 @@ import 'package:phr/features/settings/presentation/privacy_policy_screen.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
   void trigger() => notifyListeners();
-}
-
-/// Shows the prompt only once the profiles have loaded and exist, so a fresh
-/// install never flashes it before the redirect to profile creation.
-class _AiModelPromptGate extends ConsumerWidget {
-  const _AiModelPromptGate();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final hasProfiles =
-        ref.watch(profilesControllerProvider).value?.profiles.isNotEmpty ??
-        false;
-    if (!hasProfiles) {
-      return const Scaffold(body: Center(child: LoadingIndicator()));
-    }
-    return const AiModelPromptScreen();
-  }
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -54,28 +34,12 @@ final routerProvider = Provider<GoRouter>((ref) {
     refreshNotifier.trigger();
   });
 
-  var promptResolvedOnce = false;
-  ref.listen<AsyncValue<bool>>(aiModelPromptNeededProvider, (previous, next) {
-    if (next.isLoading) return;
-    promptResolvedOnce = true;
-    refreshNotifier.trigger();
-  });
-
   final router = GoRouter(
     initialLocation: '/overview',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
       final profilesState = ref.read(profilesControllerProvider);
-      if (profilesState.isLoading && !promptResolvedOnce) {
-        final held = state.matchedLocation.startsWith('/onboarding');
-        return held ? null : '/onboarding/ai-model';
-      }
-      if (profilesState.hasError) {
-        return state.matchedLocation == '/onboarding/ai-model'
-            ? '/overview'
-            : null;
-      }
-      if (profilesState.isLoading) return null;
+      if (profilesState.isLoading || profilesState.hasError) return null;
       final snapshot = profilesState.value;
       if (snapshot == null) return null;
 
@@ -94,21 +58,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       }
       if (!hasProfiles) return null;
 
-      final prompt = ref.read(aiModelPromptNeededProvider);
-      final inOnboarding =
-          location == '/onboarding' ||
-          location == '/onboarding/restore' ||
-          location == '/onboarding/ai-model';
-      if (prompt.isLoading && !promptResolvedOnce && !inOnboarding) {
-        return '/onboarding/ai-model';
-      }
-      final promptNeeded = !prompt.isLoading && (prompt.value ?? false);
-      if (promptNeeded && !inOnboarding) return '/onboarding/ai-model';
-      if (inOnboarding && !promptNeeded && !prompt.isLoading) {
-        return '/overview';
-      }
       if (location == '/onboarding' || location == '/onboarding/restore') {
-        return '/onboarding/ai-model';
+        return '/overview';
       }
       return null;
     },
@@ -120,10 +71,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/onboarding/restore',
         builder: (context, state) => const RestoreBackupRoute(),
-      ),
-      GoRoute(
-        path: '/onboarding/ai-model',
-        builder: (context, state) => const _AiModelPromptGate(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
@@ -175,10 +122,6 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/templates',
         builder: (context, state) => const LearnedTemplatesScreen(),
-      ),
-      GoRoute(
-        path: '/settings/on-device-ai',
-        builder: (context, state) => const OnDeviceAiScreen(),
       ),
       GoRoute(
         path: '/settings/security',

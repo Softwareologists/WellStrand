@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
-import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 
 class PendingImportBanner extends ConsumerWidget {
@@ -16,13 +15,10 @@ class PendingImportBanner extends ConsumerWidget {
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
 
-    final isRunning =
-        state.stage == PdfImportStage.extracting ||
-        state.stage == PdfImportStage.processingAi;
+    final isRunning = state.stage == PdfImportStage.extracting;
     final isReady = state.stage == PdfImportStage.reviewing;
     if (!isRunning && !isReady) return const SizedBox.shrink();
 
-    final progress = state.processingProgress;
     final fileName = state.fileName ?? 'Lab report';
     final count = state.draft?.observations.length ?? 0;
 
@@ -31,14 +27,6 @@ class PendingImportBanner extends ConsumerWidget {
     if (isReady) {
       title = 'Lab report ready to review';
       subtitle = '$fileName · $count results';
-    } else if (progress != null &&
-        progress.phase == ImportProcessingPhase.rankingMatches) {
-      title = 'Ranking test name matches';
-      subtitle = fileName;
-    } else if (progress != null && progress.targetCount > 0) {
-      title =
-          'Processing lab report · Page ${progress.currentStepNumber} of ${progress.targetCount}';
-      subtitle = fileName;
     } else {
       title = state.statusMessage ?? 'Processing lab report';
       subtitle = fileName;
@@ -63,7 +51,7 @@ class PendingImportBanner extends ConsumerWidget {
                   Icon(
                     isReady
                         ? Icons.fact_check_outlined
-                        : Icons.auto_awesome_outlined,
+                        : Icons.description_outlined,
                     size: 20,
                     color: isReady
                         ? colors.onPrimaryContainer
@@ -118,10 +106,7 @@ class PendingImportBanner extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(
                     context.layoutTokens.chipRadius,
                   ),
-                  child: LinearProgressIndicator(
-                    value: progress?.fraction,
-                    minHeight: 4,
-                  ),
+                  child: const LinearProgressIndicator(minHeight: 4),
                 ),
               ],
             ],

@@ -10,7 +10,6 @@ OUTPUT_KEYS = (
     "run_flutter_analyze",
     "run_flutter_tests",
     "run_fdroid",
-    "run_llm",
     "run_android",
     "run_android_apk",
 )
@@ -30,14 +29,6 @@ FLUTTER_EXACT_FILES = frozenset(
         "analysis_options.yaml",
         "l10n.yaml",
         "build.yaml",
-    }
-)
-LLM_EXACT_FILES = frozenset(
-    {
-        "lib/features/import/domain/metric_match_ai.dart",
-        "lib/features/import/domain/report_import_workflow_service.dart",
-        "test/features/parsing/native_llm_pipeline_e2e_test.dart",
-        "test/support/ffi_local_llm_runtime.dart",
     }
 )
 ANDROID_APK_EXACT_FILES = frozenset(
@@ -144,7 +135,6 @@ def classify_files(files: list[dict[str, Any]]) -> dict[str, bool]:
             "run_flutter_analyze": analyze,
             "run_flutter_tests": False,
             "run_fdroid": False,
-            "run_llm": False,
             "run_android": False,
             "run_android_apk": False,
         }
@@ -170,20 +160,13 @@ def classify_files(files: list[dict[str, Any]]) -> dict[str, bool]:
         for entry in files
     )
     run_flutter_setup = run_flutter_analyze or run_flutter_tests or run_fdroid
-    run_llm = any(
-        name.startswith(("native/llm/", "third_party/", "lib/features/parsing/", "tool/llm/"))
-        or name in LLM_EXACT_FILES
-        for name in filenames
-    )
     run_android = deps_changed or any(
-        name.startswith(("android/", "native/", "third_party/"))
+        name.startswith("android/")
         or name == "tool/release/check-16kb-alignment.sh"
         for name in filenames
     )
     run_android_apk = deps_changed or any(
-        name.startswith(
-            ("native/", "third_party/", "android/app/src/main/cpp/", "android/gradle/wrapper/")
-        )
+        name.startswith("android/gradle/wrapper/")
         or name in ANDROID_APK_EXACT_FILES
         for name in filenames
     )
@@ -193,7 +176,6 @@ def classify_files(files: list[dict[str, Any]]) -> dict[str, bool]:
         "run_flutter_analyze": run_flutter_analyze,
         "run_flutter_tests": run_flutter_tests,
         "run_fdroid": run_fdroid,
-        "run_llm": run_llm,
         "run_android": run_android,
         "run_android_apk": run_android_apk,
     }

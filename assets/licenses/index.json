@@ -15,16 +15,6 @@
     "file": "pdfium-binaries.txt"
   },
   {
-    "package": "llama.cpp",
-    "title": "llama.cpp and ggml (on-device AI runtime)",
-    "file": "llama_cpp.txt"
-  },
-  {
-    "package": "nlohmann/json",
-    "title": "nlohmann/json, built into llama.cpp",
-    "file": "nlohmann_json.txt"
-  },
-  {
     "package": "PDFium",
     "title": "abseil, built into PDFium",
     "file": "pdfium_abseil.txt"

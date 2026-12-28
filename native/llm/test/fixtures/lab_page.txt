@@ -1,5 +1,0 @@
-Northside Diagnostics Laboratory
-Lipid Panel
-Report date: 2026-03-14
-
-LDL Cholesterol: 131 mg/dL (reference < 100)

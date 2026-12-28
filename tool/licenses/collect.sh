@@ -2,7 +2,7 @@
 # Regenerates assets/licenses/ from upstream licence files: the native
 # libraries that build hooks compile or download, and the Android libraries
 # that Gradle resolves. Flutter lists the Dart packages and the engine itself.
-# Run it again whenever sqlite3, pdfium_dart, llama.cpp or an Android dependency changes.
+# Run it again whenever sqlite3, pdfium_dart, or an Android dependency changes.
 #
 # Usage: tool/licenses/collect.sh <gradle-dependency-report>
 #   The report comes from, in android/:
@@ -38,8 +38,6 @@ rm -rf "$out"
 mkdir -p "$out"
 cp "$work/medlineplus.txt" "$out/medlineplus.txt"
 cp "$work/archivo.txt" "$out/archivo.txt"
-cp "$repo_root/third_party/llama.cpp/LICENSE" "$out/llama_cpp.txt"
-cp "$repo_root/third_party/llama.cpp/licenses/LICENSE-jsonhpp" "$out/nlohmann_json.txt"
 gh_file sqlcipher/sqlcipher LICENSE.md "v$sqlcipher_version" > "$out/sqlcipher.txt"
 gh_file openssl/openssl LICENSE.txt "openssl-$openssl_version" > "$out/openssl.txt"
 
@@ -143,8 +141,6 @@ index = [
     {'package': 'SQLCipher', 'title': f'SQLCipher {sqlcipher_version}', 'file': 'sqlcipher.txt'},
     {'package': 'OpenSSL', 'title': f'OpenSSL {openssl_version}, built into SQLCipher', 'file': 'openssl.txt'},
     {'package': 'PDFium', 'title': f'PDFium binaries {pdfium_release}', 'file': 'pdfium-binaries.txt'},
-    {'package': 'llama.cpp', 'title': 'llama.cpp and ggml (on-device AI runtime)', 'file': 'llama_cpp.txt'},
-    {'package': 'nlohmann/json', 'title': 'nlohmann/json, built into llama.cpp', 'file': 'nlohmann_json.txt'},
 ] + [
     {'package': 'PDFium',
      'title': pdfium_titles.get(n, os.path.splitext(n[len('pdfium_'):])[0] + ', built into PDFium'),

@@ -34,9 +34,6 @@ import 'package:phr/features/backup/domain/auto_backup_service.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/backup/domain/encrypted_backup_service.dart';
 import 'package:phr/features/backup/domain/fhir_bundle_service.dart';
-import 'package:phr/features/parsing/domain/ai_model_prompt_policy.dart';
-import 'package:phr/features/parsing/domain/local_model_models.dart';
-import 'package:phr/features/parsing/presentation/ai_model_prompt_controller.dart';
 
 import '../support/fake_auto_backup_service.dart';
 import '../support/host_sqlcipher.dart';
@@ -64,27 +61,6 @@ class _MemoryKeyStore implements SecureKeyStore {
   Future<Result<bool>> containsKey(String key) async =>
       Success(values.containsKey(key));
 }
-
-class _MemoryDecisionStore implements AiModelDecisionStore {
-  @override
-  Future<Result<AiModelOnboardingDecision?>> load() async =>
-      const Success(null);
-
-  @override
-  Future<Result<void>> save(AiModelOnboardingDecision decision) async =>
-      const Success(null);
-}
-
-const _modelSpec = LocalModelSpec(
-  id: 'test-model',
-  displayName: 'Test model',
-  fileName: 'test.gguf',
-  downloadUrl: 'https://example.invalid/test.gguf',
-  expectedSizeBytes: 1000,
-  sha256: 'abc',
-  minRamMb: 1,
-  tier: ModelRamTier.lightweight,
-);
 
 void main() {
   late Directory tempDir;
@@ -548,13 +524,6 @@ void main() {
       extra: [
         autoBackupServiceProvider.overrideWithValue(autoBackup),
         initialPendingRestoreProvider.overrideWithValue(entry),
-        aiModelDecisionStorePortProvider.overrideWithValue(
-          _MemoryDecisionStore(),
-        ),
-        aiModelPromptSpecProvider.overrideWith(
-          (ref) async =>
-              ref.read(aiModelPromptDecidedProvider).value ? null : _modelSpec,
-        ),
       ],
     );
 
@@ -590,10 +559,7 @@ void main() {
 
       await tester.enterText(field, 'old-pass-123');
       await tester.tap(restore);
-      await pumpRealIoUntil(tester, find.text('Continue without AI'));
-      expect(find.text('Continue without AI'), findsOneWidget);
-
-      await tester.tap(find.text('Continue without AI'));
+      await pumpRealIoUntil(tester, find.text('Settings'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();
@@ -622,8 +588,6 @@ void main() {
       await tester.ensureVisible(createButton);
       await tester.pumpAndSettle();
       await tester.tap(createButton);
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Continue without AI'));
       await tester.pumpAndSettle();
 
       await tester.tap(find.text('Settings').last);

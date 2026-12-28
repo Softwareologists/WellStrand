@@ -636,7 +636,6 @@ class SettingsTab extends ConsumerWidget {
           ? 'On'
           : 'Not set up',
       onOpenLearnedTemplates: () => context.push('/templates'),
-      onOpenOnDeviceAi: () => context.push('/settings/on-device-ai'),
       onToggleKeepPdfs: (keep) async {
         final messenger = ScaffoldMessenger.of(context);
         final result = await ref

@@ -260,9 +260,6 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
                 : () => setState(() => _changingMatch = true),
           ),
           const SizedBox(height: 4),
-        ] else if (obs.matchPending) ...[
-          const MatchCheckingHint(),
-          const SizedBox(height: 4),
         ],
         if (_dirty)
           Text(

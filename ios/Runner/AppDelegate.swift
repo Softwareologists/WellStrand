@@ -4,26 +4,17 @@ import LocalAuthentication
 import Security
 import UIKit
 import UniformTypeIdentifiers
-import UserNotifications
-import os
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate, UIDocumentPickerDelegate, UIAdaptivePresentationControllerDelegate {
-  private let deviceCapabilityChannelName = "tech.softwareologists.phr/device_capability"
   private let backupScopeChannelName = "tech.softwareologists.phr/backup_scope"
   private let pdfPickerChannelName = "tech.softwareologists.phr/pdf_picker"
   private let secureStorageChannelName = "tech.softwareologists.phr/secure_storage"
   private let biometricAuthChannelName = "tech.softwareologists.phr/biometric_auth"
   private let healthKitChannelName = "tech.softwareologists.phr/health_kit"
-  private let localLlmChannelName = "tech.softwareologists.phr/local_llm"
-  private let modelDownloadChannelName = "tech.softwareologists.phr/model_download"
-  private let backgroundProcessingChannelName = "tech.softwareologists.phr/background_processing"
   private let keychainServiceName = "tech.softwareologists.phr.secure_storage"
   private lazy var healthStore = HKHealthStore()
-  private let localLlm = LocalLlmBridge()
-  private let modelDownload = ModelDownloadBridge()
   private var pendingPdfPickerResult: FlutterResult?
-  private var importBackgroundTask: UIBackgroundTaskIdentifier = .invalid
 
   override func application(
     _ application: UIApplication,
@@ -34,22 +25,6 @@ import os
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
-
-    let capabilityChannel = FlutterMethodChannel(
-      name: deviceCapabilityChannelName,
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    capabilityChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self = self else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      if call.method == "getDeviceCapabilities" {
-        result(self.readDeviceCapabilities())
-      } else {
-        result(FlutterMethodNotImplemented)
-      }
-    }
 
     let pdfPickerChannel = FlutterMethodChannel(
       name: pdfPickerChannelName,
@@ -114,46 +89,6 @@ import os
       self.handleHealthKitCall(method: call.method, arguments: call.arguments, result: result)
     }
 
-    let localLlmChannel = FlutterMethodChannel(
-      name: localLlmChannelName,
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    localLlmChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self = self else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      self.localLlm.handle(call, result: result)
-    }
-
-    let modelDownloadChannel = FlutterMethodChannel(
-      name: modelDownloadChannelName,
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    modelDownloadChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self = self else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      self.modelDownload.handle(call, result: result)
-    }
-    FlutterEventChannel(
-      name: modelDownloadChannelName + "/events",
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    ).setStreamHandler(modelDownload)
-
-    let backgroundProcessingChannel = FlutterMethodChannel(
-      name: backgroundProcessingChannelName,
-      binaryMessenger: engineBridge.applicationRegistrar.messenger()
-    )
-    backgroundProcessingChannel.setMethodCallHandler { [weak self] call, result in
-      guard let self = self else {
-        result(FlutterMethodNotImplemented)
-        return
-      }
-      self.handleBackgroundProcessingCall(method: call.method, arguments: call.arguments, result: result)
-    }
-
     let backupScopeChannel = FlutterMethodChannel(
       name: backupScopeChannelName,
       binaryMessenger: engineBridge.applicationRegistrar.messenger()
@@ -176,22 +111,6 @@ import os
         result(FlutterMethodNotImplemented)
       }
     }
-  }
-
-  override func application(
-    _ application: UIApplication,
-    handleEventsForBackgroundURLSession identifier: String,
-    completionHandler: @escaping () -> Void
-  ) {
-    guard identifier == ModelDownloadBridge.sessionIdentifier else {
-      completionHandler()
-      return
-    }
-    modelDownload.attachSession(completionHandler: completionHandler)
-  }
-
-  func applicationDidReceiveMemoryWarning(_ application: UIApplication) {
-    localLlm.unloadForMemoryWarning()
   }
 
   private func handleSecureStorageCall(
@@ -357,49 +276,6 @@ import os
     let callback = pendingPdfPickerResult
     pendingPdfPickerResult = nil
     callback?(nil)
-  }
-
-  private func readDeviceCapabilities() -> [String: Any] {
-    let bytesPerMiB: UInt64 = 1024 * 1024
-    let totalRamMb = Int(ProcessInfo.processInfo.physicalMemory / bytesPerMiB)
-    let availableRamMb = Int(UInt64(os_proc_available_memory()) / bytesPerMiB)
-    let freeStorageMb = readFreeStorageMb(bytesPerMiB: Int64(bytesPerMiB))
-    let socModel = readMachineIdentifier()
-
-    return [
-      "totalRamMb": totalRamMb,
-      "availableRamMb": availableRamMb,
-      "freeStorageMb": freeStorageMb,
-      "isLowRamDevice": totalRamMb <= 3072,
-      "socModel": socModel,
-      "cpuCores": ProcessInfo.processInfo.processorCount,
-      "platform": "ios",
-    ]
-  }
-
-  private func readFreeStorageMb(bytesPerMiB: Int64) -> Int {
-    let homeUrl = URL(fileURLWithPath: NSHomeDirectory())
-    let values = try? homeUrl.resourceValues(forKeys: [
-      .volumeAvailableCapacityForImportantUsageKey,
-      .volumeAvailableCapacityKey,
-    ])
-    if let importantBytes = values?.volumeAvailableCapacityForImportantUsage {
-      return Int(importantBytes / bytesPerMiB)
-    }
-    if let availableBytes = values?.volumeAvailableCapacity {
-      return Int(Int64(availableBytes) / bytesPerMiB)
-    }
-    return 0
-  }
-
-  private func readMachineIdentifier() -> String {
-    var systemInfo = utsname()
-    uname(&systemInfo)
-    let mirror = Mirror(reflecting: systemInfo.machine)
-    return mirror.children.reduce(into: "") { identifier, element in
-      guard let value = element.value as? Int8, value != 0 else { return }
-      identifier.append(String(UnicodeScalar(UInt8(value))))
-    }
   }
 
   private func handleHealthKitCall(
@@ -915,73 +791,6 @@ import os
       return (type, HKQuantity(unit: HKUnit.count().unitDivided(by: .minute()), doubleValue: value))
     default:
       return nil
-    }
-  }
-
-  private func handleBackgroundProcessingCall(
-    method: String,
-    arguments: Any?,
-    result: @escaping FlutterResult
-  ) {
-    switch method {
-    case "requestNotificationPermission":
-      let center = UNUserNotificationCenter.current()
-      let categories: Set<UNNotificationCategory> = [
-        UNNotificationCategory(identifier: "model_download", actions: [], intentIdentifiers: [], options: []),
-        UNNotificationCategory(identifier: "report_processing", actions: [], intentIdentifiers: [], options: []),
-        UNNotificationCategory(identifier: "report_ready", actions: [], intentIdentifiers: [], options: []),
-      ]
-      center.setNotificationCategories(categories)
-      center.requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
-        DispatchQueue.main.async {
-          result(granted)
-        }
-      }
-    case "startImportForeground":
-      if importBackgroundTask == .invalid {
-        importBackgroundTask = UIApplication.shared.beginBackgroundTask(
-          withName: "LabReportAiRefinement"
-        ) { [weak self] in
-          self?.endImportBackgroundTask()
-        }
-      }
-      result(nil)
-    case "updateImportProgress":
-      result(nil)
-    case "stopImportForeground":
-      endImportBackgroundTask()
-      result(nil)
-    case "showImportReadyNotification":
-      let args = arguments as? [String: Any]
-      let title = (args?["title"] as? String) ?? "Lab report ready to review"
-      let body = (args?["body"] as? String) ?? "Tap to review and save your results."
-      let content = UNMutableNotificationContent()
-      content.title = title
-      content.body = body
-      content.categoryIdentifier = "report_ready"
-      content.sound = .default
-      let request = UNNotificationRequest(
-        identifier: "report_ready_import",
-        content: content,
-        trigger: nil
-      )
-      UNUserNotificationCenter.current().add(request) { _ in }
-      result(nil)
-    case "cancelImportNotifications":
-      endImportBackgroundTask()
-      let center = UNUserNotificationCenter.current()
-      center.removePendingNotificationRequests(withIdentifiers: ["report_ready_import"])
-      center.removeDeliveredNotifications(withIdentifiers: ["report_ready_import"])
-      result(nil)
-    default:
-      result(FlutterMethodNotImplemented)
-    }
-  }
-
-  private func endImportBackgroundTask() {
-    if importBackgroundTask != .invalid {
-      UIApplication.shared.endBackgroundTask(importBackgroundTask)
-      importBackgroundTask = .invalid
     }
   }
 }

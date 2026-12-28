@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -19,8 +18,6 @@ import 'package:phr/core/normalization/match_rule_repository.dart';
 import 'package:phr/core/normalization/match_rule_service.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
-import 'package:phr/core/notifications/background_processing_service.dart';
-import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/storage/attachment_blob_store.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -30,7 +27,6 @@ import 'package:phr/features/backup/data/backup_providers.dart';
 import 'package:phr/features/backup/data/drift_auto_backup_prompt_store.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
-import 'package:phr/features/import/domain/metric_match_ai.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/import/presentation/observation_review_card.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
@@ -60,7 +56,6 @@ import 'package:pdf/widgets.dart' as pw;
 import '../../support/fake_auto_backup_service.dart';
 import '../../support/host_sqlcipher.dart';
 import '../../support/host_zstd_codec.dart';
-import '../../support/quorbium_kb.dart';
 import '../../support/test_pdf_engine.dart';
 
 class _QueuedPdfFilePicker implements PdfFilePicker {
@@ -183,7 +178,6 @@ void main() {
   Future<void> pumpFlaggedImport(
     WidgetTester tester, {
     ReportExtractor? extractor,
-    MetricMatchAiAdvisor? matchAdvisor,
     LoincKnowledgeBase? kb,
     bool waitForReview = true,
   }) async {
@@ -228,7 +222,6 @@ void main() {
       ),
       retentionSettingsRepository: retentionRepo,
       metricNormalizer: normalizer,
-      matchAdvisor: matchAdvisor,
       knowledgeBase: kb == null ? null : () async => kb,
     );
 
@@ -244,9 +237,6 @@ void main() {
           layoutTemplateRepositoryPortProvider.overrideWithValue(templateRepo),
           pdfRetentionRepositoryPortProvider.overrideWithValue(retentionRepo),
           pdfFilePickerPortProvider.overrideWithValue(picker),
-          backgroundProcessingServiceProvider.overrideWithValue(
-            const NoopBackgroundProcessingService(),
-          ),
           reportImportWorkflowServicePortProvider.overrideWithValue(
             flaggedWorkflow,
           ),
@@ -949,152 +939,6 @@ void main() {
     }
   });
 
-  Future<List<Completer<Result<String>>>> pumpQuorbiumImport(
-    WidgetTester tester,
-  ) async {
-    final replies = <Completer<Result<String>>>[];
-    Future<Result<String>> model({
-      required String systemPrompt,
-      required String userPrompt,
-      required String jsonSchema,
-    }) {
-      final reply = Completer<Result<String>>();
-      replies.add(reply);
-      return reply.future;
-    }
-
-    await pumpFlaggedImport(
-      tester,
-      extractor: _StubQuorbiumExtractor(),
-      kb: quorbiumKb(),
-      matchAdvisor: MetricMatchAiAdvisor(generator: () async => model),
-      waitForReview: false,
-    );
-    return replies;
-  }
-
-  Result<String> answerRanking(List<MatchCandidate> ranked) => Success(
-    '{"matches":[{"id":"r1","codes":[${ranked.map((c) => '"${c.code}"').join(',')}]}]}',
-  );
-
-  Future<void> tapChip(
-    WidgetTester tester,
-    Finder within,
-    MatchCandidate candidate,
-  ) async {
-    final chip = find.descendant(
-      of: within,
-      matching: find.ancestor(
-        of: find.text(MatchSuggestionLine.candidateLabel(candidate)),
-        matching: find.byType(ChoiceChip),
-      ),
-    );
-    await tester.ensureVisible(chip);
-    await tester.pumpAndSettle();
-    await tester.tapAt(tester.getRect(chip).centerLeft + const Offset(24, 0));
-    await tester.pump();
-    expect(tester.widget<ChoiceChip>(chip).selected, isTrue);
-  }
-
-  ExtractedObservationDraft quorbiumRow(WidgetTester tester) =>
-      ProviderScope.containerOf(
-        tester.element(find.byType(ObservationReviewCard)),
-      ).read(pdfImportControllerProvider).draft!.observations.single;
-
-  testWidgets(
-    'shows processing screen before review while AI ranks, then opens review with AI pick tag',
-    (tester) async {
-      final replies = await pumpQuorbiumImport(tester);
-      expect(find.text('Processing Lab Report'), findsOneWidget);
-      expect(find.byType(ObservationReviewCard), findsNothing);
-      expect(find.text('Live preview (read-only)'), findsOneWidget);
-
-      final container = ProviderScope.containerOf(
-        tester.element(find.text('Processing Lab Report')),
-      );
-      final before = container
-          .read(pdfImportControllerProvider)
-          .draft!
-          .observations
-          .single
-          .matchSuggestions;
-      expect(before, hasLength(3));
-
-      replies.single.complete(answerRanking([before[0], before[2]]));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ObservationReviewCard), findsOneWidget);
-      expect(quorbiumRow(tester).matchSuggestions, [
-        before[0],
-        before[2],
-        before[1],
-      ]);
-      expect(find.textContaining('AI pick'), findsOneWidget);
-      await tapChip(tester, find.byType(ObservationReviewCard), before[2]);
-      await tester.tap(find.byTooltip('Accept'));
-      await tester.pumpAndSettle();
-
-      expect(quorbiumRow(tester).canonicalCode, before[2].code);
-    },
-  );
-
-  testWidgets(
-    'skipping AI opens review immediately and ignores late AI answer',
-    (tester) async {
-      final replies = await pumpQuorbiumImport(tester);
-      expect(find.text('Processing Lab Report'), findsOneWidget);
-
-      await tester.tap(find.byKey(const ValueKey('skip_ai_review_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.byType(ObservationReviewCard), findsOneWidget);
-      final shown = quorbiumRow(tester).matchSuggestions;
-      expect(find.textContaining('AI pick'), findsNothing);
-      final dropped = quorbiumCodes.firstWhere(
-        (code) => !shown.any((c) => c.code == code),
-      );
-
-      await tapChip(tester, find.byType(ObservationReviewCard), shown[2]);
-      replies.single.complete(
-        Success('{"matches":[{"id":"r1","codes":["$dropped"]}]}'),
-      );
-      await tester.pumpAndSettle();
-
-      expect(quorbiumRow(tester).matchSuggestions, shown);
-      await tester.tap(find.byTooltip('Accept'));
-      await tester.pumpAndSettle();
-
-      expect(quorbiumRow(tester).canonicalCode, shown[2].code);
-    },
-  );
-
-  testWidgets(
-    'a chip chosen on the Check page after skipping AI is the one Accept applies',
-    (tester) async {
-      final replies = await pumpQuorbiumImport(tester);
-      await tester.tap(find.byKey(const ValueKey('skip_ai_review_button')));
-      await tester.pumpAndSettle();
-
-      final shown = quorbiumRow(tester).matchSuggestions;
-      await tester.tap(checkButtonIn(cardFor('Quorbium')));
-      await pumpUntilPageImage(tester);
-      await tester.pump();
-
-      await tapChip(
-        tester,
-        find.byKey(const ValueKey('observation_check_page')),
-        shown[2],
-      );
-      replies.single.complete(answerRanking([shown[0], shown[2]]));
-      await tester.pumpAndSettle();
-
-      await tester.tap(inCheckPage(find.text('Accept')));
-      await tester.pumpAndSettle();
-
-      expect(quorbiumRow(tester).canonicalCode, shown[2].code);
-    },
-  );
-
   testWidgets('accepts a suggested match from the card', (tester) async {
     await pumpFlaggedImport(tester, extractor: _StubSuggestionExtractor());
 
@@ -1348,42 +1192,6 @@ void main() {
   });
 }
 
-class _StubQuorbiumExtractor implements ReportExtractor {
-  @override
-  String get extractorId => 'stub_quorbium';
-
-  @override
-  bool get isAvailable => true;
-
-  @override
-  ExtractionStrategy get strategy => ExtractionStrategy.localLlm;
-
-  @override
-  Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
-    return Success(
-      ParsedReportDraft(
-        reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
-        reportDate: DateTime.utc(2026, 10, 1),
-        strategyUsed: ExtractionStrategy.localLlm,
-        overallConfidence: 0.9,
-        observations: const [
-          ExtractedObservationDraft(
-            id: 'obs-1',
-            rawLabel: 'Quorbium',
-            numericValue: 12,
-            unit: 'ug/dL',
-            confidence: 0.95,
-            sourcePage: 1,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _StubSuggestionExtractor implements ReportExtractor {
   @override
   String get extractorId => 'stub_suggestion';
@@ -1392,7 +1200,7 @@ class _StubSuggestionExtractor implements ReportExtractor {
   bool get isAvailable => true;
 
   @override
-  ExtractionStrategy get strategy => ExtractionStrategy.localLlm;
+  ExtractionStrategy get strategy => ExtractionStrategy.heuristic;
 
   @override
   Future<Result<ParsedReportDraft>> extract(
@@ -1403,7 +1211,7 @@ class _StubSuggestionExtractor implements ReportExtractor {
         reportTitle: 'Apollo Checkup',
         vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
         observations: const [
           ExtractedObservationDraft(
@@ -1449,7 +1257,7 @@ class _StubMatchAndCheckExtractor implements ReportExtractor {
   bool get isAvailable => true;
 
   @override
-  ExtractionStrategy get strategy => ExtractionStrategy.localLlm;
+  ExtractionStrategy get strategy => ExtractionStrategy.heuristic;
 
   @override
   Future<Result<ParsedReportDraft>> extract(
@@ -1460,7 +1268,7 @@ class _StubMatchAndCheckExtractor implements ReportExtractor {
         reportTitle: 'Apollo Checkup',
         vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.6,
         observations: const [
           ExtractedObservationDraft(
@@ -1488,7 +1296,7 @@ class _StubAutomaticExtractor implements ReportExtractor {
   bool get isAvailable => true;
 
   @override
-  ExtractionStrategy get strategy => ExtractionStrategy.localLlm;
+  ExtractionStrategy get strategy => ExtractionStrategy.heuristic;
 
   @override
   Future<Result<ParsedReportDraft>> extract(
@@ -1499,7 +1307,7 @@ class _StubAutomaticExtractor implements ReportExtractor {
         reportTitle: 'Apollo Checkup',
         vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
         observations: const [
           ExtractedObservationDraft(
@@ -1538,7 +1346,7 @@ class _StubFlaggedExtractor implements ReportExtractor {
   bool get isAvailable => true;
 
   @override
-  ExtractionStrategy get strategy => ExtractionStrategy.localLlm;
+  ExtractionStrategy get strategy => ExtractionStrategy.heuristic;
 
   @override
   Future<Result<ParsedReportDraft>> extract(
@@ -1549,7 +1357,7 @@ class _StubFlaggedExtractor implements ReportExtractor {
         reportTitle: 'Apollo Checkup',
         vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.68,
         observations: const [
           ExtractedObservationDraft(

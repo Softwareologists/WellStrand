@@ -39,24 +39,6 @@ check_toolchain() {
     exit 1
   fi
   export ANDROID_NDK_HOME=$ndk ANDROID_NDK_ROOT=$ndk
-  check_llama_cpp
-}
-
-check_llama_cpp() {
-  local dir=third_party/llama.cpp head
-  if [[ ! -f "$dir/CMakeLists.txt" ]]; then
-    echo "$dir is not checked out; run git submodule update --init." >&2
-    exit 1
-  fi
-  if [[ "$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)" == "$(cd "$dir" && pwd)" ]]; then
-    head=$(git -C "$dir" rev-parse HEAD)
-    if [[ "$head" != "$LLAMA_CPP_COMMIT" ]]; then
-      echo "llama.cpp $LLAMA_CPP_TAG ($LLAMA_CPP_COMMIT) required, found $head." >&2
-      exit 1
-    fi
-  else
-    echo "No git metadata for $dir; its commit cannot be checked against $LLAMA_CPP_TAG." >&2
-  fi
 }
 
 locked_version() {

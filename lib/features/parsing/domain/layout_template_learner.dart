@@ -4,7 +4,6 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
-import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
@@ -328,9 +327,7 @@ class LayoutTemplateLearner {
                 LayoutFingerprinter.normalizeLabel(obs.rawReferenceText!);
         var matchesNumericRef = false;
         if (!matchesRawRef && (obs.refLow != null || obs.refHigh != null)) {
-          final parsedRange = LlmExtractionJsonParser.parseReferenceRange(
-            cleaned,
-          );
+          final parsedRange = ReportTextUtils.parseReferenceRange(cleaned);
           if (parsedRange != null &&
               parsedRange.low == obs.refLow &&
               parsedRange.high == obs.refHigh) {

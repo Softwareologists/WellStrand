@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -13,10 +12,9 @@ import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
-import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
-import 'package:phr/features/parsing/domain/local_llm_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
+import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:path/path.dart' as p;
 
 import '../../support/host_sqlcipher.dart';
@@ -30,7 +28,7 @@ void main() {
   late LayoutTemplateLearner learner;
   late MetricNormalizer normalizer;
   late LearnedTemplateExtractor templateExtractor;
-  late _CountingLocalLlmRuntime llmRuntime;
+  late _CountingFallbackExtractor llmRuntime;
   late ParsingPipeline pipeline;
 
   setUpAll(verifyHostSqlCipher);
@@ -60,12 +58,8 @@ void main() {
       repository: repository,
       normalizer: normalizer,
     );
-    llmRuntime = _CountingLocalLlmRuntime();
-    final llmExtractor = LocalLlmExtractor(
-      runtime: llmRuntime,
-      jsonParser: LlmExtractionJsonParser(normalizer),
-    );
-    pipeline = ParsingPipeline(extractors: [templateExtractor, llmExtractor]);
+    llmRuntime = _CountingFallbackExtractor();
+    pipeline = ParsingPipeline(extractors: [templateExtractor, llmRuntime]);
   });
 
   tearDown(() async {
@@ -103,7 +97,7 @@ FBS | 70 - 99 | 96 | mg/dL
       reportTitle: 'Metabolic & CBC',
       vendorName: 'Metro Diagnostics Lab',
       reportDate: DateTime.utc(2026, 1, 15),
-      strategyUsed: ExtractionStrategy.localLlm,
+      strategyUsed: ExtractionStrategy.heuristic,
       overallConfidence: 0.94,
       observations: const [
         ExtractedObservationDraft(
@@ -328,7 +322,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'Panel',
         vendorName: 'Apex Pathology',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.92,
         observations: [
           ExtractedObservationDraft(
@@ -464,7 +458,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
     expect(llmRuntime.callCount, equals(1));
     expect(
       (reorderedRes as Success<ParsedReportDraft>).value.strategyUsed,
-      equals(ExtractionStrategy.localLlm),
+      equals(ExtractionStrategy.heuristic),
     );
 
     // 2. Delimiter change -> LLM fallback.
@@ -487,7 +481,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
     expect(llmRuntime.callCount, equals(2));
     expect(
       (colonRes as Success<ParsedReportDraft>).value.strategyUsed,
-      equals(ExtractionStrategy.localLlm),
+      equals(ExtractionStrategy.heuristic),
     );
 
     // 3. Silent body drift (header identical so hash matches, but body swaps unit and value columns).
@@ -602,7 +596,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
     expect(llmRuntime.callCount, equals(3));
     expect(
       (silentRes as Success<ParsedReportDraft>).value.strategyUsed,
-      equals(ExtractionStrategy.localLlm),
+      equals(ExtractionStrategy.heuristic),
     );
 
     // 4. Spatial horizontal column shift > 20% page width changes columnBuckets -> LLM fallback.
@@ -689,7 +683,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
     expect(llmRuntime.callCount, equals(4));
     expect(
       (shiftedRes as Success<ParsedReportDraft>).value.strategyUsed,
-      equals(ExtractionStrategy.localLlm),
+      equals(ExtractionStrategy.heuristic),
     );
   });
 
@@ -723,7 +717,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'Multi',
         vendorName: 'North Lab',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.95,
         observations: [
           ExtractedObservationDraft(
@@ -781,7 +775,7 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'Clinic Check',
         vendorName: 'City Clinic',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.90,
         observations: [
           ExtractedObservationDraft(
@@ -856,10 +850,10 @@ Creatinine | 0.6 - 1.3 | 0.95 | mg/dL
     expect(remaining, isEmpty);
 
     final resetFallback = await pipeline.extract(multiPageTabDoc);
-    expect(llmRuntime.callCount, equals(3));
+    expect(llmRuntime.callCount, equals(2));
     expect(
       (resetFallback as Success<ParsedReportDraft>).value.strategyUsed,
-      equals(ExtractionStrategy.localLlm),
+      equals(ExtractionStrategy.heuristic),
     );
   });
 
@@ -916,7 +910,7 @@ TSH | 2.1 | mIU/L | 0.4 - 4.0
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'COMPLETE BLOOD COUNT',
         vendorName: 'Quest Diagnostics',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.94,
         observations: [
           ExtractedObservationDraft(
@@ -996,7 +990,7 @@ ALT | 24 | U/L | 7 - 56
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'LIPID PANEL',
         vendorName: 'Northstar Care',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.93,
         observations: [
           ExtractedObservationDraft(
@@ -1047,7 +1041,7 @@ Hb-X | 14.1 | g/dL | 12.0 - 15.5
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'Chemistry',
         vendorName: 'Harmony Diagnostics',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.94,
         observations: [
           ExtractedObservationDraft(
@@ -1071,14 +1065,28 @@ Hb-X | 14.1 | g/dL | 12.0 - 15.5
       hasLength(1),
     );
 
-    llmRuntime.responseBuilder = (prompt) => jsonEncode({
-      'vendorName': 'Harmony Diagnostics',
-      'reportTitle': 'Urinalysis',
-      'observations': [
-        {'label': 'Urine Ketones', 'textValue': 'Negative', 'sourcePage': 1},
-        {'label': 'Urine Glucose', 'textValue': 'Negative', 'sourcePage': 1},
+    llmRuntime.responseBuilder = (_) => const ParsedReportDraft(
+      vendorName: 'Harmony Diagnostics',
+      reportTitle: 'Urinalysis',
+      strategyUsed: ExtractionStrategy.heuristic,
+      overallConfidence: 0.9,
+      observations: [
+        ExtractedObservationDraft(
+          id: 'h-1',
+          rawLabel: 'Urine Ketones',
+          textValue: 'Negative',
+          confidence: 0.9,
+          sourcePage: 1,
+        ),
+        ExtractedObservationDraft(
+          id: 'h-2',
+          rawLabel: 'Urine Glucose',
+          textValue: 'Negative',
+          confidence: 0.9,
+          sourcePage: 1,
+        ),
       ],
-    });
+    );
 
     const mixedDoc1 = IngestedPdfDocument(
       fileName: 'harmony_mixed_1.pdf',
@@ -1244,7 +1252,7 @@ Hemoglobin | 14.0 | g/dL | 12.0 - 15.5
       confirmedDraft: const ParsedReportDraft(
         reportTitle: 'CBC',
         vendorName: 'Zenith Clinical Labs',
-        strategyUsed: ExtractionStrategy.localLlm,
+        strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.94,
         observations: [
           ExtractedObservationDraft(
@@ -1298,24 +1306,32 @@ Triglycerides | mg/dL | 135 | < 150
       ],
     );
 
-    llmRuntime.responseBuilder = (prompt) => jsonEncode({
-      'vendorName': 'Zenith Clinical Labs',
-      'reportTitle': 'Lipids',
-      'observations': [
-        {
-          'label': 'Total Cholesterol',
-          'numericValue': 188,
-          'unit': 'mg/dL',
-          'refHigh': 200,
-        },
-        {
-          'label': 'Triglycerides',
-          'numericValue': 135,
-          'unit': 'mg/dL',
-          'refHigh': 150,
-        },
+    llmRuntime.responseBuilder = (_) => const ParsedReportDraft(
+      vendorName: 'Zenith Clinical Labs',
+      reportTitle: 'Lipids',
+      strategyUsed: ExtractionStrategy.heuristic,
+      overallConfidence: 0.9,
+      observations: [
+        ExtractedObservationDraft(
+          id: 'z-1',
+          rawLabel: 'Total Cholesterol',
+          numericValue: 188,
+          unit: 'mg/dL',
+          refHigh: 200,
+          confidence: 0.9,
+          sourcePage: 1,
+        ),
+        ExtractedObservationDraft(
+          id: 'z-2',
+          rawLabel: 'Triglycerides',
+          numericValue: 135,
+          unit: 'mg/dL',
+          refHigh: 150,
+          confidence: 0.9,
+          sourcePage: 1,
+        ),
       ],
-    });
+    );
 
     final driftRes = await pipeline.extract(partialDriftDoc);
     expect(driftRes, isA<Success<ParsedReportDraft>>());
@@ -1330,11 +1346,13 @@ Triglycerides | mg/dL | 135 | < 150
     );
 
     // Cover letter on Page 1 (LLM yields 0 observations) + matching Page 2 succeeds cleanly.
-    llmRuntime.responseBuilder = (_) => jsonEncode({
-      'vendorName': 'Zenith Clinical Labs',
-      'reportTitle': 'Cover',
-      'observations': <Object>[],
-    });
+    llmRuntime.responseBuilder = (_) => const ParsedReportDraft(
+      vendorName: 'Zenith Clinical Labs',
+      reportTitle: 'Cover',
+      strategyUsed: ExtractionStrategy.heuristic,
+      overallConfidence: 0.9,
+      observations: [],
+    );
 
     const coverPlusTemplateDoc = IngestedPdfDocument(
       fileName: 'zenith_cover_plus_results.pdf',
@@ -1373,43 +1391,62 @@ Hemoglobin | 14.4 | g/dL | 12.0 - 15.5
   });
 }
 
-class _CountingLocalLlmRuntime implements LocalLlmRuntime {
+class _CountingFallbackExtractor implements ReportExtractor {
   int callCount = 0;
   final List<String> recordedPrompts = [];
-  String Function(String userPrompt)? responseBuilder;
+  ParsedReportDraft Function(String prompt)? responseBuilder;
+
+  @override
+  String get extractorId => 'fallback_extractor';
+
+  @override
+  ExtractionStrategy get strategy => ExtractionStrategy.heuristic;
 
   @override
   bool get isAvailable => true;
 
   @override
-  Future<Result<String>> generateStructuredJson({
-    required String systemPrompt,
-    required String userPrompt,
-    required String jsonSchema,
-  }) async {
+  Future<Result<ParsedReportDraft>> extract(
+    IngestedPdfDocument document,
+  ) async {
     callCount++;
-    recordedPrompts.add(userPrompt);
+    final prompt = document.pages
+        .map((p) => '--- PAGE ${p.pageNumber} ---\n${p.fullText}')
+        .join('\n');
+    recordedPrompts.add(prompt);
     if (responseBuilder != null) {
-      return Success(responseBuilder!(userPrompt));
+      final raw = responseBuilder!(prompt);
+      final pageNumbers = [for (final p in document.pages) p.pageNumber];
+      final mapped = [
+        for (final obs in raw.observations)
+          obs.copyWith(
+            sourcePage:
+                obs.sourcePage >= 1 && obs.sourcePage <= pageNumbers.length
+                ? pageNumbers[obs.sourcePage - 1]
+                : pageNumbers.first,
+          ),
+      ];
+      return Success(raw.copyWith(observations: mapped));
     }
-    return Success(
-      jsonEncode({
-        'vendorName': 'Fallback Lab',
-        'reportTitle': 'Fallback Panel',
-        'observations': [
-          {
-            'label': 'Hemoglobin',
-            'numericValue': 14.2,
-            'unit': 'g/dL',
-            'refLow': 12.0,
-            'refHigh': 15.5,
-            'sourcePage': 1,
-          },
+    return const Success(
+      ParsedReportDraft(
+        vendorName: 'Fallback Lab',
+        reportTitle: 'Fallback Panel',
+        strategyUsed: ExtractionStrategy.heuristic,
+        overallConfidence: 0.9,
+        observations: [
+          ExtractedObservationDraft(
+            id: 'fb-1',
+            rawLabel: 'Hemoglobin',
+            numericValue: 14.2,
+            unit: 'g/dL',
+            refLow: 12.0,
+            refHigh: 15.5,
+            confidence: 0.9,
+            sourcePage: 1,
+          ),
         ],
-      }),
+      ),
     );
   }
-
-  @override
-  Future<void> unload(LlmUnloadReason reason) async {}
 }

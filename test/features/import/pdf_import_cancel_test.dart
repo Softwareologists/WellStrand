@@ -4,15 +4,12 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/errors/app_failure.dart';
-import 'package:phr/core/notifications/background_processing_service.dart';
-import 'package:phr/core/notifications/notifications_providers.dart';
 import 'package:phr/core/utils/result.dart';
-import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
-import 'package:phr/features/parsing/domain/llm_cancel_token.dart';
+import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
 class _OnePdfPicker implements PdfFilePicker {
   @override
@@ -23,7 +20,7 @@ class _OnePdfPicker implements PdfFilePicker {
 
 class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
   final Completer<void> release = Completer<void>();
-  final Completer<LlmCancelToken?> seen = Completer<LlmCancelToken?>();
+  final Completer<void> started = Completer<void>();
 
   @override
   bool get canReadScannedPages => false;
@@ -41,11 +38,12 @@ class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
   ));
 
   @override
-  Future<Result<FastPassResult>> runFastPass({
+  Future<Result<({IngestedPdfDocument document, ParsedReportDraft draft})>>
+  runExtraction({
     required IngestedPdfDocument document,
     required Uint8List pdfBytes,
   }) async {
-    seen.complete(LlmCancelToken.current);
+    started.complete();
     await release.future;
     return const Failure(ParsingFailure('stopped'));
   }
@@ -53,39 +51,39 @@ class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
 
 void main() {
   for (final leave in ['discard', 'dispose']) {
-    test(
-      '$leave stops the generation the running extraction started',
-      () async {
-        final workflow = _HangingWorkflow();
-        final container = ProviderContainer(
-          overrides: [
-            pdfFilePickerPortProvider.overrideWithValue(_OnePdfPicker()),
-            reportImportWorkflowServicePortProvider.overrideWithValue(workflow),
-            backgroundProcessingServiceProvider.overrideWithValue(
-              const NoopBackgroundProcessingService(),
-            ),
-          ],
+    test('$leave ignores the result of an in-flight extraction', () async {
+      final workflow = _HangingWorkflow();
+      final container = ProviderContainer(
+        overrides: [
+          pdfFilePickerPortProvider.overrideWithValue(_OnePdfPicker()),
+          reportImportWorkflowServicePortProvider.overrideWithValue(workflow),
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(pdfImportControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      final extraction = container
+          .read(pdfImportControllerProvider.notifier)
+          .pickAndExtract();
+      await workflow.started.future;
+
+      if (leave == 'discard') {
+        container.read(pdfImportControllerProvider.notifier).discard();
+      } else {
+        container.dispose();
+      }
+
+      workflow.release.complete();
+      final picked = await extraction;
+      expect(picked, isFalse);
+
+      if (leave == 'discard') {
+        expect(
+          container.read(pdfImportControllerProvider).stage,
+          PdfImportStage.idle,
         );
-        addTearDown(container.dispose);
-        container.listen(pdfImportControllerProvider, (_, _) {});
-
-        final extraction = container
-            .read(pdfImportControllerProvider.notifier)
-            .pickAndExtract();
-        final token = await workflow.seen.future;
-        expect(token, isNotNull);
-        expect(token!.isCancelled, isFalse);
-
-        if (leave == 'discard') {
-          container.read(pdfImportControllerProvider.notifier).discard();
-        } else {
-          container.dispose();
-        }
-
-        expect(token.isCancelled, isTrue);
-        workflow.release.complete();
-        await extraction;
-      },
-    );
+      }
+    });
   }
 }

@@ -6,7 +6,6 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
-import 'package:phr/features/parsing/domain/llm_extraction_json_parser.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
@@ -390,9 +389,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         mapping.referenceColumn! < cells.length) {
       final candidateRef = cells[mapping.referenceColumn!].trim();
       if (candidateRef.isNotEmpty && candidateRef != '-') {
-        final parsedRange = LlmExtractionJsonParser.parseReferenceRange(
-          candidateRef,
-        );
+        final parsedRange = ReportTextUtils.parseReferenceRange(candidateRef);
         if (parsedRange != null) {
           refLow = parsedRange.low;
           refHigh = parsedRange.high;

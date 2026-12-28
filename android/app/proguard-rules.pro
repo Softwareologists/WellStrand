@@ -4,4 +4,3 @@
 -dontwarn com.google.mlkit.vision.text.japanese.**
 -dontwarn com.google.mlkit.vision.text.korean.**
 -keep class * implements com.google.firebase.components.ComponentRegistrar { <init>(); }
--keep class tech.softwareologists.phr.LlmNative { native <methods>; }
