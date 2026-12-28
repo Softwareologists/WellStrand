@@ -1,0 +1,21 @@
+{
+  "version": "en-v1",
+  "release_tag": "ml-models-v1",
+  "filename": "wellstrand-ml-en-v1.tar.gz",
+  "url": "https://github.com/Softwareologists/WellStrand/releases/download/ml-models-v1/wellstrand-ml-en-v1.tar.gz",
+  "sha256": "c561cb12ebe8ea17d876b3b3c02d8876aad61b416925094cc6b8cf893e183bfa",
+  "size_bytes": 23450903,
+  "files": [
+    "tier1_tagger_int8.onnx",
+    "tier1_calibration.json",
+    "loinc_encoder_int8.onnx",
+    "loinc_index_int8.bin",
+    "loinc_index_scales_f16.bin",
+    "loinc_index_meta.json.gz",
+    "loinc_tokenizer.json",
+    "loinc_ranker.txt",
+    "loinc_aliases.json",
+    "accept_gate.txt",
+    "accept_gate_cal.json"
+  ]
+}

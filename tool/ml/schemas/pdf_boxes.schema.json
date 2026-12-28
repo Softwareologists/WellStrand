@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wellstrand.local/schemas/pdf_boxes.schema.json",
+  "title": "PDFium Extracted Text Boxes",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["file_name", "pdf_sha256", "size_bytes", "pages"],
+  "properties": {
+    "file_name": { "type": "string", "minLength": 1 },
+    "pdf_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "size_bytes": { "type": "integer", "minimum": 0 },
+    "pages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "page_number",
+          "width",
+          "height",
+          "full_text",
+          "is_likely_scanned",
+          "blocks"
+        ],
+        "properties": {
+          "page_number": { "type": "integer", "minimum": 1 },
+          "width": { "type": "number", "exclusiveMinimum": 0 },
+          "height": { "type": "number", "exclusiveMinimum": 0 },
+          "full_text": { "type": "string" },
+          "is_likely_scanned": { "type": "boolean" },
+          "blocks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "text", "left", "top", "right", "bottom"],
+              "properties": {
+                "id": { "type": "integer", "minimum": 0 },
+                "text": { "type": "string", "minLength": 1 },
+                "left": { "type": "number" },
+                "top": { "type": "number" },
+                "right": { "type": "number" },
+                "bottom": { "type": "number" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

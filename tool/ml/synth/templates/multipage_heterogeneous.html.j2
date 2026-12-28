@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+<meta charset="utf-8">
+<style>
+  @page {
+    size: {{ page_width_pt }}pt {{ page_height_pt }}pt;
+    margin: 18pt 20pt 18pt 20pt;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: {{ font_family }};
+    font-size: 7.0pt;
+    line-height: 1.14;
+    color: #1c2430;
+    margin: 0;
+    padding: 0;
+  }
+  .page {
+    page-break-after: always;
+    position: relative;
+  }
+  .page:last-child { page-break-after: auto; }
+  .banner {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #0d4b7a;
+    padding-bottom: 4pt;
+    margin-bottom: 4pt;
+  }
+  .banner-teal {
+    border-bottom: 2px solid #0f766e;
+  }
+  .lab-name { font-size: 11pt; font-weight: 700; color: #0d4b7a; }
+  .lab-name-teal { font-size: 11pt; font-weight: 700; color: #0f766e; }
+  .meta-box {
+    width: 100%;
+    border-collapse: collapse;
+    border: 1px solid #cbd2d9;
+    background: #f8fafc;
+    font-size: 6.8pt;
+    margin-bottom: 4pt;
+  }
+  .meta-box td { padding: 1.5pt 4pt; vertical-align: top; }
+  .dept-bar {
+    text-align: center;
+    font-weight: 700;
+    font-size: 7.8pt;
+    border-top: 1px solid #7b8794;
+    border-bottom: 1px solid #7b8794;
+    padding: 1.5pt 0;
+    margin: 3pt 0;
+  }
+  table.grid {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 3pt;
+  }
+  table.grid th {
+    text-align: left;
+    font-size: 6.9pt;
+    border-top: 1px solid #222;
+    border-bottom: 1px solid #222;
+    padding: 2pt 3pt;
+    background: #f1f5f9;
+  }
+  table.grid td {
+    padding: 1.6pt 3pt;
+    vertical-align: top;
+    border-bottom: 0.5pt solid #e2e8f0;
+  }
+  .val-abn { font-weight: 700; }
+  .sec-row td {
+    font-weight: 700;
+    background: #eef2f7;
+    padding: 2pt 3pt;
+    font-size: 7.1pt;
+  }
+  .method-sub {
+    display: block;
+    font-size: 6.0pt;
+    color: #475569;
+  }
+  .ref-block {
+    margin: 2pt 0 3pt 0;
+    padding: 3pt 5pt;
+    border: 1px solid #94a3b8;
+    font-size: 6.6pt;
+    background: #ffffff;
+  }
+  .two-cards {
+    display: flex;
+    gap: 8pt;
+    margin: 3pt 0;
+  }
+  .two-cards > .card {
+    flex: 1;
+    border: 1px solid #64748b;
+    padding: 3pt 5pt;
+    font-size: 6.5pt;
+  }
+  .guide-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 4pt;
+    font-size: 6.5pt;
+  }
+  .guide-table th, .guide-table td {
+    border: 0.7pt solid #64748b;
+    padding: 1.8pt 3pt;
+    text-align: left;
+  }
+  .guide-table th { background: #e2e8f0; }
+  .four-grid {
+    display: flex;
+    gap: 4pt;
+    margin-top: 4pt;
+    font-size: 6.0pt;
+  }
+  .four-grid > div {
+    flex: 1;
+    border: 0.7pt solid #94a3b8;
+    padding: 2pt 3pt;
+  }
+  .prose {
+    margin-top: 4pt;
+    font-size: 6.5pt;
+    color: #334155;
+  }
+  .rounded-box {
+    border: 1px solid #94a3b8;
+    border-radius: 5pt;
+    padding: 6pt 8pt;
+    margin-bottom: 6pt;
+    background: #f8fafc;
+    font-size: 6.7pt;
+  }
+  .two-col-legal {
+    display: flex;
+    gap: 10pt;
+    border: 1px solid #475569;
+    padding: 6pt;
+    font-size: 6.6pt;
+  }
+  .two-col-legal > div { flex: 1; }
+  .footer {
+    margin-top: 8pt;
+    border-top: 1px solid #cbd2d9;
+    padding-top: 3pt;
+    font-size: 6.2pt;
+    color: #475569;
+    display: flex;
+    justify-content: space-between;
+  }
+  .cover-box {
+    margin-top: 40pt;
+    text-align: center;
+    padding: 20pt;
+    border: 1px solid #cbd2d9;
+    background: #f8fafc;
+  }
+</style>
+</head>
+<body>
+{% for page in pages %}
+<div class="page">
+  {% if page.archetype == 'cover_negative' %}
+    <div class="cover-box">
+      <div class="lab-name-teal" style="font-size: 16pt;">{{ lab_name }}</div>
+      <h2>{{ report_title }}</h2>
+      <p>Patient: {{ patient_name }} ({{ patient_age }}Y/{{ patient_sex }})</p>
+      <p>Date: {{ report_date_str }}</p>
+      <p>Report Status: Complete Final Report</p>
+    </div>
+  {% else %}
+    <div class="banner {{ 'banner-teal' if mode == 'pharmeasy_thyrocare_multi_page' else '' }}">
+      <div>
+        <div class="{{ 'lab-name-teal' if mode == 'pharmeasy_thyrocare_multi_page' else 'lab-name' }}">{{ lab_name }}</div>
+        <div style="font-size: 6.4pt;">{{ accreditation_line }} | {{ lab_address }}</div>
+      </div>
+      <div style="text-align: right; font-size: 6.4pt;">
+        <div><strong>{{ report_title }}</strong></div>
+        <div>Status: Final Report</div>
+      </div>
+    </div>
+
+    <table class="meta-box">
+      <tr>
+        <td>Patient Name: {{ patient_name }}</td>
+        <td>Age/Gender: {{ patient_age }}Y/{{ patient_sex }}</td>
+        <td>Collected: {{ report_date_str }} 08:30</td>
+      </tr>
+      <tr>
+        <td>Patient ID: {{ patient_id }}</td>
+        <td>Ref. Doctor: {{ physician_name }}</td>
+        <td>Reported: {{ report_date_str }} 14:20</td>
+      </tr>
+    </table>
+
+    {% if page.dept_heading %}
+      <div class="dept-bar">{{ page.dept_heading }}</div>
+    {% endif %}
+
+    {% if page.archetype == 'dense_5col_nested_method' %}
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Result</th><th>Unit</th><th>Bio. Ref. Interval</th><th>Method</th></tr></thead>
+        <tbody>
+          {% for sec in page.sections %}
+            <tr class="sec-row"><td colspan="5">{{ sec.title }}</td></tr>
+            {% for row in sec.rows %}
+              <tr>
+                <td>{{ row.name }}</td>
+                <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+                <td>{{ row.unit }}</td>
+                <td>{{ row.raw_ref }}</td>
+                <td>{{ row.method }}</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif page.archetype == 'single_test_multiline_unit' %}
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Result</th><th>Unit</th><th>Bio. Ref. Interval</th><th>Method</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name_line1 }}<br>{{ row.name_line2 }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit_line1 }}<br>{{ row.unit_line2 }}</td>
+              <td>{{ row.raw_ref }}</td>
+              <td>{{ row.method }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif page.archetype == 'panel_plus_4col_ncep_matrix' %}
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Result</th><th>Unit</th><th>Bio. Ref. Interval</th><th>Method</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit }}</td>
+              <td>{{ row.raw_ref }}</td>
+              <td>{{ row.method }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="prose"><strong>Comment:</strong> Reference Interval as per guideline classification (non-patient table).</div>
+      <table class="guide-table">
+        <tr><th>Parameter</th><th>Desirable</th><th>Borderline High</th><th>High</th><th>Very High</th></tr>
+        {% for g in page.guideline_rows %}
+          <tr><td>{{ g.param }}</td><td>{{ g.c1 }}</td><td>{{ g.c2 }}</td><td>{{ g.c3 }}</td><td>{{ g.c4 }}</td></tr>
+        {% endfor %}
+      </table>
+
+    {% elif page.archetype == 'stacked_mini_tables_repeated_headers' %}
+      {% for mini in page.mini_tables %}
+        <table class="grid">
+          <thead><tr><th>Test Name</th><th>Result</th><th>Unit</th><th>Bio. Ref. Interval</th><th>Method</th></tr></thead>
+          <tbody>
+            {% for row in mini.rows %}
+              <tr>
+                <td>{{ row.name }}</td>
+                <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+                <td>{{ row.unit }}</td>
+                <td>{{ row.raw_ref }}</td>
+                <td>{{ row.method }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% if mini.comment %}
+          <div class="prose"><strong>Comments:-</strong> {{ mini.comment }}</div>
+        {% endif %}
+      {% endfor %}
+
+    {% elif page.archetype == 'qualitative_urinalysis_panel' %}
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Result</th><th>Unit</th><th>Bio. Ref. Interval</th><th>Method</th></tr></thead>
+        <tbody>
+          {% for sec in page.sections %}
+            <tr class="sec-row"><td colspan="5">{{ sec.title }}</td></tr>
+            {% for row in sec.rows %}
+              <tr>
+                <td>{{ row.name }}</td>
+                <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+                <td>{{ row.unit }}</td>
+                <td>{{ row.raw_ref }}</td>
+                <td>{{ row.method }}</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+      <div style="text-align: center; margin-top: 6pt; font-weight: 700;">*** End Of Report ***</div>
+
+    {% elif page.archetype == 'unit_last_inline_method_flag' %}
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Results</th><th>Biological Reference Interval</th><th>Units</th></tr></thead>
+        <tbody>
+          {% for sec in page.sections %}
+            <tr class="sec-row"><td colspan="4">{{ sec.title }}</td></tr>
+            {% for row in sec.rows %}
+              <tr>
+                <td>{{ row.name }}<span class="method-sub">METHOD : {{ row.method }}</span></td>
+                <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}{% if row.flag %} {{ row.flag }}{% endif %}</td>
+                <td>{% for ln in row.ref_lines %}{{ ln }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+                <td>{{ row.unit }}</td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif page.archetype == 'continuation_orphan_method_smear' %}
+      <div class="method-sub">METHOD : CALCULATED</div>
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Results</th><th>Biological Reference Interval</th><th>Units</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}<span class="method-sub">METHOD : {{ row.method }}</span></td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.raw_ref }}</td>
+              <td>{{ row.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="prose"><strong>Interpretation(s)</strong><br>{{ page.interp_text }}</div>
+
+    {% elif page.archetype == 'multiline_stratified_ref_col' %}
+      <table class="grid">
+        <thead><tr><th>Test Name</th><th>Results</th><th>Biological Reference Interval</th><th>Units</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}<span class="method-sub">METHOD : {{ row.method }}</span></td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}{% if row.flag %} {{ row.flag }}{% endif %}</td>
+              <td>{% for ln in row.ref_lines %}{{ ln }}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+              <td>{{ row.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="prose"><strong>Interpretation(s)</strong><br>{{ page.interp_text }}</div>
+
+    {% elif page.archetype == 'availability_summary_negative' %}
+      <h3>Report Availability Summary</h3>
+      <table class="grid">
+        <thead><tr><th>TEST DETAILS</th><th>REPORT STATUS</th></tr></thead>
+        <tbody>
+          {% for item in page.summary_items %}
+            <tr><td>{{ item.panel }}</td><td>{{ item.status }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif page.archetype == 'four_col_two_box_guideline_cards' %}
+      <table class="grid">
+        <thead><tr><th>TEST NAME</th><th>TECHNOLOGY</th><th>VALUE</th><th>UNITS</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.method }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit }}</td>
+            </tr>
+            <tr>
+              <td colspan="4">
+                <div><strong>Bio. Ref. Interval. :</strong></div>
+                <div class="two-cards">
+                  <div class="card"><strong>{{ row.card_left_title }}</strong><br>{% for ln in row.card_left %}{{ ln }}<br>{% endfor %}</div>
+                  <div class="card"><strong>{{ row.card_right_title }}</strong><br>{% for ln in row.card_right %}{{ ln }}<br>{% endfor %}</div>
+                </div>
+                <div class="method-sub">Method : {{ row.method_note }}</div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif page.archetype == 'four_col_single_test_age_sex_ref' %}
+      <table class="grid">
+        <thead><tr><th>TEST NAME</th><th>TECHNOLOGY</th><th>VALUE</th><th>UNITS</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.method }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="ref-block">
+        <strong>Bio. Ref. Interval. :-</strong><br>
+        {% for ln in page.ref_lines %}{{ ln }}<br>{% endfor %}
+      </div>
+      <div class="prose"><strong>Clinical Significance:</strong> {{ page.interp_text }}</div>
+      <div class="prose"><strong>Method:-</strong> {{ page.method_note }}</div>
+
+    {% elif page.archetype == 'five_col_inline_ref_ncep_bottom' %}
+      <table class="grid">
+        <thead><tr><th>TEST NAME</th><th>METHODOLOGY</th><th>VALUE</th><th>UNITS</th><th>Bio. Ref. Interval.</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.method }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit }}</td>
+              <td>{{ row.raw_ref }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="four-grid">
+        {% for box in page.four_boxes %}
+          <div><strong>{{ box.title }}</strong><br>{% for ln in box.lines %}{{ ln }}<br>{% endfor %}</div>
+        {% endfor %}
+      </div>
+      <div class="prose"><strong>Method :</strong> {{ page.method_legend }}</div>
+
+    {% elif page.archetype == 'four_col_stacked_below_row_ref' %}
+      <table class="grid">
+        <thead><tr><th>TEST NAME</th><th>TECHNOLOGY</th><th>VALUE</th><th>UNITS</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.method }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit }}</td>
+            </tr>
+            <tr>
+              <td colspan="4" style="font-size: 6.4pt; color: #334155;">
+                <strong>Bio. Ref. Interval. :</strong> {{ row.raw_ref }}<br>
+                <span class="method-sub">Method : {{ row.method_note }}</span>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+    {% elif page.archetype == 'four_col_single_test_guideline_table' %}
+      <table class="grid">
+        <thead><tr><th>TEST NAME</th><th>TECHNOLOGY</th><th>VALUE</th><th>UNITS</th></tr></thead>
+        <tbody>
+          {% for row in page.rows %}
+            <tr>
+              <td>{{ row.name }}</td>
+              <td>{{ row.method }}</td>
+              <td class="{{ 'val-abn' if row.is_abnormal else '' }}">{{ row.display_val }}</td>
+              <td>{{ row.unit }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div class="prose"><strong>Bio. Ref. Interval. :-</strong></div>
+      <table class="guide-table">
+        <tr><th>Category</th><th>Range</th></tr>
+        {% for g in page.guideline_rows %}
+          <tr><td>{{ g.category }}</td><td>{{ g.cutoff }}</td></tr>
+        {% endfor %}
+      </table>
+      <div style="text-align: center; margin-top: 8pt;">~~ End of report ~~</div>
+
+    {% elif page.archetype == 'comment_overflow_negative' %}
+      <div class="prose" style="margin-top: 12pt;">{{ page.body }}</div>
+
+    {% elif page.archetype == 'blank_watermark_negative' %}
+      <div style="height: 220pt; text-align: center; color: #cbd5e1; padding-top: 90pt; font-size: 14pt;">
+        ASSURED QUALITY
+      </div>
+
+    {% elif page.archetype == 'prose_only_interpretation_negative' %}
+      <div class="prose"><strong>Interpretation(s)</strong></div>
+      {% for para in page.paragraphs %}<p class="prose">{{ para }}</p>{% endfor %}
+
+    {% elif page.archetype == 'risk_matrix_continuation_negative' %}
+      <table class="guide-table">
+        <tr><th>Risk Group</th><th>LDL-C (mg/dL)</th><th>Non-HDL (mg/dL)</th><th>Action</th></tr>
+        {% for g in page.guideline_rows %}
+          <tr><td>{{ g.c1 }}</td><td>{{ g.c2 }}</td><td>{{ g.c3 }}</td><td>{{ g.c4 }}</td></tr>
+        {% endfor %}
+      </table>
+
+    {% elif page.archetype == 'conditions_two_col_negative' %}
+      <div class="dept-bar">CONDITIONS OF LABORATORY TESTING &amp; REPORTING</div>
+      <div class="two-col-legal">
+        <div>{{ page.col_left }}</div>
+        <div>{{ page.col_right }}</div>
+      </div>
+
+    {% elif page.archetype == 'conditions_rounded_boxes_negative' %}
+      <div class="rounded-box"><strong>CONDITIONS OF REPORTING</strong><br>{{ page.conditions }}</div>
+      <div class="rounded-box"><strong>EXPLANATIONS</strong><br>{{ page.explanations }}</div>
+      <div class="rounded-box"><strong>SUGGESTIONS</strong><br>{{ page.suggestions }}</div>
+
+    {% elif page.archetype == 'terms_and_conditions_negative' %}
+      <div class="dept-bar">TERMS AND CONDITIONS GOVERNING THIS REPORT</div>
+      <div class="prose">{{ page.body }}</div>
+    {% endif %}
+  {% endif %}
+
+  {% if footer_address %}
+  <div style="font-size: 6.0pt; color: #475569; margin-top: 3pt;">{{ footer_address }}</div>
+  {% endif %}
+
+  <div class="footer">
+    <span>{{ lab_name }} | Confidential Sample Report</span>
+    <span>{{ physician_name }}</span>
+    <span>Page {{ page.page_number }} of {{ pages|length }}</span>
+  </div>
+</div>
+{% endfor %}
+</body>
+</html>

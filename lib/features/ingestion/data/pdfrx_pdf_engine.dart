@@ -19,23 +19,40 @@ class PdfrxPdfEngine implements PdfEngine {
         final structured = await page.loadStructuredText();
         final fullText = structured.fullText;
         final blocks = <PdfTextBlock>[];
+        var bottomUpCount = 0;
+        var topDownCount = 0;
+        for (final fragment in structured.fragments) {
+          if (fragment.bounds.top > fragment.bounds.bottom) {
+            bottomUpCount++;
+          } else if (fragment.bounds.top < fragment.bounds.bottom) {
+            topDownCount++;
+          }
+        }
+        // Determine orientation at page level so zero-height fragments stay aligned with siblings.
+        final isBottomUp = bottomUpCount > topDownCount;
         for (final fragment in structured.fragments) {
           final text = fragment.text.trim();
           if (text.isEmpty) continue;
-          // PDFium uses bottom-left origin on some pages (top > bottom); normalize to top-down.
-          final isBottomUp = fragment.bounds.top > fragment.bounds.bottom;
-          final top = isBottomUp
+          final rawTop = isBottomUp
               ? page.height - fragment.bounds.top
               : fragment.bounds.top;
-          final bottom = isBottomUp
+          final rawBottom = isBottomUp
               ? page.height - fragment.bounds.bottom
               : fragment.bounds.bottom;
+          final left = fragment.bounds.left <= fragment.bounds.right
+              ? fragment.bounds.left
+              : fragment.bounds.right;
+          final right = fragment.bounds.left <= fragment.bounds.right
+              ? fragment.bounds.right
+              : fragment.bounds.left;
+          final top = rawTop <= rawBottom ? rawTop : rawBottom;
+          final bottom = rawTop <= rawBottom ? rawBottom : rawTop;
           blocks.add(
             PdfTextBlock(
               text: text,
-              left: fragment.bounds.left,
+              left: left,
               top: top,
-              right: fragment.bounds.right,
+              right: right,
               bottom: bottom,
             ),
           );

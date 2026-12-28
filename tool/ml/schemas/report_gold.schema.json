@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wellstrand.local/schemas/report_gold.schema.json",
+  "title": "Report-Level Gold Observation Labels",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "doc_id",
+    "source",
+    "lab_family",
+    "country",
+    "language",
+    "split",
+    "label_status",
+    "phi_scrubbed",
+    "report_title",
+    "vendor_name",
+    "observations"
+  ],
+  "properties": {
+    "doc_id": { "type": "string", "minLength": 1 },
+    "pdf_sha256": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$" },
+    "source": {
+      "type": "string",
+      "enum": [
+        "synthetic",
+        "real_volunteer",
+        "public_sample_test_only",
+        "benchmark_corpus"
+      ]
+    },
+    "lab_family": { "type": "string", "minLength": 1 },
+    "country": { "type": "string", "minLength": 2 },
+    "language": { "type": "string", "minLength": 2 },
+    "split": {
+      "type": "string",
+      "enum": [
+        "train",
+        "val",
+        "test_seen_lab",
+        "test_heldout_lab",
+        "test_heldout_country",
+        "unassigned"
+      ]
+    },
+    "label_status": { "type": "string", "enum": ["prelabeled", "verified"] },
+    "phi_scrubbed": { "type": "boolean" },
+    "report_title": { "type": ["string", "null"] },
+    "vendor_name": { "type": ["string", "null"] },
+    "report_date": { "type": ["string", "null"] },
+    "pages_ref": { "type": ["string", "null"] },
+    "negative_pages": {
+      "type": "array",
+      "items": { "type": "integer", "minimum": 1 }
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "row_id",
+          "source_page",
+          "name",
+          "value",
+          "text_value",
+          "unit",
+          "raw_ref",
+          "ref_low",
+          "ref_high",
+          "ref_style",
+          "specimen"
+        ],
+        "properties": {
+          "row_id": { "type": "string", "minLength": 1 },
+          "source_page": { "type": "integer", "minimum": 1 },
+          "name": { "type": "string", "minLength": 1 },
+          "value": { "type": ["number", "null"] },
+          "text_value": { "type": ["string", "null"] },
+          "unit": { "type": ["string", "null"] },
+          "raw_ref": { "type": ["string", "null"] },
+          "ref_low": { "type": ["number", "null"] },
+          "ref_high": { "type": ["number", "null"] },
+          "ref_style": {
+            "type": "string",
+            "enum": ["same_line", "next_line", "multi_line", "none"]
+          },
+          "flag": { "type": ["string", "null"] },
+          "section": { "type": ["string", "null"] },
+          "specimen": {
+            "type": "string",
+            "enum": ["blood", "urine", "stool", "other", "unknown"]
+          },
+          "loinc_code": { "type": ["string", "null"] },
+          "is_abnormal": { "type": ["boolean", "null"] },
+          "box_ids": {
+            "type": "array",
+            "items": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    }
+  }
+}

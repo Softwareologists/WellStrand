@@ -1,0 +1,60 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://wellstrand.local/schemas/loinc_pair.schema.json",
+  "title": "LOINC Contrastive Training Pair",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "pair_id",
+    "query",
+    "query_language",
+    "query_source",
+    "specimen",
+    "label",
+    "positive_loinc",
+    "positive_text",
+    "hard_negatives"
+  ],
+  "properties": {
+    "pair_id": { "type": "string", "minLength": 1 },
+    "query": { "type": "string", "minLength": 1 },
+    "query_language": { "type": "string", "minLength": 2 },
+    "query_source": { "type": "string", "minLength": 1 },
+    "unit": { "type": ["string", "null"] },
+    "section_hint": { "type": ["string", "null"] },
+    "specimen": {
+      "type": "string",
+      "enum": ["blood", "urine", "stool", "other", "unknown"]
+    },
+    "scale_type": { "type": ["string", "null"] },
+    "label": { "type": "integer", "enum": [0, 1] },
+    "positive_loinc": { "type": ["string", "null"] },
+    "positive_text": { "type": ["string", "null"] },
+    "negative_loinc": { "type": ["string", "null"] },
+    "negative_text": { "type": ["string", "null"] },
+    "negative_reason": { "type": ["string", "null"] },
+    "hard_negatives": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["loinc_code", "reason", "text"],
+        "properties": {
+          "loinc_code": { "type": "string", "minLength": 1 },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "same_component_diff_specimen",
+              "same_component_diff_scale",
+              "same_component_diff_method",
+              "high_lexical_overlap_diff_component",
+              "same_class_diff_component",
+              "unmatched_non_lab"
+            ]
+          },
+          "text": { "type": "string", "minLength": 1 }
+        }
+      }
+    }
+  }
+}

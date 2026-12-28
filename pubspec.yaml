@@ -29,6 +29,7 @@ dependencies:
   sqlite3: ^3.9.4
   zstandard: ^1.5.0
   fl_chart: ^1.3.2
+  flutter_onnxruntime: ^1.10.0
 
 dev_dependencies:
   flutter_test:
@@ -60,6 +61,7 @@ flutter:
     - assets/licenses/
     - assets/loinc/
     - assets/medlineplus/
+    - assets/ml/
 
   fonts:
     - family: Archivo

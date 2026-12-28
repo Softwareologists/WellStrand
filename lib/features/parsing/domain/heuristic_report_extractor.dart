@@ -2,8 +2,11 @@ import 'dart:math';
 
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
+import 'package:phr/features/parsing/domain/page_section_tracker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
@@ -54,14 +57,20 @@ class HeuristicReportExtractor implements ReportExtractor {
     final reportDate = _extractReportDate(plainLines);
     final reportTitle = _extractReportTitle(plainLines, document.fileName);
 
+    final filteredPages = PageSectionTracker.filterRepeatedBlocks(
+      document.pages,
+    );
     final observations = <ExtractedObservationDraft>[];
-    for (final page in document.pages) {
+    final pageTexts = <int, String>{};
+    for (final page in filteredPages) {
+      pageTexts[page.pageNumber] = page.fullText;
       observations.addAll(
         extractPageObservations(page, indexOffset: observations.length),
       );
     }
+    final deduped = deduplicateSummaryPages(observations, pageTexts: pageTexts);
 
-    if (observations.isEmpty) {
+    if (deduped.isEmpty) {
       return Failure(
         ParsingFailure(
           'Heuristic extractor found zero lab results in ${document.fileName}.',
@@ -70,15 +79,15 @@ class HeuristicReportExtractor implements ReportExtractor {
     }
 
     final avgConfidence =
-        observations.fold<double>(0, (sum, o) => sum + o.confidence) /
-        observations.length;
+        deduped.fold<double>(0, (sum, o) => sum + o.confidence) /
+        deduped.length;
 
     return Success(
       ParsedReportDraft(
         reportTitle: reportTitle,
         vendorName: vendorName,
         reportDate: reportDate,
-        observations: observations,
+        observations: deduped,
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: double.parse(avgConfidence.toStringAsFixed(3)),
         warnings: [
@@ -92,18 +101,214 @@ class HeuristicReportExtractor implements ReportExtractor {
     IngestedPdfPage page, {
     int indexOffset = 0,
   }) {
+    if (page.blocks.isNotEmpty) {
+      final blockObservations = _extractBlockPageObservations(
+        page,
+        indexOffset: indexOffset,
+      );
+      if (blockObservations.isNotEmpty) return blockObservations;
+    }
+    return _extractTextPageObservations(page, indexOffset: indexOffset);
+  }
+
+  List<ExtractedObservationDraft> _extractBlockPageObservations(
+    IngestedPdfPage page, {
+    int indexOffset = 0,
+  }) {
+    final visualLines = SpatialPageTextFormatter.groupBlocksIntoRows(
+      page,
+      yTolerance: 4.5,
+      groupByMidY: true,
+    );
+    if (visualLines.isEmpty) return const [];
+    final lineTexts = visualLines
+        .map((ln) => ln.map((b) => b.text).join(' ').trim())
+        .toList();
+    if (PageSectionTracker.isLikelyNonLabPage(lineTexts)) {
+      return const [];
+    }
+
+    final lineHeight = _estimateLineHeight(visualLines);
+    final tracked = PageSectionTracker.detectSectionsAndSpecimen(lineTexts);
+    final observations = <ExtractedObservationDraft>[];
+    Map<String, ({double left, double right})>? colRanges;
+    var methodBeforeValue = false;
+
+    bool looksLikeRow(List<NormalizedPdfBlock> rowBlocks) {
+      if (colRanges != null) {
+        final b = _assignBlocksToColumns(rowBlocks, colRanges);
+        if (_parseBlockRowFromColumns(b) != null) return true;
+      }
+      return _parseBlockRowFromCells(
+            rowBlocks,
+            methodBeforeValue: methodBeforeValue,
+          ) !=
+          null;
+    }
+
+    var i = 0;
+    while (i < visualLines.length) {
+      final lnBlocks = visualLines[i];
+      final txt = lineTexts[i];
+      if (txt.isEmpty) {
+        i++;
+        continue;
+      }
+      if (PageSectionTracker.isTableHeaderLine(txt)) {
+        final parsedCols = _parseHeaderColumns(lnBlocks);
+        if (parsedCols != null) {
+          colRanges = parsedCols;
+          final methodCol = colRanges['method'];
+          final valueCol = colRanges['value'];
+          methodBeforeValue =
+              methodCol != null &&
+              valueCol != null &&
+              methodCol.left < valueCol.left;
+        }
+        i++;
+        continue;
+      }
+      if (MultiLineRangeParser.isStopCueLine(txt) ||
+          MultiLineRangeParser.isRefCueLine(txt)) {
+        i++;
+        continue;
+      }
+
+      _ParsedBlockRow? row;
+      if (colRanges != null &&
+          colRanges.containsKey('name') &&
+          colRanges.containsKey('value')) {
+        final buckets = _assignBlocksToColumns(lnBlocks, colRanges);
+        row = _parseBlockRowFromColumns(buckets);
+      }
+      row ??= _parseBlockRowFromCells(
+        lnBlocks,
+        methodBeforeValue: methodBeforeValue,
+      );
+      if (row == null) {
+        i++;
+        continue;
+      }
+
+      var consumed = 0;
+      if (i + 1 < visualLines.length &&
+          _tryMergeWrappedContinuation(
+            row,
+            visualLines[i + 1],
+            lnBlocks,
+            colRanges,
+            lineHeight,
+          )) {
+        consumed = 1;
+      }
+
+      var refAmbiguous = false;
+      final refCol = colRanges?['ref'];
+      if (row.rawRef == null) {
+        final blockRef = MultiLineRangeParser.collectBelowRowRefBlock(
+          visualLines,
+          i + consumed,
+          refColXRange: refCol,
+          lineHeight: lineHeight,
+          isNextAnalyte: looksLikeRow,
+        );
+        if (blockRef.clauses.isNotEmpty) {
+          final picked = MultiLineRangeParser.parseReferenceClauses(
+            blockRef.clauses,
+          );
+          if (picked.rawText != null) {
+            row.refLow = picked.low;
+            row.refHigh = picked.high;
+            row.rawRef = picked.rawText;
+            refAmbiguous = picked.isAmbiguous;
+          }
+          consumed += blockRef.consumed;
+        }
+      } else if (refCol != null) {
+        final blockRef = MultiLineRangeParser.collectBelowRowRefBlock(
+          visualLines,
+          i + consumed,
+          refColXRange: refCol,
+          lineHeight: lineHeight,
+          isNextAnalyte: looksLikeRow,
+        );
+        if (blockRef.clauses.isNotEmpty) {
+          final combined = [
+            RefClause(
+              text: row.rawRef!,
+              xLeft: refCol.left,
+              xRight: refCol.right,
+            ),
+            ...blockRef.clauses,
+          ];
+          final picked = MultiLineRangeParser.parseReferenceClauses(combined);
+          if (picked.rawText != null) {
+            row.refLow = picked.low;
+            row.refHigh = picked.high;
+            row.rawRef = picked.rawText;
+            refAmbiguous = picked.isAmbiguous;
+          }
+          consumed += blockRef.consumed;
+        }
+      }
+
+      final section = i < tracked.lineSections.length
+          ? tracked.lineSections[i]
+          : null;
+      final specimen = i < tracked.lineSpecimens.length
+          ? tracked.lineSpecimens[i]
+          : tracked.specimen;
+      observations.add(
+        _buildObservation(
+          index: indexOffset + observations.length + 1,
+          label: row.name,
+          numericValue: row.numericValue,
+          textValue: row.textValue,
+          rawUnit: row.unit,
+          refLow: row.refLow,
+          refHigh: row.refHigh,
+          rawReferenceText: row.rawRef,
+          pageNumber: page.pageNumber,
+          sourceSnippet: txt,
+          printedFlag: row.flag,
+          sectionHeading: section,
+          specimen: specimen,
+          needsReview: refAmbiguous,
+        ),
+      );
+      i += 1 + consumed;
+    }
+    return observations;
+  }
+
+  List<ExtractedObservationDraft> _extractTextPageObservations(
+    IngestedPdfPage page, {
+    int indexOffset = 0,
+  }) {
     final observations = <ExtractedObservationDraft>[];
     final lines = _extractPageLines(page);
+    if (PageSectionTracker.isLikelyNonLabPage(lines)) {
+      return const [];
+    }
+    final tracked = PageSectionTracker.detectSectionsAndSpecimen(lines);
     var methodBeforeValue = false;
     for (var i = 0; i < lines.length; i++) {
       if (_isTableHeader(lines[i])) {
         methodBeforeValue = _methodBeforeValueOf(lines[i]) ?? methodBeforeValue;
       }
+      final section = i < tracked.lineSections.length
+          ? tracked.lineSections[i]
+          : null;
+      final specimen = i < tracked.lineSpecimens.length
+          ? tracked.lineSpecimens[i]
+          : tracked.specimen;
       final parsed = _parseLine(
         lines[i],
         pageNumber: page.pageNumber,
         index: indexOffset + observations.length + 1,
         methodBeforeValue: methodBeforeValue,
+        sectionHeading: section,
+        specimen: specimen,
       );
       if (parsed == null) continue;
       if (parsed.refLow != null ||
@@ -129,6 +334,154 @@ class HeuristicReportExtractor implements ReportExtractor {
       );
     }
     return observations;
+  }
+
+  /// Drops duplicate summary-page rows in favor of richer detail-page rows.
+  /// Untitled pages must repeat >= 50% of rows across >= 2 distinct later pages
+  /// so sibling single-panel pages are not collapsed.
+  static List<ExtractedObservationDraft> deduplicateSummaryPages(
+    List<ExtractedObservationDraft> observations, {
+    Map<int, String> pageTexts = const {},
+  }) {
+    if (observations.length <= 1) return observations;
+
+    final byPage = <int, List<int>>{};
+    final byVal = <String, List<int>>{};
+    for (var i = 0; i < observations.length; i++) {
+      final o = observations[i];
+      byPage.putIfAbsent(o.sourcePage, () => []).add(i);
+      final vk = _obsValKey(o);
+      if (vk != 'n:' && vk != 't:') {
+        byVal.putIfAbsent(vk, () => []).add(i);
+      }
+    }
+    if (byPage.length <= 1) return observations;
+
+    final pageNums = byPage.keys.toList()..sort();
+    final summaryPages = <int>{};
+    final laterMatches = <int, List<int>>{};
+
+    for (final pnum in pageNums) {
+      final idxs = byPage[pnum]!;
+      final headerTxt = (pageTexts[pnum] ?? '').toLowerCase();
+      final prefix = headerTxt.length > 400
+          ? headerTxt.substring(0, 400)
+          : headerTxt;
+      final isTitledSummary =
+          prefix.contains('test summary') ||
+          prefix.contains('smart report') ||
+          prefix.contains('health summary') ||
+          prefix.contains('summary report');
+
+      var repeatedOnLater = 0;
+      final laterPagesHit = <int>{};
+      for (final idx in idxs) {
+        final o = observations[idx];
+        final vk = _obsValKey(o);
+        final matches = (byVal[vk] ?? const <int>[])
+            .where(
+              (mIdx) =>
+                  observations[mIdx].sourcePage > pnum &&
+                  _summaryLabelsMatch(o.rawLabel, observations[mIdx].rawLabel),
+            )
+            .toList();
+        if (matches.isNotEmpty) {
+          repeatedOnLater++;
+          laterMatches[idx] = matches;
+          for (final mIdx in matches) {
+            laterPagesHit.add(observations[mIdx].sourcePage);
+          }
+        }
+      }
+
+      if (isTitledSummary && repeatedOnLater >= 2) {
+        summaryPages.add(pnum);
+      } else if (idxs.length >= 3 &&
+          (repeatedOnLater / idxs.length) >= 0.5 &&
+          laterPagesHit.length >= 2) {
+        summaryPages.add(pnum);
+      }
+    }
+
+    if (summaryPages.isEmpty) return observations;
+
+    final drop = <int>{};
+    for (final pnum in summaryPages) {
+      for (final idx in byPage[pnum]!) {
+        final matches = laterMatches[idx];
+        if (matches == null || matches.isEmpty) continue;
+        final detail = matches
+            .where((m) => !summaryPages.contains(observations[m].sourcePage))
+            .toList();
+        final candidates = detail.isNotEmpty ? detail : matches;
+        candidates.sort((a, b) {
+          final ra = _obsRichness(observations[a]);
+          final rb = _obsRichness(observations[b]);
+          if (ra != rb) return rb.compareTo(ra);
+          return observations[b].sourcePage.compareTo(
+            observations[a].sourcePage,
+          );
+        });
+        if (_obsRichness(observations[candidates.first]) >=
+            _obsRichness(observations[idx])) {
+          drop.add(idx);
+        }
+      }
+    }
+
+    if (drop.isEmpty) return observations;
+    return [
+      for (var i = 0; i < observations.length; i++)
+        if (!drop.contains(i)) observations[i],
+    ];
+  }
+
+  static String _obsValKey(ExtractedObservationDraft o) {
+    if (o.numericValue != null) {
+      return 'n:${o.numericValue!.toStringAsFixed(3)}';
+    }
+    return 't:${normalizeMetricLabel(o.textValue ?? '')}';
+  }
+
+  static int _obsRichness(ExtractedObservationDraft o) {
+    var score = 0;
+    if (o.unit != null && o.unit!.isNotEmpty) score += 2;
+    if (o.rawReferenceText != null || o.refLow != null || o.refHigh != null) {
+      score += 3;
+    }
+    if (o.canonicalCode != null) score += 1;
+    return score;
+  }
+
+  static bool _summaryLabelsMatch(String a, String b) {
+    final na = normalizeMetricLabel(a);
+    final nb = normalizeMetricLabel(b);
+    if (na.isEmpty || nb.isEmpty) return false;
+    if (na == nb) return true;
+    final short = na.length <= nb.length ? na : nb;
+    final long = na.length <= nb.length ? nb : na;
+    if (long.contains(short) &&
+        (short.length >= 4 ||
+            RegExp('\\b${RegExp.escape(short)}\\b').hasMatch(long))) {
+      return true;
+    }
+    final ta = na.split(' ').toSet();
+    final tb = nb.split(' ').toSet();
+    if (ta.isNotEmpty &&
+        tb.isNotEmpty &&
+        ta.intersection(tb).length / max(ta.length, tb.length) >= 0.6) {
+      return true;
+    }
+    final acA = _extractParenAcronyms(a);
+    final acB = _extractParenAcronyms(b);
+    return acA.isNotEmpty && acB.isNotEmpty && acA.intersection(acB).isNotEmpty;
+  }
+
+  static Set<String> _extractParenAcronyms(String text) {
+    return RegExp(r'\(([A-Za-z][A-Za-z0-9\-]{1,10})\)')
+        .allMatches(text)
+        .map((m) => m.group(1)!.toLowerCase().replaceAll('-', ''))
+        .toSet();
   }
 
   List<String> _extractPageLines(IngestedPdfPage page) =>
@@ -167,6 +520,8 @@ class HeuristicReportExtractor implements ReportExtractor {
     required int pageNumber,
     required int index,
     bool methodBeforeValue = false,
+    String? sectionHeading,
+    Specimen specimen = Specimen.unknown,
   }) {
     final line = rawLine.trim();
     if (ReportTextUtils.isIgnoredNonDataLine(line) ||
@@ -181,6 +536,8 @@ class HeuristicReportExtractor implements ReportExtractor {
         pageNumber: pageNumber,
         index: index,
         methodBeforeValue: methodBeforeValue,
+        sectionHeading: sectionHeading,
+        specimen: specimen,
       );
     }
 
@@ -191,6 +548,8 @@ class HeuristicReportExtractor implements ReportExtractor {
         pageNumber: pageNumber,
         index: index,
         methodBeforeValue: methodBeforeValue,
+        sectionHeading: sectionHeading,
+        specimen: specimen,
       );
     }
 
@@ -202,6 +561,8 @@ class HeuristicReportExtractor implements ReportExtractor {
         pageNumber: pageNumber,
         index: index,
         methodBeforeValue: methodBeforeValue,
+        sectionHeading: sectionHeading,
+        specimen: specimen,
       );
       if (parsed != null) return parsed;
     }
@@ -217,11 +578,19 @@ class HeuristicReportExtractor implements ReportExtractor {
           rawLine: line,
           pageNumber: pageNumber,
           index: index,
+          sectionHeading: sectionHeading,
+          specimen: specimen,
         );
       }
     }
 
-    return _parseSingleSpacedRow(line, pageNumber: pageNumber, index: index);
+    return _parseSingleSpacedRow(
+      line,
+      pageNumber: pageNumber,
+      index: index,
+      sectionHeading: sectionHeading,
+      specimen: specimen,
+    );
   }
 
   ExtractedObservationDraft? _parseDelimitedColumns(
@@ -230,6 +599,8 @@ class HeuristicReportExtractor implements ReportExtractor {
     required int pageNumber,
     required int index,
     bool methodBeforeValue = false,
+    String? sectionHeading,
+    Specimen specimen = Specimen.unknown,
   }) {
     final cells = rawCells
         .map((c) => c.trim())
@@ -257,7 +628,7 @@ class HeuristicReportExtractor implements ReportExtractor {
         ? null
         : ReportTextUtils.numberPrefixRegex.firstMatch(valueToken);
     if (numMatch != null) {
-      numericValue = double.tryParse(numMatch.group(1)!);
+      numericValue = ReportTextUtils.parseFlexibleNumber(numMatch.group(1)!);
       final trailing = _stripAbnormalFlag((numMatch.group(2) ?? '').trim());
       if (trailing.isNotEmpty && !_looksLikeRange(trailing)) {
         if (!_looksLikeUnit(trailing)) return null;
@@ -332,6 +703,8 @@ class HeuristicReportExtractor implements ReportExtractor {
       pageNumber: pageNumber,
       sourceSnippet: rawLine,
       printedFlag: printedFlag,
+      sectionHeading: sectionHeading,
+      specimen: specimen,
     );
   }
 
@@ -341,6 +714,8 @@ class HeuristicReportExtractor implements ReportExtractor {
     required String rawLine,
     required int pageNumber,
     required int index,
+    String? sectionHeading,
+    Specimen specimen = Specimen.unknown,
   }) {
     final extractedRange = ReportTextUtils.extractTrailingBracketedRange(
       valuePart,
@@ -363,7 +738,7 @@ class HeuristicReportExtractor implements ReportExtractor {
         ? null
         : ReportTextUtils.numberPrefixRegex.firstMatch(working);
     if (numMatch != null) {
-      numericValue = double.tryParse(numMatch.group(1)!);
+      numericValue = ReportTextUtils.parseFlexibleNumber(numMatch.group(1)!);
       final trailing = _stripAbnormalFlag((numMatch.group(2) ?? '').trim());
       if (trailing.isNotEmpty) {
         if (!_looksLikeUnit(trailing)) return null;
@@ -390,6 +765,8 @@ class HeuristicReportExtractor implements ReportExtractor {
       pageNumber: pageNumber,
       sourceSnippet: rawLine,
       printedFlag: printedFlag,
+      sectionHeading: sectionHeading,
+      specimen: specimen,
     );
   }
 
@@ -397,6 +774,8 @@ class HeuristicReportExtractor implements ReportExtractor {
     String line, {
     required int pageNumber,
     required int index,
+    String? sectionHeading,
+    Specimen specimen = Specimen.unknown,
   }) {
     final match = RegExp(
       r'^([A-Za-z][A-Za-z0-9\s\-/().]{1,45}?)\s+([+-]?\d+(?:\.\d+)?)\s*(?:H|L|HIGH|LOW|\*)?\s+([^\s]+)(?:\s+(.*))?$',
@@ -406,7 +785,7 @@ class HeuristicReportExtractor implements ReportExtractor {
 
     final label = match.group(1)!.trim();
     if (!_isValidLabel(label)) return null;
-    final value = double.tryParse(match.group(2)!);
+    final value = ReportTextUtils.parseFlexibleNumber(match.group(2)!);
     final rawUnit = match.group(3)!.trim();
     if (value == null || !_looksLikeUnit(rawUnit)) return null;
 
@@ -424,6 +803,8 @@ class HeuristicReportExtractor implements ReportExtractor {
       rawReferenceText: parsedRange != null ? tail : null,
       pageNumber: pageNumber,
       sourceSnippet: line,
+      sectionHeading: sectionHeading,
+      specimen: specimen,
     );
   }
 
@@ -439,11 +820,18 @@ class HeuristicReportExtractor implements ReportExtractor {
     double? refHigh,
     String? rawReferenceText,
     String? printedFlag,
+    String? sectionHeading,
+    Specimen specimen = Specimen.unknown,
+    bool needsReview = false,
   }) {
-    final normalizedMetric = _normalizer.resolveMetric(label);
     final normalizedUnit = rawUnit != null && rawUnit.isNotEmpty
         ? UnitNormalizer.canonicalize(rawUnit)
         : null;
+    final normalizedMetric = _normalizer.resolveMetricWithContext(
+      label,
+      unit: normalizedUnit,
+      specimen: specimen,
+    );
 
     var confidence = 0.60;
     if (normalizedMetric != null) confidence += 0.15;
@@ -466,7 +854,463 @@ class HeuristicReportExtractor implements ReportExtractor {
       sourcePage: pageNumber,
       sourceSnippet: sourceSnippet,
       printedFlag: printedFlag,
+      sectionHeading: sectionHeading,
+      specimen: specimen,
+      needsReview: needsReview,
     );
+  }
+
+  double _estimateLineHeight(List<List<NormalizedPdfBlock>> visualLines) {
+    final dys = <double>[];
+    for (var i = 1; i < visualLines.length; i++) {
+      final dy = visualLines[i].first.top - visualLines[i - 1].first.top;
+      if (dy > 0 && dy <= 30.0) dys.add(dy);
+    }
+    if (dys.isEmpty) return 12.0;
+    dys.sort();
+    return dys[dys.length ~/ 2];
+  }
+
+  List<({double left, double right, String text})> _splitBlocksIntoCells(
+    List<NormalizedPdfBlock> blocks, {
+    double gapPt = 8.0,
+  }) {
+    if (blocks.isEmpty) return const [];
+    final cells = <List<NormalizedPdfBlock>>[
+      [blocks.first],
+    ];
+    for (var i = 1; i < blocks.length; i++) {
+      final next = blocks[i];
+      if (next.left - cells.last.last.right > gapPt) {
+        cells.add([next]);
+      } else {
+        cells.last.add(next);
+      }
+    }
+    return cells
+        .map(
+          (c) => (
+            left: c.map((b) => b.left).reduce(min),
+            right: c.map((b) => b.right).reduce(max),
+            text: c.map((b) => b.text).join(' ').trim(),
+          ),
+        )
+        .toList();
+  }
+
+  static const Map<String, Set<String>> _columnKeywords = {
+    'name': {
+      'test',
+      'tests',
+      'analyte',
+      'parameter',
+      'investigation',
+      'component',
+      'description',
+    },
+    'method': {'method', 'methodology', 'technology', 'technique'},
+    'value': {'result', 'results', 'value', 'values', 'observed'},
+    'unit': {'unit', 'units', 'uom'},
+    'ref': {
+      'reference',
+      'ref',
+      'ref.',
+      'bio',
+      'bio.',
+      'biological',
+      'interval',
+      'range',
+      'normal',
+    },
+    'flag': {'flag', 'flags', 'status', 'abnormal'},
+  };
+
+  String? _classifyHeaderCell(String text) {
+    final words = text
+        .toLowerCase()
+        .split(RegExp(r'[^a-z.]+'))
+        .where((w) => w.isNotEmpty)
+        .toSet();
+    if (words.isEmpty) return null;
+    for (final role in const [
+      'ref',
+      'value',
+      'unit',
+      'method',
+      'flag',
+      'name',
+    ]) {
+      if (words.intersection(_columnKeywords[role]!).isNotEmpty) return role;
+    }
+    return null;
+  }
+
+  Map<String, ({double left, double right})>? _parseHeaderColumns(
+    List<NormalizedPdfBlock> blocks,
+  ) {
+    final cells = _splitBlocksIntoCells(blocks, gapPt: 10.0);
+    if (cells.length < 2) return null;
+    final assigned = <({String role, double left, double right})>[];
+    for (final cell in cells) {
+      final role = _classifyHeaderCell(cell.text);
+      if (role != null) {
+        assigned.add((role: role, left: cell.left, right: cell.right));
+      }
+    }
+    if (assigned.length < 2) return null;
+    final seen = assigned.map((a) => a.role).toSet();
+    if (!seen.contains('value') && !seen.contains('name')) return null;
+
+    assigned.sort((a, b) => a.left.compareTo(b.left));
+    final ranges = <String, ({double left, double right})>{};
+    for (var i = 0; i < assigned.length; i++) {
+      final cur = assigned[i];
+      if (ranges.containsKey(cur.role)) {
+        final prev = ranges[cur.role]!;
+        ranges[cur.role] = (
+          left: min(prev.left, cur.left),
+          right: max(prev.right, cur.right),
+        );
+        continue;
+      }
+      final leftBound = i == 0 ? 0.0 : 0.5 * (assigned[i - 1].right + cur.left);
+      final rightBound = i == assigned.length - 1
+          ? 9999.0
+          : 0.5 * (cur.right + assigned[i + 1].left);
+      ranges[cur.role] = (
+        left: (cur.role == 'name' && i == 0) ? 0.0 : leftBound,
+        right: rightBound,
+      );
+    }
+    return ranges;
+  }
+
+  Map<String, List<NormalizedPdfBlock>> _assignBlocksToColumns(
+    List<NormalizedPdfBlock> blocks,
+    Map<String, ({double left, double right})> colRanges,
+  ) {
+    final buckets = {
+      for (final key in colRanges.keys) key: <NormalizedPdfBlock>[],
+    };
+    for (final b in blocks) {
+      final cx = 0.5 * (b.left + b.right);
+      String? bestRole;
+      var bestDist = double.infinity;
+      for (final entry in colRanges.entries) {
+        final l = entry.value.left;
+        final r = entry.value.right;
+        if (cx >= l && cx <= r) {
+          bestRole = entry.key;
+          break;
+        }
+        final d = min((cx - l).abs(), (cx - r).abs());
+        if (d < bestDist) {
+          bestDist = d;
+          bestRole = entry.key;
+        }
+      }
+      if (bestRole != null) buckets[bestRole]!.add(b);
+    }
+    return buckets;
+  }
+
+  static final RegExp _countRangeRegex = RegExp(
+    r'^(\d+\s*[-–—]\s*\d+)(?:\s+(/\s*[a-zA-Z]+))?$',
+  );
+  static final RegExp _interpTierLabelRegex = RegExp(
+    r'^(?:pre-?diabetic|pre-?diabetes|diabetic|diabetes|non-?diabetic|normal|borderline|desirable|elevated|extreme\s+risk|very\s+high\s+risk|high\s+risk|low\s+risk|average\s+risk|moderate\s+risk|risk|deficiency|insufficiency|sufficiency|toxicity|optimal|near\s+optimal|borderline\s+high|very\s+high|good\s+control|fair\s+control|poor\s+control|unsatisfactory\s+control|mild\s+decrease|severe\s+decrease|kidney\s+failure|adults?|males?|females?)$',
+    caseSensitive: false,
+  );
+  static final RegExp _methodOnlyRegex = RegExp(
+    r'^(?:calculated|derived|estimated|photometry|photometric|colorimetric|enzymatic|immunoturbidimetry|turbidimetric|eclia|clia|elisa|hplc|cmia|ise|microscopy|westergren|electrical\s+impedance|flow\s+cytometry|hexokinase|jaffe|biuret|uricase|god-pod|modified|fully\s+automated|automated)$',
+    caseSensitive: false,
+  );
+
+  bool _isValidBlockLabel(String label) {
+    final s = label.trim();
+    if (!_isValidLabel(s)) return false;
+    if (_interpTierLabelRegex.hasMatch(s) || _methodOnlyRegex.hasMatch(s)) {
+      return false;
+    }
+    if (MultiLineRangeParser.isStopCueLine(s) ||
+        MultiLineRangeParser.isRefCueLine(s)) {
+      return false;
+    }
+    return true;
+  }
+
+  ({double? numVal, String? textVal, String? inlineUnit, String? flag, bool ok})
+  _parseBlockValueToken(String rawVal) {
+    final flag = ReportTextUtils.attachedFlagOf(rawVal);
+    final cleaned = _stripAbnormalFlag(rawVal);
+    if (cleaned.isEmpty) {
+      return (
+        numVal: null,
+        textVal: null,
+        inlineUnit: null,
+        flag: flag,
+        ok: false,
+      );
+    }
+    final cntMatch = _countRangeRegex.firstMatch(cleaned);
+    if (cntMatch != null) {
+      final unit = cntMatch.group(2)?.replaceAll(RegExp(r'\s+'), '');
+      return (
+        numVal: null,
+        textVal: cntMatch.group(1)!.replaceAll(' ', ''),
+        inlineUnit: unit,
+        flag: flag,
+        ok: true,
+      );
+    }
+    if (ReportTextUtils.isStatusText(cleaned)) {
+      return (
+        numVal: null,
+        textVal: _normalizeQualitative(cleaned),
+        inlineUnit: null,
+        flag: flag,
+        ok: true,
+      );
+    }
+    if (RegExp(r'\d\s*[-–—]\s*\d').hasMatch(cleaned) ||
+        RegExp(r'\d/\d/\d').hasMatch(cleaned)) {
+      return (
+        numVal: null,
+        textVal: null,
+        inlineUnit: null,
+        flag: flag,
+        ok: false,
+      );
+    }
+    final numMatch = ReportTextUtils.numberPrefixRegex.firstMatch(cleaned);
+    if (numMatch != null) {
+      final numVal = ReportTextUtils.parseFlexibleNumber(numMatch.group(1)!);
+      if (numVal == null) {
+        return (
+          numVal: null,
+          textVal: null,
+          inlineUnit: null,
+          flag: flag,
+          ok: false,
+        );
+      }
+      final rest = (numMatch.group(2) ?? '').trim();
+      String? inlineUnit;
+      if (rest.isNotEmpty) {
+        final restClean = _stripAbnormalFlag(rest);
+        if (restClean.isNotEmpty && _looksLikeUnit(restClean)) {
+          inlineUnit = restClean;
+        } else if (restClean.isNotEmpty) {
+          return (
+            numVal: null,
+            textVal: null,
+            inlineUnit: null,
+            flag: flag,
+            ok: false,
+          );
+        }
+      }
+      return (
+        numVal: numVal,
+        textVal: null,
+        inlineUnit: inlineUnit,
+        flag: flag,
+        ok: true,
+      );
+    }
+    return (
+      numVal: null,
+      textVal: null,
+      inlineUnit: null,
+      flag: flag,
+      ok: false,
+    );
+  }
+
+  _ParsedBlockRow? _parseBlockRowFromColumns(
+    Map<String, List<NormalizedPdfBlock>> buckets,
+  ) {
+    final nameTxt = (buckets['name'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+    final valTxt = (buckets['value'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+    final unitTxt = (buckets['unit'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+    var refTxt = (buckets['ref'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+    final flagTxt = (buckets['flag'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+
+    if (!_isValidBlockLabel(nameTxt) || valTxt.isEmpty) return null;
+    final parsedVal = _parseBlockValueToken(valTxt);
+    if (!parsedVal.ok) return null;
+
+    var unit = parsedVal.inlineUnit;
+    String? rawUnitCell = unitTxt.isNotEmpty ? unitTxt : null;
+    var flag = parsedVal.flag;
+    if (unitTxt.isNotEmpty) {
+      final uFlag = ReportTextUtils.attachedFlagOf(unitTxt);
+      flag ??= uFlag;
+      final uClean = _stripAbnormalFlag(unitTxt);
+      if (_looksLikeUnit(uClean)) {
+        unit = uClean;
+      } else if (unit == null &&
+          MultiLineRangeParser.parseSingleRangeExpr(uClean).ok &&
+          refTxt.isEmpty) {
+        refTxt = uClean;
+        rawUnitCell = null;
+      }
+    }
+
+    double? refLow;
+    double? refHigh;
+    String? rawRef;
+    if (refTxt.isNotEmpty) {
+      final parsedRef = MultiLineRangeParser.parseSingleRangeExpr(refTxt);
+      if (parsedRef.ok) {
+        refLow = parsedRef.low;
+        refHigh = parsedRef.high;
+        rawRef = refTxt;
+      } else if (_looksLikeUnit(refTxt) && unit == null) {
+        unit = refTxt;
+      }
+    }
+    if (flagTxt.isNotEmpty && ReportTextUtils.isAbnormalFlagCell(flagTxt)) {
+      flag ??= flagTxt.toUpperCase();
+    }
+
+    return _ParsedBlockRow(
+      name: nameTxt,
+      numericValue: parsedVal.numVal,
+      textValue: parsedVal.textVal,
+      unit: unit,
+      rawUnitCell: rawUnitCell,
+      refLow: refLow,
+      refHigh: refHigh,
+      rawRef: rawRef,
+      flag: flag,
+    );
+  }
+
+  _ParsedBlockRow? _parseBlockRowFromCells(
+    List<NormalizedPdfBlock> blocks, {
+    bool methodBeforeValue = false,
+  }) {
+    final cells = _splitBlocksIntoCells(
+      blocks,
+      gapPt: 8.0,
+    ).map((c) => c.text).where((t) => t.isNotEmpty).toList();
+    if (cells.length < 2) return null;
+    final label = cells.first;
+    if (!_isValidBlockLabel(label)) return null;
+
+    var rest = cells.sublist(1);
+    if (methodBeforeValue &&
+        rest.length >= 2 &&
+        !_parseBlockValueToken(rest.first).ok) {
+      rest = rest.sublist(1);
+    }
+    final parsedVal = _parseBlockValueToken(rest.first);
+    if (!parsedVal.ok) return null;
+
+    var unit = parsedVal.inlineUnit;
+    var flag = parsedVal.flag;
+    double? refLow;
+    double? refHigh;
+    String? rawRef;
+
+    for (var i = 1; i < rest.length; i++) {
+      final cell = rest[i];
+      if (ReportTextUtils.isAbnormalFlagCell(cell)) {
+        flag ??= cell.toUpperCase();
+        continue;
+      }
+      final cClean = _stripAbnormalFlag(cell);
+      if (cClean.isEmpty) continue;
+      final parsedRef = MultiLineRangeParser.parseSingleRangeExpr(cClean);
+      if (parsedRef.ok && rawRef == null) {
+        refLow = parsedRef.low;
+        refHigh = parsedRef.high;
+        rawRef = cClean;
+        continue;
+      }
+      if (unit == null && _looksLikeUnit(cClean)) {
+        unit = cClean;
+      }
+    }
+
+    return _ParsedBlockRow(
+      name: label,
+      numericValue: parsedVal.numVal,
+      textValue: parsedVal.textVal,
+      unit: unit,
+      refLow: refLow,
+      refHigh: refHigh,
+      rawRef: rawRef,
+      flag: flag,
+    );
+  }
+
+  /// Pattern 1: merges wrapped Name/Unit continuation lines below a row.
+  bool _tryMergeWrappedContinuation(
+    _ParsedBlockRow row,
+    List<NormalizedPdfBlock> nextBlocks,
+    List<NormalizedPdfBlock> prevBlocks,
+    Map<String, ({double left, double right})>? colRanges,
+    double lineHeight,
+  ) {
+    if (nextBlocks.isEmpty || prevBlocks.isEmpty || colRanges == null) {
+      return false;
+    }
+    final prevY = prevBlocks.map((b) => b.top).reduce(min);
+    final nextY = nextBlocks.map((b) => b.top).reduce(min);
+    if (nextY - prevY > 1.65 * max(lineHeight, 8.0)) return false;
+
+    final txt = nextBlocks.map((b) => b.text).join(' ').trim();
+    if (MultiLineRangeParser.isStopCueLine(txt) ||
+        MultiLineRangeParser.isRefCueLine(txt) ||
+        PageSectionTracker.isTableHeaderLine(txt)) {
+      return false;
+    }
+
+    final buckets = _assignBlocksToColumns(nextBlocks, colRanges);
+    if ((buckets['value']?.isNotEmpty ?? false) ||
+        (buckets['ref']?.isNotEmpty ?? false)) {
+      return false;
+    }
+    if (MultiLineRangeParser.parseSingleRangeExpr(txt).ok) return false;
+
+    final nameCont = (buckets['name'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+    final unitCont = (buckets['unit'] ?? const [])
+        .map((b) => b.text)
+        .join(' ')
+        .trim();
+    if (nameCont.isEmpty && unitCont.isEmpty) return false;
+    if (nameCont.isNotEmpty &&
+        (nameCont.length > 50 || ReportTextUtils.isMetadataLabel(nameCont))) {
+      return false;
+    }
+
+    if (nameCont.isNotEmpty) row.name = '${row.name} $nameCont'.trim();
+    if (unitCont.isNotEmpty) {
+      final baseU = row.unit ?? row.rawUnitCell ?? '';
+      final mergedU = '$baseU $unitCont'.trim();
+      if (_looksLikeUnit(mergedU)) row.unit = mergedU;
+    }
+    return true;
   }
 
   ({double? low, double? high})? _parseReferenceRange(String raw) =>
@@ -529,4 +1373,28 @@ class HeuristicReportExtractor implements ReportExtractor {
 
   DateTime? _extractReportDate(List<String> lines) =>
       ReportTextUtils.extractReportDate(lines);
+}
+
+class _ParsedBlockRow {
+  _ParsedBlockRow({
+    required this.name,
+    this.numericValue,
+    this.textValue,
+    this.unit,
+    this.rawUnitCell,
+    this.refLow,
+    this.refHigh,
+    this.rawRef,
+    this.flag,
+  });
+
+  String name;
+  double? numericValue;
+  String? textValue;
+  String? unit;
+  String? rawUnitCell;
+  double? refLow;
+  double? refHigh;
+  String? rawRef;
+  String? flag;
 }

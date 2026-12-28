@@ -1,0 +1,285 @@
+{
+  "description": "Verified public sample digital laboratory report PDFs for local-only evaluation and template profiling. Never commit or redistribute downloaded PDFs.",
+  "sources": [
+    {
+      "id": "usa_labcorp_cbc_cmp",
+      "country": "US",
+      "lab_family": "labcorp_us",
+      "language": "en",
+      "url": "https://sa1s3.patientpop.com/assets/docs/84400.pdf",
+      "notes": "LabCorp enterprise CBC + CMP + Lipid multi-page report."
+    },
+    {
+      "id": "usa_quest_cardio_iq",
+      "country": "US",
+      "lab_family": "quest_us",
+      "language": "en",
+      "url": "https://www.questdiagnostics.com/content/dam/legacy/magnolia/documents/cardio/md03-cardioiq-report-annotation/MD03-CardioIQ-Report-Annotation.pdf",
+      "notes": "Quest Diagnostics Cardio IQ annotated sample report."
+    },
+    {
+      "id": "usa_quest_diabetes_risk",
+      "country": "US",
+      "lab_family": "quest_us",
+      "language": "en",
+      "url": "https://www.questdiagnostics.com/content/dam/corporate/unrestricted/documents/other/drpws_sample_report/DRPwS_sample_report.pdf",
+      "notes": "Quest Diagnostics Diabetes Risk Panel sample report."
+    },
+    {
+      "id": "usa_quest_medmatch",
+      "country": "US",
+      "lab_family": "quest_us",
+      "language": "en",
+      "url": "https://www.questdiagnostics.com/content/dam/corporate/unrestricted/documents/1318-Quest-Drug-Monitoring-Report-Interactive-Tool_V6_interactive_CRP-FINAL-(1).pdf",
+      "notes": "Quest Diagnostics Drug Monitoring sample report."
+    },
+    {
+      "id": "usa_arup_ana",
+      "country": "US",
+      "lab_family": "arup_us",
+      "language": "en",
+      "url": "https://ltd.aruplab.com/api/ltd/examplereport?report=0050119%2C%20Positive.pdf",
+      "notes": "ARUP Laboratories ANA Positive example report."
+    },
+    {
+      "id": "usa_arup_catecholamines",
+      "country": "US",
+      "lab_family": "arup_us",
+      "language": "en",
+      "url": "https://ltd.aruplab.com/api/ltd/examplereport?report=0080216%2C%20Abnormal.pdf",
+      "notes": "ARUP Laboratories Catecholamines Abnormal example report."
+    },
+    {
+      "id": "usa_arup_serotonin",
+      "country": "US",
+      "lab_family": "arup_us",
+      "language": "en",
+      "url": "https://ltd.aruplab.com/api/ltd/examplereport?report=0080397%2C%20Normal.pdf",
+      "notes": "ARUP Laboratories Serotonin Normal example report."
+    },
+    {
+      "id": "usa_genova_metabolomix",
+      "country": "US",
+      "lab_family": "genova_us",
+      "language": "en",
+      "url": "https://www.gdx.net/core/sample-reports/Metabolomix+Sample-Report.pdf",
+      "notes": "Genova Diagnostics Metabolomix+ multi-page sample report."
+    },
+    {
+      "id": "usa_genova_gi_effects",
+      "country": "US",
+      "lab_family": "genova_us",
+      "language": "en",
+      "url": "https://store.directlabs.com/testdetails/sample-report/665",
+      "notes": "Genova Diagnostics GI Effects Comprehensive Profile via DirectLabs."
+    },
+    {
+      "id": "usa_genova_sibo",
+      "country": "US",
+      "lab_family": "genova_us",
+      "language": "en",
+      "url": "https://www.gdx.net/files/clinicians/laboratory-notices/sibo-sample-sample-09-17-5.pdf",
+      "notes": "Genova Diagnostics SIBO breath test sample report."
+    },
+    {
+      "id": "usa_directlabs_lipid_chem",
+      "country": "US",
+      "lab_family": "directlabs_us",
+      "language": "en",
+      "url": "https://store.directlabs.com/testdetails/sample-report/5123",
+      "notes": "DirectLabs Lipid Panel & Chemistry sample report."
+    },
+    {
+      "id": "usa_directlabs_crp",
+      "country": "US",
+      "lab_family": "directlabs_us",
+      "language": "en",
+      "url": "https://store.directlabs.com/testdetails/sample-report/5869",
+      "notes": "DirectLabs Inflammatory Markers / CRP sample report."
+    },
+    {
+      "id": "in_drlogy_cbc",
+      "country": "IN",
+      "lab_family": "drlogy_in",
+      "language": "en",
+      "url": "https://images.drlogy.com/assets/uploads/lab/pdf/CBC-absolute-count-test-report-format-example-sample-template-Drlogy-lab-report.pdf",
+      "notes": "Drlogy CBC absolute count sample report."
+    },
+    {
+      "id": "in_drlogy_hba1c",
+      "country": "IN",
+      "lab_family": "drlogy_in",
+      "language": "en",
+      "url": "https://images.drlogy.com/assets/uploads/lab/pdf/HbA1c-test-report-format-example-sample-template-Drlogy-lab-report.pdf",
+      "notes": "Drlogy HbA1c sample report."
+    },
+    {
+      "id": "in_drlogy_thyroid",
+      "country": "IN",
+      "lab_family": "drlogy_in",
+      "language": "en",
+      "url": "https://images.drlogy.com/assets/uploads/lab/pdf/Normal-Thyroid-profile-test-report-format-example-sample-template-Drlogy-lab-report.pdf",
+      "notes": "Drlogy Normal Thyroid profile sample report."
+    },
+    {
+      "id": "in_labsmart_lft",
+      "country": "IN",
+      "lab_family": "labsmart_in",
+      "language": "en",
+      "url": "https://www.labsmartlis.com/pdf/pathology/lft-report-format.pdf",
+      "notes": "Labsmart LFT sample report."
+    },
+    {
+      "id": "in_labsmart_cbc",
+      "country": "IN",
+      "lab_family": "labsmart_in",
+      "language": "en",
+      "url": "https://www.labsmartlis.com/pdf/pathology/cbc-report-format.pdf",
+      "notes": "Labsmart CBC sample report."
+    },
+    {
+      "id": "in_labsmart_lipid",
+      "country": "IN",
+      "lab_family": "labsmart_in",
+      "language": "en",
+      "url": "https://www.labsmartlis.com/pdf/pathology/lipid-profile-report-format.pdf",
+      "notes": "Labsmart Lipid Profile sample report."
+    },
+    {
+      "id": "in_labsmart_kft",
+      "country": "IN",
+      "lab_family": "labsmart_in",
+      "language": "en",
+      "url": "https://www.labsmartlis.com/pdf/pathology/kft-report-format.pdf",
+      "notes": "Labsmart KFT sample report."
+    },
+    {
+      "id": "in_hod_sample",
+      "country": "IN",
+      "lab_family": "hod_in",
+      "language": "en",
+      "url": "https://images.hod.care/web/sample-report/PK0002.pdf",
+      "notes": "House of Diagnostics (HOD) multi-panel sample report."
+    },
+    {
+      "id": "in_flabs_cbc",
+      "country": "IN",
+      "lab_family": "flabs_in",
+      "language": "en",
+      "url": "https://cdn.flabs.in/webassets/complete-blood-count-(cbc).pdf",
+      "notes": "Flabs CBC sample report."
+    },
+    {
+      "id": "in_thyrocare_aarogyam",
+      "country": "IN",
+      "lab_family": "thyrocare_in",
+      "language": "en",
+      "url": "https://healthcareoffers.in/wp-content/uploads/2026/05/Sample-Report-of-Aarogyam-C.pdf",
+      "notes": "Thyrocare Aarogyam C multi-page sample report."
+    },
+    {
+      "id": "uk_randox_basic",
+      "country": "GB",
+      "lab_family": "randox_uk",
+      "language": "en",
+      "url": "https://agpharmacy.co.uk/wp-content/uploads/2024/12/HSC5-Randox-Basic-Screen-Example-Report.pdf",
+      "notes": "Randox Health SI cards multi-page report."
+    },
+    {
+      "id": "au_une_lft",
+      "country": "AU",
+      "lab_family": "une_pathology_au",
+      "language": "en",
+      "url": "https://mylearn.une.edu.au/pluginfile.php/2667615/mod_page/content/21/WP03_S2_CM18_LFT_fn.pdf",
+      "notes": "University of New England Pathology LFT sample report."
+    },
+    {
+      "id": "ca_uottawa_fr",
+      "country": "CA",
+      "lab_family": "uottawa_ca",
+      "language": "fr",
+      "url": "https://www.uottawa.ca/faculty-medicine/sites/g/files/bhrskd401/files/2023-05/Lab%20Results%20Template_2022_final-FR.pdf",
+      "notes": "University of Ottawa French clinical laboratory results template."
+    },
+    {
+      "id": "usa_boston_heart",
+      "country": "US",
+      "lab_family": "boston_heart_us",
+      "language": "en",
+      "url": "https://bostonheartdiagnostics.com/wp-content/uploads/2024/06/Lab_Report_Full_Sample.pdf",
+      "notes": "Direct public sample PDF (boston_heart_us)."
+    },
+    {
+      "id": "usa_cleveland_heartlab",
+      "country": "US",
+      "lab_family": "cleveland_heartlab_us",
+      "language": "en",
+      "url": "https://drbethbartlett.com/wp-content/uploads/2020/07/Invivo-Health-Assessment-Sample-Report.pdf",
+      "notes": "Direct public sample PDF (cleveland_heartlab_us)."
+    },
+    {
+      "id": "usa_dutch_complete",
+      "country": "US",
+      "lab_family": "dutch_us",
+      "language": "en",
+      "url": "https://dutchtest.com/api/files/file/1.5.1-Sample-Report_DUTCH-Complete_Female.pdf",
+      "notes": "Direct public sample PDF (dutch_us)."
+    },
+    {
+      "id": "usa_vibrant_micronutrient",
+      "country": "US",
+      "lab_family": "vibrant_us",
+      "language": "en",
+      "url": "https://rbitzer.com/wp-content/uploads/2026/06/Micronutrient-sample-report.pdf",
+      "notes": "Direct public sample PDF (vibrant_us)."
+    },
+    {
+      "id": "usa_access_medlab",
+      "country": "US",
+      "lab_family": "access_medlab_us",
+      "language": "en",
+      "url": "https://lp.accessmedlab.com/hubfs/Basic%20Functional%20Health%20Sample%20Report.pdf?hsLang=en",
+      "notes": "Direct public sample PDF (access_medlab_us)."
+    },
+    {
+      "id": "at_gesundheit_routine",
+      "country": "AT",
+      "lab_family": "gesundheit_at",
+      "language": "de",
+      "url": "https://www.gesundheit.gv.at/dam/jcr:f497f826-378e-457d-8803-46b47728a0a5/Laborbefund.pdf",
+      "notes": "Direct public sample PDF (gesundheit_at)."
+    },
+    {
+      "id": "de_laborarztpraxis_ref",
+      "country": "DE",
+      "lab_family": "laborarztpraxis_de",
+      "language": "de",
+      "url": "https://www.laborarztpraxis.de/fileadmin/user_upload/Frankfurt/Downloads_und_Formulare/Referenzwerte_Basislabor_Version_11_vom_14.01.2026.pdf",
+      "notes": "Direct public sample PDF (laborarztpraxis_de)."
+    },
+    {
+      "id": "de_charite_ref",
+      "country": "DE",
+      "lab_family": "charite_de",
+      "language": "de",
+      "url": "https://progress-test-medizin.charite.de/fileadmin/user_upload/microsites/sonstige/ptm/sonstige/Laborzettel_PTM20.pdf",
+      "notes": "Direct public sample PDF (charite_de)."
+    },
+    {
+      "id": "de_labor_eveld_ref",
+      "country": "DE",
+      "lab_family": "labor_eveld_de",
+      "language": "de",
+      "url": "https://www.labor-eveld.de/fileadmin/user_upload/Essen/QM/Kinder-_und_Erwachsenen_Normwerte.pdf",
+      "notes": "Direct public sample PDF (labor_eveld_de)."
+    },
+    {
+      "id": "in_labsmart_in_labsmart_product_brochure",
+      "country": "IN",
+      "lab_family": "labsmart_in",
+      "language": "en",
+      "url": "https://d33hv1py9n6skn.cloudfront.net/public/Labsmart-product-brochure.pdf",
+      "notes": "Harvested from https://www.labsmartlis.com/pathology-report-format."
+    }
+  ]
+}

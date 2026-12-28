@@ -64,6 +64,7 @@ class UnitNormalizer {
     '10*3/ul': '10*3/uL',
     '10^3/ul': '10*3/uL',
     'x10^3/ul': '10*3/uL',
+    'x103/ul': '10*3/uL',
     'k/ul': '10*3/uL',
     'thou/ul': '10*3/uL',
     '10*9/l': '10*9/L',
@@ -83,9 +84,12 @@ class UnitNormalizer {
     '10^6/ul': '10*6/uL',
     '10*6/ul': '10*6/uL',
     'x10^6/ul': '10*6/uL',
+    'x106/ul': '10*6/uL',
+    'mil/ul': '10*6/uL',
     '10*12/l': '10*12/L',
     'mm/h': 'mm/h',
     'mm/hr': 'mm/h',
+    'mm/1sthr': 'mm/h',
     'mmhg': 'mm[Hg]',
     'mm[hg]': 'mm[Hg]',
     '/min': '/min',
@@ -240,6 +244,45 @@ class MetricNormalizer {
     final byAlias = _byAlias[normalized];
     if (byAlias == null || !matchesSpecimen(byAlias, specimen)) return null;
     return byAlias;
+  }
+
+  static String _normalizeClinicalSpelling(String raw) {
+    var s = raw
+        .trim()
+        .toLowerCase()
+        .replaceAll('haemoglobin', 'hemoglobin')
+        .replaceAll('haematocrit', 'hematocrit')
+        .replaceAll('leucocyte', 'leukocyte')
+        .replaceAll('colour', 'color');
+    s = s.replaceAllMapped(
+      RegExp(r'\b(?:[a-z]\.){2,}[a-z]?\b'),
+      (m) => m.group(0)!.replaceAll('.', ''),
+    );
+    return normalizeMetricLabel(s);
+  }
+
+  /// Resolves a label with spelling normalization and specimen filtering.
+  MetricDefinition? resolveMetricWithContext(
+    String rawLabel, {
+    String? unit,
+    Specimen specimen = Specimen.unknown,
+  }) {
+    final cleanKey = _normalizeClinicalSpelling(rawLabel);
+    if (cleanKey.isEmpty) return null;
+
+    final normUnit = unit != null
+        ? UnitNormalizer.canonicalize(unit).toLowerCase().replaceAll(' ', '')
+        : '';
+    final effectiveSpecimen =
+        specimen == Specimen.unknown &&
+            (normUnit == '/hpf' ||
+                normUnit == '/lpf' ||
+                cleanKey.startsWith('urine '))
+        ? Specimen.urine
+        : specimen;
+
+    return resolveMetric(rawLabel, specimen: effectiveSpecimen) ??
+        resolveMetric(cleanKey, specimen: effectiveSpecimen);
   }
 
   static bool matchesSpecimen(MetricDefinition definition, Specimen specimen) {
