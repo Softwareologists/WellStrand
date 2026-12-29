@@ -1836,6 +1836,120 @@ abstract class AppLocalizations {
   /// **'No results match the selected filter.'**
   String get recordsFilterNoResults;
 
+  /// No description provided for @recordsEditReportTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit report'**
+  String get recordsEditReportTooltip;
+
+  /// No description provided for @recordsEditReportTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit report'**
+  String get recordsEditReportTitle;
+
+  /// No description provided for @recordsReportUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Report updated'**
+  String get recordsReportUpdated;
+
+  /// No description provided for @recordsEditReportTitleLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Report title *'**
+  String get recordsEditReportTitleLabel;
+
+  /// No description provided for @recordsEditReportSourceLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab or source'**
+  String get recordsEditReportSourceLabel;
+
+  /// No description provided for @recordsEditReportDateLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Report date'**
+  String get recordsEditReportDateLabel;
+
+  /// No description provided for @recordsEditResultsHeader.
+  ///
+  /// In en, this message translates to:
+  /// **'Results ({count})'**
+  String recordsEditResultsHeader(int count);
+
+  /// No description provided for @recordsEditAddResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Add result'**
+  String get recordsEditAddResult;
+
+  /// No description provided for @recordsEditCodeMatchLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Matched test'**
+  String get recordsEditCodeMatchLabel;
+
+  /// No description provided for @recordsEditCodeUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmatched (custom)'**
+  String get recordsEditCodeUnmatched;
+
+  /// No description provided for @recordsEditCodeChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get recordsEditCodeChange;
+
+  /// No description provided for @recordsEditCodePickerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Match test code'**
+  String get recordsEditCodePickerTitle;
+
+  /// No description provided for @recordsEditCodeSearchHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Search test name or LOINC code'**
+  String get recordsEditCodeSearchHint;
+
+  /// No description provided for @recordsEditCodeKeepUnmatched.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep unmatched (custom)'**
+  String get recordsEditCodeKeepUnmatched;
+
+  /// No description provided for @recordsEditRememberMatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply to all reports with this test name'**
+  String get recordsEditRememberMatch;
+
+  /// No description provided for @recordsEditDiscardTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard changes?'**
+  String get recordsEditDiscardTitle;
+
+  /// No description provided for @recordsEditDiscardBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your edits to this report have not been saved.'**
+  String get recordsEditDiscardBody;
+
+  /// No description provided for @recordsEditResultRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Result removed'**
+  String get recordsEditResultRemoved;
+
+  /// No description provided for @recordsEditNoResultsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep at least one result before saving.'**
+  String get recordsEditNoResultsError;
+
   /// No description provided for @recordsViewOriginalPdf.
   ///
   /// In en, this message translates to:

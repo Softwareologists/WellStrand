@@ -45,6 +45,13 @@ void main() {
       expect(UnitParser.canonicalize('bill/L'), '10*9/L');
       expect(UnitParser.canonicalize('gm/dL'), 'g/dL');
       expect(UnitParser.canonicalize('mcg/dL'), 'ug/dL');
+      expect(UnitParser.canonicalize('µgm/dL'), 'ug/dL');
+      expect(UnitParser.canonicalize('µgms/mL'), 'ug/mL');
+      expect(UnitParser.canonicalize('mgm/dL'), 'mg/dL');
+      expect(UnitParser.canonicalize('µU/mL'), 'uIU/mL');
+      expect(UnitParser.canonicalize('mU/L'), 'mIU/L');
+      expect(UnitParser.canonicalize('µm³'), 'fL');
+      expect(UnitParser.canonicalize('µm^3'), 'fL');
       expect(UnitParser.canonicalize('mm / hr'), 'mm/h');
       expect(UnitParser.canonicalize('mm/1sthr'), 'mm/h');
       expect(UnitParser.canonicalize('Cells/cu.mm'), '/uL');

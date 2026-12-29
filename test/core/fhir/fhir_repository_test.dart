@@ -526,5 +526,54 @@ void main() {
       );
       expect(await observationIdsOf('pa'), hasLength(2));
     });
+
+    test('re-saving a diagnostic report prunes removed observations and keeps updated/added ones', () async {
+      await saveProfile('pa');
+      await saveReport('pa', 'rep-edit');
+
+      final updatedDate = DateTime.utc(2026, 5, 3);
+      final updatedReport = FhirDiagnosticReport(
+        id: 'rep-edit',
+        patientId: 'pa',
+        title: 'Updated Metabolic Panel',
+        effectiveDateTime: updatedDate,
+        observationIds: const ['rep-edit-obs-0', 'rep-edit-obs-2'],
+        provenance: provenance,
+      );
+      final updatedObservations = [
+        FhirObservation(
+          id: 'rep-edit-obs-0',
+          patientId: 'pa',
+          code: const FhirCodeableConcept(text: 'Glucose'),
+          effectiveDateTime: updatedDate,
+          valueQuantity: const FhirQuantity(value: 105, unit: 'mg/dL'),
+          provenance: provenance,
+        ),
+        FhirObservation(
+          id: 'rep-edit-obs-2',
+          patientId: 'pa',
+          code: const FhirCodeableConcept(text: 'Creatinine'),
+          effectiveDateTime: updatedDate,
+          valueQuantity: const FhirQuantity(value: 1.0, unit: 'mg/dL'),
+          provenance: provenance,
+        ),
+      ];
+
+      final saveResult = await repository.saveDiagnosticReport(
+        report: updatedReport,
+        observations: updatedObservations,
+      );
+      expect(saveResult, isA<Success<void>>());
+
+      final reloaded = await repository.getReportWithObservations('rep-edit');
+      expect(reloaded, isA<Success<ReportWithObservations?>>());
+      final detail = (reloaded as Success<ReportWithObservations?>).value!;
+      expect(detail.report.title, 'Updated Metabolic Panel');
+      expect(
+        detail.observations.map((o) => o.observation.id),
+        unorderedEquals(['rep-edit-obs-0', 'rep-edit-obs-2']),
+      );
+      expect(await observationIdsOf('pa'), hasLength(2));
+    });
   });
 }
