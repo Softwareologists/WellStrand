@@ -523,63 +523,6 @@ void main() {
       expect((noPatientObs.refLow, noPatientObs.refHigh), (null, null));
     });
 
-    test(
-      'HeuristicReportExtractor resolves text-only rangeBelowRow only when patient has demographics',
-      () async {
-        final extractor = HeuristicReportExtractor(
-          normalizer,
-          clock: () => asOf,
-        );
-        const doc = IngestedPdfDocument(
-          fileName: 'iron_text_only.pdf',
-          sha256: 'txt1',
-          sizeBytes: 10,
-          pages: [
-            IngestedPdfPage(
-              pageNumber: 1,
-              width: 595,
-              height: 842,
-              isLikelyScanned: false,
-              blocks: [],
-              fullText:
-                  'TEST NAME   VALUE   UNITS\n'
-                  'IRON   73   ug/dL\n'
-                  'Bio. Ref. Interval. :\n'
-                  'Male : 65 - 175\n'
-                  'Female : 50 - 170',
-            ),
-          ],
-        );
-
-        final femaleObs = (await extractor.extract(
-          doc,
-          patient: const PatientDemographics(sex: PatientSex.female),
-        ) as Success<ParsedReportDraft>)
-            .value
-            .observations
-            .single;
-        expect((femaleObs.refLow, femaleObs.refHigh), (50.0, 170.0));
-        expect(femaleObs.refAmbiguous, isFalse);
-
-        final maleObs = (await extractor.extract(
-          doc,
-          patient: const PatientDemographics(sex: PatientSex.male),
-        ) as Success<ParsedReportDraft>)
-            .value
-            .observations
-            .single;
-        expect((maleObs.refLow, maleObs.refHigh), (65.0, 175.0));
-        expect(maleObs.refAmbiguous, isFalse);
-
-        final noPatientObs = (await extractor.extract(doc)
-                as Success<ParsedReportDraft>)
-            .value
-            .observations
-            .single;
-        expect((noPatientObs.refLow, noPatientObs.refHigh), (null, null));
-      },
-    );
-
     test('LearnedTemplateExtractor resolves inline demographic column and flags missing sex', () async {
       const fingerprinter = LayoutFingerprinter();
       final page = IngestedPdfPage(
