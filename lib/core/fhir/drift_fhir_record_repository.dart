@@ -260,6 +260,16 @@ class DriftFhirRecordRepository implements FhirRecordRepository {
               ),
             );
 
+        final keptIds = {for (final obs in observations) obs.id};
+        await (_db.delete(_db.observationsIndex)..where((o) {
+              var predicate = o.reportId.equals(report.id);
+              if (keptIds.isNotEmpty) {
+                predicate &= o.id.isNotIn(keptIds);
+              }
+              return predicate;
+            }))
+            .go();
+
         for (final (item, blob) in preparedObservations) {
           await _db
               .into(_db.observationsIndex)

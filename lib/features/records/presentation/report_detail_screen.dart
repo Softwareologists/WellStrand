@@ -13,6 +13,7 @@ import 'package:phr/features/records/domain/records_models.dart';
 import 'package:phr/features/records/domain/records_service.dart';
 import 'package:phr/features/records/domain/report_deletion_service.dart';
 import 'package:phr/features/records/presentation/records_controller.dart';
+import 'package:phr/features/records/presentation/report_edit_screen.dart';
 import 'package:phr/features/records/presentation/retained_pdf_viewer_sheet.dart';
 import 'package:phr/features/records/presentation/widgets/report_detail_panel_card.dart';
 
@@ -26,6 +27,7 @@ class ReportDetailScreen extends ConsumerStatefulWidget {
     this.contextCards,
     this.onOpenResult,
     this.onReportDeleted,
+    this.onReportUpdated,
     this.onClose,
   });
 
@@ -37,6 +39,7 @@ class ReportDetailScreen extends ConsumerStatefulWidget {
   final void Function(BuildContext context, IndexedObservation item)?
   onOpenResult;
   final Future<void> Function()? onReportDeleted;
+  final Future<void> Function()? onReportUpdated;
   final VoidCallback? onClose;
 
   @override
@@ -191,6 +194,28 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     });
   }
 
+  Future<void> _openEditor(
+    ReportDetailData detail,
+    RecordsService service,
+  ) async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final updatedMessage = context.l10n.recordsReportUpdated;
+    final args = (profileId: widget.profileId, reportId: widget.reportId);
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) =>
+            ReportEditScreen(initialDetail: detail, recordsService: service),
+      ),
+    );
+    if (saved != true || !mounted) return;
+    await widget.onReportUpdated?.call();
+    ref.invalidate(reportDetailProvider(args));
+    if (mounted) {
+      messenger.showSnackBar(SnackBar(content: Text(updatedMessage)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
@@ -228,7 +253,13 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
             ],
           ),
           actions: [
-            if (!_busy && detailAsync.value != null)
+            if (!_busy && detailAsync.value != null) ...[
+              IconButton(
+                key: const ValueKey('report_detail_edit'),
+                tooltip: l10n.recordsEditReportTooltip,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => _openEditor(detailAsync.value!, service),
+              ),
               PopupMenuButton<void>(
                 key: const ValueKey('report_detail_menu'),
                 itemBuilder: (context) => [
@@ -239,6 +270,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   ),
                 ],
               ),
+            ],
           ],
         ),
         body: _deleting

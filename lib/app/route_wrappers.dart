@@ -490,6 +490,7 @@ class ReportDetailRoute extends ConsumerWidget {
       onOpenResult: (context, item) =>
           showResultExplanationSheet(context, item),
       onReportDeleted: () => refreshAfterHealthDataImport(ref),
+      onReportUpdated: () => refreshAfterHealthDataImport(ref),
       onClose: onClose,
     );
   }

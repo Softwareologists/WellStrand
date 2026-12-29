@@ -119,6 +119,9 @@ abstract final class UnitParser {
     'pg': 'pg',
     'cumm': '/uL',
     'cu.mm': '/uL',
+    'um3': 'fL',
+    'um^3': 'fL',
+    'cu.um': 'fL',
   };
 
   static const Map<String, String> _specialFamilies = {
@@ -136,7 +139,7 @@ abstract final class UnitParser {
 
   static const Set<String> _volumeDenoms = {'uL', 'mL', 'dL', 'L'};
 
-  static final RegExp _massAtomRegex = RegExp(r'^([fpnumcd]?)g$');
+  static final RegExp _massAtomRegex = RegExp(r'^([fpnumcd]?)(?:g|gm|gms)$');
   static final RegExp _molAtomRegex = RegExp(r'^([fpnumcd]?)mol$');
   static final RegExp _iuAtomRegex = RegExp(r'^([fpnum]?)iu$');
   static final RegExp _uAtomRegex = RegExp(r'^([fpnum]?)u$');
@@ -333,6 +336,16 @@ abstract final class UnitParser {
         canonicalParts[0] == 'IU' &&
         canonicalParts[1] == 'L') {
       return 'U/L';
+    }
+    if (parts.length == 2 &&
+        canonicalParts[0] == 'uU' &&
+        canonicalParts[1] == 'mL') {
+      return 'uIU/mL';
+    }
+    if (parts.length == 2 &&
+        canonicalParts[0] == 'mU' &&
+        canonicalParts[1] == 'L') {
+      return 'mIU/L';
     }
     return canonicalParts.join('/');
   }
