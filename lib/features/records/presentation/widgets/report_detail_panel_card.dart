@@ -273,7 +273,9 @@ class _ObservationRow extends StatelessWidget {
                 item: item,
                 detail: detail,
                 clinical: clinical,
-                refText: qualitativeRefText,
+                refText: (hasRangeBar && formatted.wasConverted)
+                    ? qualitativeRefText
+                    : null,
               ),
             ],
           ],
@@ -313,9 +315,6 @@ class _ObservationRangeBar extends StatelessWidget {
       unit: unit,
       rawRefText: rawRefText,
     );
-    final valueText = unit.isEmpty
-        ? formatClinicalNumber(value)
-        : '${formatClinicalNumber(value)} $unit';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -387,25 +386,11 @@ class _ObservationRangeBar extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Text(
-                'Ref: $rangeLabel',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              valueText,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-            ),
-          ],
+        Text(
+          'Ref: $rangeLabel',
+          style: theme.textTheme.bodySmall?.copyWith(
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
         ),
       ],
     );

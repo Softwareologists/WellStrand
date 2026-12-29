@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
+import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/text_input_dialog.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
@@ -139,9 +140,9 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
         setState(() {
           _importing = false;
           _importResultMessage =
-              'Imported ${summary.profilesImported} profiles, '
-              '${summary.reportsImported} reports, '
-              '${summary.observationsImported} metrics.';
+              'Imported ${formatCount(summary.profilesImported, 'profile')}, '
+              '${formatCount(summary.reportsImported, 'report')}, '
+              '${formatCount(summary.observationsImported, 'metric')}.';
         });
       },
       failure: (error) async {
@@ -241,7 +242,7 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
                     const SizedBox(height: 12),
                     Text(
                       total > 0
-                          ? '$received of $total frames received'
+                          ? '$received of ${formatCount(total, 'frame')} received'
                           : 'No frames received yet',
                       key: const ValueKey('qr_receive_progress_label'),
                       style: theme.textTheme.titleMedium?.copyWith(
@@ -406,7 +407,7 @@ class _ReceivedBundleSummaryCard extends StatelessWidget {
             Text('Profile: $patientNames', style: theme.textTheme.bodyMedium),
             const SizedBox(height: 4),
             Text(
-              '${reports.length} reports · ${observations.length} lab metrics',
+              '${formatCount(reports.length, 'report')} · ${formatCount(observations.length, 'lab metric')}',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 14),

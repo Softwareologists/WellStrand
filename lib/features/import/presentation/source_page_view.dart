@@ -189,7 +189,6 @@ class _SourcePageViewState extends State<SourcePageView> {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
-    final layout = context.layoutTokens;
 
     final pageCount = widget.document.pages.length;
     final currentPageObj = widget.document.pages.firstWhere(
@@ -203,31 +202,9 @@ class _SourcePageViewState extends State<SourcePageView> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (constraints.maxHeight >= _minHeightForControls) ...[
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                if (highlightBox != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: clinical.reviewBg,
-                      borderRadius: BorderRadius.circular(layout.chipRadius),
-                    ),
-                    child: Text(
-                      'Highlighted on page',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: clinical.reviewFg,
-                      ),
-                    ),
-                  )
-                else
-                  const SizedBox.shrink(),
                 PdfPagePaginationControls(
                   currentPage: _currentPage,
                   pageCount: pageCount,

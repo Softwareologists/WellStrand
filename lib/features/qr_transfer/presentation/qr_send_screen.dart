@@ -164,7 +164,6 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     final packet = _packet;
@@ -253,41 +252,12 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          Text(
-                            'Frame ${_currentIndex + 1} of $totalFrames',
-                            key: const ValueKey('qr_send_frame_counter'),
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontFeatures: const [
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 4,
-                            ),
-                            decoration: BoxDecoration(
-                              color: clinical.normalBg,
-                              borderRadius: BorderRadius.circular(
-                                layout.chipRadius,
-                              ),
-                            ),
-                            child: Text(
-                              'Compressed · ${packet.compressedBytes} B',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: clinical.normalFg,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
+                      Text(
+                        'Frame ${_currentIndex + 1} of $totalFrames',
+                        key: const ValueKey('qr_send_frame_counter'),
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
                       const SizedBox(height: 10),
                       LinearProgressIndicator(

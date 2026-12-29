@@ -9,7 +9,6 @@ import 'package:phr/core/normalization/specimen_tag_policy.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
-import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/observation_check_page.dart';
 import 'package:phr/features/import/presentation/observation_editor_sheet.dart';
@@ -207,21 +206,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }
 
   void _approveObservation(ExtractedObservationDraft obs) {
-    final controller = ref.read(pdfImportControllerProvider.notifier);
-    final previous = controller.approveObservation(obs.id);
-    if (previous == null) return;
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Approved ${previous.rawLabel}'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => controller.restoreObservation(previous),
-          ),
-        ),
-      );
+    ref.read(pdfImportControllerProvider.notifier).approveObservation(obs.id);
   }
 
   Future<void> _acceptMatch(
@@ -253,23 +238,15 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }
 
   void _removeObservation(ExtractedObservationDraft obs) {
-    final controller = ref.read(pdfImportControllerProvider.notifier);
-    final removed = controller.removeObservation(obs.id);
-    if (removed == null) return;
+    ref
+        .read(pdfImportControllerProvider.notifier)
+        .markObservationForDeletion(obs.id);
+  }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Removed ${removed.removed.rawLabel}'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              controller.insertObservationAt(removed.index, removed.removed);
-            },
-          ),
-        ),
-      );
+  void _undoObservation(ExtractedObservationDraft obs) {
+    ref
+        .read(pdfImportControllerProvider.notifier)
+        .undoObservationChange(obs.id);
   }
 
   Future<void> _saveAndClose() async {
@@ -462,11 +439,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     final draft = state.draft!;
     final controller = ref.read(pdfImportControllerProvider.notifier);
     final pageCount = state.document?.pages.length ?? 1;
-    final reviewCount = state.reviewCount;
-
-    final visibleObservations = state.filterLowConfidenceOnly
-        ? draft.observations.where(observationNeedsAttention).toList()
-        : draft.observations;
     final tagPolicy = _tagPolicyFor(
       draft.observations,
       ref.watch(loincKnowledgeBaseProvider).value,
@@ -486,14 +458,10 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildSummaryCard(
-                    context,
-                    draft: draft,
-                    reviewCount: reviewCount,
-                    filterLowConfidenceOnly: state.filterLowConfidenceOnly,
-                    onToggleFilter: controller.setFilterLowConfidenceOnly,
-                  ),
-                  SizedBox(height: layout.sectionSpacing),
+                  if (draft.warnings.isNotEmpty) ...[
+                    _buildWarningsStrip(context, draft.warnings),
+                    SizedBox(height: layout.sectionSpacing),
+                  ],
                   _buildMetadataCard(
                     context,
                     draft: draft,
@@ -504,7 +472,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Test Results (${draft.observations.length})',
+                          'Test Results (${state.activeObservationCount})',
                           style: theme.textTheme.titleMedium,
                         ),
                       ),
@@ -550,35 +518,15 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               ),
             ),
           )
-        else if (visibleObservations.isEmpty)
-          SliverPadding(
-            padding: EdgeInsets.symmetric(
-              horizontal: layout.pageHorizontalPadding,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: ReadableWidthContainer(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Text(
-                      'No results left to check. Turn off the filter to view all ${draft.observations.length} results.',
-                      style: theme.textTheme.bodyMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
         else
           SliverPadding(
             padding: EdgeInsets.symmetric(
               horizontal: layout.pageHorizontalPadding,
             ),
             sliver: SliverList.builder(
-              itemCount: visibleObservations.length,
+              itemCount: draft.observations.length,
               itemBuilder: (context, index) {
-                final obs = visibleObservations[index];
+                final obs = draft.observations[index];
                 return ReadableWidthContainer(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -593,6 +541,9 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                       onAcceptMatch: (candidate) =>
                           _acceptMatch(obs, candidate),
                       onKeepSeparate: () => _keepSeparate(obs),
+                      isMarkedForDeletion: state.isMarkedForDeletion(obs.id),
+                      canUndo: state.canUndoObservation(obs.id),
+                      onUndo: () => _undoObservation(obs),
                     ),
                   ),
                 );
@@ -676,81 +627,36 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     );
   }
 
-  Widget _buildSummaryCard(
-    BuildContext context, {
-    required ParsedReportDraft draft,
-    required int reviewCount,
-    required bool filterLowConfidenceOnly,
-    required ValueChanged<bool> onToggleFilter,
-  }) {
+  Widget _buildWarningsStrip(BuildContext context, List<String> warnings) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
-    final layout = context.layoutTokens;
 
-    final strategyLabel = switch (draft.strategyUsed) {
-      ExtractionStrategy.learnedTemplate => 'Matched saved lab format',
-      ExtractionStrategy.heuristic => 'Extracted automatically',
-    };
-
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(layout.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: clinical.reviewBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 18, color: clinical.reviewFg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: clinical.tonalCard,
-                    borderRadius: BorderRadius.circular(layout.chipRadius),
-                  ),
-                  child: Text(
-                    strategyLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w700,
+                for (final warning in warnings.take(3))
+                  Text(
+                    warning,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: clinical.reviewFg,
                     ),
-                  ),
-                ),
-                if (reviewCount > 0)
-                  ClinicalStatusBadge.review(
-                    colors: clinical,
-                    label: '$reviewCount need check',
-                  )
-                else if (draft.observations.isNotEmpty)
-                  ClinicalStatusBadge.normal(
-                    colors: clinical,
-                    label: 'Review ${draft.observations.length} results',
                   ),
               ],
             ),
-            if (reviewCount > 0 || filterLowConfidenceOnly) ...[
-              const SizedBox(height: 10),
-              FilterChip(
-                label: Text('Needs check ($reviewCount)'),
-                selected: filterLowConfidenceOnly,
-                onSelected: onToggleFilter,
-              ),
-            ],
-            if (draft.warnings.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              for (final warning in draft.warnings.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text('• $warning', style: theme.textTheme.bodySmall),
-                ),
-            ],
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 
 class PendingImportBanner extends ConsumerWidget {
@@ -27,7 +28,7 @@ class PendingImportBanner extends ConsumerWidget {
     final String subtitle;
     if (isReady) {
       title = 'Lab report ready to review';
-      subtitle = '$fileName · $count results';
+      subtitle = '$fileName · ${formatCount(count, 'result')}';
     } else {
       title = state.statusMessage ?? 'Processing lab report';
       subtitle = fileName;

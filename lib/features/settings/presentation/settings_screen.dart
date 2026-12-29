@@ -104,7 +104,7 @@ class SettingsScreen extends StatelessWidget {
             if (onOpenCloudBackup != null) ...[
               const SizedBox(height: 18),
               const SectionHeader(
-                title: 'Cloud Backup',
+                title: 'Automatic Backup',
                 padding: EdgeInsets.only(left: 4, bottom: 8),
               ),
               SegmentedListGroup(
@@ -253,7 +253,7 @@ class SettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 18),
             const SectionHeader(
-              title: 'Health Sync',
+              title: 'Connected Health',
               padding: EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(

@@ -12,6 +12,8 @@ class PendingImportDraftState extends Equatable {
     required this.filterLowConfidenceOnly,
     required this.nextManualIdCounter,
     required this.savedMatchCount,
+    this.markedForDeletionIds = const {},
+    this.undoSnapshots = const {},
   });
 
   final ParsedReportDraft draft;
@@ -19,6 +21,8 @@ class PendingImportDraftState extends Equatable {
   final bool filterLowConfidenceOnly;
   final int nextManualIdCounter;
   final int savedMatchCount;
+  final Set<String> markedForDeletionIds;
+  final Map<String, ExtractedObservationDraft> undoSnapshots;
 
   @override
   List<Object?> get props => [
@@ -27,6 +31,8 @@ class PendingImportDraftState extends Equatable {
     filterLowConfidenceOnly,
     nextManualIdCounter,
     savedMatchCount,
+    markedForDeletionIds,
+    undoSnapshots,
   ];
 }
 

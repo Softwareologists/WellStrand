@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/widgets/profile_avatar.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/profile_editor_dialog.dart';
@@ -228,7 +229,7 @@ class _SwitcherProfileTile extends StatelessWidget {
     final rel = summary.relationship;
     if (rel != null) parts.add(rel.label);
     final age = summary.ageYearsAt(DateTime.now());
-    if (age != null) parts.add('$age yrs');
+    if (age != null) parts.add(formatCount(age, 'yr'));
     final reportLabel = summary.reportCount == 1
         ? '1 report'
         : '${summary.reportCount} reports';

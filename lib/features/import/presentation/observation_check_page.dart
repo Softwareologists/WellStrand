@@ -65,8 +65,13 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
     _currentId = widget.initialObservationId;
   }
 
-  List<ExtractedObservationDraft> _observations() =>
-      ref.read(pdfImportControllerProvider).draft?.observations ?? const [];
+  List<ExtractedObservationDraft> _observations() {
+    final importState = ref.read(pdfImportControllerProvider);
+    final obs = importState.draft?.observations ?? const [];
+    return obs
+        .where((o) => !importState.isMarkedForDeletion(o.id))
+        .toList(growable: false);
+  }
 
   void _showEntry(String id) {
     setState(() {
@@ -180,9 +185,11 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
     final layout = context.layoutTokens;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
 
+    final importState = ref.watch(pdfImportControllerProvider);
     final all =
-        ref.watch(pdfImportControllerProvider).draft?.observations ??
-        const <ExtractedObservationDraft>[];
+        (importState.draft?.observations ?? const <ExtractedObservationDraft>[])
+            .where((o) => !importState.isMarkedForDeletion(o.id))
+            .toList(growable: false);
     final obs = all.where((o) => o.id == _currentId).firstOrNull;
     if (obs == null) return const Scaffold();
 
@@ -263,7 +270,7 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
         ],
         if (_dirty)
           Text(
-            'Save or cancel to move on',
+            'Save or discard changes to move on',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),

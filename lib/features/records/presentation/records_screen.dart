@@ -575,7 +575,9 @@ class _TimelineReportCard extends StatelessWidget {
                           style: theme.textTheme.titleMedium,
                         ),
                       ),
-                      if (entry.hasRetainedPdf) ...[
+                      if (entry.hasRetainedPdf &&
+                          report.provenance.sourceType !=
+                              RecordSourceType.labPdf) ...[
                         const SizedBox(width: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(

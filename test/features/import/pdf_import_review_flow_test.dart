@@ -312,6 +312,9 @@ void main() {
   Finder approveButtonIn(Finder card) =>
       cardButtonWithIcon(card, Icons.check_rounded);
 
+  Finder undoButtonIn(Finder card) =>
+      cardButtonWithIcon(card, Icons.undo_rounded);
+
   VoidCallback? onPressedOf(WidgetTester tester, Finder button) {
     final widget = tester.widget(button);
     return widget is ButtonStyleButton
@@ -359,7 +362,6 @@ void main() {
 
       expect(find.text('Review Lab Report'), findsOneWidget);
       expect(find.text('For Priya Sharma'), findsOneWidget);
-      expect(find.text('Extracted automatically'), findsOneWidget);
       expect(find.text('Fasting Glucose'), findsOneWidget);
       expect(find.text('Hemoglobin'), findsOneWidget);
       expect(find.text('Remember lab format'), findsNothing);
@@ -384,10 +386,20 @@ void main() {
       expect(find.text('Check result'), findsNothing);
       expect(find.text('126 mg/dL'), findsOneWidget);
 
-      // Remove Hemoglobin row.
+      // Mark Hemoglobin row for deletion.
       await tester.tap(find.byTooltip('Remove result').last);
       await tester.pumpAndSettle();
-      expect(find.text('Hemoglobin'), findsNothing);
+      expect(find.text('Hemoglobin'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: cardFor('Hemoglobin'),
+          matching: find.text('Will remove'),
+        ),
+        findsOneWidget,
+      );
+      expect(undoButtonIn(cardFor('Hemoglobin')), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(find.text('Test Results (1)'), findsOneWidget);
 
       // Add a new result manually.
       await tester.tap(find.text('Add Result'));
@@ -496,7 +508,13 @@ void main() {
 
       await tester.tap(find.text('Import PDF'));
       await tester.pumpAndSettle();
-      expect(find.text('Matched saved lab format'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Review Lab Report')),
+      );
+      expect(
+        container.read(pdfImportControllerProvider).draft?.strategyUsed,
+        ExtractionStrategy.learnedTemplate,
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
       await tester.pumpAndSettle();
 
@@ -645,92 +663,123 @@ void main() {
     },
   );
 
-  testWidgets(
-    'highlights low-confidence rows, filters to needs-check rows, and clears flag after edit',
-    (tester) async {
-      await pumpFlaggedImport(tester);
+  testWidgets('highlights low-confidence rows and clears flag after edit', (
+    tester,
+  ) async {
+    await pumpFlaggedImport(tester);
 
-      expect(find.text('3 need check'), findsOneWidget);
-      expect(find.text('Value needs verification'), findsOneWidget);
-      expect(find.text('Fasting Glucose'), findsOneWidget);
-      expect(find.text('Hemoglobin'), findsOneWidget);
+    expect(find.textContaining('Needs check'), findsNothing);
+    expect(find.text('Value needs verification'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: cardFor('Hemoglobin'),
+        matching: find.text('Check value'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Fasting Glucose'), findsOneWidget);
+    expect(find.text('Hemoglobin'), findsOneWidget);
 
-      await tester.tap(find.text('Needs check (3)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Fasting Glucose'), findsNothing);
-      expect(find.text('Hemoglobin'), findsOneWidget);
+    await tester.tap(checkButtonIn(cardFor('Hemoglobin')));
+    await pumpUntilPageImage(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Value *'),
+      '14.1',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await pumpUntilPageImage(tester);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
 
-      await tester.tap(checkButtonIn(cardFor('Hemoglobin')));
-      await pumpUntilPageImage(tester);
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Value *'),
-        '14.1',
-      );
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await pumpUntilPageImage(tester);
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Hemoglobin'), findsNothing);
-      expect(find.text('2 need check'), findsOneWidget);
-    },
-  );
+    expect(find.text('Value needs verification'), findsNothing);
+    expect(
+      find.descendant(
+        of: cardFor('Hemoglobin'),
+        matching: find.text('Check value'),
+      ),
+      findsNothing,
+    );
+  });
 
   testWidgets(
     'approves flagged results from the card and saves them unchanged',
     (tester) async {
       await pumpFlaggedImport(tester);
 
-      expect(find.text('3 need check'), findsOneWidget);
-      await tester.tap(find.text('Needs check (3)'));
+      expect(find.textContaining('Needs check'), findsNothing);
+
+      await tester.scrollUntilVisible(
+        find.text('TSH'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
+      await tester.tap(approveButtonIn(cardFor('TSH')));
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.descendant(of: cardFor('TSH'), matching: find.text('Check value')),
+        findsNothing,
+      );
+      expect(undoButtonIn(cardFor('TSH')), findsOneWidget);
+
+      await tester.tap(undoButtonIn(cardFor('TSH')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: cardFor('TSH'),
+          matching: find.byIcon(Icons.undo_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: cardFor('TSH'), matching: find.text('Check value')),
+        findsOneWidget,
+      );
 
       await tester.ensureVisible(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
       await tester.tap(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
-      expect(find.text('TSH'), findsNothing);
-      expect(find.text('Approved TSH'), findsOneWidget);
-      await tester.tap(find.widgetWithText(SnackBarAction, 'Undo'));
-      await tester.pumpAndSettle();
-      expect(find.text('TSH'), findsOneWidget);
-      await tester.ensureVisible(approveButtonIn(cardFor('TSH')));
-      await tester.pumpAndSettle();
-      await tester.tap(approveButtonIn(cardFor('TSH')));
-      await tester.pumpAndSettle();
-      expect(find.text('TSH'), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
 
+      await tester.scrollUntilVisible(
+        find.text('Creatinine'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
       expect(
         onPressedOf(tester, approveButtonIn(cardFor('Creatinine'))),
         isNull,
       );
 
-      await scrollToTop(tester);
-      expect(find.text('Needs check (2)'), findsOneWidget);
-      await tester.ensureVisible(approveButtonIn(cardFor('Hemoglobin')));
-      await tester.pumpAndSettle();
-      await tester.tap(approveButtonIn(cardFor('Hemoglobin')));
-      await tester.pumpAndSettle();
-      await scrollToTop(tester);
-      expect(find.text('1 need check'), findsOneWidget);
-
       final removeCreatinine = find.descendant(
         of: cardFor('Creatinine'),
         matching: find.byTooltip('Remove result'),
       );
-      await tester.scrollUntilVisible(
-        removeCreatinine,
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
       await tester.tap(removeCreatinine);
       await tester.pumpAndSettle();
-      await scrollToTop(tester);
-      expect(find.textContaining('No results left to check'), findsOneWidget);
-      await tester.tap(find.text('Needs check (0)'));
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.descendant(
+          of: cardFor('Creatinine'),
+          matching: find.text('Will remove'),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.scrollUntilVisible(
+        find.text('Hemoglobin'),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(approveButtonIn(cardFor('Hemoglobin')));
       await tester.pumpAndSettle();
-      expect(find.text('Hemoglobin'), findsOneWidget);
+      await tester.tap(approveButtonIn(cardFor('Hemoglobin')));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
       await tester.pumpAndSettle();
 
@@ -745,6 +794,105 @@ void main() {
       expect(
         saved.singleWhere((o) => o.canonicalCode == '3016-3').normalizedValue,
         closeTo(2.4, 0.001),
+      );
+    },
+  );
+
+  testWidgets(
+    'supports per-card two-step undo for edit then delete and disables save when all rows are marked for deletion',
+    (tester) async {
+      await pumpFlaggedImport(tester);
+
+      // Edit Fasting Glucose via Check page.
+      await tester.tap(checkButtonIn(cardFor('Fasting Glucose')));
+      await pumpUntilPageImage(tester);
+      await tester.enterText(
+        find.widgetWithText(TextFormField, 'Value *'),
+        '105',
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('105 mg/dL'), findsOneWidget);
+      expect(undoButtonIn(cardFor('Fasting Glucose')), findsOneWidget);
+
+      // Mark edited Fasting Glucose for deletion.
+      await tester.tap(
+        find.descendant(
+          of: cardFor('Fasting Glucose'),
+          matching: find.byTooltip('Remove result'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        find.descendant(
+          of: cardFor('Fasting Glucose'),
+          matching: find.text('Will remove'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: cardFor('Fasting Glucose'),
+          matching: find.byTooltip('Remove result'),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: cardFor('Fasting Glucose'),
+          matching: find.byIcon(Icons.fact_check_outlined),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Test Results (3)'), findsOneWidget);
+
+      // First Undo restores the card with its edited value intact.
+      await tester.tap(undoButtonIn(cardFor('Fasting Glucose')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: cardFor('Fasting Glucose'),
+          matching: find.text('Will remove'),
+        ),
+        findsNothing,
+      );
+      expect(find.text('105 mg/dL'), findsOneWidget);
+      expect(undoButtonIn(cardFor('Fasting Glucose')), findsOneWidget);
+      expect(find.text('Test Results (4)'), findsOneWidget);
+
+      // Second Undo reverts the edit back to the original value.
+      await tester.tap(undoButtonIn(cardFor('Fasting Glucose')));
+      await tester.pumpAndSettle();
+      expect(find.text('92 mg/dL'), findsOneWidget);
+      expect(find.text('105 mg/dL'), findsNothing);
+      expect(
+        find.descendant(
+          of: cardFor('Fasting Glucose'),
+          matching: find.byIcon(Icons.undo_rounded),
+        ),
+        findsNothing,
+      );
+
+      // Mark every observation for deletion and confirm Save is disabled.
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Review Lab Report')),
+      );
+      final controller = container.read(pdfImportControllerProvider.notifier);
+      for (final obs
+          in container.read(pdfImportControllerProvider).draft!.observations) {
+        controller.markObservationForDeletion(obs.id);
+      }
+      await tester.pumpAndSettle();
+
+      expect(find.text('Test Results (0)'), findsOneWidget);
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Confirm & Save'),
+            )
+            .onPressed,
+        isNull,
       );
     },
   );
@@ -767,7 +915,7 @@ void main() {
       );
       expect(find.widgetWithText(TextFormField, 'Value *'), findsOneWidget);
       expect(find.text('1 of 3 flagged'), findsOneWidget);
-      expect(find.text('Save or cancel to move on'), findsNothing);
+      expect(find.text('Save or discard changes to move on'), findsNothing);
 
       await tester.tap(find.byTooltip('Next flagged'));
       await pumpUntilPageImage(tester);
@@ -794,7 +942,7 @@ void main() {
         '2.5',
       );
       await tester.pump();
-      expect(find.text('Save or cancel to move on'), findsOneWidget);
+      expect(find.text('Save or discard changes to move on'), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(
@@ -841,7 +989,8 @@ void main() {
       expect(find.text('Check result'), findsNothing);
 
       await scrollToTop(tester);
-      expect(find.text('Review 4 results'), findsOneWidget);
+      expect(find.text('Test Results (4)'), findsOneWidget);
+      expect(find.textContaining('Needs check'), findsNothing);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('import_accuracy_disclaimer')),
         250,
