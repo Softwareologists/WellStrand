@@ -2,6 +2,7 @@ import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 
 class ParsingPipeline {
@@ -14,8 +15,9 @@ class ParsingPipeline {
   final double minConfidenceThreshold;
 
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     if (document.pages.isEmpty) {
       return const Failure(
         ParsingFailure('Cannot parse PDF document with zero pages.'),
@@ -33,7 +35,10 @@ class ParsingPipeline {
       if (extractor is PartialPageExtractor) {
         Result<PartialExtractionResult> partialResult;
         try {
-          partialResult = await extractor.extractPartial(document);
+          partialResult = await extractor.extractPartial(
+            document,
+            patient: patient,
+          );
         } catch (error) {
           warnings.add('${extractor.extractorId} threw an exception: $error');
           continue;
@@ -92,7 +97,10 @@ class ParsingPipeline {
           extractors: extractors.sublist(i + 1),
           minConfidenceThreshold: minConfidenceThreshold,
         );
-        final fallbackResult = await subPipeline.extract(remainingDoc);
+        final fallbackResult = await subPipeline.extract(
+          remainingDoc,
+          patient: patient,
+        );
 
         if (fallbackResult is Success<ParsedReportDraft>) {
           final fallbackDraft = fallbackResult.value;
@@ -138,7 +146,7 @@ class ParsingPipeline {
 
       Result<ParsedReportDraft> outcome;
       try {
-        outcome = await extractor.extract(document);
+        outcome = await extractor.extract(document, patient: patient);
       } catch (error) {
         warnings.add('${extractor.extractorId} threw an exception: $error');
         continue;

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 
 class RefClause {
@@ -19,8 +20,68 @@ class RefClause {
       RefClause(text: text, xLeft: xLeft, xRight: xRight, context: nextContext);
 }
 
+class _AgeBracket {
+  const _AgeBracket({
+    this.minDays,
+    this.minInclusive = true,
+    this.maxDays,
+    this.maxInclusive = true,
+    this.isExplicit = false,
+  });
+
+  final double? minDays;
+  final bool minInclusive;
+  final double? maxDays;
+  final bool maxInclusive;
+  final bool isExplicit;
+
+  bool contains(double ageDays) {
+    if (minDays != null) {
+      if (minInclusive ? ageDays < minDays! : ageDays <= minDays!) {
+        return false;
+      }
+    }
+    if (maxDays != null) {
+      if (maxInclusive ? ageDays > maxDays! : ageDays >= maxDays!) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  bool sameBounds(_AgeBracket other) =>
+      minDays == other.minDays &&
+      minInclusive == other.minInclusive &&
+      maxDays == other.maxDays &&
+      maxInclusive == other.maxInclusive;
+}
+
+class _ClauseMeta {
+  const _ClauseMeta({
+    this.sex,
+    this.ageBracket,
+    this.isPregnant = false,
+    this.isNonPregnant = false,
+    this.isCyclePhase = false,
+    this.isAdultFallback = false,
+  });
+
+  final PatientSex? sex;
+  final _AgeBracket? ageBracket;
+  final bool isPregnant;
+  final bool isNonPregnant;
+  final bool isCyclePhase;
+  final bool isAdultFallback;
+}
+
 class MultiLineRangeParser {
   const MultiLineRangeParser._();
+
+  static const String confirmRangeReason =
+      'Confirm reference range for this profile';
+
+  static const double _daysPerYear = 365.25;
+  static const double _daysPerMonth = 30.4375;
 
   static final RegExp _refCueRegex = RegExp(
     r'^(?:bio\.?\s*)?ref(?:erence|\.)?\s*(?:range|interval)?\.?\s*[:\-]*\s*$',
@@ -34,14 +95,101 @@ class MultiLineRangeParser {
     r'\b(?:test\s*name|analyte|parameter|investigation)\b.*\b(?:result|value|observed|unit|units|ref)\b',
     caseSensitive: false,
   );
-  static final RegExp _agePrefixRegex = RegExp(
-    r'[<>]=?\s*\d+\s*(?:yr|yrs|year|years|mo|mos|month|months|wk|wks|week|weeks|d|day|days)\b\s*[:\-]?',
+
+  static const String _ageUnitPattern =
+      r'(?:years?|yrs?|months?|mos?|weeks?|wks?|days?|[yYdD](?=\s*[:\-\)\],;]|$))';
+
+  static final RegExp _boundedAgeRegex = RegExp(
+    r'\(?\s*(?<![A-Za-z/.\d])(\d+(?:\.\d+)?)\s*(?:-|–|—|~|\bto\b)\s*(\d+(?:\.\d+)?)\s*('
+    '$_ageUnitPattern'
+    r')\s*\)?\s*[:\-]?',
     caseSensitive: false,
   );
-  static final RegExp _inlineSexSplitRegex = RegExp(
-    r'(?=\b(?:male|female|males|females)\s*[:\-])',
+  static final RegExp _upperAgeRegex = RegExp(
+    r'\(?\s*(?:<\s*or\s*=|less\s+than\s+or\s+equal\s+to|<=|<\s*=|≤|<|\bup\s*to\b|\bupto\b|\bbelow\b|\bless\s+than\b)\s*(\d+(?:\.\d+)?)\s*('
+    '$_ageUnitPattern'
+    r')\s*\)?\s*[:\-]?',
     caseSensitive: false,
   );
+  static final RegExp _lowerAgeRegex = RegExp(
+    r'\(?\s*(?:>\s*or\s*=|greater\s+than\s+or\s+equal\s+to|>=|>\s*=|≥|>|\babove\b|\bgreater\s+than\b|\bmore\s+than\b)\s*(\d+(?:\.\d+)?)\s*('
+    '$_ageUnitPattern'
+    r')\s*\)?\s*[:\-]?',
+    caseSensitive: false,
+  );
+  static final RegExp _plusAgeRegex = RegExp(
+    r'\(?\s*(?<![A-Za-z/.\d])(\d+(?:\.\d+)?)\s*\+\s*('
+    '$_ageUnitPattern'
+    r')\s*\)?\s*[:\-]?',
+    caseSensitive: false,
+  );
+
+  static final RegExp _maleWordRegex = RegExp(
+    r'\b(?:males?|men|boys?)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _femaleWordRegex = RegExp(
+    r'\b(?:females?|women|girls?)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _shortMaleRegex = RegExp(
+    r'(?:^|[\s(/,;])M(?=\s*[:\-\(])',
+  );
+  static final RegExp _shortFemaleRegex = RegExp(
+    r'(?:^|[\s(/,;])F(?=\s*[:\-\(])',
+  );
+  static final RegExp _inlineWordSexSplitRegex = RegExp(
+    r'(?=\b(?:males?|females?|men|women|boys?|girls?)\s*[:\-])',
+    caseSensitive: false,
+  );
+  static final RegExp _inlineShortSexSplitRegex = RegExp(
+    r'(?=(?:^|[\s/,;])[MF]\s*[:\-])',
+  );
+  static final RegExp _inlineAgeSplitRegex = RegExp(
+    r'(?<=\S)\s*[/,]\s*(?=\(?\s*(?:[<>]=?|≤|≥|\bup\s*to\b|\bupto\b|\bbelow\b|\babove\b)?\s*\d+(?:\.\d+)?(?:\s*(?:-|–|—|\bto\b)\s*\d+(?:\.\d+)?|\s*\+)?\s*'
+    '$_ageUnitPattern'
+    r')',
+    caseSensitive: false,
+  );
+
+  static final RegExp _nonPregnantRegex = RegExp(
+    r'\bnon[\s\-]?pregnant\b',
+    caseSensitive: false,
+  );
+  static final RegExp _pregnantRegex = RegExp(
+    r'\b(?:pregnant|pregnancy|1st\s+trimester|2nd\s+trimester|3rd\s+trimester|first\s+trimester|second\s+trimester|third\s+trimester|trimester)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _cyclePhaseRegex = RegExp(
+    r'\b(?:follicular|ovulatory|mid[\s\-]?cycle|luteal|post[\s\-]?menopausal|pre[\s\-]?menopausal|menopausal)\b',
+    caseSensitive: false,
+  );
+
+  static final RegExp _newbornRegex = RegExp(
+    r'\b(?:newborn|newborns|neonate|neonates|neonatal)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _infantRegex = RegExp(
+    r'\binfants?\b',
+    caseSensitive: false,
+  );
+  static final RegExp _childRegex = RegExp(
+    r'\b(?:child|children|pediatric|paediatric)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _adolescentRegex = RegExp(
+    r'\b(?:adolescents?|teens?|teenagers?)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _elderlyRegex = RegExp(
+    r'\b(?:elderly|geriatric|seniors?)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _adultRegex = RegExp(
+    r'\badults?\b',
+    caseSensitive: false,
+  );
+
   static final RegExp _betweenLtRegex = RegExp(
     r'([+-]?\d+(?:[.,]\d+)?)\s*%?\s*(?:-|–|—|~|\bto\b)\s*(?:<\s*=|≤|<)\s*([+-]?\d+(?:[.,]\d+)?)\s*%?',
     caseSensitive: false,
@@ -63,11 +211,7 @@ class MultiLineRangeParser {
     caseSensitive: false,
   );
   static final RegExp _subheaderOnlyRegex = RegExp(
-    r'^(?:as\s+per|ada\s+guideline|guidance\s+for|guidelines?\s+for|for\s+known|non-?pregnant|pregnant|adults?\s*$)',
-    caseSensitive: false,
-  );
-  static final RegExp _ageUnder50Regex = RegExp(
-    r'<\s*50\s*yr',
+    r'^(?:as\s+per|ada\s+guideline|guidance\s+for|guidelines?\s+for|for\s+known|(?:non-?pregnant|pregnant|adults?|males?|females?|men|women|children|infants?|newborns?|pediatric|paediatric)\s*:?\s*$)',
     caseSensitive: false,
   );
 
@@ -82,9 +226,6 @@ class MultiLineRangeParser {
     (kw: 'optimal', weight: 3.0),
     (kw: 'normal', weight: 3.0),
     (kw: 'acceptable', weight: 2.5),
-    (kw: 'adult', weight: 1.5),
-    (kw: 'adults', weight: 1.5),
-    (kw: 'male', weight: 0.6),
   ];
 
   static const List<({String kw, double weight})> _negKeywords = [
@@ -146,6 +287,174 @@ class MultiLineRangeParser {
     return parsed;
   }
 
+  static double _unitMultiplierDays(String unit) {
+    final u = unit.trim().toLowerCase();
+    if (u.startsWith('y')) return _daysPerYear;
+    if (u.startsWith('mo')) return _daysPerMonth;
+    if (u.startsWith('w')) return 7.0;
+    return 1.0;
+  }
+
+  static String _stripAgeExpressions(String text) {
+    return text
+        .replaceAll(_boundedAgeRegex, ' ')
+        .replaceAll(_plusAgeRegex, ' ')
+        .replaceAll(_upperAgeRegex, ' ')
+        .replaceAll(_lowerAgeRegex, ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  static _AgeBracket? _extractAgeBracket(String text) {
+    final clean = text
+        .replaceAll('\u2013', '-')
+        .replaceAll('\u2014', '-')
+        .trim();
+
+    final bounded = _boundedAgeRegex.firstMatch(clean);
+    if (bounded != null) {
+      final lo = double.tryParse(bounded.group(1)!);
+      final hi = double.tryParse(bounded.group(2)!);
+      final unit = bounded.group(3)!;
+      if (lo != null && hi != null && lo <= hi) {
+        final mult = _unitMultiplierDays(unit);
+        final hiIsWhole = hi == hi.truncateToDouble();
+        return _AgeBracket(
+          minDays: lo * mult,
+          minInclusive: true,
+          maxDays: hiIsWhole ? (hi + 1) * mult : hi * mult,
+          maxInclusive: !hiIsWhole,
+          isExplicit: true,
+        );
+      }
+    }
+
+    final plus = _plusAgeRegex.firstMatch(clean);
+    if (plus != null) {
+      final lo = double.tryParse(plus.group(1)!);
+      if (lo != null) {
+        final mult = _unitMultiplierDays(plus.group(2)!);
+        return _AgeBracket(
+          minDays: lo * mult,
+          minInclusive: true,
+          isExplicit: true,
+        );
+      }
+    }
+
+    final upper = _upperAgeRegex.firstMatch(clean);
+    if (upper != null) {
+      final hi = double.tryParse(upper.group(1)!);
+      if (hi != null) {
+        final mult = _unitMultiplierDays(upper.group(2)!);
+        final raw = upper.group(0)!.toLowerCase();
+        final inclusive =
+            raw.contains('<=') ||
+            raw.contains('≤') ||
+            raw.contains('less than or equal') ||
+            raw.contains('up to') ||
+            raw.contains('upto');
+        return _AgeBracket(
+          maxDays: hi * mult,
+          maxInclusive: inclusive,
+          isExplicit: true,
+        );
+      }
+    }
+
+    final lower = _lowerAgeRegex.firstMatch(clean);
+    if (lower != null) {
+      final lo = double.tryParse(lower.group(1)!);
+      if (lo != null) {
+        final mult = _unitMultiplierDays(lower.group(2)!);
+        final raw = lower.group(0)!.toLowerCase();
+        final inclusive =
+            raw.contains('>=') ||
+            raw.contains('≥') ||
+            raw.contains('greater than or equal');
+        return _AgeBracket(
+          minDays: lo * mult,
+          minInclusive: inclusive,
+          isExplicit: true,
+        );
+      }
+    }
+
+    if (_newbornRegex.hasMatch(clean)) {
+      return const _AgeBracket(minDays: 0, maxDays: 28, maxInclusive: true);
+    }
+    if (_infantRegex.hasMatch(clean)) {
+      return const _AgeBracket(
+        minDays: 0,
+        maxDays: _daysPerYear,
+        maxInclusive: false,
+      );
+    }
+    if (_adolescentRegex.hasMatch(clean)) {
+      return const _AgeBracket(
+        minDays: 12 * _daysPerYear,
+        maxDays: 18 * _daysPerYear,
+        maxInclusive: false,
+      );
+    }
+    if (_childRegex.hasMatch(clean)) {
+      return const _AgeBracket(
+        minDays: 0,
+        maxDays: 18 * _daysPerYear,
+        maxInclusive: false,
+      );
+    }
+    if (_elderlyRegex.hasMatch(clean)) {
+      return const _AgeBracket(minDays: 65 * _daysPerYear, minInclusive: true);
+    }
+    if (_adultRegex.hasMatch(clean)) {
+      return const _AgeBracket(minDays: 18 * _daysPerYear, minInclusive: true);
+    }
+    return null;
+  }
+
+  static PatientSex? _extractSex(String text, {required bool allowShort}) {
+    final hasMale =
+        _maleWordRegex.hasMatch(text) ||
+        (allowShort && _shortMaleRegex.hasMatch(text));
+    final hasFemale =
+        _femaleWordRegex.hasMatch(text) ||
+        (allowShort && _shortFemaleRegex.hasMatch(text));
+    if (hasMale && hasFemale) return null;
+    if (hasMale) return PatientSex.male;
+    if (hasFemale) return PatientSex.female;
+    return null;
+  }
+
+  static _ClauseMeta _extractMeta(
+    RefClause clause, {
+    required bool allowShortSex,
+  }) {
+    // Prefer clause-local sex over subheader context if the clause specifies one.
+    final localSex = _extractSex(clause.text, allowShort: allowShortSex);
+    final ctxSex = _extractSex(clause.context, allowShort: allowShortSex);
+    final sex = localSex ?? ctxSex;
+
+    final localAge = _extractAgeBracket(clause.text);
+    final ctxAge = _extractAgeBracket(clause.context);
+    final ageBracket = localAge ?? ctxAge;
+
+    final combined = '${clause.context} ${clause.text}';
+    final isNonPregnant = _nonPregnantRegex.hasMatch(combined);
+    final isPregnant = !isNonPregnant && _pregnantRegex.hasMatch(combined);
+    final isCyclePhase = _cyclePhaseRegex.hasMatch(combined);
+    final isAdultFallback = _adultRegex.hasMatch(combined);
+
+    return _ClauseMeta(
+      sex: sex,
+      ageBracket: ageBracket,
+      isPregnant: isPregnant,
+      isNonPregnant: isNonPregnant,
+      isCyclePhase: isCyclePhase,
+      isAdultFallback: isAdultFallback,
+    );
+  }
+
   static ({double? low, double? high, bool ok}) parseSingleRangeExpr(
     String text,
   ) {
@@ -154,10 +463,7 @@ class MultiLineRangeParser {
         .trim()
         .replaceAll('\u2013', '-')
         .replaceAll('\u2014', '-');
-    final cleanNoAge = clean
-        .replaceAll(_agePrefixRegex, '')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    final cleanNoAge = _stripAgeExpressions(clean);
 
     final betweenLt = _betweenLtRegex.firstMatch(cleanNoAge);
     if (betweenLt != null) {
@@ -199,6 +505,25 @@ class MultiLineRangeParser {
     return (low: null, high: null, ok: false);
   }
 
+  static List<String> _splitWithSexRegex(String text, RegExp splitRegex) {
+    final parts = text
+        .split(splitRegex)
+        .map((sp) => sp.trim().replaceFirst(RegExp(r'[\s/,;]+$'), '').trim())
+        .where((sp) => sp.isNotEmpty)
+        .toList();
+    if (parts.length < 2) return [text];
+
+    var prefix = '';
+    final startsWithSex = RegExp(
+      r'^(?:males?|females?|men|women|boys?|girls?|[MF])\s*[:\-]',
+      caseSensitive: false,
+    );
+    if (!startsWithSex.hasMatch(parts.first)) {
+      prefix = parts.removeAt(0).replaceFirst(RegExp(r'[\s:\-]+$'), '');
+    }
+    return [for (final sp in parts) prefix.isNotEmpty ? '$prefix $sp' : sp];
+  }
+
   static List<String> _splitSegmentDelimiters(String segmentText) {
     final parts = segmentText
         .split(RegExp(r'\|\||;'))
@@ -206,33 +531,50 @@ class MultiLineRangeParser {
         .where((p) => p.isNotEmpty);
     final out = <String>[];
     for (final p in parts) {
-      if (RegExp(r'\bmale\s*:', caseSensitive: false).hasMatch(p) &&
-          RegExp(r'\bfemale\s*:', caseSensitive: false).hasMatch(p)) {
-        final sexParts = p
-            .split(_inlineSexSplitRegex)
-            .map((sp) => sp.trim())
-            .where((sp) => sp.isNotEmpty)
-            .toList();
-        var prefix = '';
-        if (sexParts.isNotEmpty &&
-            !RegExp(
-              r'^(?:male|female|males|females)\s*:',
-              caseSensitive: false,
-            ).hasMatch(sexParts.first)) {
-          prefix = sexParts.removeAt(0).replaceFirst(RegExp(r'[\s:\-]+$'), '');
-        }
-        for (final sp in sexParts) {
-          out.add(prefix.isNotEmpty ? '$prefix $sp' : sp);
-        }
+      final hasWordMale = _maleWordRegex.hasMatch(p);
+      final hasWordFemale = _femaleWordRegex.hasMatch(p);
+      final hasShortMale = _shortMaleRegex.hasMatch(p);
+      final hasShortFemale = _shortFemaleRegex.hasMatch(p);
+
+      List<String> stage1;
+      if (hasWordMale && hasWordFemale) {
+        final split = _splitWithSexRegex(p, _inlineWordSexSplitRegex);
+        stage1 = split.length >= 2 ? split : [p];
+      } else if (hasShortMale && hasShortFemale) {
+        final split = _splitWithSexRegex(p, _inlineShortSexSplitRegex);
+        stage1 = split.length >= 2 ? split : [p];
       } else {
-        out.add(p);
+        stage1 = [p];
+      }
+
+      for (final piece in stage1) {
+        final ageSplit = piece
+            .split(_inlineAgeSplitRegex)
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+        if (ageSplit.length >= 2 &&
+            ageSplit.every((s) => _extractAgeBracket(s) != null)) {
+          out.addAll(ageSplit);
+        } else {
+          out.add(piece);
+        }
       }
     }
     return out;
   }
 
+  static List<RefClause> splitInlineText(String text) {
+    final trimmed = text.trim();
+    if (trimmed.isEmpty) return const [];
+    return [
+      for (final piece in _splitSegmentDelimiters(trimmed))
+        RefClause(text: piece),
+    ];
+  }
+
   /// Splits one visual line's blocks into atomic clauses on wide horizontal
-  /// gaps and inline `||` / `;` / sex delimiters.
+  /// gaps and inline `||` / `;` / sex / age delimiters.
   static List<RefClause> splitLineClauses(
     List<NormalizedPdfBlock> lineBlocks, {
     double gapPt = 30.0,
@@ -358,7 +700,9 @@ class MultiLineRangeParser {
       if (mode == null) {
         if (inRefCol(blocks)) {
           mode = 'same_col';
-        } else if (sawRefCue || _hasRangeOrTierSignal(txt)) {
+        } else if (sawRefCue ||
+            _hasRangeOrTierSignal(txt) ||
+            _subheaderOnlyRegex.hasMatch(txt)) {
           mode = 'full_width';
         } else {
           break;
@@ -415,7 +759,7 @@ class MultiLineRangeParser {
     return (clauses: allClauses, consumed: consumed);
   }
 
-  static double _scoreClause(RefClause clause) {
+  static double _scoreBaseKeywords(RefClause clause) {
     final low = '${clause.context} ${clause.text}'.toLowerCase();
     var score = 0.0;
     for (final entry in _posKeywords) {
@@ -431,43 +775,229 @@ class MultiLineRangeParser {
       score += entry.weight;
     }
     if (low.contains('insufficiency')) score -= 4.0;
-    if (low.contains('female') && !low.contains('male')) score -= 0.4;
-    if (_agePrefixRegex.hasMatch(clause.text) &&
-        _ageUnder50Regex.hasMatch(clause.text)) {
-      score += 0.5;
-    }
     return score;
   }
 
+  static bool _hasDistinctRanges(List<({double? low, double? high})> ranges) {
+    if (ranges.length < 2) return false;
+    final first = ranges.first;
+    for (var i = 1; i < ranges.length; i++) {
+      if (ranges[i].low != first.low || ranges[i].high != first.high) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   static ({double? low, double? high, String? rawText, bool isAmbiguous})
-  parseReferenceClauses(List<RefClause> clauses) {
+  parseInlineReference(
+    String text, {
+    PatientDemographics? patient,
+    DateTime? asOf,
+  }) {
+    final clauses = splitInlineText(text);
+    if (clauses.isEmpty) {
+      return (low: null, high: null, rawText: null, isAmbiguous: false);
+    }
+    if (clauses.length >= 2) {
+      return parseReferenceClauses(clauses, patient: patient, asOf: asOf);
+    }
+    final parsed = parseSingleRangeExpr(clauses.first.text);
+    if (!parsed.ok) {
+      return (low: null, high: null, rawText: null, isAmbiguous: false);
+    }
+    final allowShortSex = false;
+    final meta = _extractMeta(clauses.first, allowShortSex: allowShortSex);
+    final patientSex = patient?.sex;
+    final patientAgeDays = patient?.ageDaysAt(asOf ?? DateTime.now());
+    var incompatible = false;
+    if (patientSex != null) {
+      if (meta.sex != null && meta.sex != patientSex) incompatible = true;
+      if (patientSex == PatientSex.male &&
+          (meta.isPregnant || meta.isCyclePhase)) {
+        incompatible = true;
+      }
+    }
+    if (patientAgeDays != null &&
+        meta.ageBracket != null &&
+        !meta.ageBracket!.contains(patientAgeDays)) {
+      incompatible = true;
+    }
+    return (
+      low: parsed.low,
+      high: parsed.high,
+      rawText: text.trim(),
+      isAmbiguous: incompatible,
+    );
+  }
+
+  static ({double? low, double? high, String? rawText, bool isAmbiguous})
+  parseReferenceClauses(
+    List<RefClause> clauses, {
+    PatientDemographics? patient,
+    DateTime? asOf,
+  }) {
+    final hasAnyShortMale = clauses.any(
+      (c) => _shortMaleRegex.hasMatch('${c.context} ${c.text}'),
+    );
+    final hasAnyShortFemale = clauses.any(
+      (c) => _shortFemaleRegex.hasMatch('${c.context} ${c.text}'),
+    );
+    final allowShortSex = hasAnyShortMale && hasAnyShortFemale;
+
+    final patientSex = patient?.sex;
+    final patientAgeDays = patient?.ageDaysAt(asOf ?? DateTime.now());
+
     final candidates =
-        <({double score, RefClause clause, double? low, double? high})>[];
+        <
+          ({
+            double score,
+            RefClause clause,
+            double? low,
+            double? high,
+            _ClauseMeta meta,
+            bool incompatible,
+          })
+        >[];
+
     for (final cl in clauses) {
       final parsed = parseSingleRangeExpr(cl.text);
       if (!parsed.ok) continue;
+      final meta = _extractMeta(cl, allowShortSex: allowShortSex);
+      var score = _scoreBaseKeywords(cl);
+      var incompatible = false;
+
+      if (patientSex != null) {
+        if (meta.sex != null) {
+          if (meta.sex == patientSex) {
+            score += 4.0;
+          } else {
+            incompatible = true;
+          }
+        }
+        if (patientSex == PatientSex.male &&
+            (meta.isPregnant || meta.isCyclePhase)) {
+          incompatible = true;
+        }
+      }
+
+      if (patientAgeDays != null && meta.ageBracket != null) {
+        if (meta.ageBracket!.contains(patientAgeDays)) {
+          if (meta.ageBracket!.isExplicit) {
+            score += 5.0;
+          } else if (meta.isAdultFallback) {
+            score += 4.0;
+          } else {
+            score += 4.5;
+          }
+        } else {
+          incompatible = true;
+        }
+      } else if (patientAgeDays == null && meta.isAdultFallback) {
+        score += 1.5;
+      }
+
+      if (patientSex != PatientSex.male) {
+        if (meta.isNonPregnant) {
+          score += 2.0;
+        } else if (meta.isPregnant) {
+          score -= 2.0;
+        }
+      }
+
       candidates.add((
-        score: _scoreClause(cl),
+        score: score,
         clause: cl,
         low: parsed.low,
         high: parsed.high,
+        meta: meta,
+        incompatible: incompatible,
       ));
     }
+
     if (candidates.isEmpty) {
       return (low: null, high: null, rawText: null, isAmbiguous: false);
     }
 
-    candidates.sort((a, b) => b.score.compareTo(a.score));
-    final best = candidates.first;
-    var isAmbiguous = false;
-    if (candidates.length >= 2) {
-      final second = candidates[1];
+    final compatible = candidates.where((c) => !c.incompatible).toList();
+    final allIncompatible = compatible.isEmpty;
+    final pool = allIncompatible ? [...candidates] : compatible;
+
+    pool.sort((a, b) => b.score.compareTo(a.score));
+    final best = pool.first;
+
+    var isAmbiguous = allIncompatible;
+
+    if (!isAmbiguous && patientSex == null) {
+      final maleRanges = pool
+          .where((c) => c.meta.sex == PatientSex.male)
+          .map((c) => (low: c.low, high: c.high))
+          .toList();
+      final femaleRanges = pool
+          .where((c) => c.meta.sex == PatientSex.female)
+          .map((c) => (low: c.low, high: c.high))
+          .toList();
+      if (maleRanges.isNotEmpty &&
+          femaleRanges.isNotEmpty &&
+          _hasDistinctRanges([...maleRanges, ...femaleRanges])) {
+        isAmbiguous = true;
+      }
+    }
+
+    if (!isAmbiguous && patientAgeDays == null) {
+      final aged = pool.where((c) => c.meta.ageBracket != null).toList();
+      if (aged.length >= 2) {
+        final distinctBrackets = <_AgeBracket>[];
+        for (final c in aged) {
+          final br = c.meta.ageBracket!;
+          if (!distinctBrackets.any((b) => b.sameBounds(br))) {
+            distinctBrackets.add(br);
+          }
+        }
+        if (distinctBrackets.length >= 2 &&
+            _hasDistinctRanges(
+              aged.map((c) => (low: c.low, high: c.high)).toList(),
+            )) {
+          isAmbiguous = true;
+        }
+      }
+    }
+
+    if (!isAmbiguous && patientSex != PatientSex.male) {
+      final pregnantRanges = pool
+          .where((c) => c.meta.isPregnant)
+          .map((c) => (low: c.low, high: c.high))
+          .toList();
+      final nonPregnantRanges = pool
+          .where((c) => !c.meta.isPregnant)
+          .map((c) => (low: c.low, high: c.high))
+          .toList();
+      if (pregnantRanges.isNotEmpty &&
+          nonPregnantRanges.isNotEmpty &&
+          _hasDistinctRanges([...pregnantRanges, ...nonPregnantRanges])) {
+        isAmbiguous = true;
+      }
+    }
+
+    if (!isAmbiguous && patientSex != PatientSex.male) {
+      final cycleRanges = pool
+          .where((c) => c.meta.isCyclePhase)
+          .map((c) => (low: c.low, high: c.high))
+          .toList();
+      if (cycleRanges.length >= 2 && _hasDistinctRanges(cycleRanges)) {
+        isAmbiguous = true;
+      }
+    }
+
+    if (!isAmbiguous && pool.length >= 2) {
+      final second = pool[1];
       if ((best.low != second.low || best.high != second.high) &&
           (best.score - second.score) <= 0.6 &&
           best.score < 2.5) {
         isAmbiguous = true;
       }
     }
+
     return (
       low: best.low,
       high: best.high,

@@ -5,6 +5,7 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 
@@ -189,8 +190,9 @@ class _FakeExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     callCount++;
     return _outcome;
   }
@@ -208,8 +210,9 @@ class _ThrowingExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     throw StateError('Simulated extractor crash');
   }
 }
@@ -226,15 +229,17 @@ class _UnmatchedPartialExtractor implements PartialPageExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     return const Failure(ParsingFailure('No matching pages'));
   }
 
   @override
   Future<Result<PartialExtractionResult>> extractPartial(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     return const Success(
       PartialExtractionResult(matchedDraft: null, remainingPageNumbers: [1]),
     );

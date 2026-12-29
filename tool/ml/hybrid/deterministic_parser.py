@@ -14,8 +14,10 @@ from hybrid.range_parser import (
     collect_below_row_ref_block,
     is_ref_cue_line,
     is_stop_cue_line,
+    parse_inline_reference,
     parse_reference_clauses,
     parse_single_range_expr,
+    split_inline_text,
 )
 from hybrid.section_tracker import detect_page_sections_and_specimen, is_likely_non_lab_page, is_table_header_line
 
@@ -616,7 +618,11 @@ def parse_page_deterministic(
                 is_next_analyte_fn=_looks_like_analyte_row,
             )
             if clauses:
-                combined = [RefClause(text=str(row["raw_ref"]), x_left=ref_col[0], x_right=ref_col[1])] + clauses
+                inline_clauses = [
+                    RefClause(text=ic.text, x_left=ref_col[0], x_right=ref_col[1])
+                    for ic in split_inline_text(str(row["raw_ref"]))
+                ]
+                combined = inline_clauses + clauses
                 lo, hi, best_raw, ref_ambiguous = parse_reference_clauses(combined)
                 if best_raw is not None:
                     row["ref_low"] = lo
@@ -624,6 +630,18 @@ def parse_page_deterministic(
                     row["raw_ref"] = best_raw
                     ref_style = "multi_line"
                 consumed += ref_consumed
+            else:
+                lo, hi, best_raw, ref_ambiguous = parse_inline_reference(str(row["raw_ref"]))
+                if best_raw is not None:
+                    row["ref_low"] = lo
+                    row["ref_high"] = hi
+                    row["raw_ref"] = best_raw
+        else:
+            lo, hi, best_raw, ref_ambiguous = parse_inline_reference(str(row["raw_ref"]))
+            if best_raw is not None:
+                row["ref_low"] = lo
+                row["ref_high"] = hi
+                row["raw_ref"] = best_raw
 
         sec = line_sections[i] if i < len(line_sections) else None
         obs = {

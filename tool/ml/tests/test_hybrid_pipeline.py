@@ -8,7 +8,14 @@ from eval.metrics import _labels_match, _norm_unit, compute_metrics
 from hybrid.deterministic_parser import parse_page_deterministic
 from hybrid.loinc_hybrid import resolve_alias_fast_path
 from hybrid.pipeline import deduplicate_summary_pages
-from hybrid.range_parser import RefClause, collect_below_row_ref_block, parse_reference_clauses, split_line_clauses
+from hybrid.range_parser import (
+    PatientDemographics,
+    RefClause,
+    collect_below_row_ref_block,
+    parse_inline_reference,
+    parse_reference_clauses,
+    split_line_clauses,
+)
 from hybrid.section_tracker import detect_page_sections_and_specimen, filter_repeated_boxes, is_likely_non_lab_page
 
 
@@ -247,6 +254,59 @@ def test_fuzzy_summary_dedup_acronym_matching() -> None:
     assert deduped == 3
     assert len(kept) == 3
     assert all(o["source_page"] in (7, 10) for o in kept)
+
+
+def test_demographic_reference_selection_sex_age_pregnancy_and_cycle() -> None:
+    male_adult = PatientDemographics(sex="male", age_years=32)
+    female_adult = PatientDemographics(sex="female", age_years=32)
+    child = PatientDemographics(sex="female", age_years=8)
+
+    # Inline Male/Female without substring tie bug
+    lo, hi, raw, amb = parse_inline_reference("Male: 13.0-17.0 / Female: 12.0-15.5", patient=female_adult)
+    assert (lo, hi, amb) == (pytest.approx(12.0), pytest.approx(15.5), False)
+    assert "Female" in (raw or "")
+
+    lo_m, hi_m, raw_m, amb_m = parse_inline_reference("M: 13.0-17.0 / F: 12.0-15.5", patient=male_adult)
+    assert (lo_m, hi_m, amb_m) == (pytest.approx(13.0), pytest.approx(17.0), False)
+    assert "M:" in (raw_m or "")
+
+    # Missing sex marks ambiguous
+    _, _, _, amb_missing = parse_inline_reference("Male: 13.0-17.0 / Female: 12.0-15.5")
+    assert amb_missing is True
+
+    # Bounded age prefix is stripped before parsing lab range
+    age_clauses = [
+        RefClause(text="0-12 months: 10.0-14.0"),
+        RefClause(text="1-12 yrs: 11.5-15.5"),
+        RefClause(text="18-60 yrs: 13.0-17.0"),
+    ]
+    lo_a, hi_a, _, amb_a = parse_reference_clauses(age_clauses, patient=male_adult)
+    assert (lo_a, hi_a, amb_a) == (pytest.approx(13.0), pytest.approx(17.0), False)
+
+    lo_c, hi_c, _, amb_c = parse_reference_clauses(age_clauses, patient=child)
+    assert (lo_c, hi_c, amb_c) == (pytest.approx(11.5), pytest.approx(15.5), False)
+
+    # Pregnancy vs non-pregnant: female asks for confirmation, male disqualifies pregnancy
+    preg_clauses = [
+        RefClause(text="Male: 10.0-20.0"),
+        RefClause(text="Non-pregnant: 10.0-20.0"),
+        RefClause(text="1st Trimester: 15.0-30.0"),
+    ]
+    lo_pf, hi_pf, _, amb_pf = parse_reference_clauses(preg_clauses, patient=female_adult)
+    assert (lo_pf, hi_pf, amb_pf) == (pytest.approx(10.0), pytest.approx(20.0), True)
+
+    lo_pm, hi_pm, _, amb_pm = parse_reference_clauses(preg_clauses, patient=male_adult)
+    assert (lo_pm, hi_pm, amb_pm) == (pytest.approx(10.0), pytest.approx(20.0), False)
+
+    # Menstrual cycle phases flag review for female patients
+    cycle_clauses = [
+        RefClause(text="Follicular: 2.0-12.0"),
+        RefClause(text="Luteal: 1.0-11.0"),
+        RefClause(text="Postmenopausal: 20.0-100.0"),
+    ]
+    _, _, _, amb_cy = parse_reference_clauses(cycle_clauses, patient=female_adult)
+    assert amb_cy is True
+
 
     # Untitled sibling pages sharing rows (only 1 distinct later page) must NOT deduplicate.
     sibling_obs = [

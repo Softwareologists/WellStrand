@@ -15,6 +15,7 @@ import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 
 final pdfFilePickerPortProvider = Provider<PdfFilePicker>(
@@ -223,6 +224,7 @@ class PdfImportController extends Notifier<PdfImportState> {
     final extractedResult = await workflow.runExtraction(
       document: inspected.document,
       pdfBytes: picked.bytes,
+      patient: _demographicsFromProfile(targetProfile),
     );
     if (_disposed || generation != _importGeneration) return false;
     if (extractedResult
@@ -251,6 +253,23 @@ class PdfImportController extends Notifier<PdfImportState> {
       clearErrorMessage: true,
     );
     return true;
+  }
+
+  static PatientDemographics? _demographicsFromProfile(
+    ProfileSummary? profile,
+  ) {
+    if (profile == null) return null;
+    final sex = switch (profile.gender) {
+      ProfileGender.male => PatientSex.male,
+      ProfileGender.female => PatientSex.female,
+      ProfileGender.other || ProfileGender.unknown || null => null,
+    };
+    final rawDob = profile.birthDate;
+    final birthDate = rawDob != null && rawDob.isNotEmpty
+        ? DateTime.tryParse(rawDob)
+        : null;
+    final demographics = PatientDemographics(sex: sex, birthDate: birthDate);
+    return demographics.hasAny ? demographics : null;
   }
 
   /// Joins the entry to [candidate] and saves the match as a rule, so past

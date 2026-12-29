@@ -8,6 +8,7 @@ import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/page_section_tracker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
@@ -16,9 +17,10 @@ const scannedPagesIncompleteTextWarning =
     'One or more PDF pages appear scanned and may have incomplete text.';
 
 class HeuristicReportExtractor implements ReportExtractor {
-  const HeuristicReportExtractor(this._normalizer);
+  const HeuristicReportExtractor(this._normalizer, {this.clock});
 
   final MetricNormalizer _normalizer;
+  final DateTime Function()? clock;
 
   @override
   String get extractorId => 'heuristic_baseline';
@@ -31,8 +33,9 @@ class HeuristicReportExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     if (document.pages.isEmpty) {
       return const Failure(
         ParsingFailure('Cannot extract report from empty PDF document.'),
@@ -57,6 +60,7 @@ class HeuristicReportExtractor implements ReportExtractor {
     final reportDate = _extractReportDate(plainLines);
     final reportTitle = _extractReportTitle(plainLines, document.fileName);
 
+    final asOf = reportDate ?? (clock?.call() ?? DateTime.now());
     final filteredPages = PageSectionTracker.filterRepeatedBlocks(
       document.pages,
     );
@@ -65,7 +69,12 @@ class HeuristicReportExtractor implements ReportExtractor {
     for (final page in filteredPages) {
       pageTexts[page.pageNumber] = page.fullText;
       observations.addAll(
-        extractPageObservations(page, indexOffset: observations.length),
+        extractPageObservations(
+          page,
+          indexOffset: observations.length,
+          patient: patient,
+          asOf: asOf,
+        ),
       );
     }
     final deduped = deduplicateSummaryPages(observations, pageTexts: pageTexts);
@@ -100,20 +109,32 @@ class HeuristicReportExtractor implements ReportExtractor {
   List<ExtractedObservationDraft> extractPageObservations(
     IngestedPdfPage page, {
     int indexOffset = 0,
+    PatientDemographics? patient,
+    DateTime? asOf,
   }) {
+    final effectiveAsOf = asOf ?? (clock?.call() ?? DateTime.now());
     if (page.blocks.isNotEmpty) {
       final blockObservations = _extractBlockPageObservations(
         page,
         indexOffset: indexOffset,
+        patient: patient,
+        asOf: effectiveAsOf,
       );
       if (blockObservations.isNotEmpty) return blockObservations;
     }
-    return _extractTextPageObservations(page, indexOffset: indexOffset);
+    return _extractTextPageObservations(
+      page,
+      indexOffset: indexOffset,
+      patient: patient,
+      asOf: effectiveAsOf,
+    );
   }
 
   List<ExtractedObservationDraft> _extractBlockPageObservations(
     IngestedPdfPage page, {
     int indexOffset = 0,
+    PatientDemographics? patient,
+    DateTime? asOf,
   }) {
     final visualLines = SpatialPageTextFormatter.groupBlocksIntoRows(
       page,
@@ -219,6 +240,8 @@ class HeuristicReportExtractor implements ReportExtractor {
           refIsMultiline = true;
           final picked = MultiLineRangeParser.parseReferenceClauses(
             blockRef.clauses,
+            patient: patient,
+            asOf: asOf,
           );
           if (picked.rawText != null) {
             row.refLow = picked.low;
@@ -228,25 +251,35 @@ class HeuristicReportExtractor implements ReportExtractor {
           }
           consumed += blockRef.consumed;
         }
-      } else if (refCol != null) {
-        final blockRef = MultiLineRangeParser.collectBelowRowRefBlock(
-          visualLines,
-          i + consumed,
-          refColXRange: refCol,
-          lineHeight: lineHeight,
-          isNextAnalyte: looksLikeRow,
-        );
+      } else {
+        final blockRef = refCol != null
+            ? MultiLineRangeParser.collectBelowRowRefBlock(
+                visualLines,
+                i + consumed,
+                refColXRange: refCol,
+                lineHeight: lineHeight,
+                isNextAnalyte: looksLikeRow,
+              )
+            : (clauses: const <RefClause>[], consumed: 0);
         if (blockRef.clauses.isNotEmpty) {
           refIsMultiline = true;
+          final inlineClauses = MultiLineRangeParser.splitInlineText(
+            row.rawRef!,
+          );
           final combined = [
-            RefClause(
-              text: row.rawRef!,
-              xLeft: refCol.left,
-              xRight: refCol.right,
-            ),
+            for (final ic in inlineClauses)
+              RefClause(
+                text: ic.text,
+                xLeft: refCol!.left,
+                xRight: refCol.right,
+              ),
             ...blockRef.clauses,
           ];
-          final picked = MultiLineRangeParser.parseReferenceClauses(combined);
+          final picked = MultiLineRangeParser.parseReferenceClauses(
+            combined,
+            patient: patient,
+            asOf: asOf,
+          );
           if (picked.rawText != null) {
             row.refLow = picked.low;
             row.refHigh = picked.high;
@@ -254,6 +287,18 @@ class HeuristicReportExtractor implements ReportExtractor {
             refAmbiguous = picked.isAmbiguous;
           }
           consumed += blockRef.consumed;
+        } else {
+          final picked = MultiLineRangeParser.parseInlineReference(
+            row.rawRef!,
+            patient: patient,
+            asOf: asOf,
+          );
+          if (picked.rawText != null) {
+            row.refLow = picked.low;
+            row.refHigh = picked.high;
+            row.rawRef = picked.rawText;
+            refAmbiguous = picked.isAmbiguous;
+          }
         }
       }
 
@@ -279,6 +324,9 @@ class HeuristicReportExtractor implements ReportExtractor {
           sectionHeading: section,
           specimen: specimen,
           needsReview: refAmbiguous,
+          reviewReasons: refAmbiguous
+              ? const [MultiLineRangeParser.confirmRangeReason]
+              : const [],
           colAligned: colAligned,
           refIsMultiline: refIsMultiline,
           refAmbiguous: refAmbiguous,
@@ -292,6 +340,8 @@ class HeuristicReportExtractor implements ReportExtractor {
   List<ExtractedObservationDraft> _extractTextPageObservations(
     IngestedPdfPage page, {
     int indexOffset = 0,
+    PatientDemographics? patient,
+    DateTime? asOf,
   }) {
     final observations = <ExtractedObservationDraft>[];
     final lines = _extractPageLines(page);
@@ -322,10 +372,41 @@ class HeuristicReportExtractor implements ReportExtractor {
       if (parsed.refLow != null ||
           parsed.refHigh != null ||
           parsed.rawReferenceText != null) {
+        final rawRef = parsed.rawReferenceText;
+        if (rawRef != null) {
+          final picked = MultiLineRangeParser.parseInlineReference(
+            rawRef,
+            patient: patient,
+            asOf: asOf,
+          );
+          if (picked.rawText != null) {
+            observations.add(
+              parsed.copyWith(
+                refLow: picked.low,
+                refHigh: picked.high,
+                rawReferenceText: picked.rawText,
+                needsReview: parsed.needsReview || picked.isAmbiguous,
+                refAmbiguous: picked.isAmbiguous,
+                reviewReasons: picked.isAmbiguous
+                    ? [
+                        ...parsed.reviewReasons,
+                        MultiLineRangeParser.confirmRangeReason,
+                      ]
+                    : parsed.reviewReasons,
+              ),
+            );
+            continue;
+          }
+        }
         observations.add(parsed);
         continue;
       }
-      final below = ReportTextUtils.rangeBelowRow(lines, i);
+      final below = ReportTextUtils.rangeBelowRow(
+        lines,
+        i,
+        patient: patient,
+        asOf: asOf,
+      );
       i += below?.consumed ?? 0;
       observations.add(
         below?.text == null
@@ -334,6 +415,14 @@ class HeuristicReportExtractor implements ReportExtractor {
                 refLow: below!.low,
                 refHigh: below.high,
                 rawReferenceText: below.text,
+                needsReview: parsed.needsReview || below.isAmbiguous,
+                refAmbiguous: below.isAmbiguous,
+                reviewReasons: below.isAmbiguous
+                    ? [
+                        ...parsed.reviewReasons,
+                        MultiLineRangeParser.confirmRangeReason,
+                      ]
+                    : parsed.reviewReasons,
                 confidence: min(
                   0.95,
                   double.parse((parsed.confidence + 0.10).toStringAsFixed(2)),
@@ -831,6 +920,7 @@ class HeuristicReportExtractor implements ReportExtractor {
     String? sectionHeading,
     Specimen specimen = Specimen.unknown,
     bool needsReview = false,
+    List<String> reviewReasons = const [],
     bool colAligned = false,
     bool refIsMultiline = false,
     bool refAmbiguous = false,
@@ -868,6 +958,7 @@ class HeuristicReportExtractor implements ReportExtractor {
       sectionHeading: sectionHeading,
       specimen: specimen,
       needsReview: needsReview,
+      reviewReasons: reviewReasons,
       colAligned: colAligned,
       refIsMultiline: refIsMultiline,
       refAmbiguous: refAmbiguous,

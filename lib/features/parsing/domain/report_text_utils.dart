@@ -1,4 +1,6 @@
 import 'package:phr/core/normalization/status_vocabulary.dart';
+import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
 class ReportTextUtils {
   const ReportTextUtils._();
@@ -312,11 +314,21 @@ class ReportTextUtils {
   /// The reference range printed on the lines under the result at [rowIndex], as in
   /// "Bio. Ref. Interval. :" followed by "Adults: 136-145 mmol/l", or a bare "98 - 107".
   /// [consumed] counts the lines that belong to the range, so they are not read as results.
-  /// Lines that print one range per group, such as "Male : 65 - 175" and "Female : 50 - 170",
-  /// or both on one line, are consumed after a heading but give no range, because the right one
-  /// depends on the patient.
-  static ({int consumed, double? low, double? high, String? text})?
-  rangeBelowRow(List<String> lines, int rowIndex) {
+  /// When multiple group lines are present (e.g. "Male : 65 - 175" and "Female : 50 - 170"),
+  /// delegates to [MultiLineRangeParser.parseReferenceClauses] using [patient] and [asOf].
+  static ({
+    int consumed,
+    double? low,
+    double? high,
+    String? text,
+    bool isAmbiguous,
+  })?
+  rangeBelowRow(
+    List<String> lines,
+    int rowIndex, {
+    PatientDemographics? patient,
+    DateTime? asOf,
+  }) {
     var next = rowIndex + 1;
     final hasHeading =
         next < lines.length &&
@@ -344,9 +356,45 @@ class ReportTextUtils {
         isClean(rangeLines.first) &&
         (qualifier == null || _generalPopulationRegex.hasMatch(qualifier));
     if (!isSingleGeneralRange) {
-      return hasHeading
-          ? (consumed: consumed, low: null, high: null, text: null)
-          : null;
+      if (patient == null || !patient.hasAny) {
+        return hasHeading
+            ? (
+                consumed: consumed,
+                low: null,
+                high: null,
+                text: null,
+                isAmbiguous: false,
+              )
+            : null;
+      }
+      if (!hasHeading && rangeLines.length < 2) return null;
+      final clauses = [
+        for (final match in rangeLines)
+          ...MultiLineRangeParser.splitInlineText(match.group(0)!.trim()),
+      ];
+      final picked = MultiLineRangeParser.parseReferenceClauses(
+        clauses,
+        patient: patient,
+        asOf: asOf,
+      );
+      if (picked.rawText == null) {
+        return hasHeading
+            ? (
+                consumed: consumed,
+                low: null,
+                high: null,
+                text: null,
+                isAmbiguous: false,
+              )
+            : null;
+      }
+      return (
+        consumed: consumed,
+        low: picked.low,
+        high: picked.high,
+        text: picked.rawText,
+        isAmbiguous: picked.isAmbiguous,
+      );
     }
     final range = parseReferenceRange(rangeLines.first.group(2)!);
     if (range == null) return null;
@@ -355,6 +403,7 @@ class ReportTextUtils {
       low: range.low,
       high: range.high,
       text: rangeLines.first.group(0)!.trim(),
+      isAmbiguous: false,
     );
   }
 
