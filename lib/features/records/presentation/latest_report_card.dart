@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
-import 'package:phr/core/widgets/strand_motifs.dart';
+import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 
 class LatestReportCard extends StatelessWidget {
@@ -11,11 +11,13 @@ class LatestReportCard extends StatelessWidget {
     required this.profile,
     required this.onSeeAll,
     this.onOpenReport,
+    this.onImportPdf,
   });
 
   final ProfileSummary profile;
   final VoidCallback onSeeAll;
   final VoidCallback? onOpenReport;
+  final VoidCallback? onImportPdf;
 
   @override
   Widget build(BuildContext context) {
@@ -62,18 +64,34 @@ class LatestReportCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               if (!hasReport) ...[
-                const StrandEmptyGraphic(),
-                const SizedBox(height: 10),
                 Text(
-                  'Start your health strand',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Import a lab report PDF for ${profile.displayName} to track blood tests, prescriptions, and trends over time. Everything stays private on this device.',
+                  'No reports yet for ${profile.displayName}. Everything stays private on this device.',
                   style: theme.textTheme.bodySmall,
+                ),
+                const SizedBox(height: 12),
+                SegmentedListGroup(
+                  itemColor: colors.surfaceContainer,
+                  outerRadius: 16,
+                  innerRadius: 6,
+                  gap: 4,
+                  children: [
+                    _EmptyStepRow(
+                      icon: Icons.upload_file_outlined,
+                      title: 'Import a lab PDF',
+                      subtitle: 'Extracted privately on this device',
+                      onTap: onImportPdf,
+                    ),
+                    const _EmptyStepRow(
+                      icon: Icons.fact_check_outlined,
+                      title: 'Review against the source',
+                      subtitle: 'Verify flagged values side by side',
+                    ),
+                    const _EmptyStepRow(
+                      icon: Icons.show_chart_rounded,
+                      title: 'Track trends over time',
+                      subtitle: 'Automatic units and reference ranges',
+                    ),
+                  ],
                 ),
               ] else ...[
                 Text(
@@ -120,5 +138,69 @@ class LatestReportCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+class _EmptyStepRow extends StatelessWidget {
+  const _EmptyStepRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      child: Row(
+        children: [
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Icon(icon, size: 18, color: colors.primary),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 1),
+                Text(subtitle, style: theme.textTheme.bodySmall),
+              ],
+            ),
+          ),
+          if (onTap != null) ...[
+            const SizedBox(width: 8),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: colors.onSurfaceVariant,
+            ),
+          ],
+        ],
+      ),
+    );
+
+    if (onTap == null) return content;
+    return InkWell(onTap: onTap, child: content);
   }
 }

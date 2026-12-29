@@ -114,6 +114,7 @@ class OverviewScreen extends StatelessWidget {
                     profile: profile,
                     onSeeAll: onSeeAllRecords,
                     onOpenReport: onOpenLatestReport,
+                    onImportPdf: onImportPdf,
                   ),
                 ];
                 final metricsCard = MetricsToWatchCard(

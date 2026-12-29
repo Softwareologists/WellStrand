@@ -241,11 +241,11 @@ void main() {
   );
 
   testWidgets(
-    'OverviewScreen empty state renders PhrMark, tonal Export, borderless hero card, StrandEmptyGraphic, and wires actions',
+    'OverviewScreen empty state renders PhrMark, tonal Export, borderless hero card, 3-step preview, and wires actions',
     (tester) async {
       var switched = false;
       var exported = false;
-      var imported = false;
+      var importCount = 0;
 
       await tester.pumpWidget(
         PhrProviderScope(
@@ -258,7 +258,7 @@ void main() {
               onExport: () => exported = true,
               onSeeAllRecords: () {},
               onSeeTrends: () {},
-              onImportPdf: () => imported = true,
+              onImportPdf: () => importCount++,
             ),
           ),
         ),
@@ -267,8 +267,9 @@ void main() {
 
       expect(find.byType(PhrMark), findsOneWidget);
       expect(find.byType(StrandWatermark), findsOneWidget);
-      expect(find.byType(StrandEmptyGraphic), findsOneWidget);
-      expect(find.text('Start your health strand'), findsOneWidget);
+      expect(find.text('Import a lab PDF'), findsOneWidget);
+      expect(find.text('Review against the source'), findsOneWidget);
+      expect(find.text('Track trends over time'), findsOneWidget);
       expect(
         find.textContaining('Everything stays private on this device.'),
         findsOneWidget,
@@ -291,10 +292,11 @@ void main() {
 
       await tester.tap(find.text('Param Khan'));
       await tester.tap(find.text('Export'));
+      await tester.tap(find.text('Import a lab PDF'));
       await tester.tap(find.text('Import PDF'));
       expect(switched, isTrue);
       expect(exported, isTrue);
-      expect(imported, isTrue);
+      expect(importCount, 2);
     },
   );
 
