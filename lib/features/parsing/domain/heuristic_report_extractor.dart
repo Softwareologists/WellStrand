@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
@@ -899,7 +900,7 @@ class HeuristicReportExtractor implements ReportExtractor {
     Specimen specimen = Specimen.unknown,
   }) {
     final match = RegExp(
-      r'^([A-Za-z][A-Za-z0-9\s\-/().]{1,45}?)\s+([+-]?\d+(?:\.\d+)?)\s*(?:H|L|HIGH|LOW|\*)?\s+([^\s]+)(?:\s+(.*))?$',
+      r'^([A-Za-z][A-Za-z0-9\s\-/().]{1,45}?)\s+([+-]?\d+(?:\.\d+)?)\s*(?:H|L|HIGH|LOW|\*)?\s+(.+)$',
       caseSensitive: false,
     ).firstMatch(line);
     if (match == null) return null;
@@ -907,10 +908,10 @@ class HeuristicReportExtractor implements ReportExtractor {
     final label = match.group(1)!.trim();
     if (!_isValidLabel(label)) return null;
     final value = ReportTextUtils.parseFlexibleNumber(match.group(2)!);
-    final rawUnit = match.group(3)!.trim();
-    if (value == null || !_looksLikeUnit(rawUnit)) return null;
+    final split = _splitUnitAndRangeTail(match.group(3)!.trim());
+    if (value == null || split == null) return null;
 
-    final tail = (match.group(4) ?? '').trim();
+    final tail = split.tail;
     if (ReportTextUtils.continuesBand(tail)) return null;
     final parsedRange = tail.isNotEmpty ? _parseReferenceRange(tail) : null;
 
@@ -918,7 +919,7 @@ class HeuristicReportExtractor implements ReportExtractor {
       index: index,
       label: label,
       numericValue: value,
-      rawUnit: rawUnit,
+      rawUnit: split.unit,
       refLow: parsedRange?.low,
       refHigh: parsedRange?.high,
       rawReferenceText: parsedRange != null ? tail : null,
@@ -927,6 +928,22 @@ class HeuristicReportExtractor implements ReportExtractor {
       sectionHeading: sectionHeading,
       specimen: specimen,
     );
+  }
+
+  ({String unit, String tail})? _splitUnitAndRangeTail(String afterValue) {
+    if (afterValue.isEmpty) return null;
+    final tokens = afterValue.split(RegExp(r'\s+'));
+    for (var k = tokens.length; k >= 2; k--) {
+      final candidate = tokens.sublist(0, k).join(' ');
+      if (UnitParser.looksLikeUnit(candidate) && !_looksLikeRange(candidate)) {
+        return (unit: candidate, tail: tokens.sublist(k).join(' '));
+      }
+    }
+    final first = tokens.first;
+    if (_looksLikeUnit(first) && !_looksLikeRange(first)) {
+      return (unit: first, tail: tokens.sublist(1).join(' '));
+    }
+    return null;
   }
 
   ExtractedObservationDraft _buildObservation({

@@ -25,6 +25,11 @@ void main() {
       closeTo(1.0, 0.01),
     );
     expect(converted(3, '/hpf', '/hpf'), 3);
+    expect(converted(0.1, '(X 10^3 mg/dL)', 'mg/dL'), closeTo(100, 1e-9));
+    expect(converted(0.1, '(X 10^3 mg/dL)', 'g/dL'), closeTo(0.1, 1e-9));
+    expect(converted(8.07, 'X 10³ / µL', '10*9/L'), closeTo(8.07, 1e-9));
+    expect(converted(1.52, 'lakhs/cumm', '10*3/uL'), closeTo(152, 1e-9));
+    expect(converted(7.51, 'gm/dL', 'g/dL'), closeTo(7.51, 1e-9));
   });
 
   test('refuses conversions it cannot justify', () {
@@ -34,5 +39,9 @@ void main() {
     );
     expect(converter.convert(100, from: 'mg/dL', to: 'U/L').isFailure, isTrue);
     expect(converter.convert(3, from: '/hpf', to: '/uL').isFailure, isTrue);
+    expect(
+      converter.convert(140, from: 'mEq/L', to: 'mmol/L').isFailure,
+      isTrue,
+    );
   });
 }

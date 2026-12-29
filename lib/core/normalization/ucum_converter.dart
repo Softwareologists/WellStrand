@@ -1,5 +1,5 @@
 import 'package:phr/core/errors/app_failure.dart';
-import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/utils/result.dart';
 
 /// Converts lab result values between UCUM-style units of the same kind:
@@ -18,11 +18,14 @@ class UcumConverter {
   static const Map<String, String> _baseAtoms = {
     'g': _mass,
     'mol': _substance,
+    'Eq': 'equivalent',
+    'eq': 'equivalent',
     'L': 'volume',
     'l': 'volume',
     'U': 'enzyme',
     'IU': 'enzyme',
     '[IU]': 'enzyme',
+    's': 'time',
   };
 
   static const Map<String, double> _prefixes = {
@@ -36,7 +39,7 @@ class UcumConverter {
     'k': 1e3,
   };
 
-  static final _multiplier = RegExp(r'^10[*^](-?\d+)');
+  static final _multiplier = RegExp(r'^10[*^](-?\d+)[.*]?');
 
   bool canConvert(String from, String to, {double? molarMassGPerMol}) {
     return convert(
@@ -47,14 +50,24 @@ class UcumConverter {
     ).isSuccess;
   }
 
+  static ({double factor, Map<String, int> dims, bool hasUnknownAtom})
+  parseUnit(String unit) {
+    final parsed = _parse(unit);
+    return (
+      factor: parsed.factor,
+      dims: parsed.dims,
+      hasUnknownAtom: parsed.hasUnknownAtom,
+    );
+  }
+
   Result<double> convert(
     double value, {
     required String from,
     required String to,
     double? molarMassGPerMol,
   }) {
-    final fromUnit = UnitNormalizer.canonicalize(from);
-    final toUnit = UnitNormalizer.canonicalize(to);
+    final fromUnit = UnitParser.canonicalize(from);
+    final toUnit = UnitParser.canonicalize(to);
     if (fromUnit == toUnit) return Success(value);
     final source = _parse(fromUnit);
     final target = _parse(toUnit);
@@ -98,14 +111,16 @@ class UcumConverter {
 
   static _ParsedUnit _parse(String unit) {
     final trimmed = unit.trim();
-    if (trimmed == '%') return const _ParsedUnit(0.01, {});
+    if (trimmed == '%') return const _ParsedUnit(0.01, {}, false);
     final parts = trimmed.split('/');
     var factor = 1.0;
+    var hasUnknownAtom = false;
     final dims = <String, int>{};
     for (var i = 0; i < parts.length; i++) {
       final term = _parseTerm(parts[i].trim());
       final sign = i == 0 ? 1 : -1;
       factor = sign == 1 ? factor * term.factor : factor / term.factor;
+      hasUnknownAtom = hasUnknownAtom || term.hasUnknownAtom;
       for (final entry in term.dims.entries) {
         final exponent = (dims[entry.key] ?? 0) + sign * entry.value;
         if (exponent == 0) {
@@ -115,7 +130,7 @@ class UcumConverter {
         }
       }
     }
-    return _ParsedUnit(factor, dims);
+    return _ParsedUnit(factor, dims, hasUnknownAtom);
   }
 
   static _ParsedUnit _parseTerm(String term) {
@@ -126,15 +141,15 @@ class UcumConverter {
       factor = _pow10(int.parse(multiplier.group(1)!));
       rest = rest.substring(multiplier.end);
     }
-    if (rest.isEmpty) return _ParsedUnit(factor, const {});
+    if (rest.isEmpty) return _ParsedUnit(factor, const {}, false);
     final base = _baseAtoms[rest];
-    if (base != null) return _ParsedUnit(factor, {base: 1});
+    if (base != null) return _ParsedUnit(factor, {base: 1}, false);
     final prefix = _prefixes[rest[0]];
     final prefixedBase = rest.length > 1 ? _baseAtoms[rest.substring(1)] : null;
     if (prefix != null && prefixedBase != null) {
-      return _ParsedUnit(factor * prefix, {prefixedBase: 1});
+      return _ParsedUnit(factor * prefix, {prefixedBase: 1}, false);
     }
-    return _ParsedUnit(factor, {'atom:$rest': 1});
+    return _ParsedUnit(factor, {'atom:$rest': 1}, true);
   }
 
   static double _pow10(int exponent) {
@@ -147,8 +162,9 @@ class UcumConverter {
 }
 
 class _ParsedUnit {
-  const _ParsedUnit(this.factor, this.dims);
+  const _ParsedUnit(this.factor, this.dims, this.hasUnknownAtom);
 
   final double factor;
   final Map<String, int> dims;
+  final bool hasUnknownAtom;
 }

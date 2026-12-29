@@ -1,4 +1,5 @@
 import 'package:phr/core/normalization/status_vocabulary.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
@@ -207,10 +208,11 @@ class ReportTextUtils {
   static bool looksLikeUnit(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty ||
-        trimmed.length > 30 ||
+        trimmed.length > 35 ||
         flagTokenRegex.hasMatch(trimmed)) {
       return false;
     }
+    if (UnitParser.looksLikeUnit(trimmed)) return true;
     if (_compoundUnitRegex.hasMatch(trimmed)) return true;
     if (_bandWordsRegex.hasMatch(trimmed)) return false;
     return _knownUnitRegex.hasMatch(trimmed.replaceAll(' ', '')) ||

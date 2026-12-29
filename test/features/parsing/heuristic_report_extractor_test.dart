@@ -2147,6 +2147,123 @@ UREA / SR.CREATININE RATIO   CALCULATED   21.01   Ratio   < 52
     expect(lowerSlashEq.low, 60);
     expect(lowerSlashEq.high, isNull);
   });
+
+  test(
+    'extracts single-spaced multiplication-format and scaled units intact',
+    () async {
+      final doc = _docFromText(
+        fileName: 'pharmeasy_mult_units.pdf',
+        text: '''
+PharmEasy Labs
+Report Date: 06 Feb 2026
+Total RBC 5.04 X 10^6/µL 4.5-5.5
+TOTAL LEUCOCYTE COUNT (WBC) 8.07 X 10³ / µL 4.0 - 10.0
+Neutrophils - Absolute Count 5.21 X 10³ / µL 2.0-7.0
+PLATELET COUNT 152 X 10³ / µL 150-410
+Glucose 0.1 (X 10^3 mg/dL) 0.07-0.1
+PROTEIN - TOTAL 7.51 gm/dL 5.7-8.2
+''',
+      );
+
+      final draft =
+          (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+      expect(draft.observations, hasLength(6));
+
+      expect(draft.observations[0].rawLabel, 'Total RBC');
+      expect(draft.observations[0].numericValue, 5.04);
+      expect(draft.observations[0].unit, '10*6/uL');
+      expect(draft.observations[0].refLow, 4.5);
+      expect(draft.observations[0].refHigh, 5.5);
+
+      expect(draft.observations[1].rawLabel, 'TOTAL LEUCOCYTE COUNT (WBC)');
+      expect(draft.observations[1].numericValue, 8.07);
+      expect(draft.observations[1].unit, '10*3/uL');
+      expect(draft.observations[1].refLow, 4.0);
+      expect(draft.observations[1].refHigh, 10.0);
+
+      expect(draft.observations[2].rawLabel, 'Neutrophils - Absolute Count');
+      expect(draft.observations[2].numericValue, 5.21);
+      expect(draft.observations[2].unit, '10*3/uL');
+      expect(draft.observations[2].refLow, 2.0);
+      expect(draft.observations[2].refHigh, 7.0);
+
+      expect(draft.observations[3].rawLabel, 'PLATELET COUNT');
+      expect(draft.observations[3].numericValue, 152);
+      expect(draft.observations[3].unit, '10*3/uL');
+      expect(draft.observations[3].refLow, 150);
+      expect(draft.observations[3].refHigh, 410);
+
+      expect(draft.observations[4].rawLabel, 'Glucose');
+      expect(draft.observations[4].numericValue, 0.1);
+      expect(draft.observations[4].unit, '10*3.mg/dL');
+      expect(draft.observations[4].refLow, 0.07);
+      expect(draft.observations[4].refHigh, 0.1);
+
+      expect(draft.observations[5].rawLabel, 'PROTEIN - TOTAL');
+      expect(draft.observations[5].numericValue, 7.51);
+      expect(draft.observations[5].unit, 'g/dL');
+      expect(draft.observations[5].refLow, 5.7);
+      expect(draft.observations[5].refHigh, 8.2);
+    },
+  );
+
+  test('extracts single-spaced multiplication-format and scaled units intact', () async {
+    final doc = _docFromText(
+      fileName: 'pharmeasy_mult_units.pdf',
+      text: '''
+PharmEasy Labs
+Report Date: 06 Feb 2026
+Total RBC 5.04 X 10^6/µL 4.5-5.5
+TOTAL LEUCOCYTE COUNT (WBC) 8.07 X 10³ / µL 4.0 - 10.0
+Neutrophils - Absolute Count 5.21 X 10³ / µL 2.0-7.0
+PLATELET COUNT 152 X 10³ / µL 150-410
+Glucose 0.1 (X 10^3 mg/dL) 0.07-0.1
+PROTEIN - TOTAL 7.51 gm/dL 5.7-8.2
+''',
+    );
+
+    final draft =
+        (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+    expect(draft.observations, hasLength(6));
+
+    expect(draft.observations[0].rawLabel, 'Total RBC');
+    expect(draft.observations[0].numericValue, 5.04);
+    expect(draft.observations[0].unit, '10*6/uL');
+    expect(draft.observations[0].refLow, 4.5);
+    expect(draft.observations[0].refHigh, 5.5);
+
+    expect(draft.observations[1].rawLabel, 'TOTAL LEUCOCYTE COUNT (WBC)');
+    expect(draft.observations[1].numericValue, 8.07);
+    expect(draft.observations[1].unit, '10*3/uL');
+    expect(draft.observations[1].refLow, 4.0);
+    expect(draft.observations[1].refHigh, 10.0);
+
+    expect(draft.observations[2].rawLabel, 'Neutrophils - Absolute Count');
+    expect(draft.observations[2].numericValue, 5.21);
+    expect(draft.observations[2].unit, '10*3/uL');
+    expect(draft.observations[2].refLow, 2.0);
+    expect(draft.observations[2].refHigh, 7.0);
+
+    expect(draft.observations[3].rawLabel, 'PLATELET COUNT');
+    expect(draft.observations[3].numericValue, 152);
+    expect(draft.observations[3].unit, '10*3/uL');
+    expect(draft.observations[3].refLow, 150);
+    expect(draft.observations[3].refHigh, 410);
+
+    expect(draft.observations[4].rawLabel, 'Glucose');
+    expect(draft.observations[4].numericValue, 0.1);
+    expect(draft.observations[4].unit, '10*3.mg/dL');
+    expect(draft.observations[4].refLow, 0.07);
+    expect(draft.observations[4].refHigh, 0.1);
+
+    expect(draft.observations[5].rawLabel, 'PROTEIN - TOTAL');
+    expect(draft.observations[5].numericValue, 7.51);
+    expect(draft.observations[5].unit, 'g/dL');
+    expect(draft.observations[5].refLow, 5.7);
+    expect(draft.observations[5].refHigh, 8.2);
+  });
 }
 
 IngestedPdfDocument _docFromText({

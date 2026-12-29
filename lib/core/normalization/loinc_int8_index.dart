@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 
 class LoincIndexRecord {
   const LoincIndexRecord({
@@ -331,15 +332,18 @@ class LoincInt8Index {
     return parts.join(' | ');
   }
 
-  static String normalizeUnitToken(String unit) => unit
-      .trim()
-      .toLowerCase()
-      .replaceAll('\u00B5', 'u')
-      .replaceAll('\u03BC', 'u')
-      .replaceAll('\u00B3', '3')
-      .replaceAll('\u00B2', '2')
-      .replaceAll(RegExp(r'\s+'), '')
-      .replaceAll(RegExp(r'^[()\[\]{}:;,.]+|[()\[\]{}:;,.]+$'), '');
+  static String normalizeUnitToken(String unit) {
+    final canonical = UnitParser.canonicalize(unit);
+    return canonical
+        .trim()
+        .toLowerCase()
+        .replaceAll('\u00B5', 'u')
+        .replaceAll('\u03BC', 'u')
+        .replaceAll('\u00B3', '3')
+        .replaceAll('\u00B2', '2')
+        .replaceAll(RegExp(r'\s+'), '')
+        .replaceAll(RegExp(r'^[()\[\]{}:;,.]+|[()\[\]{}:;,.]+$'), '');
+  }
 
   /// Builds the 26-element feature matrix matching `tool/ml/loinc_model/ranker.py`.
   List<List<double>> buildCandidateFeatureMatrix({
@@ -373,7 +377,10 @@ class LoincInt8Index {
     final qToks = _toks(nqRaw);
     final qC3 = _char3(nqRaw);
     final obsU = unit != null ? normalizeUnitToken(unit) : '';
-    final obsFam = _unitFamilies[obsU] ?? '';
+    final obsFam =
+        _unitFamilies[obsU] ??
+        (unit != null ? UnitParser.unitFamily(unit) : null) ??
+        '';
     final obsIsPct = obsU == '%' ? 1.0 : 0.0;
     final secLow = (sectionHint ?? '').toLowerCase();
     final spWire = specimen.wireValue;
@@ -410,7 +417,8 @@ class LoincInt8Index {
           : 0.0;
       final candFams = {
         for (final u in candUnits)
-          if ((_unitFamilies[u] ?? '').isNotEmpty) _unitFamilies[u]!,
+          if ((_unitFamilies[u] ?? UnitParser.unitFamily(u) ?? '').isNotEmpty)
+            _unitFamilies[u] ?? UnitParser.unitFamily(u)!,
       };
       final unitFam = (obsFam.isNotEmpty && candFams.contains(obsFam))
           ? 1.0
