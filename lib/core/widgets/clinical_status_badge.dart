@@ -1,6 +1,29 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
+
+enum _BadgeDefaultLabel {
+  normal,
+  review,
+  veryHigh,
+  high,
+  veryLow,
+  low,
+  outOfRange,
+  recorded;
+
+  String resolve(AppLocalizations l10n) => switch (this) {
+    _BadgeDefaultLabel.normal => l10n.statusNormal,
+    _BadgeDefaultLabel.review => l10n.statusReview,
+    _BadgeDefaultLabel.veryHigh => l10n.statusVeryHigh,
+    _BadgeDefaultLabel.high => l10n.statusHigh,
+    _BadgeDefaultLabel.veryLow => l10n.statusVeryLow,
+    _BadgeDefaultLabel.low => l10n.statusLow,
+    _BadgeDefaultLabel.outOfRange => l10n.statusOutOfRange,
+    _BadgeDefaultLabel.recorded => l10n.statusRecorded,
+  };
+}
 
 class ClinicalStatusBadge extends StatelessWidget {
   const ClinicalStatusBadge({
@@ -9,16 +32,33 @@ class ClinicalStatusBadge extends StatelessWidget {
     required this.backgroundColor,
     required this.foregroundColor,
     required this.icon,
-  });
+  }) : _defaultLabel = null;
+
+  const ClinicalStatusBadge._withDefaultLabel(
+    this._defaultLabel, {
+    super.key,
+    required this.backgroundColor,
+    required this.foregroundColor,
+    required this.icon,
+  }) : label = null;
 
   factory ClinicalStatusBadge.normal({
     Key? key,
     required AppClinicalColors colors,
-    String label = 'Normal',
+    String? label,
   }) {
-    return ClinicalStatusBadge(
+    if (label != null) {
+      return ClinicalStatusBadge(
+        key: key,
+        label: label,
+        backgroundColor: colors.normalBg,
+        foregroundColor: colors.normalFg,
+        icon: Icons.check_rounded,
+      );
+    }
+    return ClinicalStatusBadge._withDefaultLabel(
+      _BadgeDefaultLabel.normal,
       key: key,
-      label: label,
       backgroundColor: colors.normalBg,
       foregroundColor: colors.normalFg,
       icon: Icons.check_rounded,
@@ -28,11 +68,20 @@ class ClinicalStatusBadge extends StatelessWidget {
   factory ClinicalStatusBadge.review({
     Key? key,
     required AppClinicalColors colors,
-    String label = 'Review',
+    String? label,
   }) {
-    return ClinicalStatusBadge(
+    if (label != null) {
+      return ClinicalStatusBadge(
+        key: key,
+        label: label,
+        backgroundColor: colors.reviewBg,
+        foregroundColor: colors.reviewFg,
+        icon: Icons.priority_high_rounded,
+      );
+    }
+    return ClinicalStatusBadge._withDefaultLabel(
+      _BadgeDefaultLabel.review,
       key: key,
-      label: label,
       backgroundColor: colors.reviewBg,
       foregroundColor: colors.reviewFg,
       icon: Icons.priority_high_rounded,
@@ -64,47 +113,55 @@ class ClinicalStatusBadge extends StatelessWidget {
         return ClinicalStatusBadge.normal(key: key, colors: colors);
       case ObservationInterpretation.high:
       case ObservationInterpretation.criticalHigh:
-        return ClinicalStatusBadge.alert(
+        return ClinicalStatusBadge._withDefaultLabel(
+          interpretation == ObservationInterpretation.criticalHigh
+              ? _BadgeDefaultLabel.veryHigh
+              : _BadgeDefaultLabel.high,
           key: key,
-          colors: colors,
-          label: interpretation == ObservationInterpretation.criticalHigh
-              ? 'Very High'
-              : 'High',
+          backgroundColor: colors.alertBg,
+          foregroundColor: colors.alertFg,
           icon: Icons.arrow_upward_rounded,
         );
       case ObservationInterpretation.low:
       case ObservationInterpretation.criticalLow:
-        return ClinicalStatusBadge.alert(
+        return ClinicalStatusBadge._withDefaultLabel(
+          interpretation == ObservationInterpretation.criticalLow
+              ? _BadgeDefaultLabel.veryLow
+              : _BadgeDefaultLabel.low,
           key: key,
-          colors: colors,
-          label: interpretation == ObservationInterpretation.criticalLow
-              ? 'Very Low'
-              : 'Low',
+          backgroundColor: colors.alertBg,
+          foregroundColor: colors.alertFg,
           icon: Icons.arrow_downward_rounded,
         );
       case ObservationInterpretation.abnormal:
-        return ClinicalStatusBadge.review(
+        return ClinicalStatusBadge._withDefaultLabel(
+          _BadgeDefaultLabel.outOfRange,
           key: key,
-          colors: colors,
-          label: 'Out of Range',
+          backgroundColor: colors.reviewBg,
+          foregroundColor: colors.reviewFg,
+          icon: Icons.priority_high_rounded,
         );
       case ObservationInterpretation.unknown:
       case null:
-        return ClinicalStatusBadge.review(
+        return ClinicalStatusBadge._withDefaultLabel(
+          _BadgeDefaultLabel.recorded,
           key: key,
-          colors: colors,
-          label: 'Recorded',
+          backgroundColor: colors.reviewBg,
+          foregroundColor: colors.reviewFg,
+          icon: Icons.priority_high_rounded,
         );
     }
   }
 
-  final String label;
+  final String? label;
+  final _BadgeDefaultLabel? _defaultLabel;
   final Color backgroundColor;
   final Color foregroundColor;
   final IconData icon;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedLabel = label ?? _defaultLabel!.resolve(context.l10n);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
@@ -118,7 +175,7 @@ class ClinicalStatusBadge extends StatelessWidget {
           const SizedBox(width: 4),
           Flexible(
             child: Text(
-              label,
+              resolvedLabel,
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
                 color: foregroundColor,
                 fontWeight: FontWeight.w700,

@@ -272,14 +272,20 @@ class RecordsService {
     final sha = report.attachmentSha256;
     if (sha == null || sha.isEmpty) {
       return const Failure(
-        ValidationFailure('Original PDF was not retained for this report.'),
+        ValidationFailure(
+          'Original PDF was not retained for this report.',
+          code: AppFailureCode.pdfNotRetained,
+        ),
       );
     }
     final store = attachmentStore;
     final engine = pdfEngine;
     if (store == null || engine == null) {
       return const Failure(
-        StorageFailure('PDF viewer is unavailable in this configuration.'),
+        StorageFailure(
+          'PDF viewer is unavailable in this configuration.',
+          code: AppFailureCode.pdfViewerUnavailable,
+        ),
       );
     }
 
@@ -314,7 +320,10 @@ class RecordsService {
     if (engine == null) {
       return Future.value(
         const Failure(
-          StorageFailure('PDF viewer is unavailable in this configuration.'),
+          StorageFailure(
+            'PDF viewer is unavailable in this configuration.',
+            code: AppFailureCode.pdfViewerUnavailable,
+          ),
         ),
       );
     }

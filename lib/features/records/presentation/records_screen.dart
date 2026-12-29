@@ -8,6 +8,7 @@ import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/app_shell_scope.dart';
@@ -83,12 +84,34 @@ class _RecordsScreenState extends State<RecordsScreen> {
     super.dispose();
   }
 
+  String _dateRangeLabel(AppLocalizations l10n, RecordsDateRange range) =>
+      switch (range) {
+        RecordsDateRange.any => l10n.recordsDateRangeAny,
+        RecordsDateRange.last30Days => l10n.recordsDateRangeLast30Days,
+        RecordsDateRange.last6Months => l10n.recordsDateRangeLast6Months,
+        RecordsDateRange.lastYear => l10n.recordsDateRangeLastYear,
+        RecordsDateRange.custom => l10n.recordsDateRangeCustom,
+      };
+
+  static String _sourceTypeLabel(
+    AppLocalizations l10n,
+    RecordSourceType type,
+  ) => switch (type) {
+    RecordSourceType.labPdf => l10n.recordsSourceLabPdf,
+    RecordSourceType.vendorDevice => l10n.recordsSourceVendorDevice,
+    RecordSourceType.healthConnect => l10n.recordsSourceHealthConnect,
+    RecordSourceType.healthKit => l10n.recordsSourceHealthKit,
+    RecordSourceType.fhirImport => l10n.recordsSourceFhirImport,
+    RecordSourceType.manual => l10n.recordsSourceManual,
+  };
+
   Future<void> _openDateRangeSheet() async {
     final picked = await showModalBottomSheet<_DateRangeChoice>(
       context: context,
       useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) {
+        final l10n = sheetContext.l10n;
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
@@ -97,7 +120,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Filter by date',
+                  l10n.recordsFilterByDateTitle,
                   style: Theme.of(sheetContext).textTheme.titleLarge,
                 ),
                 const SizedBox(height: 8),
@@ -108,7 +131,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   RecordsDateRange.lastYear,
                 ])
                   ListTile(
-                    title: Text(range.label),
+                    title: Text(_dateRangeLabel(l10n, range)),
                     trailing: widget.filter.dateRange == range
                         ? Icon(
                             Icons.check_rounded,
@@ -121,7 +144,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   ),
                 ListTile(
                   leading: const Icon(Icons.date_range_outlined),
-                  title: const Text('Custom date range...'),
+                  title: Text(l10n.recordsDateRangeCustom),
                   trailing: widget.filter.dateRange == RecordsDateRange.custom
                       ? Icon(
                           Icons.check_rounded,
@@ -186,18 +209,19 @@ class _RecordsScreenState extends State<RecordsScreen> {
     return RecordSourceType.values.where(present.contains).toList();
   }
 
-  String _dateChipLabel() {
+  String _dateChipLabel(AppLocalizations l10n) {
     if (widget.filter.dateRange == RecordsDateRange.custom &&
         widget.filter.customStartDate != null &&
         widget.filter.customEndDate != null) {
-      return '${formatShortDate(widget.filter.customStartDate!)} – '
-          '${formatShortDate(widget.filter.customEndDate!)}';
+      return '${formatShortDate(widget.filter.customStartDate!, locale: l10n.localeName)} – '
+          '${formatShortDate(widget.filter.customEndDate!, locale: l10n.localeName)}';
     }
-    return widget.filter.dateRange.label;
+    return _dateRangeLabel(l10n, widget.filter.dateRange);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
@@ -215,7 +239,11 @@ class _RecordsScreenState extends State<RecordsScreen> {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Records', maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              l10n.shellNavRecords,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             if (widget.activeProfile != null)
               Text(
                 widget.activeProfile!.displayName,
@@ -233,7 +261,9 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 key: const ValueKey('records_clear_filters_chip'),
                 onPressed: widget.onClearFilters,
                 label: Text(
-                  '${widget.filter.activeFilterCount} active · Clear',
+                  l10n.recordsActiveFilterClear(
+                    widget.filter.activeFilterCount,
+                  ),
                 ),
               ),
             ),
@@ -245,7 +275,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
               heroTag: 'records_import_pdf_fab',
               onPressed: widget.onImportPdf,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Import PDF'),
+              label: Text(l10n.commonImportPdf),
             ),
       body: Column(
         children: [
@@ -282,7 +312,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   focusNode: _searchFocusNode,
                   onChanged: widget.onQueryChanged,
                   textInputAction: TextInputAction.search,
-                  hintText: 'Search tests, aliases (FBS, A1c), labs...',
+                  hintText: l10n.recordsSearchHint,
                   leading: const Icon(Icons.search_rounded),
                   elevation: const WidgetStatePropertyAll(0),
                   backgroundColor: WidgetStatePropertyAll(
@@ -291,7 +321,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   trailing: [
                     if (widget.filter.query.isNotEmpty)
                       IconButton(
-                        tooltip: 'Clear search',
+                        tooltip: l10n.recordsClearSearchTooltip,
                         onPressed: () => widget.onQueryChanged(''),
                         icon: const Icon(Icons.close_rounded),
                       ),
@@ -311,14 +341,14 @@ class _RecordsScreenState extends State<RecordsScreen> {
                 children: [
                   FilterChip(
                     key: const ValueKey('records_filter_flagged'),
-                    label: const Text('Flagged only'),
+                    label: Text(l10n.recordsFlaggedOnly),
                     selected: widget.filter.flaggedOnly,
                     onSelected: (_) => widget.onToggleFlaggedOnly(),
                   ),
                   const SizedBox(width: 8),
                   ChoiceChip(
                     key: const ValueKey('records_source_all'),
-                    label: const Text('All sources'),
+                    label: Text(l10n.recordsAllSources),
                     selected: widget.filter.sourceType == null,
                     onSelected: (_) => widget.onSourceTypeChanged(null),
                   ),
@@ -326,7 +356,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                     const SizedBox(width: 8),
                     ChoiceChip(
                       key: ValueKey('records_source_${sourceType.wireValue}'),
-                      label: Text(recordSourceTypeLabel(sourceType)),
+                      label: Text(_sourceTypeLabel(l10n, sourceType)),
                       selected: widget.filter.sourceType == sourceType,
                       onSelected: (_) => widget.onSourceTypeChanged(
                         widget.filter.sourceType == sourceType
@@ -339,7 +369,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   ActionChip(
                     key: const ValueKey('records_filter_date'),
                     avatar: const Icon(Icons.calendar_today_outlined, size: 16),
-                    label: Text(_dateChipLabel()),
+                    label: Text(_dateChipLabel(l10n)),
                     onPressed: () => unawaited(_openDateRangeSheet()),
                   ),
                 ],
@@ -352,8 +382,8 @@ class _RecordsScreenState extends State<RecordsScreen> {
               loading: () => const Center(child: LoadingIndicator()),
               error: (error, _) {
                 final message = error is AppFailure
-                    ? error.message
-                    : 'Unable to load medical records: $error';
+                    ? error.localizedMessage(l10n)
+                    : l10n.recordsLoadError('$error');
                 return SafeArea(
                   top: false,
                   child: Center(
@@ -366,7 +396,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                           const SizedBox(height: 16),
                           FilledButton(
                             onPressed: widget.onRefresh,
-                            child: const Text('Retry'),
+                            child: Text(l10n.commonRetry),
                           ),
                         ],
                       ),
@@ -384,22 +414,24 @@ class _RecordsScreenState extends State<RecordsScreen> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const PhrIllustration(
+                            PhrIllustration(
                               kind: PhrIllustrationKind.emptyReports,
                               height: 132,
-                              semanticsLabel: 'No medical records yet',
+                              semanticsLabel: l10n.recordsEmptySemantics,
                             ),
                             const SizedBox(height: 12),
                             Text(
                               widget.activeProfile == null
-                                  ? 'No records yet'
-                                  : 'No records yet for ${widget.activeProfile!.displayName}',
+                                  ? l10n.recordsEmptyTitle
+                                  : l10n.recordsEmptyTitleForProfile(
+                                      widget.activeProfile!.displayName,
+                                    ),
                               style: theme.textTheme.titleMedium,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Import a lab report PDF to organize test results and track changes over time.',
+                              l10n.recordsEmptyBody,
                               style: theme.textTheme.bodySmall,
                               textAlign: TextAlign.center,
                             ),
@@ -426,20 +458,20 @@ class _RecordsScreenState extends State<RecordsScreen> {
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              'No matching records',
+                              l10n.recordsNoMatchesTitle,
                               style: theme.textTheme.titleMedium,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.',
+                              l10n.recordsNoMatchesBody,
                               style: theme.textTheme.bodySmall,
                               textAlign: TextAlign.center,
                             ),
                             const SizedBox(height: 16),
                             FilledButton(
                               onPressed: widget.onClearFilters,
-                              child: const Text('Clear filters'),
+                              child: Text(l10n.recordsClearFilters),
                             ),
                           ],
                         ),
@@ -524,6 +556,7 @@ class _TimelineReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -533,7 +566,7 @@ class _TimelineReportCard extends StatelessWidget {
     final obsCount = entry.observations.isNotEmpty
         ? entry.observations.length
         : report.observationIds.length;
-    final obsLabel = obsCount == 1 ? '1 metric' : '$obsCount metrics';
+    final obsLabel = l10n.profilesMetricCount(obsCount);
     final previewObs = hasSearchQuery && entry.matchedObservations.isNotEmpty
         ? entry.matchedObservations.first
         : null;
@@ -591,7 +624,7 @@ class _TimelineReportCard extends StatelessWidget {
                             ),
                           ),
                           child: Text(
-                            'PDF',
+                            l10n.recordsPdfBadge,
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: colors.onPrimaryContainer,
                             ),
@@ -602,7 +635,7 @@ class _TimelineReportCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime)}',
+                    '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime, locale: l10n.localeName)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -625,7 +658,10 @@ class _TimelineReportCard extends StatelessWidget {
                           ),
                         ),
                         child: Text(
-                          recordSourceTypeLabel(report.provenance.sourceType),
+                          _RecordsScreenState._sourceTypeLabel(
+                            l10n,
+                            report.provenance.sourceType,
+                          ),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -649,12 +685,14 @@ class _TimelineReportCard extends StatelessWidget {
                         if (entry.normalCount > 0)
                           ClinicalStatusBadge.normal(
                             colors: clinical,
-                            label: '${entry.normalCount} Normal',
+                            label: l10n.recordsNormalCount(entry.normalCount),
                           ),
                         if (entry.abnormalCount > 0)
                           ClinicalStatusBadge.alert(
                             colors: clinical,
-                            label: '${entry.abnormalCount} Out of Range',
+                            label: l10n.recordsOutOfRangeCount(
+                              entry.abnormalCount,
+                            ),
                           ),
                       ],
                     ),
@@ -727,7 +765,7 @@ class _MatchedMetricPreviewStrip extends StatelessWidget {
               TextSpan(
                 children: [
                   TextSpan(
-                    text: 'Matched: ',
+                    text: context.l10n.recordsMatchedPrefix,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: colors.primary,
                     ),

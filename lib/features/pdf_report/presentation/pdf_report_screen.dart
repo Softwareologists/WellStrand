@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart' show RecordSourceType;
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/l10n/l10n_pdf_strings.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/formatters.dart';
@@ -72,8 +74,15 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
     );
   }
 
+  String _modeLabel(AppLocalizations l10n, PdfReportMode mode) =>
+      switch (mode) {
+        PdfReportMode.latestSnapshot => l10n.pdfReportModeLatestSnapshot,
+        PdfReportMode.trendSummary => l10n.pdfReportModeTrendSummary,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
@@ -82,7 +91,7 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
     final controller = ref.read(pdfReportControllerProvider(_args).notifier);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Doctor Summary PDF')),
+      appBar: AppBar(title: Text(l10n.routeDoctorSummaryPdfTitle)),
       body: ReadableWidthContainer(
         child: stateAsync.when(
           loading: () => const Center(child: LoadingIndicator()),
@@ -93,14 +102,14 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Unable to load report options: $error',
+                    l10n.pdfReportLoadOptionsError('$error'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () =>
                         ref.invalidate(pdfReportControllerProvider(_args)),
-                    child: const Text('Retry'),
+                    child: Text(l10n.commonRetry),
                   ),
                 ],
               ),
@@ -121,16 +130,13 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
               ),
               children: [
                 Text(
-                  'Exporting for ${widget.profileDisplayName}',
+                  l10n.pdfReportExportingFor(widget.profileDisplayName),
                   style: theme.textTheme.titleMedium,
                 ),
                 const SizedBox(height: 4),
-                Text(
-                  'Combines lab PDFs, medical devices, and health platform vitals with normalized units and full provenance.',
-                  style: theme.textTheme.bodySmall,
-                ),
+                Text(l10n.pdfReportSubtitle, style: theme.textTheme.bodySmall),
                 const SizedBox(height: 16),
-                const SectionHeader(title: 'Report Format'),
+                SectionHeader(title: l10n.pdfReportFormatSection),
                 ConnectedButtonGroup<PdfReportMode>(
                   key: const ValueKey('pdf_report_mode_segmented'),
                   enabled: !ui.isGenerating,
@@ -138,21 +144,21 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                     for (final mode in PdfReportMode.values)
                       ConnectedButtonOption<PdfReportMode>(
                         value: mode,
-                        label: mode.label,
+                        label: _modeLabel(l10n, mode),
                       ),
                   ],
                   selected: filter.mode,
                   onSelected: controller.setMode,
                 ),
                 const SizedBox(height: 18),
-                const SectionHeader(title: 'Date Range'),
+                SectionHeader(title: l10n.pdfReportDateRangeSection),
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
                   children: [
                     for (final range in PdfReportDateRange.values)
                       ChoiceChip(
-                        label: Text(_rangeChipLabel(range, filter)),
+                        label: Text(_rangeChipLabel(l10n, range, filter)),
                         selected: filter.dateRange == range,
                         onSelected: ui.isGenerating
                             ? null
@@ -168,7 +174,7 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                 ),
                 if (available.sourceTypes.isNotEmpty) ...[
                   const SizedBox(height: 18),
-                  const SectionHeader(title: 'Included Sources'),
+                  SectionHeader(title: l10n.pdfReportIncludedSourcesSection),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -195,10 +201,8 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                 Card(
                   child: SwitchListTile.adaptive(
                     key: const ValueKey('pdf_out_of_range_switch'),
-                    title: const Text('Out-of-range metrics only'),
-                    subtitle: const Text(
-                      'Focus the report on flagged or abnormal findings',
-                    ),
+                    title: Text(l10n.pdfReportOutOfRangeOnlyTitle),
+                    subtitle: Text(l10n.pdfReportOutOfRangeOnlySubtitle),
                     value: filter.includeOutOfRangeOnly,
                     onChanged: ui.isGenerating
                         ? null
@@ -212,15 +216,17 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                     children: [
                       SectionHeader(
                         title: filter.includedCanonicalCodes.isEmpty
-                            ? 'Metrics (All ${available.metrics.length})'
-                            : 'Metrics (${filter.includedCanonicalCodes.length} selected)',
+                            ? l10n.pdfReportMetricsAll(available.metrics.length)
+                            : l10n.pdfReportMetricsSelected(
+                                filter.includedCanonicalCodes.length,
+                              ),
                       ),
                       if (filter.includedCanonicalCodes.isNotEmpty)
                         TextButton(
                           onPressed: ui.isGenerating
                               ? null
                               : controller.clearMetricSelection,
-                          child: const Text('Select all'),
+                          child: Text(l10n.pdfReportSelectAll),
                         ),
                     ],
                   ),
@@ -251,7 +257,12 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                 const SizedBox(height: 20),
                 FilledButton.icon(
                   key: const ValueKey('pdf_generate_button'),
-                  onPressed: ui.isGenerating ? null : controller.generate,
+                  onPressed: ui.isGenerating
+                      ? null
+                      : () => controller.generate(
+                          strings: pdfReportStringsFromL10n(l10n),
+                          l10n: l10n,
+                        ),
                   icon: ui.isGenerating
                       ? const SizedBox(
                           width: 16,
@@ -260,7 +271,9 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                         )
                       : const Icon(Icons.picture_as_pdf_outlined),
                   label: Text(
-                    ui.isGenerating ? 'Generating...' : 'Generate PDF',
+                    ui.isGenerating
+                        ? l10n.pdfReportGenerating
+                        : l10n.pdfReportGenerateButton,
                   ),
                 ),
                 if (ui.statusMessage != null) ...[
@@ -296,10 +309,18 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                                       style: theme.textTheme.titleSmall,
                                     ),
                                     Text(
-                                      '${_plural(report.pageCount, 'page')} · '
-                                      '${formatByteSize(report.bytes.length)} · '
-                                      '${_plural(report.data.totalMetricCount, 'metric')} · '
-                                      '${_plural(report.data.sources.length, 'source')}',
+                                      l10n.pdfReportSummaryLine(
+                                        l10n.pdfReportPageCount(
+                                          report.pageCount,
+                                        ),
+                                        formatByteSize(report.bytes.length),
+                                        l10n.profilesMetricCount(
+                                          report.data.totalMetricCount,
+                                        ),
+                                        l10n.recordsSourceCount(
+                                          report.data.sources.length,
+                                        ),
+                                      ),
                                       style: theme.textTheme.bodySmall,
                                     ),
                                   ],
@@ -315,9 +336,9 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                                   key: const ValueKey('pdf_save_button'),
                                   onPressed: !shareAvailable || ui.isSharing
                                       ? null
-                                      : controller.savePdf,
+                                      : () => controller.savePdf(l10n: l10n),
                                   icon: const Icon(Icons.save_alt_rounded),
-                                  label: const Text('Save PDF'),
+                                  label: Text(l10n.pdfReportSaveButton),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -326,13 +347,13 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
                                   key: const ValueKey('pdf_share_button'),
                                   onPressed: !shareAvailable || ui.isSharing
                                       ? null
-                                      : controller.sharePdf,
+                                      : () => controller.sharePdf(l10n: l10n),
                                   icon: Icon(
                                     defaultTargetPlatform == TargetPlatform.iOS
                                         ? Icons.ios_share_rounded
                                         : Icons.share_rounded,
                                   ),
-                                  label: const Text('Share PDF'),
+                                  label: Text(l10n.pdfReportShareButton),
                                 ),
                               ),
                             ],
@@ -351,6 +372,7 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
   }
 
   static String _rangeChipLabel(
+    AppLocalizations l10n,
     PdfReportDateRange range,
     PdfReportFilter filter,
   ) {
@@ -358,12 +380,17 @@ class _PdfReportScreenState extends ConsumerState<PdfReportScreen> {
         filter.dateRange != PdfReportDateRange.custom ||
         filter.customStart == null ||
         filter.customEnd == null) {
-      return range.label;
+      return switch (range) {
+        PdfReportDateRange.last30Days => l10n.pdfReportRangeLast30Days,
+        PdfReportDateRange.last90Days => l10n.pdfReportRangeLast90Days,
+        PdfReportDateRange.last12Months => l10n.pdfReportRangeLast12Months,
+        PdfReportDateRange.allTime => l10n.pdfReportRangeAllTime,
+        PdfReportDateRange.custom => l10n.pdfReportRangeCustom,
+      };
     }
-    return 'Custom (${formatIsoDate(filter.customStart!)} - '
-        '${formatIsoDate(filter.customEnd!)})';
+    return l10n.pdfReportRangeCustomFormatted(
+      formatIsoDate(filter.customStart!),
+      formatIsoDate(filter.customEnd!),
+    );
   }
-
-  static String _plural(int count, String singular) =>
-      count == 1 ? '1 $singular' : '$count ${singular}s';
 }

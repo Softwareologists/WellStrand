@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
@@ -21,6 +22,7 @@ class LatestReportCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -43,7 +45,7 @@ class LatestReportCard extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      'Latest Report',
+                      l10n.recordsLatestReportTitle,
                       style: theme.textTheme.titleMedium,
                     ),
                   ),
@@ -58,14 +60,14 @@ class LatestReportCard extends StatelessWidget {
                         ),
                       ),
                       onPressed: onSeeAll,
-                      child: const Text('See all ›'),
+                      child: Text(l10n.recordsSeeAllChevron),
                     ),
                 ],
               ),
               const SizedBox(height: 8),
               if (!hasReport) ...[
                 Text(
-                  'No reports yet for ${profile.displayName}. Everything stays private on this device.',
+                  l10n.recordsLatestReportEmpty(profile.displayName),
                   style: theme.textTheme.bodySmall,
                 ),
                 const SizedBox(height: 12),
@@ -77,19 +79,19 @@ class LatestReportCard extends StatelessWidget {
                   children: [
                     _EmptyStepRow(
                       icon: Icons.upload_file_outlined,
-                      title: 'Import a lab PDF',
-                      subtitle: 'Extracted privately on this device',
+                      title: l10n.recordsEmptyStepImportTitle,
+                      subtitle: l10n.recordsEmptyStepImportSubtitle,
                       onTap: onImportPdf,
                     ),
-                    const _EmptyStepRow(
+                    _EmptyStepRow(
                       icon: Icons.fact_check_outlined,
-                      title: 'Review against the source',
-                      subtitle: 'Verify flagged values side by side',
+                      title: l10n.recordsEmptyStepReviewTitle,
+                      subtitle: l10n.recordsEmptyStepReviewSubtitle,
                     ),
-                    const _EmptyStepRow(
+                    _EmptyStepRow(
                       icon: Icons.show_chart_rounded,
-                      title: 'Track trends over time',
-                      subtitle: 'Automatic units and reference ranges',
+                      title: l10n.recordsEmptyStepTrackTitle,
+                      subtitle: l10n.recordsEmptyStepTrackSubtitle,
                     ),
                   ],
                 ),
@@ -106,7 +108,10 @@ class LatestReportCard extends StatelessWidget {
                     if (profile.latestReportSource != null)
                       profile.latestReportSource!,
                     if (profile.latestReportDate != null)
-                      formatShortDate(profile.latestReportDate!),
+                      formatShortDate(
+                        profile.latestReportDate!,
+                        locale: l10n.localeName,
+                      ),
                   ].join(' · '),
                   style: theme.textTheme.bodySmall?.copyWith(
                     fontFeatures: const [FontFeature.tabularFigures()],
@@ -122,12 +127,16 @@ class LatestReportCard extends StatelessWidget {
                       if (profile.latestNormalCount > 0)
                         ClinicalStatusBadge.normal(
                           colors: clinical,
-                          label: '${profile.latestNormalCount} Normal',
+                          label: l10n.recordsNormalCount(
+                            profile.latestNormalCount,
+                          ),
                         ),
                       if (profile.latestAbnormalCount > 0)
                         ClinicalStatusBadge.alert(
                           colors: clinical,
-                          label: '${profile.latestAbnormalCount} Out of Range',
+                          label: l10n.recordsOutOfRangeCount(
+                            profile.latestAbnormalCount,
+                          ),
                         ),
                     ],
                   ),

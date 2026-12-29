@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
-import 'package:phr/core/utils/formatters.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/text_input_dialog.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
@@ -68,7 +68,10 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
         _handleScannedFrame,
         onError: (Object error) {
           if (!mounted) return;
-          setState(() => _warningMessage = 'Scanner error: $error');
+          setState(
+            () =>
+                _warningMessage = context.l10n.qrReceiveScannerError('$error'),
+          );
         },
       );
     }
@@ -110,7 +113,7 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
       failure: (error) {
         setState(() {
           _decoding = false;
-          _warningMessage = error.message;
+          _warningMessage = error.localizedMessage(context.l10n);
         });
       },
     );
@@ -137,18 +140,20 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
       success: (summary) async {
         await widget.onDataImported?.call();
         if (!mounted) return;
+        final l10n = context.l10n;
         setState(() {
           _importing = false;
-          _importResultMessage =
-              'Imported ${formatCount(summary.profilesImported, 'profile')}, '
-              '${formatCount(summary.reportsImported, 'report')}, '
-              '${formatCount(summary.observationsImported, 'metric')}.';
+          _importResultMessage = l10n.qrReceiveImportedSummary(
+            l10n.settingsProfileCount(summary.profilesImported),
+            l10n.profilesReportCount(summary.reportsImported),
+            l10n.profilesMetricCount(summary.observationsImported),
+          );
         });
       },
       failure: (error) async {
         setState(() {
           _importing = false;
-          _warningMessage = error.message;
+          _warningMessage = error.localizedMessage(context.l10n);
         });
       },
     );
@@ -169,11 +174,12 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
   }
 
   Future<void> _promptManualFramePaste() async {
+    final l10n = context.l10n;
     final raw = await TextInputDialog.show(
       context,
-      title: 'Paste QR Frame',
-      confirmLabel: 'Ingest',
-      hintText: 'Paste one or more VAQR1 frame lines',
+      title: l10n.qrReceivePasteTitle,
+      confirmLabel: l10n.qrReceivePasteConfirm,
+      hintText: l10n.qrReceivePasteHint,
       maxLines: 4,
       fieldKey: const ValueKey('qr_receive_paste_field'),
     );
@@ -189,6 +195,7 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -200,9 +207,9 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Receive via QR'),
+        title: Text(l10n.qrReceiveTitle),
         actions: [
-          TextButton(onPressed: _resetSession, child: const Text('Reset')),
+          TextButton(onPressed: _resetSession, child: Text(l10n.commonReset)),
         ],
       ),
       body: ReadableWidthContainer(
@@ -232,8 +239,8 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
                         Expanded(
                           child: Text(
                             _cameraAvailable
-                                ? 'Camera scanner active — hold steady over the sender\'s QR screen'
-                                : 'Waiting for QR transfer frames',
+                                ? l10n.qrReceiveCameraActive
+                                : l10n.qrReceiveWaiting,
                             style: theme.textTheme.titleSmall,
                           ),
                         ),
@@ -242,8 +249,8 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
                     const SizedBox(height: 12),
                     Text(
                       total > 0
-                          ? '$received of ${formatCount(total, 'frame')} received'
-                          : 'No frames received yet',
+                          ? l10n.qrReceiveProgress(received, total)
+                          : l10n.qrReceiveNoFrames,
                       key: const ValueKey('qr_receive_progress_label'),
                       style: theme.textTheme.titleMedium?.copyWith(
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -268,8 +275,8 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
                                     false;
                                 return Semantics(
                                   label: receivedFrame
-                                      ? 'Frame $i received'
-                                      : 'Frame $i pending',
+                                      ? l10n.qrReceiveFrameReceivedSemantics(i)
+                                      : l10n.qrReceiveFramePendingSemantics(i),
                                   child: Container(
                                     constraints: const BoxConstraints(
                                       minWidth: 32,
@@ -325,7 +332,7 @@ class _QrReceiveScreenState extends ConsumerState<QrReceiveScreen> {
                       key: const ValueKey('qr_receive_paste_button'),
                       onPressed: _promptManualFramePaste,
                       icon: const Icon(Icons.paste_rounded, size: 18),
-                      label: const Text('Paste Frame Text'),
+                      label: Text(l10n.qrReceivePasteButton),
                     ),
                   ],
                 ),
@@ -383,6 +390,7 @@ class _ReceivedBundleSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
@@ -392,7 +400,7 @@ class _ReceivedBundleSummaryCard extends StatelessWidget {
     final observations = bundle.entries.whereType<FhirObservation>().toList();
 
     final patientNames = patients.isEmpty
-        ? 'Active profile'
+        ? l10n.qrReceiveActiveProfile
         : patients.map((p) => p.displayName).join(', ');
 
     return Card(
@@ -402,12 +410,21 @@ class _ReceivedBundleSummaryCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Ready to Import', style: theme.textTheme.titleMedium),
+            Text(
+              l10n.qrReceiveReadyToImport,
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 6),
-            Text('Profile: $patientNames', style: theme.textTheme.bodyMedium),
+            Text(
+              l10n.qrReceiveProfileLine(patientNames),
+              style: theme.textTheme.bodyMedium,
+            ),
             const SizedBox(height: 4),
             Text(
-              '${formatCount(reports.length, 'report')} · ${formatCount(observations.length, 'lab metric')}',
+              l10n.qrReceiveBundleCounts(
+                l10n.profilesReportCount(reports.length),
+                l10n.qrReceiveLabMetricCount(observations.length),
+              ),
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 14),
@@ -431,7 +448,7 @@ class _ReceivedBundleSummaryCard extends StatelessWidget {
                 key: const ValueKey('qr_receive_import_button'),
                 onPressed: importing ? null : onImport,
                 icon: const Icon(Icons.download_done_rounded),
-                label: const Text('Import Records'),
+                label: Text(l10n.qrReceiveImportRecords),
               ),
           ],
         ),

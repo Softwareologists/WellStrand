@@ -66,7 +66,13 @@ class AppLockService {
   }) async {
     final pinError = validateAppLockPin(pin);
     if (pinError != null) {
-      return Failure(ValidationFailure(pinError));
+      return Failure(
+        ValidationFailure(
+          pinError,
+          code: AppFailureCode.appLockPinLength,
+          params: const {'length': appLockPinLength},
+        ),
+      );
     }
 
     final biometricsAvailable = await _checkBiometricsAvailable();
@@ -74,6 +80,7 @@ class AppLockService {
       return const Failure(
         PlatformFailure(
           'Biometric authentication is not available on this device.',
+          code: AppFailureCode.appLockBiometricsUnavailable,
         ),
       );
     }
@@ -162,11 +169,20 @@ class AppLockService {
   }) async {
     final newPinError = validateAppLockPin(newPin);
     if (newPinError != null) {
-      return Failure(ValidationFailure(newPinError));
+      return Failure(
+        ValidationFailure(
+          newPinError,
+          code: AppFailureCode.appLockPinLength,
+          params: const {'length': appLockPinLength},
+        ),
+      );
     }
     if (currentPin == newPin) {
       return const Failure(
-        ValidationFailure('New PIN must be different from current PIN.'),
+        ValidationFailure(
+          'New PIN must be different from current PIN.',
+          code: AppFailureCode.appLockPinSameAsCurrent,
+        ),
       );
     }
 
@@ -222,7 +238,12 @@ class AppLockService {
     }
     final config = (configResult as Success<AppLockConfig>).value;
     if (!config.isEnabled) {
-      return const Failure(ValidationFailure('App lock is not enabled.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is not enabled.',
+          code: AppFailureCode.appLockNotEnabled,
+        ),
+      );
     }
 
     final currentNow = _now();
@@ -234,13 +255,21 @@ class AppLockService {
       return Failure(
         AuthFailure(
           'Too many failed attempts. Try again in ${remainingSeconds}s.',
+          code: AppFailureCode.appLockTooManyAttempts,
+          params: {'seconds': remainingSeconds},
         ),
       );
     }
 
     final pinError = validateAppLockPin(pin);
     if (pinError != null) {
-      return Failure(ValidationFailure(pinError));
+      return Failure(
+        ValidationFailure(
+          pinError,
+          code: AppFailureCode.appLockPinLength,
+          params: const {'length': appLockPinLength},
+        ),
+      );
     }
 
     final envelopeResult = await _repository.loadPinEnvelope();
@@ -250,7 +279,10 @@ class AppLockService {
     final envelope = (envelopeResult as Success<PinEnvelope?>).value;
     if (envelope == null) {
       return const Failure(
-        StorageFailure('PIN credentials could not be found.'),
+        StorageFailure(
+          'PIN credentials could not be found.',
+          code: AppFailureCode.appLockCredentialsNotFound,
+        ),
       );
     }
 
@@ -287,10 +319,14 @@ class AppLockService {
         return Failure(
           AuthFailure(
             'Too many failed attempts. Try again in ${lockoutDuration.inSeconds}s.',
+            code: AppFailureCode.appLockTooManyAttempts,
+            params: {'seconds': lockoutDuration.inSeconds},
           ),
         );
       }
-      return const Failure(AuthFailure('Incorrect PIN.'));
+      return const Failure(
+        AuthFailure('Incorrect PIN.', code: AppFailureCode.appLockIncorrectPin),
+      );
     }
 
     if (config.failedAttempts != 0 || config.lockoutUntilEpochMs != null) {
@@ -317,7 +353,10 @@ class AppLockService {
     final config = (configResult as Success<AppLockConfig>).value;
     if (!config.isEnabled || !config.biometricsEnabled) {
       return const Failure(
-        ValidationFailure('Biometric unlock is not enabled.'),
+        ValidationFailure(
+          'Biometric unlock is not enabled.',
+          code: AppFailureCode.appLockBiometricsNotEnabled,
+        ),
       );
     }
 
@@ -330,6 +369,8 @@ class AppLockService {
       return Failure(
         AuthFailure(
           'Too many failed attempts. Try again in ${remainingSeconds}s.',
+          code: AppFailureCode.appLockTooManyAttempts,
+          params: {'seconds': remainingSeconds},
         ),
       );
     }
@@ -354,23 +395,31 @@ class AppLockService {
         }
         return const Success(null);
       case BiometricAuthOutcome.cancelled:
-        return const Failure(AuthFailure('Biometric unlock cancelled.'));
+        return const Failure(
+          AuthFailure(
+            'Biometric unlock cancelled.',
+            code: AppFailureCode.appLockBiometricsCancelled,
+          ),
+        );
       case BiometricAuthOutcome.lockedOut:
         return const Failure(
           AuthFailure(
             'Biometric unlock is temporarily locked. Use your PIN instead.',
+            code: AppFailureCode.appLockBiometricsFailed,
           ),
         );
       case BiometricAuthOutcome.notAvailable:
         return const Failure(
           AuthFailure(
             'Biometric unlock is unavailable on this device. Use your PIN instead.',
+            code: AppFailureCode.appLockBiometricsUnavailable,
           ),
         );
       case BiometricAuthOutcome.failed:
         return const Failure(
           AuthFailure(
             'Biometric recognition failed. Try again or use your PIN.',
+            code: AppFailureCode.appLockBiometricsFailed,
           ),
         );
     }
@@ -383,7 +432,12 @@ class AppLockService {
     }
     final config = (configResult as Success<AppLockConfig>).value;
     if (!config.isEnabled) {
-      return const Failure(ValidationFailure('Enable PIN lock first.'));
+      return const Failure(
+        ValidationFailure(
+          'Enable PIN lock first.',
+          code: AppFailureCode.appLockEnablePinFirst,
+        ),
+      );
     }
 
     if (enabled) {
@@ -392,6 +446,7 @@ class AppLockService {
         return const Failure(
           PlatformFailure(
             'Biometric authentication is not available on this device.',
+            code: AppFailureCode.appLockBiometricsUnavailable,
           ),
         );
       }
@@ -414,7 +469,12 @@ class AppLockService {
     }
     final config = (configResult as Success<AppLockConfig>).value;
     if (!config.isEnabled) {
-      return const Failure(ValidationFailure('Enable PIN lock first.'));
+      return const Failure(
+        ValidationFailure(
+          'Enable PIN lock first.',
+          code: AppFailureCode.appLockEnablePinFirst,
+        ),
+      );
     }
 
     final updated = config.copyWith(autoLockTimeout: timeout);

@@ -12,11 +12,17 @@ import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/insights/domain/health_insights_service.dart';
 import 'package:phr/features/insights/domain/home_readings.dart';
 
-final DateFormat _factDateFormat = DateFormat('d MMM yyyy', 'en_US');
+final DateFormat _defaultFactDateFormat = DateFormat('d MMM yyyy', 'en_US');
 
-/// A local calendar date such as `14 Jun 2026`, independent of the device
-/// locale so facts and questions read the same everywhere.
-String formatFactDate(DateTime date) => _factDateFormat.format(date.toLocal());
+/// Formats a local calendar date, defaulting to `en_US` (`14 Jun 2026`) so
+/// pure-Dart domain callers remain deterministic without locale data setup.
+String formatFactDate(DateTime date, {String? locale}) {
+  final value = date.toLocal();
+  if (locale == null || locale.isEmpty || locale == 'en' || locale == 'en_US') {
+    return _defaultFactDateFormat.format(value);
+  }
+  return DateFormat.yMMMd(locale).format(value);
+}
 
 enum ResultStatus {
   low,
@@ -352,7 +358,12 @@ class FactsDocumentBuilder {
     }
     final report = (loaded as Success<ReportWithObservations?>).value;
     if (report == null) {
-      return const Failure(ValidationFailure('The report does not exist.'));
+      return const Failure(
+        ValidationFailure(
+          'The report does not exist.',
+          code: AppFailureCode.reportDoesNotExist,
+        ),
+      );
     }
     final allResult = await recordRepository.listObservationsForProfile(
       profileId,

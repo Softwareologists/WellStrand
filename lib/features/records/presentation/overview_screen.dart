@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/app_shell_scope.dart';
@@ -45,6 +46,7 @@ class OverviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final colors = Theme.of(context).colorScheme;
     final layout = context.layoutTokens;
     final profile = activeProfile;
@@ -53,14 +55,14 @@ class OverviewScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            PhrMark(size: 22, semanticsLabel: null),
-            SizedBox(width: 8),
+            const PhrMark(size: 22, semanticsLabel: null),
+            const SizedBox(width: 8),
             Flexible(
               child: Text(
-                'Overview',
+                l10n.shellNavOverview,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -84,7 +86,7 @@ class OverviewScreen extends StatelessWidget {
                       : Icons.share_rounded,
                   size: 17,
                 ),
-                label: const Text('Export'),
+                label: Text(l10n.recordsOverviewExport),
               ),
             ),
         ],
@@ -95,7 +97,7 @@ class OverviewScreen extends StatelessWidget {
               heroTag: 'overview_import_pdf_fab',
               onPressed: onImportPdf,
               icon: const Icon(Icons.add_rounded),
-              label: const Text('Import PDF'),
+              label: Text(l10n.commonImportPdf),
             ),
       body: profile == null
           ? const Center(child: LoadingIndicator())

@@ -1,7 +1,10 @@
 part of 'pw_pdf_report_renderer.dart';
 
 extension _PwPdfTrendChart on PwPdfReportRenderer {
-  pw.Widget _buildVectorTrendChart(List<PdfReportPoint> points) {
+  pw.Widget _buildVectorTrendChart(
+    List<PdfReportPoint> points,
+    PdfReportStrings strings,
+  ) {
     final values = <double>[
       for (final p in points) p.numericValue!,
       for (final p in points)
@@ -184,12 +187,12 @@ extension _PwPdfTrendChart on PwPdfReportRenderer {
             mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
             children: [
               pw.Text(
-                _formatHumanDate(points.first.date),
+                _formatHumanDate(points.first.date, locale: strings.locale),
                 style: const pw.TextStyle(fontSize: 7, color: _muted),
               ),
-              _buildChartLegend(),
+              _buildChartLegend(strings),
               pw.Text(
-                _formatHumanDate(points.last.date),
+                _formatHumanDate(points.last.date, locale: strings.locale),
                 style: const pw.TextStyle(fontSize: 7, color: _muted),
               ),
             ],
@@ -199,7 +202,7 @@ extension _PwPdfTrendChart on PwPdfReportRenderer {
     );
   }
 
-  pw.Widget _buildChartLegend() {
+  pw.Widget _buildChartLegend(PdfReportStrings strings) {
     return pw.Row(
       mainAxisSize: pw.MainAxisSize.min,
       children: [
@@ -219,7 +222,7 @@ extension _PwPdfTrendChart on PwPdfReportRenderer {
         ),
         pw.SizedBox(width: 3),
         pw.Text(
-          'Normal range',
+          _safe(strings.legendNormalRange),
           style: const pw.TextStyle(fontSize: 6.7, color: _muted),
         ),
         pw.SizedBox(width: 8),
@@ -234,7 +237,7 @@ extension _PwPdfTrendChart on PwPdfReportRenderer {
         ),
         pw.SizedBox(width: 3),
         pw.Text(
-          'Normal',
+          _safe(strings.legendNormal),
           style: const pw.TextStyle(fontSize: 6.7, color: _muted),
         ),
         pw.SizedBox(width: 8),
@@ -253,7 +256,7 @@ extension _PwPdfTrendChart on PwPdfReportRenderer {
         ),
         pw.SizedBox(width: 3),
         pw.Text(
-          'Out of range',
+          _safe(strings.legendOutOfRange),
           style: const pw.TextStyle(fontSize: 6.7, color: _muted),
         ),
       ],

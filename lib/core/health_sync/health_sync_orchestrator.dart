@@ -187,7 +187,10 @@ class HealthSyncOrchestrator {
       platformKey: key,
       direction: direction,
       status: HealthSyncStepStatus.permissionRequired,
-      failure: const AuthFailure('Permission has not been granted.'),
+      failure: const AuthFailure(
+        'Permission has not been granted.',
+        code: AppFailureCode.healthPermissionNotGranted,
+      ),
     );
   }
 
@@ -264,7 +267,10 @@ class HealthSyncOrchestrator {
           return _failed(
             key,
             HealthSyncDirection.import,
-            const PlatformFailure('Sync checkpoint kept expiring.'),
+            const PlatformFailure(
+              'Sync checkpoint kept expiring.',
+              code: AppFailureCode.healthCheckpointExpired,
+            ),
             counts: counts,
           );
         }

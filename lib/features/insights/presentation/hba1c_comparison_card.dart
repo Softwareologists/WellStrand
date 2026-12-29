@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
@@ -107,20 +108,23 @@ class Hba1cComparisonCard extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'HbA1c and home glucose',
+                context.l10n.insightsHba1cTitle,
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               Text(
-                'Your HbA1c of $percent% corresponds to an '
-                'estimated average glucose of ${glucose(comparison.eagMgDl)}.',
+                context.l10n.insightsHba1cEstimateBody(
+                  percent,
+                  glucose(comparison.eagMgDl),
+                ),
                 style: theme.textTheme.bodyMedium,
               ),
               const SizedBox(height: 6),
               Text(
-                'Your home readings over the 90 days before averaged '
-                '${glucose(comparison.homeAverageMgDl)}, from readings on '
-                '${comparison.homeDays} days.',
+                context.l10n.insightsHba1cHomeAvgBody(
+                  glucose(comparison.homeAverageMgDl),
+                  comparison.homeDays,
+                ),
                 style: theme.textTheme.bodyMedium,
               ),
             ],

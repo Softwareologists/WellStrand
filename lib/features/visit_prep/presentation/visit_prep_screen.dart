@@ -2,6 +2,9 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/l10n/l10n_explanation_strings.dart';
+import 'package:phr/core/l10n/l10n_pdf_strings.dart';
 import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
@@ -27,10 +30,11 @@ class VisitPrepScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final args = (profileId: profileId, profileName: profileName);
     final async = ref.watch(visitPrepControllerProvider(args));
     return Scaffold(
-      appBar: AppBar(title: const Text('Prepare for a visit')),
+      appBar: AppBar(title: Text(l10n.routeVisitPrepTitle)),
       body: switch (async) {
         AsyncValue(value: final state?) => _VisitBody(
           key: ValueKey(state.visitId),
@@ -43,12 +47,12 @@ class VisitPrepScreen extends ConsumerWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('Unable to prepare a visit right now.'),
+                Text(l10n.visitPrepLoadError),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () =>
                       ref.invalidate(visitPrepControllerProvider(args)),
-                  child: const Text('Retry'),
+                  child: Text(l10n.commonRetry),
                 ),
               ],
             ),
@@ -75,9 +79,24 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
     text: widget.state.notes,
   );
   final TextEditingController _newQuestion = TextEditingController();
+  String? _appliedTemplateLocale;
 
   VisitPrepController get _controller =>
       ref.read(visitPrepControllerProvider(widget.args).notifier);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final l10n = context.l10n;
+    if (_appliedTemplateLocale == l10n.localeName) return;
+    final wasNull = _appliedTemplateLocale == null;
+    _appliedTemplateLocale = l10n.localeName;
+    if (wasNull && l10n.localeName == 'en') return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _controller.refreshTemplateLanguage(L10nExplanationStrings(l10n));
+    });
+  }
 
   @override
   void dispose() {
@@ -118,15 +137,17 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         end: state.period.end,
       ),
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       await _controller.setPeriod(
         TimeRange(start: picked.start, end: picked.end),
+        strings: L10nExplanationStrings(context.l10n),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final state =
         ref.watch(visitPrepControllerProvider(widget.args)).value ??
         widget.state;
@@ -141,16 +162,18 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
     final items = <Widget>[
       _HeaderRow(
         buttonKey: const ValueKey('visit_date_change'),
-        tooltip: 'Change visit date',
+        tooltip: l10n.visitPrepChangeDateTooltip,
         onPressed: _pickVisitDate,
         child: Text(
-          'Visit ${formatFactDate(state.visitDate)}',
+          l10n.visitPrepVisitHeader(
+            formatFactDate(state.visitDate, locale: l10n.localeName),
+          ),
           style: theme.textTheme.titleMedium,
         ),
       ),
       _HeaderRow(
         buttonKey: const ValueKey('visit_period_change'),
-        tooltip: 'Change period',
+        tooltip: l10n.visitPrepChangePeriodTooltip,
         onPressed: _pickPeriod,
         child: _CoveringText(state: state),
       ),
@@ -158,8 +181,12 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         divider,
         _SavedVisits(
           state: state,
-          onOpen: _controller.openSaved,
-          onNew: _controller.startNewVisit,
+          onOpen: (visit) => _controller.openSaved(
+            visit,
+            strings: L10nExplanationStrings(l10n),
+          ),
+          onNew: () =>
+              _controller.startNewVisit(strings: L10nExplanationStrings(l10n)),
         ),
       ],
       if (state.facts.changes.isNotEmpty) ...[
@@ -178,10 +205,10 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         controller: _controller,
       ),
       divider,
-      const _SectionHeading('My notes'),
+      _SectionHeading(l10n.visitPrepNotesTitle),
       const SizedBox(height: 4),
       Text(
-        'Notes stay on this device.',
+        l10n.visitPrepNotesPrivacy,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -194,9 +221,9 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         maxLines: null,
         keyboardType: TextInputType.multiline,
         onChanged: _controller.setNotes,
-        decoration: const InputDecoration(
-          border: OutlineInputBorder(),
-          hintText: 'Anything you want to remember to say',
+        decoration: InputDecoration(
+          border: const OutlineInputBorder(),
+          hintText: l10n.visitPrepNotesHint,
         ),
       ),
       SizedBox(height: layout.sectionSpacing),
@@ -206,29 +233,40 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         children: [
           FilledButton(
             key: const ValueKey('visit_save_button'),
-            onPressed: state.busy ? null : () => _run(_controller.save),
-            child: const Text('Save'),
+            onPressed: state.busy
+                ? null
+                : () => _run(() => _controller.save(l10n: l10n)),
+            child: Text(l10n.importSave),
           ),
           OutlinedButton(
             key: const ValueKey('visit_export_button'),
             onPressed: state.busy || !canExport
                 ? null
-                : () => _run(() => _controller.exportPdf()),
-            child: const Text('Export PDF'),
+                : () => _run(
+                    () => _controller.exportPdf(
+                      pdfStrings: visitPdfStringsFromL10n(l10n),
+                      l10n: l10n,
+                    ),
+                  ),
+            child: Text(l10n.visitPrepExportPdfButton),
           ),
           OutlinedButton(
             key: const ValueKey('visit_share_button'),
             onPressed: state.busy || !canExport
                 ? null
-                : () => _run(() => _controller.share()),
-            child: const Text('Share'),
+                : () => _run(
+                    () => _controller.share(
+                      pdfStrings: visitPdfStringsFromL10n(l10n),
+                      l10n: l10n,
+                    ),
+                  ),
+            child: Text(l10n.visitPrepShareButton),
           ),
         ],
       ),
       const SizedBox(height: 20),
       Text(
-        'For personal visit preparation only — not medical advice or '
-        'diagnosis. Discuss your results with your healthcare provider.',
+        l10n.visitPrepDisclaimer,
         style: theme.textTheme.bodySmall?.copyWith(
           color: theme.colorScheme.onSurfaceVariant,
         ),
@@ -308,18 +346,23 @@ class _CoveringText extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final now = ref.watch(visitPrepNowProvider)();
     final today = DateTime(now.year, now.month, now.day);
     final end = state.period.end == today
-        ? 'today'
-        : formatFactDate(state.period.end);
+        ? l10n.visitPrepToday
+        : formatFactDate(state.period.end, locale: l10n.localeName);
     final reason = switch (state.origin) {
-      PeriodOrigin.sinceLastVisit => ' (since your last prepared visit)',
-      PeriodOrigin.firstVisit => ' (the last 6 months)',
+      PeriodOrigin.sinceLastVisit => l10n.visitPrepReasonSinceLast,
+      PeriodOrigin.firstVisit => l10n.visitPrepReasonFirstVisit,
       PeriodOrigin.custom || PeriodOrigin.saved => '',
     };
     return Text(
-      'Covers ${formatFactDate(state.period.start)} – $end$reason',
+      l10n.visitPrepCovers(
+        formatFactDate(state.period.start, locale: l10n.localeName),
+        end,
+        reason,
+      ),
       style: Theme.of(context).textTheme.bodyMedium
           ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
     );
@@ -339,16 +382,17 @@ class _SavedVisits extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Expanded(child: _SectionHeading('Saved visits')),
+            Expanded(child: _SectionHeading(l10n.visitPrepSavedVisitsTitle)),
             TextButton(
               key: const ValueKey('new_visit_button'),
               onPressed: onNew,
-              child: const Text('New visit'),
+              child: Text(l10n.visitPrepNewVisitButton),
             ),
           ],
         ),
@@ -357,10 +401,16 @@ class _SavedVisits extends StatelessWidget {
             key: ValueKey('saved_visit_${visit.id}'),
             contentPadding: EdgeInsets.zero,
             selected: visit.id == state.visitId,
-            title: Text('Visit on ${formatFactDate(visit.visitDate)}'),
+            title: Text(
+              l10n.visitPrepSavedVisitTitle(
+                formatFactDate(visit.visitDate, locale: l10n.localeName),
+              ),
+            ),
             subtitle: Text(
-              'Covering ${formatFactDate(visit.periodStart)} – '
-              '${formatFactDate(visit.periodEnd)}',
+              l10n.visitPrepSavedVisitSubtitle(
+                formatFactDate(visit.periodStart, locale: l10n.localeName),
+                formatFactDate(visit.periodEnd, locale: l10n.localeName),
+              ),
             ),
             onTap: () => onOpen(visit),
           ),
@@ -391,12 +441,13 @@ String _changeLine(VisitTestChange c) {
   return '${_valueWithUnit(c.previous)} → ${_valueWithUnit(c.latest)}';
 }
 
-String _dateSpan(DateTime from, DateTime to) {
-  final start = formatFactDate(from);
-  final shortStart = from.year == to.year
-      ? start.substring(0, start.lastIndexOf(' '))
+String _dateSpan(DateTime from, DateTime to, {String? locale}) {
+  final start = formatFactDate(from, locale: locale);
+  final lastSpace = start.lastIndexOf(' ');
+  final shortStart = from.year == to.year && lastSpace > 0
+      ? start.substring(0, lastSpace)
       : start;
-  return '$shortStart → ${formatFactDate(to)}';
+  return '$shortStart → ${formatFactDate(to, locale: locale)}';
 }
 
 class _ChangesSection extends StatelessWidget {
@@ -406,6 +457,7 @@ class _ChangesSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final clinical = context.clinicalColors;
     final secondary = theme.textTheme.bodySmall?.copyWith(
@@ -415,7 +467,7 @@ class _ChangesSection extends StatelessWidget {
       key: const ValueKey('visit_changes'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionHeading('What changed'),
+        _SectionHeading(l10n.visitPrepWhatChangedTitle),
         for (final c in changes)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -459,7 +511,11 @@ class _ChangesSection extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  _dateSpan(c.previous.date, c.latest.date),
+                  _dateSpan(
+                    c.previous.date,
+                    c.latest.date,
+                    locale: l10n.localeName,
+                  ),
                   style: secondary,
                 ),
               ],
@@ -475,22 +531,23 @@ class _BetweenVisitsSection extends StatelessWidget {
 
   final VisitFacts facts;
 
-  String _support(Map<String, Object?> m) {
-    final days = m['days'] == 1 ? '1 day' : '${m['days']} days';
+  String _support(AppLocalizations l10n, Map<String, Object?> m) {
+    final days = l10n.visitPrepDayCount((m['days'] as num).toInt());
     final range = '${m['min']}' == '${m['max']}'
-        ? 'Same every day'
+        ? l10n.visitPrepSameEveryDay
         : '${m['min']}–${m['max']}';
     return '$range · $days';
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Column(
       key: const ValueKey('visit_between'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionHeading('Between visits'),
+        _SectionHeading(l10n.visitPrepBetweenVisitsTitle),
         for (final m in facts.betweenVisits)
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -518,7 +575,7 @@ class _BetweenVisitsSection extends StatelessWidget {
                   ],
                 ),
                 Text(
-                  _support(m),
+                  _support(l10n, m),
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),
@@ -554,15 +611,16 @@ class _QuestionsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const _SectionHeading('Questions for my doctor'),
+        _SectionHeading(l10n.visitPrepQuestionsTitle),
         if (questions.isNotEmpty) ...[
           const SizedBox(height: 2),
           Text(
-            'Tap to cross off · long-press to edit',
+            l10n.visitPrepQuestionsHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
@@ -591,16 +649,16 @@ class _QuestionsSection extends StatelessWidget {
                 controller: newQuestion,
                 textInputAction: TextInputAction.done,
                 onSubmitted: (_) => _add(),
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
-                  hintText: 'Add your own question',
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: l10n.visitPrepAddQuestionHint,
                 ),
               ),
             ),
             const SizedBox(width: 8),
             IconButton.filledTonal(
               key: const ValueKey('add_question_button'),
-              tooltip: 'Add question',
+              tooltip: l10n.visitPrepAddQuestionTooltip,
               onPressed: _add,
               icon: const Icon(Icons.add_rounded),
             ),
@@ -656,6 +714,7 @@ class _QuestionTileState extends State<_QuestionTile> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final id = widget.question.id;
     final theme = Theme.of(context);
     if (_editing) {
@@ -676,7 +735,7 @@ class _QuestionTileState extends State<_QuestionTile> {
                 onSubmitted: (_) => _finishEditing(),
               ),
             ),
-            TextButton(onPressed: _finishEditing, child: const Text('Done')),
+            TextButton(onPressed: _finishEditing, child: Text(l10n.commonDone)),
           ],
         ),
       );
@@ -687,10 +746,12 @@ class _QuestionTileState extends State<_QuestionTile> {
       excludeSemantics: true,
       button: true,
       label: widget.question.text,
-      value: included ? 'Included in PDF' : 'Left out of PDF',
+      value: included
+          ? l10n.visitPrepIncludedInPdf
+          : l10n.visitPrepLeftOutOfPdf,
       onTap: _toggle,
       customSemanticsActions: {
-        const CustomSemanticsAction(label: 'Edit'): _startEditing,
+        CustomSemanticsAction(label: l10n.commonEdit): _startEditing,
       },
       child: InkWell(
         onTap: _toggle,

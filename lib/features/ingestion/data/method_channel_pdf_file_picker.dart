@@ -22,7 +22,10 @@ class MethodChannelPdfFilePicker implements PdfFilePicker {
       final rawBytes = raw['bytes'];
       if (rawBytes is! Uint8List) {
         return const Failure(
-          PlatformFailure('Selected file did not return readable PDF bytes.'),
+          PlatformFailure(
+            'Selected file did not return readable PDF bytes.',
+            code: AppFailureCode.fileUnreadableBytes,
+          ),
         );
       }
 

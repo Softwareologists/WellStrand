@@ -1,11 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/health_sync/health_data_type_registry.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/features/insights/presentation/insights_controller.dart';
 
 final HealthDataTypeRegistry _registry = HealthDataTypeRegistry.standard();
-
-const Map<String, String> _chipLabels = {'body_weight': 'Weight'};
 
 /// Lists the home metrics with readings inside the chart's time range, except
 /// the metric the chart already shows. Hidden when there are none.
@@ -41,6 +40,7 @@ class CompareWithChips extends ConsumerWidget {
         ?.where((id) => _registry.byId(id)?.loincCode != openCanonicalCode)
         .toList();
     if (ids == null || ids.isEmpty) return const SizedBox.shrink();
+    final l10n = context.l10n;
     final theme = Theme.of(context);
 
     return Padding(
@@ -48,7 +48,10 @@ class CompareWithChips extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Compare with', style: theme.textTheme.labelLarge),
+          Text(
+            l10n.insightsCompareWithTitle,
+            style: theme.textTheme.labelLarge,
+          ),
           const SizedBox(height: 6),
           Wrap(
             spacing: 6,
@@ -58,7 +61,9 @@ class CompareWithChips extends ConsumerWidget {
                 FilterChip(
                   key: ValueKey('compare_chip_$id'),
                   label: Text(
-                    _chipLabels[id] ?? _registry.byId(id)?.label ?? id,
+                    id == 'body_weight'
+                        ? l10n.insightsWeightLabel
+                        : (_registry.byId(id)?.label ?? id),
                   ),
                   selected: selectedMetricId == id,
                   onSelected: (on) => onSelected(on ? id : null),

@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/app/theme.dart';
@@ -163,6 +164,8 @@ void main() {
             pdfSharePortProvider.overrideWithValue(sharePort),
           ],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: const PdfReportScreen(
               profileId: 'p1',
@@ -221,6 +224,8 @@ void main() {
             pdfSharePortProvider.overrideWithValue(sharePort),
           ],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: const PdfReportScreen(
               profileId: 'p1',

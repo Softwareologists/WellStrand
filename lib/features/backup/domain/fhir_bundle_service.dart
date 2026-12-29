@@ -183,7 +183,10 @@ class FhirBundleService {
     }
     if (decoded is! Map<String, Object?>) {
       return const Failure(
-        ValidationFailure('Expected a JSON object for FHIR Bundle.'),
+        ValidationFailure(
+          'Expected a JSON object for FHIR Bundle.',
+          code: AppFailureCode.fhirExpectedJsonObject,
+        ),
       );
     }
 
@@ -224,7 +227,10 @@ class FhirBundleService {
       }
       if ((targetResult as Success<FhirPatient?>).value == null) {
         return Failure(
-          ValidationFailure('Target profile not found: $targetProfileId'),
+          ValidationFailure(
+            'Target profile not found: $targetProfileId',
+            code: AppFailureCode.profileNotFound,
+          ),
         );
       }
       reports = reports

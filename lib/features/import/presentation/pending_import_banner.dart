@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
-import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 
 class PendingImportBanner extends ConsumerWidget {
@@ -12,6 +12,7 @@ class PendingImportBanner extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final state = ref.watch(pdfImportControllerProvider);
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
@@ -21,16 +22,16 @@ class PendingImportBanner extends ConsumerWidget {
     final isReady = state.stage == PdfImportStage.reviewing;
     if (!isRunning && !isReady) return const SizedBox.shrink();
 
-    final fileName = state.fileName ?? 'Lab report';
+    final fileName = state.fileName ?? l10n.shellResumeImportDefaultReport;
     final count = state.draft?.observations.length ?? 0;
 
     final String title;
     final String subtitle;
     if (isReady) {
-      title = 'Lab report ready to review';
-      subtitle = '$fileName · ${formatCount(count, 'result')}';
+      title = l10n.importReadyToReview;
+      subtitle = '$fileName · ${l10n.recordsResultCount(count)}';
     } else {
-      title = state.statusMessage ?? 'Processing lab report';
+      title = state.statusMessage ?? l10n.importProcessingDefault;
       subtitle = fileName;
     }
 
@@ -89,7 +90,7 @@ class PendingImportBanner extends ConsumerWidget {
                   if (!isReady) ...[
                     const SizedBox(width: 8),
                     Text(
-                      'View',
+                      l10n.importView,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: fgColor,
                         fontWeight: FontWeight.w700,
@@ -98,7 +99,7 @@ class PendingImportBanner extends ConsumerWidget {
                   ] else if (onDiscard == null) ...[
                     const SizedBox(width: 8),
                     Text(
-                      'Continue',
+                      l10n.commonContinue,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: fgColor,
                         fontWeight: FontWeight.w700,
@@ -116,7 +117,7 @@ class PendingImportBanner extends ConsumerWidget {
                       key: const ValueKey('pending_import_discard_button'),
                       style: TextButton.styleFrom(foregroundColor: fgColor),
                       onPressed: onDiscard,
-                      child: const Text('Discard'),
+                      child: Text(l10n.commonDiscard),
                     ),
                     const SizedBox(width: 4),
                     TextButton(
@@ -128,7 +129,7 @@ class PendingImportBanner extends ConsumerWidget {
                         ),
                       ),
                       onPressed: onTap,
-                      child: const Text('Continue'),
+                      child: Text(l10n.commonContinue),
                     ),
                   ],
                 ),

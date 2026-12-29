@@ -43,7 +43,10 @@ final autoBackupControllerProvider =
 /// nothing.
 class AutoBackupController extends AsyncNotifier<AutoBackupStatus?> {
   static const _unavailable = Failure<BackupRestoreSummary>(
-    ValidationFailure('Automatic backup is not available.'),
+    ValidationFailure(
+      'Automatic backup is not available.',
+      code: AppFailureCode.autoBackupUnavailable,
+    ),
   );
 
   AutoBackupService? get _service => ref.read(autoBackupServiceProvider);

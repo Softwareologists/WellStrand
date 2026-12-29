@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/core/widgets/connected_button_group.dart';
@@ -19,6 +20,7 @@ class MetricLatestSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
 
@@ -41,12 +43,8 @@ class MetricLatestSummaryCard extends StatelessWidget {
     final ObservationInterpretation? interp =
         latestNumeric?.interpretation ?? latestQual?.interpretation;
 
-    final readingsLabel = detail.totalReadingCount == 1
-        ? '1 reading'
-        : '${detail.totalReadingCount} readings';
-    final sourcesLabel = detail.distinctSourceCount == 1
-        ? '1 source'
-        : '${detail.distinctSourceCount} sources';
+    final readingsLabel = l10n.recordsReadingCount(detail.totalReadingCount);
+    final sourcesLabel = l10n.recordsSourceCount(detail.distinctSourceCount);
 
     return Card(
       child: Padding(
@@ -63,7 +61,12 @@ class MetricLatestSummaryCard extends StatelessWidget {
                     children: [
                       if (latestDate != null)
                         Text(
-                          'LATEST · ${formatShortDate(latestDate).toUpperCase()}',
+                          l10n.trendsLatestHeader(
+                            formatShortDate(
+                              latestDate,
+                              locale: l10n.localeName,
+                            ).toUpperCase(),
+                          ),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -109,16 +112,27 @@ class MetricLatestSummaryCard extends StatelessWidget {
                     detail.previousDate != null)
                   Text(
                     detail.formattedDelta == '0'
-                        ? 'No change since ${formatMonthYear(detail.previousDate!)}'
-                        : '${detail.deltaPositive == true ? '▲' : '▼'} '
-                              '${detail.formattedDelta} since ${formatMonthYear(detail.previousDate!)}',
+                        ? l10n.trendsNoChangeSince(
+                            formatMonthYear(
+                              detail.previousDate!,
+                              locale: l10n.localeName,
+                            ),
+                          )
+                        : l10n.trendsDeltaSince(
+                            detail.deltaPositive == true ? '▲' : '▼',
+                            detail.formattedDelta!,
+                            formatMonthYear(
+                              detail.previousDate!,
+                              locale: l10n.localeName,
+                            ),
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 if (detail.latestRangeLabel != null)
                   Text(
-                    'Range ${detail.latestRangeLabel}',
+                    l10n.trendsRangeLabel(detail.latestRangeLabel!),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
@@ -237,7 +251,7 @@ class MetricChartSectionCard extends StatelessWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'These readings use units that cannot be converted for charting. Review the original values below.',
+                        context.l10n.trendsUnconvertibleBanner,
                         style: theme.textTheme.bodySmall,
                       ),
                     ),
@@ -250,7 +264,7 @@ class MetricChartSectionCard extends StatelessWidget {
                 child: Column(
                   children: [
                     Text(
-                      'No readings in this period',
+                      context.l10n.trendsNoReadingsInPeriod,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),
@@ -259,7 +273,7 @@ class MetricChartSectionCard extends StatelessWidget {
                     OutlinedButton(
                       key: const ValueKey('trend_show_all_button'),
                       onPressed: () => onRangeChanged(TrendTimeRange.all),
-                      child: const Text('Show all'),
+                      child: Text(context.l10n.trendsShowAll),
                     ),
                   ],
                 ),
@@ -274,15 +288,16 @@ class MetricChartSectionCard extends StatelessWidget {
               if (detail.isSingleReading) ...[
                 const SizedBox(height: 10),
                 _ChartHintBanner(
-                  message:
-                      'Only one reading so far. Import another report with ${detail.displayName} to see a trend.',
+                  message: context.l10n.trendsSingleReadingHint(
+                    detail.displayName,
+                  ),
                   clinical: clinical,
                 ),
               ] else if (detail.gradeLabels == null &&
                   !detail.hasAnyReferenceRange) ...[
                 const SizedBox(height: 10),
                 _ChartHintBanner(
-                  message: 'These reports didn\'t include a reference range, so readings aren\'t marked high or low.',
+                  message: context.l10n.trendsNoRefRangeHint,
                   clinical: clinical,
                 ),
               ],
@@ -407,7 +422,10 @@ class MetricQualitativeTimelineView extends StatelessWidget {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          formatMonthYear(readings[i].date),
+                          formatMonthYear(
+                            readings[i].date,
+                            locale: context.l10n.localeName,
+                          ),
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -420,7 +438,7 @@ class MetricQualitativeTimelineView extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          'Text results aren\'t plotted. Values the lab flagged are highlighted.',
+          context.l10n.trendsTextResultsNote,
           style: theme.textTheme.bodySmall,
         ),
       ],
@@ -456,8 +474,14 @@ class MetricReadingsListCard extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('Readings', style: theme.textTheme.titleMedium),
-                Text('Newest first', style: theme.textTheme.bodySmall),
+                Text(
+                  context.l10n.trendsReadingsHeader,
+                  style: theme.textTheme.titleMedium,
+                ),
+                Text(
+                  context.l10n.trendsNewestFirst,
+                  style: theme.textTheme.bodySmall,
+                ),
               ],
             ),
           ),
@@ -519,7 +543,9 @@ class MetricReadingsListCard extends StatelessWidget {
                         ),
                         if (point.wasConverted)
                           Text(
-                            'reported ${point.reportedDisplay}',
+                            context.l10n.trendsReportedLower(
+                              point.reportedDisplay,
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               fontSize: 12,
                               fontFeatures: const [
@@ -584,7 +610,10 @@ class MetricUnplottedReadingsCard extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
-            child: Text('Not plotted', style: theme.textTheme.titleMedium),
+            child: Text(
+              context.l10n.trendsNotPlottedHeader,
+              style: theme.textTheme.titleMedium,
+            ),
           ),
           for (final item in readings.reversed) ...[
             Divider(height: 1, color: colors.outlineVariant),
@@ -605,7 +634,7 @@ class MetricUnplottedReadingsCard extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            '${formatShortDate(item.date)} · ${item.sourceName}',
+                            '${formatShortDate(item.date, locale: context.l10n.localeName)} · ${item.sourceName}',
                             style: theme.textTheme.bodyMedium?.copyWith(
                               fontWeight: FontWeight.w600,
                             ),

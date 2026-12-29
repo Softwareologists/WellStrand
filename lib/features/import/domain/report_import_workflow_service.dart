@@ -943,20 +943,29 @@ class ReportImportWorkflowService {
   }) async {
     if (patientId.trim().isEmpty) {
       return const Failure(
-        ValidationFailure('Active profile is required before saving.'),
+        ValidationFailure(
+          'Active profile is required before saving.',
+          code: AppFailureCode.importActiveProfileRequired,
+        ),
       );
     }
 
     final title = reviewedDraft.reportTitle.trim();
     if (title.isEmpty) {
       return const Failure(
-        ValidationFailure('Please enter a report title before saving.'),
+        ValidationFailure(
+          'Please enter a report title before saving.',
+          code: AppFailureCode.importReportTitleRequired,
+        ),
       );
     }
 
     if (reviewedDraft.observations.isEmpty) {
       return const Failure(
-        ValidationFailure('Add at least one test result before saving.'),
+        ValidationFailure(
+          'Add at least one test result before saving.',
+          code: AppFailureCode.importAtLeastOneResult,
+        ),
       );
     }
 
@@ -965,7 +974,10 @@ class ReportImportWorkflowService {
       final label = obs.rawLabel.trim();
       if (label.isEmpty) {
         return const Failure(
-          ValidationFailure('Every test result must have a name.'),
+          ValidationFailure(
+            'Every test result must have a name.',
+            code: AppFailureCode.importTestNameRequired,
+          ),
         );
       }
       if (!obs.hasValue) {

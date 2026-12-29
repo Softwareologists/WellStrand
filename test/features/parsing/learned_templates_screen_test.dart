@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -51,7 +52,11 @@ void main() {
       overrides: [
         layoutTemplateRepositoryPortProvider.overrideWithValue(repository),
       ],
-      child: const MaterialApp(home: LearnedTemplatesScreen()),
+      child: const MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: LearnedTemplatesScreen(),
+      ),
     );
   }
 

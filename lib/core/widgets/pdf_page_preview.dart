@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 
 Future<ui.Image> decodeRgbaPreview({
   required List<int> rgbaBytes,
@@ -34,26 +35,27 @@ class PdfPagePaginationControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         if (pageCount > 1) ...[
           IconButton(
-            tooltip: 'Previous page',
+            tooltip: l10n.pdfPreviewPreviousPageTooltip,
             onPressed: currentPage > 1
                 ? () => onGoToPage(currentPage - 1)
                 : null,
             icon: const Icon(Icons.chevron_left_rounded),
           ),
           Text(
-            'Page $currentPage of $pageCount',
+            l10n.pdfPreviewPageOfTotal(currentPage, pageCount),
             style: theme.textTheme.labelMedium?.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
           IconButton(
-            tooltip: 'Next page',
+            tooltip: l10n.pdfPreviewNextPageTooltip,
             onPressed: currentPage < pageCount
                 ? () => onGoToPage(currentPage + 1)
                 : null,
@@ -61,7 +63,7 @@ class PdfPagePaginationControls extends StatelessWidget {
           ),
         ] else
           Text(
-            'Page 1 of 1',
+            l10n.pdfPreviewPageOfTotal(1, 1),
             style: theme.textTheme.labelMedium?.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
@@ -105,7 +107,7 @@ class PdfPageImageViewport extends StatelessWidget {
     if (decoded == null) {
       return Center(
         child: Text(
-          'Page preview unavailable.',
+          context.l10n.pdfPreviewUnavailable,
           style: Theme.of(context).textTheme.bodyMedium,
         ),
       );

@@ -43,6 +43,7 @@ class PdfImportState extends Equatable {
     this.stage = PdfImportStage.idle,
     this.statusMessage,
     this.errorMessage,
+    this.error,
     this.fileName,
     this.pdfBytes,
     this.document,
@@ -63,6 +64,7 @@ class PdfImportState extends Equatable {
   final PdfImportStage stage;
   final String? statusMessage;
   final String? errorMessage;
+  final AppFailure? error;
   final String? fileName;
   final Uint8List? pdfBytes;
   final IngestedPdfDocument? document;
@@ -115,6 +117,7 @@ class PdfImportState extends Equatable {
     String? statusMessage,
     bool clearStatusMessage = false,
     String? errorMessage,
+    AppFailure? error,
     bool clearErrorMessage = false,
     String? fileName,
     bool clearFileName = false,
@@ -144,6 +147,7 @@ class PdfImportState extends Equatable {
       errorMessage: clearErrorMessage
           ? null
           : (errorMessage ?? this.errorMessage),
+      error: clearErrorMessage ? null : (error ?? this.error),
       fileName: clearFileName ? null : (fileName ?? this.fileName),
       pdfBytes: clearPdfBytes ? null : (pdfBytes ?? this.pdfBytes),
       document: clearDocument ? null : (document ?? this.document),
@@ -170,6 +174,7 @@ class PdfImportState extends Equatable {
     stage,
     statusMessage,
     errorMessage,
+    error,
     fileName,
     pdfBytes,
     document,
@@ -349,6 +354,7 @@ class PdfImportController extends Notifier<PdfImportState> {
         stage: PdfImportStage.error,
         clearStatusMessage: true,
         errorMessage: pickedResult.error.message,
+        error: pickedResult.error,
       );
       return true;
     }
@@ -378,6 +384,7 @@ class PdfImportController extends Notifier<PdfImportState> {
         clearDocument: true,
         clearDraft: true,
         errorMessage: inspectedResult.error.message,
+        error: inspectedResult.error,
       );
       return true;
     }
@@ -411,6 +418,7 @@ class PdfImportController extends Notifier<PdfImportState> {
         clearStatusMessage: true,
         clearDraft: true,
         errorMessage: extractedResult.error.message,
+        error: extractedResult.error,
       );
       return true;
     }
@@ -744,7 +752,12 @@ class PdfImportController extends Notifier<PdfImportState> {
   Future<Result<RenderedPagePreview>> renderSourcePage(int pageNumber) async {
     final bytes = state.pdfBytes;
     if (bytes == null) {
-      return const Failure(ValidationFailure('No PDF loaded for preview.'));
+      return const Failure(
+        ValidationFailure(
+          'No PDF loaded for preview.',
+          code: AppFailureCode.importNoPdfForPreview,
+        ),
+      );
     }
     final workflow = ref.read(reportImportWorkflowServicePortProvider);
     return workflow.renderSourcePage(pdfBytes: bytes, pageNumber: pageNumber);
@@ -758,7 +771,10 @@ class PdfImportController extends Notifier<PdfImportState> {
     final doc = state.document;
     if (currentDraft == null || bytes == null || doc == null) {
       return const Failure(
-        ValidationFailure('No extracted report is ready to save.'),
+        ValidationFailure(
+          'No extracted report is ready to save.',
+          code: AppFailureCode.importNoReportReady,
+        ),
       );
     }
 

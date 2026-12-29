@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
@@ -29,7 +30,7 @@ class SettingsScreen extends StatelessWidget {
     this.healthSyncBadge,
     this.appLockEnabled = false,
     this.onOpenAppLock,
-    this.cloudBackupBadge = 'Not set up',
+    this.cloudBackupBadge,
     this.loincVersion,
     this.onOpenLoincNotice,
     this.onOpenMatchRules,
@@ -52,7 +53,7 @@ class SettingsScreen extends StatelessWidget {
   final String? healthSyncBadge;
   final bool appLockEnabled;
   final VoidCallback? onOpenAppLock;
-  final String cloudBackupBadge;
+  final String? cloudBackupBadge;
   final String? loincVersion;
   final VoidCallback? onOpenLoincNotice;
   final VoidCallback? onOpenMatchRules;
@@ -61,20 +62,21 @@ class SettingsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
 
-    final profileBadge = profileCount == 1
-        ? '1 profile'
-        : '$profileCount profiles';
+    final profileBadge = l10n.settingsProfileCount(profileCount);
+    final resolvedCloudBadge = cloudBackupBadge ?? l10n.settingsNotSetUp;
+    final cloudIsUnset = resolvedCloudBadge == l10n.settingsNotSetUp;
     final retentionMode = retentionModeAsync.value;
     final keepOriginalPdfs =
         retentionMode == null ||
         retentionMode == PdfRetentionMode.keepCompressed;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: AppBar(title: Text(l10n.settingsTitle)),
       body: ReadableWidthContainer(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -84,16 +86,16 @@ class SettingsScreen extends StatelessWidget {
             24 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            const SectionHeader(
-              title: 'Family',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionFamily,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
                 _SettingsRow(
                   icon: Icons.group_outlined,
-                  title: 'Manage Profiles',
-                  subtitle: 'Add, edit, switch, or remove family profiles',
+                  title: l10n.settingsManageProfilesTitle,
+                  subtitle: l10n.settingsManageProfilesSubtitle,
                   badgeText: profileBadge,
                   badgeBg: colors.primaryContainer,
                   badgeFg: colors.onPrimaryContainer,
@@ -103,24 +105,24 @@ class SettingsScreen extends StatelessWidget {
             ),
             if (onOpenCloudBackup != null) ...[
               const SizedBox(height: 18),
-              const SectionHeader(
-                title: 'Automatic Backup',
-                padding: EdgeInsets.only(left: 4, bottom: 8),
+              SectionHeader(
+                title: l10n.settingsSectionAutoBackup,
+                padding: const EdgeInsets.only(left: 4, bottom: 8),
               ),
               SegmentedListGroup(
                 children: [
                   _SettingsRow(
                     key: const ValueKey('settings_cloud_backup_row'),
                     icon: Icons.cloud_outlined,
-                    title: 'Cloud Backup',
+                    title: l10n.settingsCloudBackupTitle,
                     subtitle: defaultTargetPlatform == TargetPlatform.iOS
-                        ? 'Automatic backup to iCloud'
-                        : 'Automatic backup to your Google account',
-                    badgeText: cloudBackupBadge,
-                    badgeBg: cloudBackupBadge == 'Not set up'
+                        ? l10n.settingsCloudBackupSubtitleIos
+                        : l10n.settingsCloudBackupSubtitleAndroid,
+                    badgeText: resolvedCloudBadge,
+                    badgeBg: cloudIsUnset
                         ? colors.surfaceContainerHigh
                         : colors.primaryContainer,
-                    badgeFg: cloudBackupBadge == 'Not set up'
+                    badgeFg: cloudIsUnset
                         ? colors.onSurfaceVariant
                         : colors.onPrimaryContainer,
                     onTap: onOpenCloudBackup!,
@@ -129,16 +131,16 @@ class SettingsScreen extends StatelessWidget {
               ),
             ],
             const SizedBox(height: 18),
-            const SectionHeader(
-              title: 'Lab Import',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionLabImport,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
                 _SettingsRow(
                   icon: Icons.table_chart_outlined,
-                  title: 'Learned Lab Formats',
-                  subtitle: 'Saved lab report layouts for faster imports',
+                  title: l10n.settingsLearnedTemplatesTitle,
+                  subtitle: l10n.settingsLearnedTemplatesSubtitle,
                   onTap: onOpenLearnedTemplates,
                 ),
                 SwitchListTile.adaptive(
@@ -160,13 +162,13 @@ class SettingsScreen extends StatelessWidget {
                     ),
                   ),
                   title: Text(
-                    'Keep Original PDFs',
+                    l10n.settingsKeepOriginalPdfsTitle,
                     style: theme.textTheme.bodyLarge?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
                   ),
                   subtitle: Text(
-                    'Save original PDF files after import',
+                    l10n.settingsKeepOriginalPdfsSubtitle,
                     style: theme.textTheme.bodySmall,
                   ),
                   value: keepOriginalPdfs,
@@ -175,9 +177,9 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const SectionHeader(
-              title: 'Display & Units',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionDisplayUnits,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
@@ -187,27 +189,27 @@ class SettingsScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Preferred Unit System',
+                        l10n.settingsPreferredUnitSystemTitle,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'US conventional (mg/dL) or international SI (mmol/L)',
+                        l10n.settingsPreferredUnitSystemSubtitle,
                         style: theme.textTheme.bodySmall,
                       ),
                       const SizedBox(height: 12),
                       ConnectedButtonGroup<UnitSystem>(
                         key: const ValueKey('settings_unit_system_segmented'),
-                        options: const [
+                        options: [
                           ConnectedButtonOption<UnitSystem>(
                             value: UnitSystem.conventional,
-                            label: 'Conventional',
+                            label: l10n.settingsUnitConventional,
                           ),
                           ConnectedButtonOption<UnitSystem>(
                             value: UnitSystem.si,
-                            label: 'SI (Metric)',
+                            label: l10n.settingsUnitSi,
                           ),
                         ],
                         selected: unitPreferences.defaultSystem,
@@ -220,17 +222,18 @@ class SettingsScreen extends StatelessWidget {
                   _SettingsRow(
                     key: const ValueKey('settings_reset_custom_units'),
                     icon: Icons.restart_alt_rounded,
-                    title:
-                        'Reset custom units (${unitPreferences.metricUnitOverrides.length})',
-                    subtitle: 'Use preferred unit system for all metrics',
+                    title: l10n.settingsResetCustomUnitsTitle(
+                      unitPreferences.metricUnitOverrides.length,
+                    ),
+                    subtitle: l10n.settingsResetCustomUnitsSubtitle,
                     onTap: () => _confirmClearUnitOverrides(context),
                   ),
               ],
             ),
             const SizedBox(height: 18),
-            const SectionHeader(
-              title: 'Sharing & Data',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionSharingData,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
@@ -238,33 +241,33 @@ class SettingsScreen extends StatelessWidget {
                   icon: defaultTargetPlatform == TargetPlatform.iOS
                       ? Icons.ios_share_rounded
                       : Icons.share_rounded,
-                  title: 'Export & Share',
-                  subtitle: 'Doctor PDF, Dynamic QR, or Health File',
+                  title: l10n.settingsExportShareTitle,
+                  subtitle: l10n.settingsExportShareSubtitle,
                   onTap: onOpenExport,
                 ),
                 _SettingsRow(
                   key: const ValueKey('settings_local_backup_row'),
                   icon: Icons.save_alt_rounded,
-                  title: 'Local Backup & Restore',
-                  subtitle: 'Encrypted backup files and FHIR R4 portability',
+                  title: l10n.settingsLocalBackupTitle,
+                  subtitle: l10n.settingsLocalBackupSubtitle,
                   onTap: onOpenLocalBackup,
                 ),
               ],
             ),
             const SizedBox(height: 18),
-            const SectionHeader(
-              title: 'Connected Health',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionConnectedHealth,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
                 _SettingsRow(
                   key: const ValueKey('settings_health_sync_row'),
                   icon: Icons.sync_rounded,
-                  title: 'Health Sync',
+                  title: l10n.settingsHealthSyncTitle,
                   subtitle: defaultTargetPlatform == TargetPlatform.iOS
-                      ? 'Sync vitals and activity with Apple Health'
-                      : 'Sync vitals and activity with Health Connect',
+                      ? l10n.settingsHealthSyncSubtitleIos
+                      : l10n.settingsHealthSyncSubtitleAndroid,
                   badgeText: healthSyncBadge,
                   badgeBg: colors.surfaceContainerHigh,
                   badgeFg: colors.onSurfaceVariant,
@@ -273,19 +276,18 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const SectionHeader(
-              title: 'Security',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionSecurity,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
                 _SettingsRow(
                   key: const ValueKey('settings_app_lock_row'),
                   icon: Icons.lock_outline_rounded,
-                  title: 'App Lock',
-                  subtitle:
-                      'PIN and biometric protection for your health records',
-                  badgeText: appLockEnabled ? 'On' : 'Off',
+                  title: l10n.settingsAppLockTitle,
+                  subtitle: l10n.settingsAppLockSubtitle,
+                  badgeText: appLockEnabled ? l10n.commonOn : l10n.commonOff,
                   badgeBg: appLockEnabled
                       ? colors.primaryContainer
                       : colors.surfaceContainerHigh,
@@ -297,40 +299,40 @@ class SettingsScreen extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 18),
-            const SectionHeader(
-              title: 'About',
-              padding: EdgeInsets.only(left: 4, bottom: 8),
+            SectionHeader(
+              title: l10n.settingsSectionAbout,
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
             ),
             SegmentedListGroup(
               children: [
                 _SettingsRow(
                   key: const ValueKey('settings_match_rules_row'),
                   icon: Icons.compare_arrows_rounded,
-                  title: 'Test name matches',
-                  subtitle: 'Names you joined or kept apart',
+                  title: l10n.settingsMatchRulesTitle,
+                  subtitle: l10n.settingsMatchRulesSubtitle,
                   onTap: onOpenMatchRules,
                 ),
                 _SettingsRow(
                   key: const ValueKey('settings_loinc_row'),
                   icon: Icons.menu_book_outlined,
-                  title: 'Lab test terminology',
+                  title: l10n.settingsLoincTitle,
                   subtitle: loincVersion != null
-                      ? 'LOINC $loincVersion'
-                      : 'LOINC data not bundled',
+                      ? l10n.settingsLoincVersion(loincVersion!)
+                      : l10n.settingsLoincNotBundled,
                   onTap: onOpenLoincNotice,
                 ),
                 _SettingsRow(
                   key: const ValueKey('settings_privacy_policy_row'),
                   icon: Icons.privacy_tip_outlined,
-                  title: 'Privacy Policy',
-                  subtitle: 'How ${Brand.name} keeps your records private',
+                  title: l10n.settingsPrivacyPolicyTitle,
+                  subtitle: l10n.settingsPrivacyPolicySubtitle(Brand.name),
                   onTap: onOpenPrivacyPolicy,
                 ),
                 _SettingsRow(
                   key: const ValueKey('settings_licenses_row'),
                   icon: Icons.article_outlined,
-                  title: 'Open source licenses',
-                  subtitle: 'Software ${Brand.name} is built with',
+                  title: l10n.settingsLicensesTitle,
+                  subtitle: l10n.settingsLicensesSubtitle(Brand.name),
                   onTap: onOpenLicenses,
                 ),
               ],
@@ -342,7 +344,7 @@ class SettingsScreen extends StatelessWidget {
                   const PhrWordmark(markSize: 24, fontSize: 16),
                   const SizedBox(height: 4),
                   Text(
-                    'Private, local-first health vault',
+                    l10n.settingsFooterTagline,
                     style: theme.textTheme.bodySmall,
                   ),
                 ],
@@ -357,22 +359,23 @@ class SettingsScreen extends StatelessWidget {
   Future<void> _confirmClearUnitOverrides(BuildContext context) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset custom units?'),
-        content: const Text(
-          'All metrics will return to your preferred unit system.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.settingsResetCustomUnitsDialogTitle),
+          content: Text(l10n.settingsResetCustomUnitsDialogBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonReset),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed == true) {
       onClearUnitOverrides();

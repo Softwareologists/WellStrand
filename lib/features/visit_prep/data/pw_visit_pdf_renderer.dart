@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/pdf/pdf_styles.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
@@ -16,30 +17,38 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
   const PwVisitPdfRenderer();
 
   @override
-  Future<Result<GeneratedVisitPdf>> render(VisitPdfData data) async {
+  Future<Result<GeneratedVisitPdf>> render(
+    VisitPdfData data, {
+    VisitPdfStrings strings = const VisitPdfStrings.english(),
+  }) async {
     try {
       final doc = pw.Document(
-        title: PdfStyle.safe(
-          '${Brand.name} visit preparation - ${data.profileName}',
-        ),
+        title: PdfStyle.safe(strings.docTitle(data.profileName)),
         author: Brand.name,
       );
       doc.addPage(
         pw.MultiPage(
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.fromLTRB(30, 22, 30, 24),
-          footer: PdfStyle.footer,
+          footer: (context) => PdfStyle.footer(
+            context,
+            generatedByText: strings.footerGeneratedBy,
+            pageOfTotal: strings.footerPageOfTotal,
+          ),
           build: (context) => [
-            _header(data),
+            _header(data, strings),
             if (data.changes.isNotEmpty)
-              ..._section('What changed', [_changesTable(data)]),
+              ..._section(strings.sectionWhatChanged, [
+                _changesTable(data, strings),
+              ]),
             if (data.betweenVisits.isNotEmpty || data.gaps.isNotEmpty)
-              ..._section('Between visits', [
-                if (data.betweenVisits.isNotEmpty) _betweenTable(data),
-                for (final gap in data.gaps) _text(visitGapText(gap)),
+              ..._section(strings.sectionBetweenVisits, [
+                if (data.betweenVisits.isNotEmpty) _betweenTable(data, strings),
+                for (final gap in data.gaps)
+                  _text(visitGapText(gap, template: strings.gapTemplate)),
               ]),
             if (data.questions.isNotEmpty)
-              ..._section('Questions for my doctor', [
+              ..._section(strings.sectionQuestions, [
                 for (var i = 0; i < data.questions.length; i++)
                   pw.Padding(
                     padding: const pw.EdgeInsets.only(bottom: 4),
@@ -47,7 +56,7 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
                   ),
               ]),
             if (data.notes.isNotEmpty)
-              ..._section('My notes', [
+              ..._section(strings.sectionNotes, [
                 for (final line in data.notes.split('\n')) _text(line),
               ]),
           ],
@@ -65,6 +74,8 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
         ParsingFailure(
           'Failed to generate the visit PDF: $error',
           cause: error,
+          code: AppFailureCode.visitPdfGenerateFailed,
+          params: {'error': '$error'},
         ),
       );
     }
@@ -79,13 +90,13 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
         ),
       );
 
-  pw.Widget _header(VisitPdfData data) => pw.Column(
+  pw.Widget _header(VisitPdfData data, VisitPdfStrings strings) => pw.Column(
     crossAxisAlignment: pw.CrossAxisAlignment.stretch,
     children: [
       pw.Container(height: 3, color: PdfStyle.primary),
       pw.SizedBox(height: 8),
       pw.Text(
-        'PHR VISIT PREPARATION',
+        PdfStyle.safe(strings.eyebrow),
         style: const pw.TextStyle(
           fontSize: 7.8,
           fontWeight: pw.FontWeight.bold,
@@ -103,10 +114,13 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
         ),
       ),
       pw.SizedBox(height: 3),
-      _text('Visit date: ${formatFactDate(data.visitDate)}', muted: true),
       _text(
-        'Covering: ${formatFactDate(data.period.start)} - '
-        '${formatFactDate(data.period.end)}',
+        '${strings.visitDateLabel}: ${formatFactDate(data.visitDate, locale: strings.locale)}',
+        muted: true,
+      ),
+      _text(
+        '${strings.coveringLabel}: ${formatFactDate(data.period.start, locale: strings.locale)} - '
+        '${formatFactDate(data.period.end, locale: strings.locale)}',
         muted: true,
       ),
     ],
@@ -134,7 +148,10 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
     ...children,
   ];
 
-  pw.Widget _changesTable(VisitPdfData data) => pw.Table(
+  pw.Widget _changesTable(
+    VisitPdfData data,
+    VisitPdfStrings strings,
+  ) => pw.Table(
     border: pw.TableBorder.all(color: PdfStyle.border, width: 0.5),
     columnWidths: {
       0: const pw.FlexColumnWidth(2),
@@ -146,10 +163,10 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
       pw.TableRow(
         decoration: const pw.BoxDecoration(color: PdfStyle.surfaceAlt),
         children: [
-          PdfStyle.headerCell('Test'),
-          PdfStyle.headerCell('Previous'),
-          PdfStyle.headerCell('Latest'),
-          PdfStyle.headerCell('Status'),
+          PdfStyle.headerCell(strings.colTest),
+          PdfStyle.headerCell(strings.colPrevious),
+          PdfStyle.headerCell(strings.colLatest),
+          PdfStyle.headerCell(strings.colStatus),
         ],
       ),
       for (final c in data.changes)
@@ -171,24 +188,39 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
               ],
             ),
             PdfStyle.cell(
-              '${PdfStyle.humanizeUnits(c.previous.valueWithUnit)} (${formatFactDate(c.previous.date)})',
+              '${PdfStyle.humanizeUnits(c.previous.valueWithUnit)} (${formatFactDate(c.previous.date, locale: strings.locale)})',
             ),
             PdfStyle.cell(
-              '${PdfStyle.humanizeUnits(c.latest.valueWithUnit)} (${formatFactDate(c.latest.date)})',
+              '${PdfStyle.humanizeUnits(c.latest.valueWithUnit)} (${formatFactDate(c.latest.date, locale: strings.locale)})',
             ),
-            PdfStyle.cell(visitStatusLabel(c.latest.status)),
+            PdfStyle.cell(switch (c.latest.status) {
+              ResultStatus.low => strings.statusLow,
+              ResultStatus.high => strings.statusHigh,
+              ResultStatus.abnormal => strings.statusAbnormal,
+              ResultStatus.normal => strings.statusNormal,
+              ResultStatus.unknown => strings.statusNoRange,
+            }),
           ],
         ),
     ],
   );
 
-  pw.Widget _betweenTable(VisitPdfData data) => pw.Table(
+  pw.Widget _betweenTable(
+    VisitPdfData data,
+    VisitPdfStrings strings,
+  ) => pw.Table(
     border: pw.TableBorder.all(color: PdfStyle.border, width: 0.5),
     children: [
       pw.TableRow(
         decoration: const pw.BoxDecoration(color: PdfStyle.surfaceAlt),
         children: [
-          for (final h in const ['Metric', 'Average', 'Min', 'Max', 'Days'])
+          for (final h in [
+            strings.colMetric,
+            strings.colAverage,
+            strings.colMin,
+            strings.colMax,
+            strings.colDays,
+          ])
             PdfStyle.headerCell(h),
         ],
       ),

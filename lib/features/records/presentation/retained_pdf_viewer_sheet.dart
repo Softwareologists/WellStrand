@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/utils/result.dart';
@@ -76,7 +77,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
     if (loaded is Failure<RetainedPdfDocument>) {
       setState(() {
         _loadingDocument = false;
-        _errorMessage = loaded.error.message;
+        _errorMessage = loaded.error.localizedMessage(context.l10n);
       });
       return;
     }
@@ -108,7 +109,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
     if (rendered is Failure<RenderedPagePreview>) {
       setState(() {
         _loadingPage = false;
-        _errorMessage = rendered.error.message;
+        _errorMessage = rendered.error.localizedMessage(context.l10n);
       });
       return;
     }
@@ -119,7 +120,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
         preview.rgbaBytes.isEmpty) {
       setState(() {
         _loadingPage = false;
-        _errorMessage = 'Page preview is empty.';
+        _errorMessage = context.l10n.recordsPagePreviewEmpty;
       });
       return;
     }
@@ -167,6 +168,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
@@ -195,7 +197,10 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Original PDF', style: theme.textTheme.titleLarge),
+                      Text(
+                        l10n.recordsOriginalPdfTitle,
+                        style: theme.textTheme.titleLarge,
+                      ),
                       Text(
                         subtitle,
                         maxLines: 1,
@@ -207,7 +212,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Close'),
+                  child: Text(l10n.commonClose),
                 ),
               ],
             ),
@@ -227,7 +232,7 @@ class _RetainedPdfViewerSheetState extends State<_RetainedPdfViewerSheet> {
                           : Icons.zoom_in_rounded,
                       size: 18,
                     ),
-                    label: Text(_zoomedIn ? 'Zoom: 150%' : 'Zoom: 100%'),
+                    label: Text(l10n.recordsZoomPercent(_zoomedIn ? 150 : 100)),
                   ),
                   PdfPagePaginationControls(
                     currentPage: _currentPage,

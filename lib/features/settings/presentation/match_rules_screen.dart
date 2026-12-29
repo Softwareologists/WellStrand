@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/route_wrappers.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/specimen.dart';
@@ -16,9 +17,10 @@ class MatchRulesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final rulesAsync = ref.watch(matchRulesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Test name matches')),
+      appBar: AppBar(title: Text(l10n.settingsMatchRulesTitle)),
       body: ReadableWidthContainer(
         child: rulesAsync.when(
           loading: () => const Center(child: LoadingIndicator()),
@@ -30,14 +32,14 @@ class MatchRulesScreen extends ConsumerWidget {
                 children: [
                   Text(
                     error is AppFailure
-                        ? error.message
-                        : 'Failed to load test name matches: $error',
+                        ? error.localizedMessage(l10n)
+                        : l10n.settingsMatchRulesLoadError('$error'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => ref.invalidate(matchRulesProvider),
-                    child: const Text('Retry'),
+                    child: Text(l10n.commonRetry),
                   ),
                 ],
               ),
@@ -45,12 +47,11 @@ class MatchRulesScreen extends ConsumerWidget {
           ),
           data: (rules) {
             if (rules.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
+                  padding: const EdgeInsets.all(24),
                   child: Text(
-                    'No saved matches yet. When you accept or reject a '
-                    'suggested match during import, it appears here.',
+                    l10n.settingsMatchRulesEmpty,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -70,10 +71,10 @@ class MatchRulesScreen extends ConsumerWidget {
                       ListTile(
                         key: ValueKey('match_rule_${rule.id}'),
                         title: Text(rule.printedLabel ?? rule.normalizedLabel),
-                        subtitle: Text(_subtitle(rule)),
+                        subtitle: Text(_subtitle(l10n, rule)),
                         trailing: IconButton(
                           icon: const Icon(Icons.delete_outline_rounded),
-                          tooltip: 'Remove',
+                          tooltip: l10n.commonRemove,
                           onPressed: () => _confirmRemove(context, ref, rule),
                         ),
                       ),
@@ -87,10 +88,14 @@ class MatchRulesScreen extends ConsumerWidget {
     );
   }
 
-  static String _subtitle(MatchRule rule) {
+  static String _subtitle(AppLocalizations l10n, MatchRule rule) {
     final base = rule.decision == MatchDecision.accept
-        ? 'Joined with ${rule.targetName ?? rule.targetCode ?? 'another test'}'
-        : 'Kept separate';
+        ? l10n.settingsMatchRulesJoinedWith(
+            rule.targetName ??
+                rule.targetCode ??
+                l10n.settingsMatchRulesAnotherTest,
+          )
+        : l10n.settingsMatchRulesKeptSeparate;
     return rule.specimen == Specimen.blood
         ? base
         : '$base · ${rule.specimen.label}';
@@ -103,30 +108,30 @@ class MatchRulesScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove this match?'),
-        content: const Text(
-          'Past readings with this name go back to their own trend.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.settingsMatchRulesRemoveTitle),
+          content: Text(l10n.settingsMatchRulesRemoveBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonRemove),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
+    final errorMessage = context.l10n.settingsMatchRulesRemoveError;
     final result = await ref.read(matchRuleServiceProvider).removeRule(rule.id);
     if (result is Failure<void>) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text("Couldn't remove the match")),
-      );
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage)));
       return;
     }
     ref.invalidate(matchRulesProvider);

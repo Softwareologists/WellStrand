@@ -2,8 +2,9 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/connected_button_group.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
@@ -82,7 +83,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
       setState(() {
         _loading = false;
         _packet = null;
-        _errorMessage = bundleResult.error.message;
+        _errorMessage = bundleResult.error.localizedMessage(context.l10n);
       });
       return;
     }
@@ -109,7 +110,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
         setState(() {
           _loading = false;
           _packet = null;
-          _errorMessage = error.message;
+          _errorMessage = error.localizedMessage(context.l10n);
         });
       },
     );
@@ -160,8 +161,23 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
     });
   }
 
+  String _scopeLabel(AppLocalizations l10n, ExportScope scope) =>
+      switch (scope) {
+        ExportScope.latestSummary => l10n.exportScopeLatestSummary,
+        ExportScope.last12Months => l10n.exportScopeLast12Months,
+        ExportScope.allRecords => l10n.exportScopeAllRecords,
+      };
+
+  String _speedLabel(AppLocalizations l10n, QrPlaybackSpeed speed) =>
+      switch (speed) {
+        QrPlaybackSpeed.slow => l10n.qrSendSpeedSlow,
+        QrPlaybackSpeed.normal => l10n.qrSendSpeedNormal,
+        QrPlaybackSpeed.fast => l10n.qrSendSpeedFast,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
@@ -173,7 +189,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
         : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Dynamic QR Transfer')),
+      appBar: AppBar(title: Text(l10n.routeQrTransferTitle)),
       body: ReadableWidthContainer(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -184,14 +200,11 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
           ),
           children: [
             Text(
-              'Sharing ${widget.profile.displayName}\'s health records offline',
+              l10n.qrSendSharingOffline(widget.profile.displayName),
               style: theme.textTheme.titleMedium,
             ),
             const SizedBox(height: 4),
-            Text(
-              'Point the receiving phone camera at this screen until all frames complete.',
-              style: theme.textTheme.bodySmall,
-            ),
+            Text(l10n.qrSendInstructions, style: theme.textTheme.bodySmall),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
@@ -199,7 +212,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
               children: [
                 for (final scope in ExportScope.values)
                   ChoiceChip(
-                    label: Text(scope.label),
+                    label: Text(_scopeLabel(l10n, scope)),
                     selected: _scope == scope,
                     onSelected: _loading
                         ? null
@@ -236,7 +249,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                     const SizedBox(height: 12),
                     FilledButton.tonal(
                       onPressed: () => unawaited(_encodeForScope(_scope)),
-                      child: const Text('Retry'),
+                      child: Text(l10n.commonRetry),
                     ),
                   ],
                 ),
@@ -253,7 +266,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Text(
-                        'Frame ${_currentIndex + 1} of $totalFrames',
+                        l10n.qrSendFrameCounter(_currentIndex + 1, totalFrames),
                         key: const ValueKey('qr_send_frame_counter'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -272,7 +285,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                         children: [
                           IconButton.outlined(
                             key: const ValueKey('qr_send_prev_button'),
-                            tooltip: 'Previous frame',
+                            tooltip: l10n.qrSendPreviousFrameTooltip,
                             onPressed: totalFrames > 1 ? _stepPrevious : null,
                             icon: const Icon(Icons.skip_previous_rounded),
                           ),
@@ -287,12 +300,14 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                                   ? Icons.pause_rounded
                                   : Icons.play_arrow_rounded,
                             ),
-                            label: Text(_isPlaying ? 'Pause' : 'Play'),
+                            label: Text(
+                              _isPlaying ? l10n.qrSendPause : l10n.qrSendPlay,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           IconButton.outlined(
                             key: const ValueKey('qr_send_next_button'),
-                            tooltip: 'Next frame',
+                            tooltip: l10n.qrSendNextFrameTooltip,
                             onPressed: totalFrames > 1 ? _stepNext : null,
                             icon: const Icon(Icons.skip_next_rounded),
                           ),
@@ -305,7 +320,7 @@ class _QrSendScreenState extends ConsumerState<QrSendScreen> {
                           for (final speed in QrPlaybackSpeed.values)
                             ConnectedButtonOption(
                               value: speed,
-                              label: speed.label,
+                              label: _speedLabel(l10n, speed),
                             ),
                         ],
                         selected: _speed,

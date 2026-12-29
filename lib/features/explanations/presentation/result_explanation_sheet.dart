@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
@@ -31,6 +32,7 @@ class ResultExplanationSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final entry = ref.watch(labTestEntryProvider(item.canonicalCode)).value;
     final formatter = ref.watch(metricDisplayFormatterProvider);
@@ -52,15 +54,15 @@ class ResultExplanationSheet extends ConsumerWidget {
             Text(item.canonicalDisplayName, style: theme.textTheme.titleLarge),
             if (measures.isNotEmpty) ...[
               const SizedBox(height: 16),
-              const _SectionTitle('What this test measures'),
+              _SectionTitle(l10n.explanationsWhatMeasuresTitle),
               for (final text in measures) _Paragraph(text),
             ],
             const SizedBox(height: 16),
-            const _SectionTitle('Your result'),
-            _Paragraph(_resultSentence(item, formatter, preferences)),
+            _SectionTitle(l10n.explanationsYourResultTitle),
+            _Paragraph(_resultSentence(l10n, item, formatter, preferences)),
             if (resultsMean != null) ...[
               const SizedBox(height: 16),
-              const _SectionTitle('What results can mean'),
+              _SectionTitle(l10n.explanationsWhatResultsMeanTitle),
               _Paragraph(resultsMean),
             ],
             if (hasMedlinePlus) ...[
@@ -75,6 +77,7 @@ class ResultExplanationSheet extends ConsumerWidget {
 }
 
 String _resultSentence(
+  AppLocalizations l10n,
   IndexedObservation item,
   MetricDisplayFormatter formatter,
   UnitPreferences preferences,
@@ -90,20 +93,22 @@ String _resultSentence(
     unit: formatted.displayUnit ?? '',
     canonicalCode: item.canonicalCode,
   );
-  final base = 'Your result is $value';
   return switch (resultStatus(item)) {
-    ResultStatus.low when range.isNotEmpty =>
-      '$base, below the reference range of $range.',
-    ResultStatus.high when range.isNotEmpty =>
-      '$base, above the reference range of $range.',
+    ResultStatus.low when range.isNotEmpty => l10n.explanationsResultLowRange(
+      value,
+      range,
+    ),
+    ResultStatus.high when range.isNotEmpty => l10n.explanationsResultHighRange(
+      value,
+      range,
+    ),
     ResultStatus.normal when range.isNotEmpty =>
-      '$base, within the reference range of $range.',
-    ResultStatus.low => '$base, which is below the lab\'s reference range.',
-    ResultStatus.high => '$base, which is above the lab\'s reference range.',
-    ResultStatus.abnormal =>
-      '$base, which the lab flagged as outside the reference range.',
-    ResultStatus.normal => '$base, which the lab marked as normal.',
-    ResultStatus.unknown => '$base.',
+      l10n.explanationsResultNormalRange(value, range),
+    ResultStatus.low => l10n.explanationsResultLow(value),
+    ResultStatus.high => l10n.explanationsResultHigh(value),
+    ResultStatus.abnormal => l10n.explanationsResultAbnormal(value),
+    ResultStatus.normal => l10n.explanationsResultNormal(value),
+    ResultStatus.unknown => l10n.explanationsResultUnknown(value),
   };
 }
 
@@ -142,7 +147,7 @@ class _Attribution extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(medlinePlusAttribution, style: style),
+        Text(context.l10n.explanationsMedlinePlusAttribution, style: style),
         SelectableText(
           key: const ValueKey('medlineplus_link'),
           entry.url.toString(),

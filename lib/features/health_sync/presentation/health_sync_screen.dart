@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/health_sync/health_platform.dart';
 import 'package:phr/core/health_sync/health_platform_adapter.dart';
 import 'package:phr/core/health_sync/health_sync_models.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
-import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/section_header.dart';
 import 'package:phr/features/health_sync/domain/health_sync_service.dart';
@@ -73,7 +73,7 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
       case Failure<HealthSyncPlatformState>(:final error):
         setState(() {
           _loading = false;
-          _statusMessage = error.message;
+          _statusMessage = error.localizedMessage(context.l10n);
           _statusIsError = true;
         });
     }
@@ -165,12 +165,13 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
           _busy = false;
           _state = value;
           if (report != null) {
+            final l10n = context.l10n;
             final issueCount = report.issues.length;
             _statusMessage = issueCount > 0
-                ? 'Synced with ${formatCount(issueCount, 'issue')}.'
+                ? l10n.healthSyncSyncedWithIssues(issueCount)
                 : report.duplicatesSkipped > 0
-                ? 'Sync complete (${formatCount(report.duplicatesSkipped, 'duplicate')} skipped).'
-                : 'Sync complete.';
+                ? l10n.healthSyncCompleteDuplicates(report.duplicatesSkipped)
+                : l10n.healthSyncComplete;
             _statusIsError =
                 issueCount > 0 && report.imported == 0 && report.exported == 0;
           }
@@ -178,7 +179,7 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
       case Failure<HealthSyncPlatformState>(:final error):
         setState(() {
           _busy = false;
-          _statusMessage = error.message;
+          _statusMessage = error.localizedMessage(context.l10n);
           _statusIsError = true;
         });
     }
@@ -194,7 +195,7 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
       case Failure<HealthSyncPlatformState>(:final error):
         setState(() {
           _busy = false;
-          _statusMessage = error.message;
+          _statusMessage = error.localizedMessage(context.l10n);
           _statusIsError = true;
         });
     }
@@ -202,11 +203,12 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final layout = context.layoutTokens;
     final state = _state;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Health Sync')),
+      appBar: AppBar(title: Text(l10n.settingsHealthSyncTitle)),
       body: ReadableWidthContainer(
         child: _loading
             ? const Center(child: LoadingIndicator())
@@ -241,9 +243,9 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
                       ),
                     ],
                     const SizedBox(height: 18),
-                    const SectionHeader(
-                      title: 'Health Metrics',
-                      padding: EdgeInsets.only(left: 4, bottom: 8),
+                    SectionHeader(
+                      title: l10n.healthSyncSectionMetrics,
+                      padding: const EdgeInsets.only(left: 4, bottom: 8),
                     ),
                     Card(
                       clipBehavior: Clip.antiAlias,
@@ -302,9 +304,9 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
                     ),
                     if (state.clinicalHooks.isNotEmpty) ...[
                       const SizedBox(height: 18),
-                      const SectionHeader(
-                        title: 'Clinical Records',
-                        padding: EdgeInsets.only(left: 4, bottom: 8),
+                      SectionHeader(
+                        title: l10n.healthSyncSectionClinical,
+                        padding: const EdgeInsets.only(left: 4, bottom: 8),
                       ),
                       Card(
                         child: Column(
@@ -362,14 +364,14 @@ class _UnavailableFallbackCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                message ?? 'Health Sync is not configured on this device.',
+                message ?? context.l10n.healthSyncNotConfigured,
                 style: Theme.of(context).textTheme.bodyMedium,
               ),
               if (onRetry != null) ...[
                 const SizedBox(height: 12),
                 FilledButton.tonal(
                   onPressed: onRetry,
-                  child: const Text('Retry'),
+                  child: Text(context.l10n.commonRetry),
                 ),
               ],
             ],
@@ -399,6 +401,7 @@ class _StatusBannerCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -406,22 +409,22 @@ class _StatusBannerCard extends StatelessWidget {
 
     final badge = switch (state.availability) {
       HealthPlatformAvailability.available => (
-        label: 'Connected',
+        label: l10n.healthSyncStatusConnected,
         bg: clinical.normalBg,
         fg: clinical.normalFg,
       ),
       HealthPlatformAvailability.notInstalled => (
-        label: 'Not installed',
+        label: l10n.healthSyncStatusNotInstalled,
         bg: clinical.reviewBg,
         fg: clinical.reviewFg,
       ),
       HealthPlatformAvailability.updateRequired => (
-        label: 'Update required',
+        label: l10n.healthSyncStatusUpdateRequired,
         bg: clinical.reviewBg,
         fg: clinical.reviewFg,
       ),
       HealthPlatformAvailability.unsupported => (
-        label: 'Unavailable',
+        label: l10n.healthSyncStatusUnavailable,
         bg: clinical.tonalCard,
         fg: colors.onSurfaceVariant,
       ),
@@ -435,12 +438,18 @@ class _StatusBannerCard extends StatelessWidget {
         !busy && state.availability.isAvailable && state.hasEnabledTypes;
 
     final summary = state.lastSummary;
+    final extra = summary == null
+        ? ''
+        : '${summary.updated > 0 ? l10n.healthSyncUpdatedSuffix(summary.updated) : ''}'
+              '${summary.deleted > 0 ? l10n.healthSyncDeletedSuffix(summary.deleted) : ''}';
     final summaryText = summary == null
-        ? 'Not synced yet'
-        : 'Last synced ${formatTimestamp(summary.finishedAt)} • '
-              '${summary.imported} imported, ${summary.exported} exported'
-              '${summary.updated > 0 ? ', ${summary.updated} updated' : ''}'
-              '${summary.deleted > 0 ? ', ${summary.deleted} deleted' : ''}';
+        ? l10n.healthSyncNotSyncedYet
+        : l10n.healthSyncLastSyncedSummary(
+            formatTimestamp(summary.finishedAt, locale: l10n.localeName),
+            summary.imported,
+            summary.exported,
+            extra,
+          );
 
     return Card(
       child: Padding(
@@ -533,14 +542,16 @@ class _StatusBannerCard extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.sync_rounded, size: 18),
-                  label: Text(busy ? 'Syncing…' : 'Sync Now'),
+                  label: Text(
+                    busy ? l10n.healthSyncSyncing : l10n.healthSyncSyncNow,
+                  ),
                 ),
                 if (hasMissingPermissions)
                   OutlinedButton.icon(
                     key: const ValueKey('health_sync_grant_permissions_button'),
                     onPressed: busy ? null : onGrantPermissions,
                     icon: const Icon(Icons.verified_user_outlined, size: 18),
-                    label: const Text('Grant Permissions'),
+                    label: Text(l10n.healthSyncGrantPermissions),
                   ),
               ],
             ),
@@ -562,17 +573,16 @@ class _DegradedGuidanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final clinical = context.clinicalColors;
     final message = switch (availability) {
       HealthPlatformAvailability.notInstalled =>
-        '${platform.displayName} is not installed on this device. Install '
-            '${platform.displayName} from the app store to sync vitals and activity.',
+        l10n.healthSyncGuidanceNotInstalled(platform.displayName),
       HealthPlatformAvailability.updateRequired =>
-        '${platform.displayName} needs an update before ${Brand.name} can sync '
-            'health metrics.',
+        l10n.healthSyncGuidanceUpdateRequired(platform.displayName, Brand.name),
       HealthPlatformAvailability.unsupported =>
-        '${platform.displayName} is unavailable on this device.',
+        l10n.healthSyncGuidanceUnsupported(platform.displayName),
       HealthPlatformAvailability.available => '',
     };
 
@@ -608,14 +618,22 @@ class _AllMetricsSyncTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
     final exportableCount = state.exportableTypes.length;
     final subtitle = exportableCount > 0
-        ? '${state.enabledImportCount} of ${state.types.length} importing • '
-              '${state.enabledExportCount} of $exportableCount exporting'
-        : '${state.enabledImportCount} of ${state.types.length} importing';
+        ? l10n.healthSyncAllMetricsBoth(
+            state.enabledImportCount,
+            state.types.length,
+            state.enabledExportCount,
+            exportableCount,
+          )
+        : l10n.healthSyncAllMetricsImporting(
+            state.enabledImportCount,
+            state.types.length,
+          );
 
     return Material(
       color: clinical.tonalCard,
@@ -625,7 +643,7 @@ class _AllMetricsSyncTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'All metrics',
+              l10n.healthSyncAllMetricsTitle,
               style: theme.textTheme.bodyLarge?.copyWith(
                 fontWeight: FontWeight.w700,
               ),
@@ -645,14 +663,14 @@ class _AllMetricsSyncTile extends StatelessWidget {
               children: [
                 _SwitchChip(
                   switchKey: const ValueKey('health_sync_import_all'),
-                  label: 'Import all',
+                  label: l10n.healthSyncImportAll,
                   value: state.allImportsEnabled,
                   onChanged: busy ? null : onToggleImportAll,
                 ),
                 if (exportableCount > 0)
                   _SwitchChip(
                     switchKey: const ValueKey('health_sync_export_all'),
-                    label: 'Export all',
+                    label: l10n.healthSyncExportAll,
                     value: state.allExportsEnabled,
                     onChanged: busy ? null : onToggleExportAll,
                   ),
@@ -696,15 +714,16 @@ class _MetricSyncTile extends StatelessWidget {
         type.lastImportStatus == HealthSyncStepStatus.permissionRequired ||
         type.lastExportStatus == HealthSyncStepStatus.permissionRequired;
 
+    final l10n = context.l10n;
     String? chipLabel;
     Color? chipBg;
     Color? chipFg;
     if (hasFailed) {
-      chipLabel = 'Failed';
+      chipLabel = l10n.healthSyncChipFailed;
       chipBg = clinical.alertBg;
       chipFg = clinical.alertFg;
     } else if (needsPermission) {
-      chipLabel = 'Permission needed';
+      chipLabel = l10n.healthSyncChipPermissionNeeded;
       chipBg = clinical.reviewBg;
       chipFg = clinical.reviewFg;
     }
@@ -753,9 +772,7 @@ class _MetricSyncTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
-                'No new data from Apple Health. If you expected some, check '
-                'that reading is allowed in Settings > Health > Data Access & '
-                'Devices > ${Brand.name}.',
+                l10n.healthSyncAppleReadHint(Brand.name),
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: clinical.reviewFg,
                 ),
@@ -770,20 +787,20 @@ class _MetricSyncTile extends StatelessWidget {
             children: [
               _SwitchChip(
                 switchKey: ValueKey('health_sync_import_${type.platformKey}'),
-                label: 'Import',
+                label: l10n.healthSyncImport,
                 value: type.importEnabled,
                 onChanged: busy ? null : onToggleImport,
               ),
               if (type.supportsExport)
                 _SwitchChip(
                   switchKey: ValueKey('health_sync_export_${type.platformKey}'),
-                  label: 'Export',
+                  label: l10n.healthSyncExport,
                   value: type.exportEnabled,
                   onChanged: busy ? null : onToggleExport,
                 )
               else
                 Text(
-                  'Import only',
+                  l10n.healthSyncImportOnly,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: colors.onSurfaceVariant,
                   ),
@@ -793,8 +810,7 @@ class _MetricSyncTile extends StatelessWidget {
           if (type.platformKey == 'Menstruation') ...[
             const SizedBox(height: 8),
             Text(
-              'Used only to show the cycle day next to hormone and iron '
-              'results. Stays on this device.',
+              l10n.healthSyncMenstruationPrivacyNote,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -839,7 +855,7 @@ class _ClinicalHookTile extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Read clinical FHIR observations when supported by your device',
+                  context.l10n.healthSyncClinicalHookSubtitle,
                   style: theme.textTheme.bodySmall,
                 ),
               ],
@@ -854,7 +870,7 @@ class _ClinicalHookTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(layout.chipRadius),
               ),
               child: Text(
-                'Failed',
+                context.l10n.healthSyncChipFailed,
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: clinical.alertFg,
                   fontWeight: FontWeight.w600,
