@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
@@ -15,6 +16,10 @@ import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
 import 'package:phr/core/storage/database/sqlcipher_loader.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/import/data/drift_pending_import_store.dart';
+import 'package:phr/features/import/domain/pending_import_store.dart';
+import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/visit_prep/data/drift_visit_prep_repository.dart';
 import 'package:phr/features/visit_prep/domain/visit_prep_models.dart';
 
@@ -226,6 +231,101 @@ void main() {
     expect(
       (await repository.listForProfile('p1') as Success<List<VisitPrep>>).value,
       isEmpty,
+    );
+  });
+
+  test('stores pending imports after a version 6 database upgrades and deletes them with the profile', () async {
+    final tempDir = await Directory.systemTemp.createTemp('phr_v7_mig_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final file = File(p.join(tempDir.path, 'mig.db'));
+    const passphrase = 'v7-migration-key';
+
+    final v6 = AppDatabase(
+      await openEncryptedExecutor(
+        file: file,
+        passphrase: passphrase,
+        runInBackground: false,
+      ),
+    );
+    await v6.customStatement('DROP TABLE pending_imports;');
+    await v6.customStatement('PRAGMA user_version = 6;');
+    await v6.close();
+
+    final v7 = AppDatabase(
+      await openEncryptedExecutor(
+        file: file,
+        passphrase: passphrase,
+        runInBackground: false,
+      ),
+    );
+    addTearDown(v7.close);
+
+    final codec = HostZstdCompressionCodec();
+    final payloadCodec = CompressedPayloadCodec(codec);
+    await DriftFhirRecordRepository(
+      db: v7,
+      payloadCodec: payloadCodec,
+      normalizer: MetricNormalizer(),
+    ).savePatient(
+      const FhirPatient(
+        id: 'p1',
+        displayName: 'Aarav',
+        provenance: SourceProvenance(
+          sourceType: RecordSourceType.manual,
+          sourceName: Brand.name,
+        ),
+      ),
+    );
+
+    final store = DriftPendingImportStore(
+      db: v7,
+      compressionCodec: codec,
+      payloadCodec: payloadCodec,
+    );
+    final session = PendingImportSession(
+      profileId: 'p1',
+      fileName: 'lab.pdf',
+      pdfBytes: Uint8List.fromList([1, 2, 3, 4]),
+      document: const IngestedPdfDocument(
+        fileName: 'lab.pdf',
+        sha256: 'abc123',
+        sizeBytes: 4,
+        pages: [
+          IngestedPdfPage(
+            pageNumber: 1,
+            width: 595,
+            height: 842,
+            fullText: 'Hemoglobin 13.5 g/dL',
+            blocks: [],
+            isLikelyScanned: false,
+          ),
+        ],
+      ),
+      draftState: const PendingImportDraftState(
+        draft: ParsedReportDraft(
+          reportTitle: 'CBC Report',
+          vendorName: 'City Lab',
+          observations: [],
+          strategyUsed: ExtractionStrategy.heuristic,
+          overallConfidence: 0.9,
+        ),
+        retainPdf: true,
+        filterLowConfidenceOnly: false,
+        nextManualIdCounter: 1,
+        savedMatchCount: 0,
+      ),
+      updatedAt: DateTime.utc(2026, 12, 29, 5, 30),
+    );
+    expect(await store.save(session), isA<Success<void>>());
+    expect(
+      (await store.load() as Success<PendingImportSession?>).value,
+      session,
+    );
+
+    await v7.delete(v7.profiles).go();
+    expect(
+      (await store.load() as Success<PendingImportSession?>).value,
+      isNull,
     );
   });
 }

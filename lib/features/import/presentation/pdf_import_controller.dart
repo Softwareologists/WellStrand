@@ -11,6 +11,7 @@ import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
+import 'package:phr/features/import/domain/pending_import_store.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
@@ -31,6 +32,10 @@ final reportImportWorkflowServicePortProvider =
       ),
     );
 
+final pendingImportStorePortProvider = Provider<PendingImportStore?>(
+  (ref) => null,
+);
+
 enum PdfImportStage { idle, picking, extracting, reviewing, saving, error }
 
 class PdfImportState extends Equatable {
@@ -43,10 +48,12 @@ class PdfImportState extends Equatable {
     this.document,
     this.draft,
     this.targetProfile,
+    this.targetProfileId,
     this.retainPdf = true,
     this.filterLowConfidenceOnly = false,
     this.nextManualIdCounter = 1,
     this.savedMatchCount = 0,
+    this.pendingResumePrompt = false,
   });
 
   factory PdfImportState.initial() => const PdfImportState();
@@ -59,6 +66,7 @@ class PdfImportState extends Equatable {
   final IngestedPdfDocument? document;
   final ParsedReportDraft? draft;
   final ProfileSummary? targetProfile;
+  final String? targetProfileId;
   final bool retainPdf;
   final bool filterLowConfidenceOnly;
   final int nextManualIdCounter;
@@ -66,6 +74,7 @@ class PdfImportState extends Equatable {
   /// Test name matches saved during this import. They stay saved when the
   /// import is discarded.
   final int savedMatchCount;
+  final bool pendingResumePrompt;
 
   int get reviewCount {
     final current = draft;
@@ -97,10 +106,13 @@ class PdfImportState extends Equatable {
     bool clearDraft = false,
     ProfileSummary? targetProfile,
     bool clearTargetProfile = false,
+    String? targetProfileId,
+    bool clearTargetProfileId = false,
     bool? retainPdf,
     bool? filterLowConfidenceOnly,
     int? nextManualIdCounter,
     int? savedMatchCount,
+    bool? pendingResumePrompt,
   }) {
     return PdfImportState(
       stage: stage ?? this.stage,
@@ -117,11 +129,15 @@ class PdfImportState extends Equatable {
       targetProfile: clearTargetProfile
           ? null
           : (targetProfile ?? this.targetProfile),
+      targetProfileId: clearTargetProfileId
+          ? null
+          : (targetProfileId ?? this.targetProfileId),
       retainPdf: retainPdf ?? this.retainPdf,
       filterLowConfidenceOnly:
           filterLowConfidenceOnly ?? this.filterLowConfidenceOnly,
       nextManualIdCounter: nextManualIdCounter ?? this.nextManualIdCounter,
       savedMatchCount: savedMatchCount ?? this.savedMatchCount,
+      pendingResumePrompt: pendingResumePrompt ?? this.pendingResumePrompt,
     );
   }
 
@@ -135,24 +151,153 @@ class PdfImportState extends Equatable {
     document,
     draft,
     targetProfile,
+    targetProfileId,
     retainPdf,
     filterLowConfidenceOnly,
     nextManualIdCounter,
     savedMatchCount,
+    pendingResumePrompt,
   ];
 }
 
 class PdfImportController extends Notifier<PdfImportState> {
   bool _disposed = false;
   int _importGeneration = 0;
+  int _persistEpoch = 0;
+  int _draftRevision = 0;
+  Future<void> _persistChain = Future<void>.value();
+
+  Future<void> get pendingWrites => _persistChain;
 
   @override
   PdfImportState build() {
     _disposed = false;
+    _persistEpoch = 0;
+    _draftRevision = 0;
+    _persistChain = Future<void>.value();
     ref.onDispose(() {
       _disposed = true;
     });
+    if (ref.read(pendingImportStorePortProvider) != null) {
+      unawaited(_restorePendingImport());
+    }
     return PdfImportState.initial();
+  }
+
+  Future<void> _restorePendingImport() async {
+    final store = ref.read(pendingImportStorePortProvider);
+    if (store == null) return;
+    final generation = _importGeneration;
+    final result = await store.load();
+    if (_disposed ||
+        generation != _importGeneration ||
+        state.stage != PdfImportStage.idle) {
+      return;
+    }
+    if (result is Failure<PendingImportSession?>) {
+      _enqueueClear();
+      return;
+    }
+    final session = (result as Success<PendingImportSession?>).value;
+    if (session == null) return;
+    state = PdfImportState(
+      stage: PdfImportStage.reviewing,
+      fileName: session.fileName,
+      pdfBytes: session.pdfBytes,
+      document: session.document,
+      draft: session.draftState.draft,
+      targetProfileId: session.profileId,
+      retainPdf: session.draftState.retainPdf,
+      filterLowConfidenceOnly: session.draftState.filterLowConfidenceOnly,
+      nextManualIdCounter: session.draftState.nextManualIdCounter,
+      savedMatchCount: session.draftState.savedMatchCount,
+      pendingResumePrompt: true,
+    );
+  }
+
+  void markResumePromptHandled() {
+    if (!state.pendingResumePrompt) return;
+    state = state.copyWith(pendingResumePrompt: false);
+  }
+
+  void attachTargetProfile(ProfileSummary profile) {
+    if (state.targetProfile?.id == profile.id &&
+        state.targetProfileId == profile.id) {
+      return;
+    }
+    state = state.copyWith(targetProfile: profile, targetProfileId: profile.id);
+  }
+
+  PendingImportDraftState? _currentDraftState() {
+    final draft = state.draft;
+    if (draft == null) return null;
+    return PendingImportDraftState(
+      draft: draft,
+      retainPdf: state.retainPdf,
+      filterLowConfidenceOnly: state.filterLowConfidenceOnly,
+      nextManualIdCounter: state.nextManualIdCounter,
+      savedMatchCount: state.savedMatchCount,
+    );
+  }
+
+  void _enqueueSaveSession() {
+    final store = ref.read(pendingImportStorePortProvider);
+    final profileId = state.targetProfile?.id ?? state.targetProfileId;
+    final fileName = state.fileName;
+    final pdfBytes = state.pdfBytes;
+    final document = state.document;
+    final draftState = _currentDraftState();
+    if (store == null ||
+        profileId == null ||
+        fileName == null ||
+        pdfBytes == null ||
+        document == null ||
+        draftState == null) {
+      return;
+    }
+    final session = PendingImportSession(
+      profileId: profileId,
+      fileName: fileName,
+      pdfBytes: pdfBytes,
+      document: document,
+      draftState: draftState,
+      updatedAt: DateTime.now().toUtc(),
+    );
+    final epoch = ++_persistEpoch;
+    _draftRevision = 0;
+    _persistChain = _persistChain
+        .then((_) async {
+          if (epoch != _persistEpoch) return;
+          await store.save(session);
+        })
+        .catchError((_) {});
+  }
+
+  void _enqueueUpdateDraft() {
+    if (state.stage != PdfImportStage.reviewing) return;
+    final store = ref.read(pendingImportStorePortProvider);
+    final draftState = _currentDraftState();
+    if (store == null || draftState == null) return;
+    final epoch = _persistEpoch;
+    final revision = ++_draftRevision;
+    _persistChain = _persistChain
+        .then((_) async {
+          if (epoch != _persistEpoch || revision != _draftRevision) return;
+          await store.updateDraft(draftState);
+        })
+        .catchError((_) {});
+  }
+
+  void _enqueueClear() {
+    final store = ref.read(pendingImportStorePortProvider);
+    if (store == null) return;
+    ++_persistEpoch;
+    _draftRevision = 0;
+    _persistChain = _persistChain
+        .then((_) async {
+          await store.clear();
+        })
+        .catchError((_) {});
   }
 
   Future<bool> pickAndExtract({ProfileSummary? targetProfile}) async {
@@ -161,7 +306,9 @@ class PdfImportController extends Notifier<PdfImportState> {
     state = PdfImportState.initial().copyWith(
       stage: PdfImportStage.picking,
       targetProfile: targetProfile,
+      targetProfileId: targetProfile?.id,
       statusMessage: 'Opening file picker...',
+      pendingResumePrompt: false,
     );
 
     final picker = ref.read(pdfFilePickerPortProvider);
@@ -251,7 +398,9 @@ class PdfImportController extends Notifier<PdfImportState> {
       filterLowConfidenceOnly: false,
       clearStatusMessage: true,
       clearErrorMessage: true,
+      pendingResumePrompt: false,
     );
+    _enqueueSaveSession();
     return true;
   }
 
@@ -350,6 +499,7 @@ class PdfImportController extends Notifier<PdfImportState> {
     if (_disposed) return saved;
     if (saved) {
       state = state.copyWith(savedMatchCount: state.savedMatchCount + 1);
+      _enqueueUpdateDraft();
       return true;
     }
     final current = state.draft;
@@ -379,19 +529,23 @@ class PdfImportController extends Notifier<PdfImportState> {
       filterLowConfidenceOnly: false,
       clearStatusMessage: true,
       clearErrorMessage: true,
+      pendingResumePrompt: false,
     );
+    _enqueueSaveSession();
   }
 
   void updateReportTitle(String title) {
     final current = state.draft;
     if (current == null) return;
     state = state.copyWith(draft: current.copyWith(reportTitle: title));
+    _enqueueUpdateDraft();
   }
 
   void updateVendorName(String vendor) {
     final current = state.draft;
     if (current == null) return;
     state = state.copyWith(draft: current.copyWith(vendorName: vendor));
+    _enqueueUpdateDraft();
   }
 
   void updateReportDate(DateTime? date) {
@@ -402,6 +556,7 @@ class PdfImportController extends Notifier<PdfImportState> {
           ? current.copyWith(clearReportDate: true)
           : current.copyWith(reportDate: date),
     );
+    _enqueueUpdateDraft();
   }
 
   void updateObservation(String id, ObservationEditInput input) {
@@ -416,6 +571,7 @@ class PdfImportController extends Notifier<PdfImportState> {
           obs,
     ];
     state = state.copyWith(draft: current.copyWith(observations: updated));
+    _enqueueUpdateDraft();
   }
 
   /// Marks a flagged entry as checked by the user without changing its value,
@@ -453,6 +609,7 @@ class PdfImportController extends Notifier<PdfImportState> {
         if (obs.id == replacement.id) replacement else obs,
     ];
     state = state.copyWith(draft: current.copyWith(observations: updated));
+    _enqueueUpdateDraft();
   }
 
   void addObservation(ObservationEditInput input) {
@@ -465,6 +622,7 @@ class PdfImportController extends Notifier<PdfImportState> {
       draft: current.copyWith(observations: [...current.observations, created]),
       nextManualIdCounter: state.nextManualIdCounter + 1,
     );
+    _enqueueUpdateDraft();
   }
 
   ({ExtractedObservationDraft removed, int index})? removeObservation(
@@ -478,6 +636,7 @@ class PdfImportController extends Notifier<PdfImportState> {
     final nextList = List<ExtractedObservationDraft>.from(current.observations)
       ..removeAt(index);
     state = state.copyWith(draft: current.copyWith(observations: nextList));
+    _enqueueUpdateDraft();
     return (removed: removed, index: index);
   }
 
@@ -488,14 +647,17 @@ class PdfImportController extends Notifier<PdfImportState> {
     final safeIndex = index.clamp(0, nextList.length);
     nextList.insert(safeIndex, obs);
     state = state.copyWith(draft: current.copyWith(observations: nextList));
+    _enqueueUpdateDraft();
   }
 
   void setRetainPdf(bool value) {
     state = state.copyWith(retainPdf: value);
+    _enqueueUpdateDraft();
   }
 
   void setFilterLowConfidenceOnly(bool value) {
     state = state.copyWith(filterLowConfidenceOnly: value);
+    _enqueueUpdateDraft();
   }
 
   ObservationInterpretation? evaluateInterpretation(
@@ -552,12 +714,14 @@ class PdfImportController extends Notifier<PdfImportState> {
     }
 
     state = PdfImportState.initial();
+    _enqueueClear();
     return result;
   }
 
   void discard() {
     _importGeneration += 1;
     state = PdfImportState.initial();
+    _enqueueClear();
   }
 }
 

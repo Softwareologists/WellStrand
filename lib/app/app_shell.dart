@@ -9,6 +9,11 @@ import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/theme/system_ui.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/app_shell_scope.dart';
+import 'package:phr/features/import/presentation/pdf_import_controller.dart';
+import 'package:phr/features/profiles/presentation/profiles_controller.dart';
+import 'package:phr/features/security/presentation/app_lock_controller.dart';
+
+enum _ResumeImportAction { resume, discard }
 
 class AppDestination {
   const AppDestination({
@@ -56,6 +61,8 @@ class AppShell extends ConsumerStatefulWidget {
 
 class _AppShellState extends ConsumerState<AppShell> {
   bool? _railExtendedOverride;
+  bool _resumeDialogOpen = false;
+  bool _resumeCheckScheduled = false;
 
   void _onSelectBranch(int index) {
     widget.navigationShell.goBranch(
@@ -64,9 +71,116 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  Future<void> _maybeShowResumeImportDialog() async {
+    if (_resumeDialogOpen || !mounted) return;
+    final importState = ref.read(pdfImportControllerProvider);
+    if (importState.stage != PdfImportStage.reviewing ||
+        !importState.pendingResumePrompt) {
+      return;
+    }
+    final snapshot = ref.read(profilesControllerProvider).value;
+    if (snapshot == null || snapshot.profiles.isEmpty) return;
+
+    final lockService = ref.read(appLockServicePortProvider);
+    if (lockService != null) {
+      final lockAsync = ref.read(appLockControllerProvider);
+      if (lockAsync.isLoading || lockAsync.value?.isLocked == true) return;
+    }
+
+    final notifier = ref.read(pdfImportControllerProvider.notifier);
+    final targetId =
+        importState.targetProfile?.id ?? importState.targetProfileId;
+    final targetProfile = targetId == null
+        ? snapshot.activeProfile
+        : snapshot.profiles.where((p) => p.id == targetId).firstOrNull;
+    if (targetProfile == null) {
+      notifier.discard();
+      return;
+    }
+
+    notifier.markResumePromptHandled();
+    notifier.attachTargetProfile(targetProfile);
+    _resumeDialogOpen = true;
+    try {
+      final title = importState.draft?.reportTitle.trim();
+      final reportLabel = (title != null && title.isNotEmpty)
+          ? title
+          : (importState.fileName ?? 'Lab report');
+      final resultCount = importState.draft?.observations.length ?? 0;
+      final resultWord = resultCount == 1 ? 'result' : 'results';
+      final profileSuffix = snapshot.profiles.length > 1
+          ? ' for ${targetProfile.displayName}'
+          : '';
+      final matchNote = importState.savedMatchCount > 0
+          ? ' Any test name matches you chose stay saved if you discard.'
+          : '';
+
+      final action = await showDialog<_ResumeImportAction>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('Unfinished lab import'),
+          content: Text(
+            'You have an unfinished review for "$reportLabel" '
+            '($resultCount $resultWord)$profileSuffix. Would you like to '
+            'continue reviewing or discard it?$matchNote',
+          ),
+          actions: [
+            TextButton(
+              key: const ValueKey('resume_import_discard_button'),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(_ResumeImportAction.discard),
+              child: const Text('Discard'),
+            ),
+            FilledButton(
+              key: const ValueKey('resume_import_continue_button'),
+              onPressed: () =>
+                  Navigator.of(dialogContext).pop(_ResumeImportAction.resume),
+              child: const Text('Continue'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      switch (action) {
+        case _ResumeImportAction.discard:
+          notifier.discard();
+        case _ResumeImportAction.resume:
+          unawaited(launchPdfImport(context, ref));
+        case null:
+          break;
+      }
+    } finally {
+      _resumeDialogOpen = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final layout = context.layoutTokens;
+    final importState = ref.watch(pdfImportControllerProvider);
+    final profilesSnapshot = ref.watch(profilesControllerProvider).value;
+    final lockService = ref.watch(appLockServicePortProvider);
+    final lockAsync = lockService != null
+        ? ref.watch(appLockControllerProvider)
+        : null;
+    final isUnlocked =
+        lockService == null ||
+        (lockAsync != null &&
+            !lockAsync.isLoading &&
+            lockAsync.value?.isLocked != true);
+    if (!_resumeDialogOpen &&
+        !_resumeCheckScheduled &&
+        importState.stage == PdfImportStage.reviewing &&
+        importState.pendingResumePrompt &&
+        profilesSnapshot != null &&
+        profilesSnapshot.profiles.isNotEmpty &&
+        isUnlocked) {
+      _resumeCheckScheduled = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _resumeCheckScheduled = false;
+        if (mounted) unawaited(_maybeShowResumeImportDialog());
+      });
+    }
 
     return LayoutBuilder(
       builder: (context, constraints) {
