@@ -37,6 +37,9 @@ class PdfImportReviewScreen extends ConsumerStatefulWidget {
 class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   final _titleController = TextEditingController();
   final _vendorController = TextEditingController();
+  // Holds route focus across pushed pages/sheets so popping back does not
+  // refocus an off-screen metadata field and jump-scroll to the top.
+  final _bodyFocusNode = FocusNode(skipTraversal: true);
   Object? _syncedDraftKey;
   bool _isConfirmingDiscard = false;
   List<ExtractedObservationDraft>? _cachedTagObservations;
@@ -75,9 +78,14 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
 
   @override
   void dispose() {
+    _bodyFocusNode.dispose();
     _titleController.dispose();
     _vendorController.dispose();
     super.dispose();
+  }
+
+  void _clearTextFieldFocus() {
+    _bodyFocusNode.requestFocus();
   }
 
   void _closeScreen([CommittedReportImport? committed]) {
@@ -124,6 +132,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   Future<void> _confirmDiscard() async {
     if (_isConfirmingDiscard) return;
     _isConfirmingDiscard = true;
+    _clearTextFieldFocus();
     try {
       final confirmed = await showDialog<bool>(
         context: context,
@@ -159,6 +168,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }
 
   Future<void> _pickReportDate(DateTime? current) async {
+    _clearTextFieldFocus();
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
@@ -178,6 +188,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   Future<void> _openSourceInspector() async {
     final doc = ref.read(pdfImportControllerProvider).document;
     if (doc == null) return;
+    _clearTextFieldFocus();
     await showSourcePageInspectorSheet(
       context,
       document: doc,
@@ -190,6 +201,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   Future<void> _openCheckPage(ExtractedObservationDraft obs) async {
     final doc = ref.read(pdfImportControllerProvider).document;
     if (doc == null) return;
+    _clearTextFieldFocus();
     await openObservationCheckPage(
       context,
       observationId: obs.id,
@@ -198,6 +210,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }
 
   Future<void> _addObservation(int pageCount) async {
+    _clearTextFieldFocus();
     final input = await showObservationEditorSheet(
       context,
       pageCount: pageCount,
@@ -282,46 +295,50 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
           unawaited(_confirmDiscard());
         }
       },
-      child: Scaffold(
-        appBar: AppBar(
-          leading: IconButton(
-            tooltip: context.l10n.importCancelTooltip,
-            icon: const Icon(Icons.close_rounded),
-            onPressed: isReviewing
-                ? _confirmDiscard
-                : () {
-                    ref.read(pdfImportControllerProvider.notifier).discard();
-                    _closeScreen();
-                  },
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(context.l10n.importReviewTitle),
-              Text(
-                context.l10n.importReviewForProfile(
-                  widget.targetProfile.displayName,
+      child: Focus(
+        focusNode: _bodyFocusNode,
+        skipTraversal: true,
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              tooltip: context.l10n.importCancelTooltip,
+              icon: const Icon(Icons.close_rounded),
+              onPressed: isReviewing
+                  ? _confirmDiscard
+                  : () {
+                      ref.read(pdfImportControllerProvider.notifier).discard();
+                      _closeScreen();
+                    },
+            ),
+            title: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(context.l10n.importReviewTitle),
+                Text(
+                  context.l10n.importReviewForProfile(
+                    widget.targetProfile.displayName,
+                  ),
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              ],
+            ),
+            actions: [
+              if (isReviewing && state.document != null)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: TextButton.icon(
+                    onPressed: () => _openSourceInspector(),
+                    icon: const Icon(Icons.pageview_outlined, size: 18),
+                    label: Text(context.l10n.importSourceAction),
+                  ),
+                ),
             ],
           ),
-          actions: [
-            if (isReviewing && state.document != null)
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: TextButton.icon(
-                  onPressed: () => _openSourceInspector(),
-                  icon: const Icon(Icons.pageview_outlined, size: 18),
-                  label: Text(context.l10n.importSourceAction),
-                ),
-              ),
-          ],
+          bottomNavigationBar: isReviewing
+              ? _buildBottomBar(context, state)
+              : null,
+          body: _buildBody(context, state),
         ),
-        bottomNavigationBar: isReviewing
-            ? _buildBottomBar(context, state)
-            : null,
-        body: _buildBody(context, state),
       ),
     );
   }
@@ -451,6 +468,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     );
 
     return CustomScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       slivers: [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(
