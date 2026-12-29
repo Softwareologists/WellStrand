@@ -207,21 +207,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }
 
   void _approveObservation(ExtractedObservationDraft obs) {
-    final controller = ref.read(pdfImportControllerProvider.notifier);
-    final previous = controller.approveObservation(obs.id);
-    if (previous == null) return;
-
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Approved ${previous.rawLabel}'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () => controller.restoreObservation(previous),
-          ),
-        ),
-      );
+    ref.read(pdfImportControllerProvider.notifier).approveObservation(obs.id);
   }
 
   Future<void> _acceptMatch(
@@ -253,23 +239,15 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   }
 
   void _removeObservation(ExtractedObservationDraft obs) {
-    final controller = ref.read(pdfImportControllerProvider.notifier);
-    final removed = controller.removeObservation(obs.id);
-    if (removed == null) return;
+    ref
+        .read(pdfImportControllerProvider.notifier)
+        .markObservationForDeletion(obs.id);
+  }
 
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text('Removed ${removed.removed.rawLabel}'),
-          action: SnackBarAction(
-            label: 'Undo',
-            onPressed: () {
-              controller.insertObservationAt(removed.index, removed.removed);
-            },
-          ),
-        ),
-      );
+  void _undoObservation(ExtractedObservationDraft obs) {
+    ref
+        .read(pdfImportControllerProvider.notifier)
+        .undoObservationChange(obs.id);
   }
 
   Future<void> _saveAndClose() async {
@@ -465,7 +443,10 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     final reviewCount = state.reviewCount;
 
     final visibleObservations = state.filterLowConfidenceOnly
-        ? draft.observations.where(observationNeedsAttention).toList()
+        ? draft.observations
+              .where((o) => !state.isMarkedForDeletion(o.id))
+              .where(observationNeedsAttention)
+              .toList()
         : draft.observations;
     final tagPolicy = _tagPolicyFor(
       draft.observations,
@@ -508,7 +489,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Test Results (${draft.observations.length})',
+                          'Test Results (${state.activeObservationCount})',
                           style: theme.textTheme.titleMedium,
                         ),
                       ),
@@ -597,6 +578,9 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                       onAcceptMatch: (candidate) =>
                           _acceptMatch(obs, candidate),
                       onKeepSeparate: () => _keepSeparate(obs),
+                      isMarkedForDeletion: state.isMarkedForDeletion(obs.id),
+                      canUndo: state.canUndoObservation(obs.id),
+                      onUndo: () => _undoObservation(obs),
                     ),
                   ),
                 );

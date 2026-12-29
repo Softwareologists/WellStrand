@@ -34,6 +34,11 @@ Map<String, Object?> encodePendingImportDraftState(
     'filterLowConfidenceOnly': state.filterLowConfidenceOnly,
     'nextManualIdCounter': state.nextManualIdCounter,
     'savedMatchCount': state.savedMatchCount,
+    'markedForDeletionIds': state.markedForDeletionIds.toList(),
+    'undoSnapshots': {
+      for (final entry in state.undoSnapshots.entries)
+        entry.key: _encodeObservation(entry.value),
+    },
     'draft': {
       'reportTitle': draft.reportTitle,
       'vendorName': draft.vendorName,
@@ -62,11 +67,29 @@ PendingImportDraftState decodePendingImportDraftState(
   }
   final strategyWire = _requireString(draftMap, 'strategyUsed');
   final strategy = _decodeStrategy(strategyWire);
+  final rawMarkedIds = json['markedForDeletionIds'];
+  final markedForDeletionIds = rawMarkedIds == null
+      ? const <String>{}
+      : _requireStringList(json, 'markedForDeletionIds').toSet();
+  final rawUndoSnapshots = json['undoSnapshots'];
+  final undoSnapshots = rawUndoSnapshots == null
+      ? const <String, ExtractedObservationDraft>{}
+      : {
+          for (final entry in _requireMap(
+            rawUndoSnapshots,
+            'undoSnapshots',
+          ).entries)
+            entry.key: _decodeObservation(
+              _requireMap(entry.value, 'undoSnapshots[${entry.key}]'),
+            ),
+        };
   return PendingImportDraftState(
     retainPdf: _requireBool(json, 'retainPdf'),
     filterLowConfidenceOnly: _requireBool(json, 'filterLowConfidenceOnly'),
     nextManualIdCounter: _requireInt(json, 'nextManualIdCounter'),
     savedMatchCount: _requireInt(json, 'savedMatchCount'),
+    markedForDeletionIds: markedForDeletionIds,
+    undoSnapshots: undoSnapshots,
     draft: ParsedReportDraft(
       reportTitle: _requireString(draftMap, 'reportTitle'),
       vendorName: _requireString(draftMap, 'vendorName'),

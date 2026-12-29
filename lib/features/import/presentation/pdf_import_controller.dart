@@ -54,6 +54,8 @@ class PdfImportState extends Equatable {
     this.nextManualIdCounter = 1,
     this.savedMatchCount = 0,
     this.pendingResumePrompt = false,
+    this.markedForDeletionIds = const <String>{},
+    this.undoSnapshots = const <String, ExtractedObservationDraft>{},
   });
 
   factory PdfImportState.initial() => const PdfImportState();
@@ -75,11 +77,29 @@ class PdfImportState extends Equatable {
   /// import is discarded.
   final int savedMatchCount;
   final bool pendingResumePrompt;
+  final Set<String> markedForDeletionIds;
+  final Map<String, ExtractedObservationDraft> undoSnapshots;
+
+  bool isMarkedForDeletion(String id) => markedForDeletionIds.contains(id);
+
+  bool canUndoObservation(String id) =>
+      markedForDeletionIds.contains(id) || undoSnapshots.containsKey(id);
+
+  int get activeObservationCount {
+    final current = draft;
+    if (current == null) return 0;
+    return current.observations
+        .where((o) => !markedForDeletionIds.contains(o.id))
+        .length;
+  }
 
   int get reviewCount {
     final current = draft;
     if (current == null) return 0;
-    return current.observations.where(observationNeedsAttention).length;
+    return current.observations
+        .where((o) => !markedForDeletionIds.contains(o.id))
+        .where(observationNeedsAttention)
+        .length;
   }
 
   bool get canStartManualEntry => document != null && pdfBytes != null;
@@ -88,7 +108,7 @@ class PdfImportState extends Equatable {
       stage == PdfImportStage.reviewing &&
       draft != null &&
       draft!.reportTitle.trim().isNotEmpty &&
-      draft!.observations.isNotEmpty;
+      activeObservationCount > 0;
 
   PdfImportState copyWith({
     PdfImportStage? stage,
@@ -113,6 +133,8 @@ class PdfImportState extends Equatable {
     int? nextManualIdCounter,
     int? savedMatchCount,
     bool? pendingResumePrompt,
+    Set<String>? markedForDeletionIds,
+    Map<String, ExtractedObservationDraft>? undoSnapshots,
   }) {
     return PdfImportState(
       stage: stage ?? this.stage,
@@ -138,6 +160,8 @@ class PdfImportState extends Equatable {
       nextManualIdCounter: nextManualIdCounter ?? this.nextManualIdCounter,
       savedMatchCount: savedMatchCount ?? this.savedMatchCount,
       pendingResumePrompt: pendingResumePrompt ?? this.pendingResumePrompt,
+      markedForDeletionIds: markedForDeletionIds ?? this.markedForDeletionIds,
+      undoSnapshots: undoSnapshots ?? this.undoSnapshots,
     );
   }
 
@@ -157,6 +181,8 @@ class PdfImportState extends Equatable {
     nextManualIdCounter,
     savedMatchCount,
     pendingResumePrompt,
+    markedForDeletionIds,
+    undoSnapshots,
   ];
 }
 
@@ -212,6 +238,8 @@ class PdfImportController extends Notifier<PdfImportState> {
       nextManualIdCounter: session.draftState.nextManualIdCounter,
       savedMatchCount: session.draftState.savedMatchCount,
       pendingResumePrompt: true,
+      markedForDeletionIds: session.draftState.markedForDeletionIds,
+      undoSnapshots: session.draftState.undoSnapshots,
     );
   }
 
@@ -237,6 +265,8 @@ class PdfImportController extends Notifier<PdfImportState> {
       filterLowConfidenceOnly: state.filterLowConfidenceOnly,
       nextManualIdCounter: state.nextManualIdCounter,
       savedMatchCount: state.savedMatchCount,
+      markedForDeletionIds: state.markedForDeletionIds,
+      undoSnapshots: state.undoSnapshots,
     );
   }
 
@@ -498,7 +528,25 @@ class PdfImportController extends Notifier<PdfImportState> {
     }
     if (_disposed) return saved;
     if (saved) {
-      state = state.copyWith(savedMatchCount: state.savedMatchCount + 1);
+      final snapshot = state.undoSnapshots[row.id];
+      final nextSnapshots = snapshot == null
+          ? state.undoSnapshots
+          : {
+              ...state.undoSnapshots,
+              row.id: snapshot.copyWith(
+                canonicalCode: decided.canonicalCode,
+                clearCanonicalCode: decided.canonicalCode == null,
+                canonicalName: decided.canonicalName,
+                clearCanonicalName: decided.canonicalName == null,
+                matchSuggestions: decided.matchSuggestions,
+                automaticMatch: decided.automaticMatch,
+                aiRanked: decided.aiRanked,
+              ),
+            };
+      state = state.copyWith(
+        savedMatchCount: state.savedMatchCount + 1,
+        undoSnapshots: nextSnapshots,
+      );
       _enqueueUpdateDraft();
       return true;
     }
@@ -530,6 +578,8 @@ class PdfImportController extends Notifier<PdfImportState> {
       clearStatusMessage: true,
       clearErrorMessage: true,
       pendingResumePrompt: false,
+      markedForDeletionIds: const {},
+      undoSnapshots: const {},
     );
     _enqueueSaveSession();
   }
@@ -562,42 +612,58 @@ class PdfImportController extends Notifier<PdfImportState> {
   void updateObservation(String id, ObservationEditInput input) {
     final current = state.draft;
     if (current == null) return;
+    final previous = current.observations.where((o) => o.id == id).firstOrNull;
+    if (previous == null) return;
     final workflow = ref.read(reportImportWorkflowServicePortProvider);
+    final edited = workflow.applyUserEdit(
+      input: input,
+      existing: previous,
+      id: id,
+    );
+    final nextSnapshots = Map<String, ExtractedObservationDraft>.from(
+      state.undoSnapshots,
+    )..putIfAbsent(id, () => previous);
+    if (edited == nextSnapshots[id]) {
+      nextSnapshots.remove(id);
+    }
     final updated = [
       for (final obs in current.observations)
-        if (obs.id == id)
-          workflow.applyUserEdit(input: input, existing: obs, id: id)
-        else
-          obs,
+        if (obs.id == id) edited else obs,
     ];
-    state = state.copyWith(draft: current.copyWith(observations: updated));
+    state = state.copyWith(
+      draft: current.copyWith(observations: updated),
+      undoSnapshots: nextSnapshots,
+    );
     _enqueueUpdateDraft();
   }
 
   /// Marks a flagged entry as checked by the user without changing its value,
-  /// and returns the entry as it was, for undo. Entries with no value cannot
-  /// be approved; then nothing changes and null is returned.
+  /// and saves an undo snapshot if one does not already exist. Entries with no
+  /// value or marked for deletion cannot be approved.
   ExtractedObservationDraft? approveObservation(String id) {
     final current = state.draft;
     if (current == null) return null;
+    if (state.markedForDeletionIds.contains(id)) return null;
     final previous = current.observations.where((o) => o.id == id).firstOrNull;
     if (previous == null || !previous.hasValue) return null;
-    _replaceObservation(
-      current,
-      previous.copyWith(
-        userConfirmed: true,
-        needsReview: false,
-        reviewReasons: const [],
-      ),
+    final nextSnapshots = Map<String, ExtractedObservationDraft>.from(
+      state.undoSnapshots,
+    )..putIfAbsent(id, () => previous);
+    final approved = previous.copyWith(
+      userConfirmed: true,
+      needsReview: false,
+      reviewReasons: const [],
     );
+    final updated = [
+      for (final obs in current.observations)
+        if (obs.id == id) approved else obs,
+    ];
+    state = state.copyWith(
+      draft: current.copyWith(observations: updated),
+      undoSnapshots: nextSnapshots,
+    );
+    _enqueueUpdateDraft();
     return previous;
-  }
-
-  /// Puts back an entry as returned by [approveObservation].
-  void restoreObservation(ExtractedObservationDraft previous) {
-    final current = state.draft;
-    if (current == null) return;
-    _replaceObservation(current, previous);
   }
 
   void _replaceObservation(
@@ -625,28 +691,41 @@ class PdfImportController extends Notifier<PdfImportState> {
     _enqueueUpdateDraft();
   }
 
-  ({ExtractedObservationDraft removed, int index})? removeObservation(
-    String id,
-  ) {
-    final current = state.draft;
-    if (current == null) return null;
-    final index = current.observations.indexWhere((o) => o.id == id);
-    if (index < 0) return null;
-    final removed = current.observations[index];
-    final nextList = List<ExtractedObservationDraft>.from(current.observations)
-      ..removeAt(index);
-    state = state.copyWith(draft: current.copyWith(observations: nextList));
-    _enqueueUpdateDraft();
-    return (removed: removed, index: index);
-  }
-
-  void insertObservationAt(int index, ExtractedObservationDraft obs) {
+  void markObservationForDeletion(String id) {
     final current = state.draft;
     if (current == null) return;
-    final nextList = List<ExtractedObservationDraft>.from(current.observations);
-    final safeIndex = index.clamp(0, nextList.length);
-    nextList.insert(safeIndex, obs);
-    state = state.copyWith(draft: current.copyWith(observations: nextList));
+    if (state.markedForDeletionIds.contains(id)) return;
+    final exists = current.observations.any((o) => o.id == id);
+    if (!exists) return;
+    state = state.copyWith(
+      markedForDeletionIds: {...state.markedForDeletionIds, id},
+    );
+    _enqueueUpdateDraft();
+  }
+
+  void undoObservationChange(String id) {
+    final current = state.draft;
+    if (current == null) return;
+    if (state.markedForDeletionIds.contains(id)) {
+      final nextMarked = Set<String>.from(state.markedForDeletionIds)
+        ..remove(id);
+      state = state.copyWith(markedForDeletionIds: nextMarked);
+      _enqueueUpdateDraft();
+      return;
+    }
+    final snapshot = state.undoSnapshots[id];
+    if (snapshot == null) return;
+    final nextSnapshots = Map<String, ExtractedObservationDraft>.from(
+      state.undoSnapshots,
+    )..remove(id);
+    final updated = [
+      for (final obs in current.observations)
+        if (obs.id == id) snapshot else obs,
+    ];
+    state = state.copyWith(
+      draft: current.copyWith(observations: updated),
+      undoSnapshots: nextSnapshots,
+    );
     _enqueueUpdateDraft();
   }
 
@@ -694,12 +773,19 @@ class PdfImportController extends Notifier<PdfImportState> {
       clearErrorMessage: true,
     );
 
+    final effectiveDraft = currentDraft.copyWith(
+      observations: [
+        for (final obs in currentDraft.observations)
+          if (!state.markedForDeletionIds.contains(obs.id)) obs,
+      ],
+    );
+
     final workflow = ref.read(reportImportWorkflowServicePortProvider);
     final result = await workflow.commitReviewedImport(
       patientId: patientId,
       pdfBytes: bytes,
       document: doc,
-      reviewedDraft: currentDraft,
+      reviewedDraft: effectiveDraft,
       retainPdf: state.retainPdf,
       learnLayoutTemplate: true,
     );

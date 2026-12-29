@@ -23,6 +23,9 @@ class ObservationReviewCard extends StatefulWidget {
     required this.onAcceptMatch,
     required this.onKeepSeparate,
     this.displayLabel,
+    this.isMarkedForDeletion = false,
+    this.canUndo = false,
+    this.onUndo,
   });
 
   final ExtractedObservationDraft observation;
@@ -33,6 +36,9 @@ class ObservationReviewCard extends StatefulWidget {
   final ValueChanged<MatchCandidate> onAcceptMatch;
   final VoidCallback onKeepSeparate;
   final String? displayLabel;
+  final bool isMarkedForDeletion;
+  final bool canUndo;
+  final VoidCallback? onUndo;
 
   @override
   State<ObservationReviewCard> createState() => _ObservationReviewCardState();
@@ -53,7 +59,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
-    final needsAttention = observationNeedsAttention(observation);
+    final markedForDeletion = widget.isMarkedForDeletion;
+    final showUndo = widget.canUndo && widget.onUndo != null;
+    final needsAttention =
+        !markedForDeletion && observationNeedsAttention(observation);
     final automatic = observation.automaticMatch;
     final hasNormalizedAlias =
         automatic.isEmpty &&
@@ -81,11 +90,20 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
           );
     final valueText = _formatObservationValue(observation);
     final rangeText = _formatReferenceRange(observation);
+    final strikeStyle = markedForDeletion
+        ? TextDecoration.lineThrough
+        : TextDecoration.none;
 
     return Card(
+      color: markedForDeletion ? colors.surfaceContainerLow : null,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(layout.cardRadius),
-        side: needsAttention
+        side: markedForDeletion
+            ? BorderSide(
+                color: colors.error.withValues(alpha: 0.35),
+                width: 1.0,
+              )
+            : needsAttention
             ? BorderSide(
                 color: clinical.reviewFg.withValues(alpha: 0.55),
                 width: 1.2,
@@ -106,20 +124,38 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                     children: [
                       Text(
                         displayLabel ?? observation.rawLabel,
-                        style: theme.textTheme.titleMedium,
+                        style: markedForDeletion
+                            ? theme.textTheme.titleMedium?.copyWith(
+                                color: colors.onSurfaceVariant,
+                                decoration: strikeStyle,
+                                decorationColor: colors.onSurfaceVariant,
+                              )
+                            : theme.textTheme.titleMedium,
                       ),
                       if (hasNormalizedAlias) ...[
                         const SizedBox(height: 2),
                         Text(
                           'Matched to ${observation.canonicalName}',
-                          style: theme.textTheme.bodySmall,
+                          style: markedForDeletion
+                              ? theme.textTheme.bodySmall?.copyWith(
+                                  color: colors.onSurfaceVariant,
+                                  decoration: strikeStyle,
+                                  decorationColor: colors.onSurfaceVariant,
+                                )
+                              : theme.textTheme.bodySmall,
                         ),
                       ],
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                if (needsAttention)
+                if (markedForDeletion)
+                  ClinicalStatusBadge.alert(
+                    colors: clinical,
+                    label: 'Will remove',
+                    icon: Icons.delete_outline_rounded,
+                  )
+                else if (needsAttention)
                   ClinicalStatusBadge.review(
                     colors: clinical,
                     label: observationNeedsOnlyMatchChoice(observation)
@@ -142,9 +178,13 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                   child: Text(
                     valueText,
                     style: theme.textTheme.titleLarge?.copyWith(
-                      color: observation.hasValue
+                      color: markedForDeletion
+                          ? colors.onSurfaceVariant
+                          : observation.hasValue
                           ? colors.onSurface
                           : clinical.alertFg,
+                      decoration: strikeStyle,
+                      decorationColor: colors.onSurfaceVariant,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
@@ -155,13 +195,18 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                       rangeText,
                       textAlign: TextAlign.end,
                       style: theme.textTheme.bodySmall?.copyWith(
+                        color: markedForDeletion
+                            ? colors.onSurfaceVariant
+                            : null,
+                        decoration: strikeStyle,
+                        decorationColor: colors.onSurfaceVariant,
                         fontFeatures: const [FontFeature.tabularFigures()],
                       ),
                     ),
                   ),
               ],
             ),
-            if (selectedMatch != null) ...[
+            if (!markedForDeletion && selectedMatch != null) ...[
               const SizedBox(height: 8),
               MatchSuggestionLine(
                 candidates: suggestions,
@@ -170,7 +215,7 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                     setState(() => _selected = suggestions[index]),
                 aiPick: observation.aiRanked,
               ),
-            ] else if (automatic.isNotEmpty) ...[
+            ] else if (!markedForDeletion && automatic.isNotEmpty) ...[
               const SizedBox(height: 8),
               AutomaticMatchLine(
                 name: automatic.first.name,
@@ -178,7 +223,9 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                 onChange: () => setState(() => _changingMatch = true),
               ),
             ],
-            if (needsAttention && observation.reviewReasons.isNotEmpty) ...[
+            if (!markedForDeletion &&
+                needsAttention &&
+                observation.reviewReasons.isNotEmpty) ...[
               const SizedBox(height: 8),
               Container(
                 width: double.infinity,
@@ -204,16 +251,50 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
             const SizedBox(height: 6),
             LayoutBuilder(
               builder: (context, constraints) {
+                if (markedForDeletion) {
+                  final compact =
+                      constraints.maxWidth <
+                      _labelledActionsWidth(context, const [
+                        'Undo',
+                      ], includeStandardActions: false);
+                  return Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Page ${observation.sourcePage}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                      compact
+                          ? IconButton(
+                              tooltip: 'Undo',
+                              onPressed: widget.onUndo,
+                              icon: const Icon(Icons.undo_rounded),
+                            )
+                          : TextButton.icon(
+                              onPressed: widget.onUndo,
+                              icon: const Icon(Icons.undo_rounded, size: 18),
+                              label: const Text('Undo'),
+                            ),
+                    ],
+                  );
+                }
+
+                final labelledActions = <String>[
+                  if (selectedMatch != null) ...const [
+                    'Accept',
+                    'Keep separate',
+                  ] else if (needsAttention)
+                    'Approve',
+                  if (showUndo) 'Undo',
+                ];
                 final compact =
                     constraints.maxWidth <
-                    _labelledActionsWidth(
-                      context,
-                      selectedMatch != null
-                          ? const ['Accept', 'Keep separate']
-                          : needsAttention
-                          ? const ['Approve']
-                          : const [],
-                    );
+                    _labelledActionsWidth(context, labelledActions);
                 final canApprove = observation.hasValue
                     ? widget.onApprove
                     : null;
@@ -269,6 +350,18 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                               icon: const Icon(Icons.check_rounded, size: 18),
                               label: const Text('Approve'),
                             ),
+                    if (showUndo)
+                      compact
+                          ? IconButton(
+                              tooltip: 'Undo',
+                              onPressed: widget.onUndo,
+                              icon: const Icon(Icons.undo_rounded),
+                            )
+                          : TextButton.icon(
+                              onPressed: widget.onUndo,
+                              icon: const Icon(Icons.undo_rounded, size: 18),
+                              label: const Text('Undo'),
+                            ),
                     const SizedBox(width: 4),
                     compact
                         ? IconButton.outlined(
@@ -300,13 +393,14 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
   }
 
   /// Estimates the width the action row needs with text labels on the
-  /// [flaggedLabels] buttons and on Check, at the current text size, with the
-  /// page label shown whole. The chrome widths are the buttons' padding and
-  /// icon under the app theme.
+  /// [flaggedLabels] buttons and (when [includeStandardActions] is true) on
+  /// Check, at the current text size, with the page label shown whole. The
+  /// chrome widths are the buttons' padding and icon under the app theme.
   double _labelledActionsWidth(
     BuildContext context,
-    List<String> flaggedLabels,
-  ) {
+    List<String> flaggedLabels, {
+    bool includeStandardActions = true,
+  }) {
     final textTheme = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     double labelWidth(String text, TextStyle? style) {
@@ -339,12 +433,17 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     const checkChrome = 57;
     const removeButtonWidth = 40;
     const gap = 4;
-    var width =
-        labelWidth('Page ${observation.sourcePage}', textTheme.bodySmall) +
-        labelWidth('Check', textTheme.labelLarge) +
-        checkChrome +
-        gap +
-        removeButtonWidth;
+    var width = labelWidth(
+      'Page ${observation.sourcePage}',
+      textTheme.bodySmall,
+    );
+    if (includeStandardActions) {
+      width +=
+          labelWidth('Check', textTheme.labelLarge) +
+          checkChrome +
+          gap +
+          removeButtonWidth;
+    }
     for (final label in flaggedLabels) {
       width += labelWidth(label, textTheme.labelLarge) + flaggedChrome;
     }

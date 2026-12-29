@@ -11,6 +11,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:phr/app/app.dart';
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/core/fhir/drift_fhir_record_repository.dart';
+import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
@@ -114,6 +115,17 @@ PendingImportDraftState _fullDraftState() => PendingImportDraftState(
   filterLowConfidenceOnly: true,
   nextManualIdCounter: 4,
   savedMatchCount: 2,
+  markedForDeletionIds: const {'obs-1'},
+  undoSnapshots: const {
+    'obs-1': ExtractedObservationDraft(
+      id: 'obs-1',
+      rawLabel: 'Fasting Glucose',
+      numericValue: 90.0,
+      unit: 'mg/dL',
+      confidence: 0.80,
+      sourcePage: 1,
+    ),
+  },
   draft: ParsedReportDraft(
     reportTitle: 'Edited Metabolic Panel',
     vendorName: 'Quest Lab',
@@ -236,6 +248,15 @@ void main() {
       expect(restoredObs.colAligned, origObs.colAligned);
       expect(restoredObs.refIsMultiline, origObs.refIsMultiline);
       expect(restoredObs.refAmbiguous, origObs.refAmbiguous);
+    });
+
+    test('defaults missing deletion and undo fields for older payloads', () {
+      final legacyJson = encodePendingImportDraftState(_fullDraftState())
+        ..remove('markedForDeletionIds')
+        ..remove('undoSnapshots');
+      final decoded = decodePendingImportDraftState(legacyJson);
+      expect(decoded.markedForDeletionIds, isEmpty);
+      expect(decoded.undoSnapshots, isEmpty);
     });
 
     test('throws FormatException on malformed payloads', () {
@@ -723,6 +744,64 @@ void main() {
           find.byKey(const ValueKey('pending_import_banner')),
           findsNothing,
         );
+      },
+    );
+
+    testWidgets(
+      'persists marked-for-deletion state across restart and excludes it on commit',
+      (tester) async {
+        await startImportAndMakeEdits(tester);
+
+        await tester.drag(find.byType(Scrollable).first, const Offset(0, 600));
+        await tester.pumpAndSettle();
+        final hbCard = find.ancestor(
+          of: find.text('Hemoglobin'),
+          matching: find.byType(ObservationReviewCard),
+        );
+        await tester.ensureVisible(
+          find.descendant(
+            of: hbCard,
+            matching: find.byTooltip('Remove result'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(
+          find.descendant(
+            of: hbCard,
+            matching: find.byTooltip('Remove result'),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Will remove'), findsOneWidget);
+
+        final container = ProviderScope.containerOf(
+          tester.element(find.byType(PhrApp)),
+        );
+        await tester.runAsync(
+          () => container
+              .read(pdfImportControllerProvider.notifier)
+              .pendingWrites,
+        );
+
+        await restartApp(tester);
+        expect(find.text('Unfinished lab import'), findsOneWidget);
+        await tester.tap(
+          find.byKey(const ValueKey('resume_import_continue_button')),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.text('Hemoglobin'), findsOneWidget);
+        expect(find.text('Will remove'), findsOneWidget);
+        expect(find.text('Test Results (1)'), findsOneWidget);
+
+        await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
+        await tester.pumpAndSettle();
+
+        final saved = (await fhirRepo.listObservationsForProfile(
+          priyaId,
+        ) as Success<List<IndexedObservation>>).value;
+        expect(saved, hasLength(1));
+        expect(saved.single.canonicalCode, '2345-7');
       },
     );
 
