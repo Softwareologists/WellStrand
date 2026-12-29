@@ -25,7 +25,8 @@ cp -R tool/fdroid/overlay/. .
 rm -f lib/features/parsing/data/mlkit_ocr_engine.dart
 rm -f assets/licenses/mlkit.json.gz
 
-python3 - <<'PY'
+if [[ -f android/app/src/main/AndroidManifest.xml ]]; then
+  python3 - <<'PY'
 import pathlib, re
 manifest = pathlib.Path("android/app/src/main/AndroidManifest.xml")
 text = manifest.read_text(encoding="utf-8")
@@ -37,8 +38,13 @@ updated = re.sub(
 if updated != text:
     manifest.write_text(updated, encoding="utf-8")
 PY
+  if grep -q 'com\.google\.mlkit' android/app/src/main/AndroidManifest.xml; then
+    echo 'strip-ocr: AndroidManifest.xml still references ML Kit.' >&2
+    exit 1
+  fi
+fi
 
-if grep -rq 'google_mlkit\|com\.google\.mlkit' lib android/app/src/main/AndroidManifest.xml; then
-  echo 'strip-ocr: lib/ or AndroidManifest.xml still references ML Kit.' >&2
+if grep -rq 'google_mlkit' lib; then
+  echo 'strip-ocr: lib/ still references google_mlkit.' >&2
   exit 1
 fi
