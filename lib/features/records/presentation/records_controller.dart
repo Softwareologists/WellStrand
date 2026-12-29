@@ -3,10 +3,12 @@ import 'package:phr/core/fhir/fhir_port_providers.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_providers.dart';
 import 'package:phr/core/normalization/loinc_providers.dart';
+import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/storage/attachment_store.dart';
 import 'package:phr/features/ingestion/domain/pdf_engine.dart';
 import 'package:phr/features/records/domain/records_models.dart';
 import 'package:phr/features/records/domain/report_deletion_service.dart';
+import 'package:phr/features/records/domain/report_edit_service.dart';
 import 'package:phr/features/records/domain/records_service.dart';
 
 final attachmentStorePortProvider = Provider<AttachmentStore?>((ref) => null);
@@ -35,6 +37,15 @@ final reportDeletionServiceProvider = Provider<ReportDeletionService>(
     recordRepository: ref.watch(fhirRecordRepositoryPortProvider),
     attachmentStore: ref.watch(attachmentStorePortProvider),
     platformCopies: ref.watch(reportPlatformCopiesPortProvider),
+  ),
+);
+
+final reportEditServiceProvider = Provider<ReportEditService>(
+  (ref) => ReportEditService(
+    recordRepository: ref.watch(fhirRecordRepositoryPortProvider),
+    metricNormalizer: ref.watch(metricNormalizerProvider),
+    knowledgeBase: ref.watch(loincKnowledgeBaseProvider).value,
+    matchRuleService: ref.watch(matchRuleServiceProvider),
   ),
 );
 

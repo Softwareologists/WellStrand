@@ -698,6 +698,32 @@
     }
   },
   "recordsFilterNoResults": "No results match the selected filter.",
+  "recordsEditReportTooltip": "Edit report",
+  "recordsEditReportTitle": "Edit report",
+  "recordsReportUpdated": "Report updated",
+  "recordsEditReportTitleLabel": "Report title *",
+  "recordsEditReportSourceLabel": "Lab or source",
+  "recordsEditReportDateLabel": "Report date",
+  "recordsEditResultsHeader": "Results ({count})",
+  "@recordsEditResultsHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsEditAddResult": "Add result",
+  "recordsEditCodeMatchLabel": "Matched test",
+  "recordsEditCodeUnmatched": "Unmatched (custom)",
+  "recordsEditCodeChange": "Change",
+  "recordsEditCodePickerTitle": "Match test code",
+  "recordsEditCodeSearchHint": "Search test name or LOINC code",
+  "recordsEditCodeKeepUnmatched": "Keep unmatched (custom)",
+  "recordsEditRememberMatch": "Apply to all reports with this test name",
+  "recordsEditDiscardTitle": "Discard changes?",
+  "recordsEditDiscardBody": "Your edits to this report have not been saved.",
+  "recordsEditResultRemoved": "Result removed",
+  "recordsEditNoResultsError": "Keep at least one result before saving.",
   "recordsViewOriginalPdf": "View Original PDF",
   "recordsOriginalPdfNotKeptTitle": "Original PDF not kept",
   "recordsOriginalPdfNotKeptSubtitle": "Extracted results remain stored in structured FHIR format.",

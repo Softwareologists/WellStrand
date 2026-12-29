@@ -1117,6 +1117,68 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordsFilterNoResults => 'No results match the selected filter.';
 
   @override
+  String get recordsEditReportTooltip => 'Edit report';
+
+  @override
+  String get recordsEditReportTitle => 'Edit report';
+
+  @override
+  String get recordsReportUpdated => 'Report updated';
+
+  @override
+  String get recordsEditReportTitleLabel => 'Report title *';
+
+  @override
+  String get recordsEditReportSourceLabel => 'Lab or source';
+
+  @override
+  String get recordsEditReportDateLabel => 'Report date';
+
+  @override
+  String recordsEditResultsHeader(int count) {
+    return 'Results ($count)';
+  }
+
+  @override
+  String get recordsEditAddResult => 'Add result';
+
+  @override
+  String get recordsEditCodeMatchLabel => 'Matched test';
+
+  @override
+  String get recordsEditCodeUnmatched => 'Unmatched (custom)';
+
+  @override
+  String get recordsEditCodeChange => 'Change';
+
+  @override
+  String get recordsEditCodePickerTitle => 'Match test code';
+
+  @override
+  String get recordsEditCodeSearchHint => 'Search test name or LOINC code';
+
+  @override
+  String get recordsEditCodeKeepUnmatched => 'Keep unmatched (custom)';
+
+  @override
+  String get recordsEditRememberMatch =>
+      'Apply to all reports with this test name';
+
+  @override
+  String get recordsEditDiscardTitle => 'Discard changes?';
+
+  @override
+  String get recordsEditDiscardBody =>
+      'Your edits to this report have not been saved.';
+
+  @override
+  String get recordsEditResultRemoved => 'Result removed';
+
+  @override
+  String get recordsEditNoResultsError =>
+      'Keep at least one result before saving.';
+
+  @override
   String get recordsViewOriginalPdf => 'View Original PDF';
 
   @override
