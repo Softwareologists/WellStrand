@@ -1,0 +1,4 @@
+• Replace LLM downloads and cloud keys with a built-in on-device ML model for faster lab report extraction and LOINC matching, with no internet permission required.
+• Automatically select age- and sex-specific reference ranges from your active profile.
+• Save in-progress PDF import reviews so you can pick up where you left off after restarting the app.
+• Improve lab unit normalization, multi-section report parsing, extraction smoothness, and UI polish.
