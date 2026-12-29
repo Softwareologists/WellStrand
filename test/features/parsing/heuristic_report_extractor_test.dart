@@ -594,6 +594,153 @@ UREA / SR.CREATININE RATIO   CALCULATED   21.01   Ratio   < 52
       );
     },
   );
+
+  test(
+    'preserves full test names extending toward METHODOLOGY column for RDW-SD, RDW-CV, and RDWI',
+    () async {
+      PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+          PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+
+      final doc = IngestedPdfDocument(
+        fileName: 'rdw_block_layout.pdf',
+        sha256: 'hash-rdw-block',
+        sizeBytes: 512,
+        pages: [
+          IngestedPdfPage(
+            pageNumber: 1,
+            width: 595,
+            height: 842,
+            fullText: 'TEST NAME METHODOLOGY VALUE UNITS Bio. Ref. Interval.',
+            isLikelyScanned: false,
+            blocks: [
+              blk('TEST', 44.7, 206.9, 67.1, 214.2),
+              blk('NAME', 70.0, 206.9, 95.0, 214.2),
+              blk('METHODOLOGY', 241.3, 206.9, 312.4, 214.2),
+              blk('VALUE', 361.6, 206.9, 391.3, 214.2),
+              blk('UNITS', 426.7, 206.9, 455.4, 214.2),
+              blk('Bio. Ref. Interval.', 490.0, 206.9, 560.0, 214.2),
+              blk('Red', 44.2, 299.9, 58.9, 307.1),
+              blk('Cell', 62.4, 299.9, 76.8, 307.1),
+              blk('Distribution', 80.7, 299.9, 129.1, 307.1),
+              blk('Width', 132.5, 299.9, 156.5, 307.1),
+              blk('-', 160.0, 299.9, 163.0, 307.1),
+              blk('SD', 166.0, 299.9, 177.0, 307.1),
+              blk('(RDW-SD)', 180.5, 299.9, 222.6, 307.1),
+              blk('Calculated', 242.4, 299.9, 285.1, 307.1),
+              blk('46.4', 362.4, 299.9, 380.3, 307.1),
+              blk('fL', 427.0, 299.9, 435.0, 307.1),
+              blk('39-46', 490.0, 299.9, 515.0, 307.1),
+              blk('Red', 44.2, 312.9, 58.9, 320.1),
+              blk('Cell', 62.4, 312.9, 76.8, 320.1),
+              blk('Distribution', 80.7, 312.9, 129.1, 320.1),
+              blk('Width', 132.5, 312.9, 156.5, 320.1),
+              blk('(RDW', 160.3, 312.9, 183.9, 320.1),
+              blk('-', 186.0, 312.9, 189.0, 320.1),
+              blk('CV)', 191.0, 312.9, 206.0, 320.1),
+              blk('Calculated', 242.4, 312.9, 285.1, 320.1),
+              blk('14.2', 363.0, 312.9, 380.3, 320.1),
+              blk('%', 427.0, 312.9, 435.0, 320.1),
+              blk('11.6-14', 490.0, 312.9, 520.0, 320.1),
+              blk('RED', 44.2, 325.7, 58.7, 333.2),
+              blk('CELL', 62.2, 325.7, 80.0, 333.2),
+              blk('DISTRIBUTION', 83.3, 325.7, 138.5, 333.2),
+              blk('WIDTH', 142.1, 325.7, 167.3, 333.2),
+              blk('INDEX', 171.2, 325.7, 194.7, 333.2),
+              blk('(RDWI)', 198.2, 325.7, 225.0, 333.2),
+              blk('Calculated', 242.4, 325.7, 280.2, 333.2),
+              blk('255.5', 362.7, 325.7, 383.3, 333.2),
+            ],
+          ),
+        ],
+      );
+
+      final draft =
+          (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+      expect(
+        draft.observations
+            .map((o) => (o.rawLabel, o.numericValue, o.unit))
+            .toList(),
+        [
+          ('Red Cell Distribution Width - SD (RDW-SD)', 46.4, 'fL'),
+          ('Red Cell Distribution Width (RDW - CV)', 14.2, '%'),
+          ('RED CELL DISTRIBUTION WIDTH INDEX (RDWI)', 255.5, null),
+        ],
+      );
+    },
+  );
+
+  test('preserves full test names extending toward METHODOLOGY column for RDW-SD, RDW-CV, and RDWI', () async {
+    PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+        PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+
+    final doc = IngestedPdfDocument(
+      fileName: 'rdw_block_layout.pdf',
+      sha256: 'hash-rdw-block',
+      sizeBytes: 512,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 1,
+          width: 595,
+          height: 842,
+          fullText: 'TEST NAME METHODOLOGY VALUE UNITS Bio. Ref. Interval.',
+          isLikelyScanned: false,
+          blocks: [
+            blk('TEST', 44.7, 206.9, 67.1, 214.2),
+            blk('NAME', 70.0, 206.9, 95.0, 214.2),
+            blk('METHODOLOGY', 241.3, 206.9, 312.4, 214.2),
+            blk('VALUE', 361.6, 206.9, 391.3, 214.2),
+            blk('UNITS', 426.7, 206.9, 455.4, 214.2),
+            blk('Bio. Ref. Interval.', 490.0, 206.9, 560.0, 214.2),
+            blk('Red', 44.2, 299.9, 58.9, 307.1),
+            blk('Cell', 62.4, 299.9, 76.8, 307.1),
+            blk('Distribution', 80.7, 299.9, 129.1, 307.1),
+            blk('Width', 132.5, 299.9, 156.5, 307.1),
+            blk('-', 160.0, 299.9, 163.0, 307.1),
+            blk('SD', 166.0, 299.9, 177.0, 307.1),
+            blk('(RDW-SD)', 180.5, 299.9, 222.6, 307.1),
+            blk('Calculated', 242.4, 299.9, 285.1, 307.1),
+            blk('46.4', 362.4, 299.9, 380.3, 307.1),
+            blk('fL', 427.0, 299.9, 435.0, 307.1),
+            blk('39-46', 490.0, 299.9, 515.0, 307.1),
+            blk('Red', 44.2, 312.9, 58.9, 320.1),
+            blk('Cell', 62.4, 312.9, 76.8, 320.1),
+            blk('Distribution', 80.7, 312.9, 129.1, 320.1),
+            blk('Width', 132.5, 312.9, 156.5, 320.1),
+            blk('(RDW', 160.3, 312.9, 183.9, 320.1),
+            blk('-', 186.0, 312.9, 189.0, 320.1),
+            blk('CV)', 191.0, 312.9, 206.0, 320.1),
+            blk('Calculated', 242.4, 312.9, 285.1, 320.1),
+            blk('14.2', 363.0, 312.9, 380.3, 320.1),
+            blk('%', 427.0, 312.9, 435.0, 320.1),
+            blk('11.6-14', 490.0, 312.9, 520.0, 320.1),
+            blk('RED', 44.2, 325.7, 58.7, 333.2),
+            blk('CELL', 62.2, 325.7, 80.0, 333.2),
+            blk('DISTRIBUTION', 83.3, 325.7, 138.5, 333.2),
+            blk('WIDTH', 142.1, 325.7, 167.3, 333.2),
+            blk('INDEX', 171.2, 325.7, 194.7, 333.2),
+            blk('(RDWI)', 198.2, 325.7, 225.0, 333.2),
+            blk('Calculated', 242.4, 325.7, 280.2, 333.2),
+            blk('255.5', 362.7, 325.7, 383.3, 333.2),
+          ],
+        ),
+      ],
+    );
+
+    final draft =
+        (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+    expect(
+      draft.observations
+          .map((o) => (o.rawLabel, o.numericValue, o.unit))
+          .toList(),
+      [
+        ('Red Cell Distribution Width - SD (RDW-SD)', 46.4, 'fL'),
+        ('Red Cell Distribution Width (RDW - CV)', 14.2, '%'),
+        ('RED CELL DISTRIBUTION WIDTH INDEX (RDWI)', 255.5, null),
+      ],
+    );
+  });
 }
 
 IngestedPdfDocument _docFromText({

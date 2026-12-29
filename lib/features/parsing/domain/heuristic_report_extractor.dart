@@ -1068,6 +1068,16 @@ class HeuristicReportExtractor implements ReportExtractor {
 
     assigned.sort((a, b) => a.left.compareTo(b.left));
     final ranges = <String, ({double left, double right})>{};
+    double boundaryBetween(int k) {
+      final leftCol = assigned[k];
+      final rightCol = assigned[k + 1];
+      final mid = 0.5 * (leftCol.right + rightCol.left);
+      if (k == 0 && leftCol.role == 'name' && rightCol.role == 'method') {
+        return max(mid, rightCol.left - 8.0);
+      }
+      return mid;
+    }
+
     for (var i = 0; i < assigned.length; i++) {
       final cur = assigned[i];
       if (ranges.containsKey(cur.role)) {
@@ -1078,10 +1088,8 @@ class HeuristicReportExtractor implements ReportExtractor {
         );
         continue;
       }
-      final leftBound = i == 0 ? 0.0 : 0.5 * (assigned[i - 1].right + cur.left);
-      final rightBound = i == assigned.length - 1
-          ? 9999.0
-          : 0.5 * (cur.right + assigned[i + 1].left);
+      final leftBound = i == 0 ? 0.0 : boundaryBetween(i - 1);
+      final rightBound = i == assigned.length - 1 ? 9999.0 : boundaryBetween(i);
       ranges[cur.role] = (
         left: (cur.role == 'name' && i == 0) ? 0.0 : leftBound,
         right: rightBound,
