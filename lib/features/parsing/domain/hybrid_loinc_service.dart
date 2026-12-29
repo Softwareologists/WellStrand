@@ -2,7 +2,9 @@ import 'dart:typed_data';
 
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
+import 'package:phr/features/parsing/domain/loinc_alias_fast_path.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
@@ -28,6 +30,8 @@ class HybridLoincService {
     required this.tokenizer,
     required this.index,
     this.ranker,
+    this.aliasMap = const {},
+    this.enableAliasFastPath = false,
     this.topK = 30,
     this.maxLength = 64,
   });
@@ -37,6 +41,8 @@ class HybridLoincService {
   final WordPieceTokenizer tokenizer;
   final LoincInt8Index index;
   final LgbmTreeEvaluator? ranker;
+  final Map<String, List<String>> aliasMap;
+  final bool enableAliasFastPath;
   final int topK;
   final int maxLength;
 
@@ -64,9 +70,40 @@ class HybridLoincService {
           tier: 'alias',
           margin: 1.0,
         );
-      } else {
-        mlIndices.add(i);
+        continue;
       }
+      if (enableAliasFastPath) {
+        final fastCode = LoincAliasFastPath.resolve(
+          label: obs.rawLabel,
+          unit: obs.unit,
+          specimen: obs.specimen,
+        );
+        if (fastCode != null && index.codeToIndex.containsKey(fastCode)) {
+          results[i] = HybridLoincMatchResult(
+            top3Codes: [fastCode],
+            tier: 'alias',
+            margin: 1.0,
+          );
+          continue;
+        }
+      }
+      if (aliasMap.isNotEmpty) {
+        final consistent = [
+          for (final idx in _aliasMatches(obs.rawLabel))
+            if (_aliasConsistent(idx, obs.specimen, obs.unit)) idx,
+        ];
+        if (consistent.isNotEmpty) {
+          results[i] = HybridLoincMatchResult(
+            top3Codes: [
+              for (final idx in consistent.take(3)) index.records[idx].code,
+            ],
+            tier: 'alias',
+            margin: 1.0,
+          );
+          continue;
+        }
+      }
+      mlIndices.add(i);
     }
 
     if (mlIndices.isNotEmpty) {
@@ -143,6 +180,12 @@ class HybridLoincService {
       candSims[lexIdx] = index.dotProduct(qVec, lexIdx);
       candList.add(lexIdx);
     }
+    final aliasIdxs = _aliasMatches(obs.rawLabel);
+    for (final aliasIdx in aliasIdxs) {
+      if (candSims.containsKey(aliasIdx)) continue;
+      candSims[aliasIdx] = index.dotProduct(qVec, aliasIdx);
+      candList.add(aliasIdx);
+    }
     if (candList.isEmpty) {
       return const HybridLoincMatchResult(
         top3Codes: [],
@@ -151,12 +194,8 @@ class HybridLoincService {
       );
     }
 
-    final obsU = obs.unit != null
-        ? LoincInt8Index.normalizeUnitToken(obs.unit!)
-        : '';
-    final obsPct = obsU == '%';
-    final obsCnt =
-        obsU.contains('10*3') || obsU.contains('/cu') || obsU == '/ul';
+    final obsPct = LoincAliasFastPath.isPercentUnit(obs.unit);
+    final obsCnt = LoincAliasFastPath.isCountUnit(obs.unit);
     final spWire = obs.specimen.wireValue;
 
     final List<double> scores;
@@ -202,9 +241,17 @@ class HybridLoincService {
 
     final order = List<int>.generate(candList.length, (k) => k)
       ..sort((a, b) => scores[b].compareTo(scores[a]));
-    final top3 = [
-      for (final k in order.take(3)) index.records[candList[k]].code,
+    final rankedIdxs = [for (final k in order) candList[k]];
+    final promoted = [
+      for (final idx in aliasIdxs)
+        if (_aliasConsistent(idx, obs.specimen, obs.unit)) idx,
     ];
+    final merged = <int>[];
+    for (final idx in [...promoted, ...rankedIdxs]) {
+      if (!merged.contains(idx)) merged.add(idx);
+      if (merged.length >= 3) break;
+    }
+    final top3 = [for (final idx in merged) index.records[idx].code];
     final margin = order.length >= 2
         ? scores[order[0]] - scores[order[1]]
         : 1.0;
@@ -213,5 +260,56 @@ class HybridLoincService {
       tier: 'ml',
       margin: double.parse(margin.toStringAsFixed(4)),
     );
+  }
+
+  List<int> _aliasMatches(String query) {
+    if (aliasMap.isEmpty) return const [];
+    final hits = <int>[];
+    for (final rawKey in [
+      query.trim().toLowerCase(),
+      LoincInt8Index.normalizeClinicalQuery(query),
+    ]) {
+      final key = rawKey
+          .replaceAll(',', ' ')
+          .replaceAll(';', ' ')
+          .split(RegExp(r'\s+'))
+          .where((s) => s.isNotEmpty)
+          .join(' ');
+      for (final code in aliasMap[key] ?? const <String>[]) {
+        final idx = index.codeToIndex[code];
+        if (idx != null && !hits.contains(idx)) hits.add(idx);
+      }
+    }
+    return hits;
+  }
+
+  bool _aliasConsistent(int idx, Specimen specimen, String? obsUnit) {
+    final rec = index.records[idx];
+    final spWire = specimen.wireValue;
+    if (spWire != 'unknown' &&
+        rec.specimen != 'unknown' &&
+        rec.specimen != spWire) {
+      return false;
+    }
+    final obsU = obsUnit != null
+        ? LoincInt8Index.normalizeUnitToken(obsUnit)
+        : '';
+    if (obsU.isNotEmpty) {
+      final candUnits = [
+        for (final u in rec.exampleUnits)
+          if (u.isNotEmpty) LoincInt8Index.normalizeUnitToken(u),
+      ];
+      final candText = '${rec.shortName} ${rec.longCommonName}'.toLowerCase();
+      final candIsPct =
+          candUnits.contains('%') ||
+          candText.contains('[fraction]') ||
+          candText.contains('[number fraction]') ||
+          ' $candText '.contains(' % ');
+      final obsIsPct = obsU == '%';
+      if ((candUnits.isNotEmpty || candIsPct) && obsIsPct != candIsPct) {
+        return false;
+      }
+    }
+    return true;
   }
 }

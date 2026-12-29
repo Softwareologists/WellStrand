@@ -175,6 +175,23 @@ class HeuristicReportExtractor implements ReportExtractor {
         i++;
         continue;
       }
+      if (MultiLineRangeParser.isRefTableHeadingLine(txt)) {
+        final table = MultiLineRangeParser.parseMultiAnalyteRefTable(
+          visualLines,
+          i,
+          lineHeight: lineHeight,
+        );
+        if (table.consumed > 0) {
+          _backfillFromRefTable(
+            observations,
+            table.analyteClauses,
+            patient: patient,
+            asOf: asOf,
+          );
+          i += table.consumed;
+          continue;
+        }
+      }
       if (PageSectionTracker.isTableHeaderLine(txt)) {
         final parsedCols = _parseHeaderColumns(lnBlocks);
         if (parsedCols != null) {
@@ -351,6 +368,9 @@ class HeuristicReportExtractor implements ReportExtractor {
     final tracked = PageSectionTracker.detectSectionsAndSpecimen(lines);
     var methodBeforeValue = false;
     for (var i = 0; i < lines.length; i++) {
+      if (MultiLineRangeParser.isRefTableHeadingLine(lines[i])) {
+        continue;
+      }
       if (_isTableHeader(lines[i])) {
         methodBeforeValue = _methodBeforeValueOf(lines[i]) ?? methodBeforeValue;
       }
@@ -706,7 +726,11 @@ class HeuristicReportExtractor implements ReportExtractor {
     if (cells.length < 2) return null;
 
     final label = cells.first;
-    if (!_isValidLabel(label)) return null;
+    if (!_isValidLabel(label) ||
+        _interpTierLabelRegex.hasMatch(label) ||
+        _labelRangeComparatorRegex.hasMatch(label)) {
+      return null;
+    }
 
     var rest = cells.sublist(1);
     if (methodBeforeValue && rest.length >= 2 && !_isValueCell(rest.first)) {
@@ -1068,6 +1092,16 @@ class HeuristicReportExtractor implements ReportExtractor {
 
     assigned.sort((a, b) => a.left.compareTo(b.left));
     final ranges = <String, ({double left, double right})>{};
+    double boundaryBetween(int k) {
+      final leftCol = assigned[k];
+      final rightCol = assigned[k + 1];
+      final mid = 0.5 * (leftCol.right + rightCol.left);
+      if (k == 0 && leftCol.role == 'name' && rightCol.role == 'method') {
+        return max(mid, rightCol.left - 8.0);
+      }
+      return mid;
+    }
+
     for (var i = 0; i < assigned.length; i++) {
       final cur = assigned[i];
       if (ranges.containsKey(cur.role)) {
@@ -1078,10 +1112,8 @@ class HeuristicReportExtractor implements ReportExtractor {
         );
         continue;
       }
-      final leftBound = i == 0 ? 0.0 : 0.5 * (assigned[i - 1].right + cur.left);
-      final rightBound = i == assigned.length - 1
-          ? 9999.0
-          : 0.5 * (cur.right + assigned[i + 1].left);
+      final leftBound = i == 0 ? 0.0 : boundaryBetween(i - 1);
+      final rightBound = i == assigned.length - 1 ? 9999.0 : boundaryBetween(i);
       ranges[cur.role] = (
         left: (cur.role == 'name' && i == 0) ? 0.0 : leftBound,
         right: rightBound,
@@ -1126,6 +1158,17 @@ class HeuristicReportExtractor implements ReportExtractor {
     r'^(?:pre-?diabetic|pre-?diabetes|diabetic|diabetes|non-?diabetic|normal|borderline|desirable|elevated|extreme\s+risk|very\s+high\s+risk|high\s+risk|low\s+risk|average\s+risk|moderate\s+risk|risk|deficiency|insufficiency|sufficiency|toxicity|optimal|near\s+optimal|borderline\s+high|very\s+high|good\s+control|fair\s+control|poor\s+control|unsatisfactory\s+control|mild\s+decrease|severe\s+decrease|kidney\s+failure|adults?|males?|females?)$',
     caseSensitive: false,
   );
+  static final RegExp _labelRangeComparatorRegex = RegExp(
+    r'[<>]=?\s*\d|[≤≥]\s*\d|^\d+(?:\.\d+)?\s*[-–—]\s*\d+',
+  );
+  static final RegExp _riskTierHeadingLabelRegex = RegExp(
+    r'\brisk\s+(?:group|category|level|tier|stratification)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _interpTierPrefixWithNumRegex = RegExp(
+    r'^(?:desirable|borderline\s+high|near\s+optimal|optimal|very\s+high|high|low|normal|deficiency|insufficiency|sufficiency|toxicity|prediabetes|prediabetic|diabetes|diabetic)\s+(?:[<>]=?|[≤≥]|\d)',
+    caseSensitive: false,
+  );
   static final RegExp _methodOnlyRegex = RegExp(
     r'^(?:calculated|derived|estimated|photometry|photometric|colorimetric|enzymatic|immunoturbidimetry|turbidimetric|eclia|clia|elisa|hplc|cmia|ise|microscopy|westergren|electrical\s+impedance|flow\s+cytometry|hexokinase|jaffe|biuret|uricase|god-pod|modified|fully\s+automated|automated)$',
     caseSensitive: false,
@@ -1134,7 +1177,11 @@ class HeuristicReportExtractor implements ReportExtractor {
   bool _isValidBlockLabel(String label) {
     final s = label.trim();
     if (!_isValidLabel(s)) return false;
-    if (_interpTierLabelRegex.hasMatch(s) || _methodOnlyRegex.hasMatch(s)) {
+    if (_interpTierLabelRegex.hasMatch(s) ||
+        _labelRangeComparatorRegex.hasMatch(s) ||
+        _riskTierHeadingLabelRegex.hasMatch(s) ||
+        _interpTierPrefixWithNumRegex.hasMatch(s) ||
+        _methodOnlyRegex.hasMatch(s)) {
       return false;
     }
     if (MultiLineRangeParser.isStopCueLine(s) ||
@@ -1142,6 +1189,86 @@ class HeuristicReportExtractor implements ReportExtractor {
       return false;
     }
     return true;
+  }
+
+  static String _normalizeRefTableKey(String raw) {
+    final stripped = raw.replaceAll(
+      RegExp(r'\(\s*(?:%|[a-zA-Zµμ]+(?:/[a-zA-Z0-9µμ.]+)?)\s*\)'),
+      ' ',
+    );
+    return normalizeMetricLabel(stripped);
+  }
+
+  void _backfillFromRefTable(
+    List<ExtractedObservationDraft> observations,
+    Map<String, List<RefClause>> analyteClauses, {
+    PatientDemographics? patient,
+    DateTime? asOf,
+  }) {
+    if (observations.isEmpty || analyteClauses.isEmpty) return;
+    final headerEntries = [
+      for (final entry in analyteClauses.entries)
+        if (entry.value.isNotEmpty)
+          (key: _normalizeRefTableKey(entry.key), clauses: entry.value),
+    ];
+    if (headerEntries.isEmpty) return;
+
+    for (var idx = 0; idx < observations.length; idx++) {
+      final obs = observations[idx];
+      if (obs.rawReferenceText != null ||
+          obs.refLow != null ||
+          obs.refHigh != null) {
+        continue;
+      }
+      final obsKey = _normalizeRefTableKey(obs.rawLabel);
+      if (obsKey.isEmpty) continue;
+      final obsIsRatio = obsKey.contains('ratio') || obs.rawLabel.contains('/');
+      final obsIsNonHdl = obsKey.contains('non hdl');
+      final obsIsVldl = obsKey.contains('vldl');
+
+      List<RefClause>? matched;
+      for (final h in headerEntries) {
+        if (h.key.isEmpty) continue;
+        final headerIsRatio = h.key.contains('ratio');
+        if (obsIsRatio != headerIsRatio) continue;
+        if (obsIsNonHdl && (h.key == 'hdl' || h.key == 'ldl')) continue;
+        if (obsIsVldl && (h.key == 'ldl' || h.key == 'hdl')) continue;
+
+        final exact = obsKey == h.key;
+        final obsStartsWithHeader = obsKey.startsWith('${h.key} ');
+        final headerStartsWithObs =
+            obsKey.length >= 4 && h.key.startsWith('$obsKey ');
+        if (exact || obsStartsWithHeader || headerStartsWithObs) {
+          matched = h.clauses;
+          break;
+        }
+      }
+      if (matched == null) continue;
+
+      final picked = MultiLineRangeParser.parseReferenceClauses(
+        matched,
+        patient: patient,
+        asOf: asOf,
+      );
+      if (picked.rawText == null) continue;
+
+      final reasons =
+          picked.isAmbiguous &&
+              !obs.reviewReasons.contains(
+                MultiLineRangeParser.confirmRangeReason,
+              )
+          ? [...obs.reviewReasons, MultiLineRangeParser.confirmRangeReason]
+          : obs.reviewReasons;
+      observations[idx] = obs.copyWith(
+        refLow: picked.low,
+        refHigh: picked.high,
+        rawReferenceText: picked.rawText,
+        refIsMultiline: true,
+        refAmbiguous: picked.isAmbiguous,
+        needsReview: obs.needsReview || picked.isAmbiguous,
+        reviewReasons: reasons,
+      );
+    }
   }
 
   ({double? numVal, String? textVal, String? inlineUnit, String? flag, bool ok})
@@ -1293,6 +1420,10 @@ class HeuristicReportExtractor implements ReportExtractor {
     if (flagTxt.isNotEmpty && ReportTextUtils.isAbnormalFlagCell(flagTxt)) {
       flag ??= flagTxt.toUpperCase();
     }
+    if (parsedVal.textVal != null &&
+        ReportTextUtils.isUnitlessCountRange(parsedVal.textVal!, unit)) {
+      return null;
+    }
 
     return _ParsedBlockRow(
       name: nameTxt,
@@ -1352,6 +1483,10 @@ class HeuristicReportExtractor implements ReportExtractor {
       if (unit == null && _looksLikeUnit(cClean)) {
         unit = cClean;
       }
+    }
+    if (parsedVal.textVal != null &&
+        ReportTextUtils.isUnitlessCountRange(parsedVal.textVal!, unit)) {
+      return null;
     }
 
     return _ParsedBlockRow(

@@ -13,6 +13,7 @@ ParsedReportDraft annotateSections(
   ParsedReportDraft draft,
   IngestedPdfDocument document, {
   SectionClassifier classifier = const SectionClassifier(),
+  Set<int> skipCarryPages = const {},
 }) {
   if (draft.observations.every((obs) => obs.sectionHeading != null)) {
     return draft;
@@ -29,11 +30,18 @@ ParsedReportDraft annotateSections(
   final pages = [...document.pages]
     ..sort((a, b) => a.pageNumber.compareTo(b.pageNumber));
   for (final page in pages) {
-    carriedByPage[page.pageNumber] = carried;
     final lines = SpatialPageTextFormatter.formatPageLines(page)
         .map(_squash)
         .toList();
     linesByPage[page.pageNumber] = lines;
+    final hasSampleTypeHeader = lines.any(
+      (line) => _sampleTypeHeaderRegex.hasMatch(line),
+    );
+    if (hasSampleTypeHeader) {
+      carried = null;
+    }
+    final carriedBefore = carried;
+    carriedByPage[page.pageNumber] = carried;
     final headings = <(int, String)>[];
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
@@ -44,6 +52,9 @@ ParsedReportDraft annotateSections(
       carried = line;
     }
     headingsByPage[page.pageNumber] = headings;
+    if (skipCarryPages.contains(page.pageNumber)) {
+      carried = carriedBefore;
+    }
   }
 
   final cursorByPage = <int, int>{};
@@ -90,5 +101,10 @@ int _indexOfLine(List<String> lines, String target, int start) {
   }
   return -1;
 }
+
+final RegExp _sampleTypeHeaderRegex = RegExp(
+  r'\b(?:sample\s*type|specimen)\s*(?:\|\s*barcode)?\s*[:\-]',
+  caseSensitive: false,
+);
 
 String _squash(String text) => text.trim().replaceAll(RegExp(r'\s+'), ' ');
