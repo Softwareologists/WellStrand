@@ -57,15 +57,6 @@ class LatestReportCard extends StatelessWidget {
                       ),
                       onPressed: onSeeAll,
                       child: const Text('See all ›'),
-                    )
-                  else
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: colors.tertiary,
-                        shape: BoxShape.circle,
-                      ),
                     ),
                 ],
               ),
