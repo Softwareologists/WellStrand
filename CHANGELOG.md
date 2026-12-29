@@ -1,5 +1,22 @@
 # Changelog
 
+## [2.4.0](https://github.com/Softwareologists/WellStrand/compare/v2.3.0...v2.4.0) (2026-12-29)
+
+
+### Features
+
+* set up app localization and extract all user-facing strings to ARB ([#78](https://github.com/Softwareologists/WellStrand/issues/78)) ([1c3d038](https://github.com/Softwareologists/WellStrand/commit/1c3d038fbe35ffdfe485da805d1b01b78ffc9cde))
+
+
+### Bug Fixes
+
+* keep ONNX Runtime classes in Android release ProGuard rules ([#79](https://github.com/Softwareologists/WellStrand/issues/79)) ([af22ab2](https://github.com/Softwareologists/WellStrand/commit/af22ab21f1313699b6f091d51c637a7662736a1e))
+
+
+### Documentation
+
+* add Android version code 16 release notes ([#81](https://github.com/Softwareologists/WellStrand/issues/81)) ([be346e8](https://github.com/Softwareologists/WellStrand/commit/be346e85dcc46cf1f16f4c593cf46c8a666dccb9))
+
 ## [2.3.0](https://github.com/Softwareologists/WellStrand/compare/v2.2.1...v2.3.0) (2026-12-29)
 
 
