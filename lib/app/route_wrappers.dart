@@ -98,12 +98,33 @@ void openExportShareSheetForProfile(
 
 Future<void> launchPdfImport(BuildContext context, WidgetRef ref) async {
   final importState = ref.read(pdfImportControllerProvider);
-  final activeProfile =
-      importState.stage != PdfImportStage.idle &&
-          importState.targetProfile != null
-      ? importState.targetProfile
-      : ref.read(activeProfileProvider);
-  if (activeProfile == null) return;
+  final notifier = ref.read(pdfImportControllerProvider.notifier);
+  notifier.markResumePromptHandled();
+
+  ProfileSummary? activeProfile;
+  if (importState.stage != PdfImportStage.idle) {
+    activeProfile = importState.targetProfile;
+    if (activeProfile == null && importState.targetProfileId != null) {
+      final profiles = ref.read(profilesControllerProvider).value?.profiles;
+      if (profiles != null) {
+        activeProfile = profiles
+            .where((p) => p.id == importState.targetProfileId)
+            .firstOrNull;
+        if (activeProfile == null) {
+          notifier.discard();
+          return;
+        }
+      }
+    }
+    activeProfile ??= ref.read(activeProfileProvider);
+    if (activeProfile == null) return;
+    if (importState.targetProfile == null) {
+      notifier.attachTargetProfile(activeProfile);
+    }
+  } else {
+    activeProfile = ref.read(activeProfileProvider);
+    if (activeProfile == null) return;
+  }
 
   final committed = await context.push<CommittedReportImport?>(
     '/import',
@@ -120,6 +141,40 @@ Future<void> launchPdfImport(BuildContext context, WidgetRef ref) async {
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   await _maybePromptForBackup(context, ref);
+}
+
+Future<void> confirmDiscardPendingImport(
+  BuildContext context,
+  WidgetRef ref,
+) async {
+  final hasSavedMatches =
+      ref.read(pdfImportControllerProvider).savedMatchCount > 0;
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: const Text('Discard Import?'),
+      content: Text(
+        hasSavedMatches
+            ? 'Any extracted results and edits will be discarded. The '
+                  'test name matches you chose stay saved.'
+            : 'Any extracted results and edits will be discarded. '
+                  'Nothing has been saved.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(dialogContext).pop(false),
+          child: const Text('Keep Editing'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(dialogContext).pop(true),
+          child: const Text('Discard'),
+        ),
+      ],
+    ),
+  );
+  if (confirmed == true) {
+    ref.read(pdfImportControllerProvider.notifier).discard();
+  }
 }
 
 /// Asks once whether to set up backup, after the first committed import. It
@@ -282,6 +337,7 @@ class OverviewTab extends ConsumerWidget {
       visitPrepCard: VisitPrepCard(onTap: () => context.push('/visit')),
       pendingImportBanner: PendingImportBanner(
         onTap: () => unawaited(launchPdfImport(context, ref)),
+        onDiscard: () => unawaited(confirmDiscardPendingImport(context, ref)),
       ),
     );
   }
@@ -363,6 +419,8 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
               ref.invalidate(recordsTimelineEntriesProvider(profileId)),
           pendingImportBanner: PendingImportBanner(
             onTap: () => unawaited(launchPdfImport(context, ref)),
+            onDiscard: () =>
+                unawaited(confirmDiscardPendingImport(context, ref)),
           ),
         );
 

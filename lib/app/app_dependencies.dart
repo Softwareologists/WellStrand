@@ -29,6 +29,7 @@ import 'package:phr/features/explanations/data/explanations_providers.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
 import 'package:phr/features/health_sync/data/health_sync_providers.dart';
 import 'package:phr/features/health_sync/presentation/health_sync_controller.dart';
+import 'package:phr/features/import/data/import_providers.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/ingestion/data/ingestion_providers.dart';
@@ -126,6 +127,9 @@ Future<List<Override>> createAppOverrides() async {
     ),
     pdfFilePickerPortProvider.overrideWith(
       (ref) => ref.watch(pdfFilePickerProvider),
+    ),
+    pendingImportStorePortProvider.overrideWith(
+      (ref) => ref.watch(pendingImportStoreProvider),
     ),
     attachmentStorePortProvider.overrideWith(
       (ref) => ref.watch(attachmentBlobStoreProvider),

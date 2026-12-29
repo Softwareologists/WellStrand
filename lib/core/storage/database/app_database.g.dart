@@ -4594,6 +4594,547 @@ class VisitPrepsCompanion extends UpdateCompanion<VisitPrepRow> {
   }
 }
 
+class $PendingImportsTable extends PendingImports
+    with TableInfo<$PendingImportsTable, PendingImportRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PendingImportsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _profileIdMeta = const VerificationMeta(
+    'profileId',
+  );
+  @override
+  late final GeneratedColumn<String> profileId = GeneratedColumn<String>(
+    'profile_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES profiles(id) ON DELETE CASCADE',
+  );
+  static const VerificationMeta _fileNameMeta = const VerificationMeta(
+    'fileName',
+  );
+  @override
+  late final GeneratedColumn<String> fileName = GeneratedColumn<String>(
+    'file_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pdfSha256Meta = const VerificationMeta(
+    'pdfSha256',
+  );
+  @override
+  late final GeneratedColumn<String> pdfSha256 = GeneratedColumn<String>(
+    'pdf_sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _compressedPdfMeta = const VerificationMeta(
+    'compressedPdf',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> compressedPdf =
+      GeneratedColumn<Uint8List>(
+        'compressed_pdf',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _compressedDocumentMeta =
+      const VerificationMeta('compressedDocument');
+  @override
+  late final GeneratedColumn<Uint8List> compressedDocument =
+      GeneratedColumn<Uint8List>(
+        'compressed_document',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _compressedDraftMeta = const VerificationMeta(
+    'compressedDraft',
+  );
+  @override
+  late final GeneratedColumn<Uint8List> compressedDraft =
+      GeneratedColumn<Uint8List>(
+        'compressed_draft',
+        aliasedName,
+        false,
+        type: DriftSqlType.blob,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<int> updatedAt = GeneratedColumn<int>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    profileId,
+    fileName,
+    pdfSha256,
+    compressedPdf,
+    compressedDocument,
+    compressedDraft,
+    updatedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'pending_imports';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PendingImportRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('profile_id')) {
+      context.handle(
+        _profileIdMeta,
+        profileId.isAcceptableOrUnknown(data['profile_id']!, _profileIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_profileIdMeta);
+    }
+    if (data.containsKey('file_name')) {
+      context.handle(
+        _fileNameMeta,
+        fileName.isAcceptableOrUnknown(data['file_name']!, _fileNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fileNameMeta);
+    }
+    if (data.containsKey('pdf_sha256')) {
+      context.handle(
+        _pdfSha256Meta,
+        pdfSha256.isAcceptableOrUnknown(data['pdf_sha256']!, _pdfSha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_pdfSha256Meta);
+    }
+    if (data.containsKey('compressed_pdf')) {
+      context.handle(
+        _compressedPdfMeta,
+        compressedPdf.isAcceptableOrUnknown(
+          data['compressed_pdf']!,
+          _compressedPdfMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_compressedPdfMeta);
+    }
+    if (data.containsKey('compressed_document')) {
+      context.handle(
+        _compressedDocumentMeta,
+        compressedDocument.isAcceptableOrUnknown(
+          data['compressed_document']!,
+          _compressedDocumentMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_compressedDocumentMeta);
+    }
+    if (data.containsKey('compressed_draft')) {
+      context.handle(
+        _compressedDraftMeta,
+        compressedDraft.isAcceptableOrUnknown(
+          data['compressed_draft']!,
+          _compressedDraftMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_compressedDraftMeta);
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  PendingImportRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PendingImportRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      profileId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}profile_id'],
+      )!,
+      fileName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}file_name'],
+      )!,
+      pdfSha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pdf_sha256'],
+      )!,
+      compressedPdf: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}compressed_pdf'],
+      )!,
+      compressedDocument: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}compressed_document'],
+      )!,
+      compressedDraft: attachedDatabase.typeMapping.read(
+        DriftSqlType.blob,
+        data['${effectivePrefix}compressed_draft'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+    );
+  }
+
+  @override
+  $PendingImportsTable createAlias(String alias) {
+    return $PendingImportsTable(attachedDatabase, alias);
+  }
+}
+
+class PendingImportRow extends DataClass
+    implements Insertable<PendingImportRow> {
+  final String id;
+  final String profileId;
+  final String fileName;
+  final String pdfSha256;
+  final Uint8List compressedPdf;
+  final Uint8List compressedDocument;
+  final Uint8List compressedDraft;
+  final int updatedAt;
+  const PendingImportRow({
+    required this.id,
+    required this.profileId,
+    required this.fileName,
+    required this.pdfSha256,
+    required this.compressedPdf,
+    required this.compressedDocument,
+    required this.compressedDraft,
+    required this.updatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['profile_id'] = Variable<String>(profileId);
+    map['file_name'] = Variable<String>(fileName);
+    map['pdf_sha256'] = Variable<String>(pdfSha256);
+    map['compressed_pdf'] = Variable<Uint8List>(compressedPdf);
+    map['compressed_document'] = Variable<Uint8List>(compressedDocument);
+    map['compressed_draft'] = Variable<Uint8List>(compressedDraft);
+    map['updated_at'] = Variable<int>(updatedAt);
+    return map;
+  }
+
+  PendingImportsCompanion toCompanion(bool nullToAbsent) {
+    return PendingImportsCompanion(
+      id: Value(id),
+      profileId: Value(profileId),
+      fileName: Value(fileName),
+      pdfSha256: Value(pdfSha256),
+      compressedPdf: Value(compressedPdf),
+      compressedDocument: Value(compressedDocument),
+      compressedDraft: Value(compressedDraft),
+      updatedAt: Value(updatedAt),
+    );
+  }
+
+  factory PendingImportRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PendingImportRow(
+      id: serializer.fromJson<String>(json['id']),
+      profileId: serializer.fromJson<String>(json['profileId']),
+      fileName: serializer.fromJson<String>(json['fileName']),
+      pdfSha256: serializer.fromJson<String>(json['pdfSha256']),
+      compressedPdf: serializer.fromJson<Uint8List>(json['compressedPdf']),
+      compressedDocument: serializer.fromJson<Uint8List>(
+        json['compressedDocument'],
+      ),
+      compressedDraft: serializer.fromJson<Uint8List>(json['compressedDraft']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'profileId': serializer.toJson<String>(profileId),
+      'fileName': serializer.toJson<String>(fileName),
+      'pdfSha256': serializer.toJson<String>(pdfSha256),
+      'compressedPdf': serializer.toJson<Uint8List>(compressedPdf),
+      'compressedDocument': serializer.toJson<Uint8List>(compressedDocument),
+      'compressedDraft': serializer.toJson<Uint8List>(compressedDraft),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+    };
+  }
+
+  PendingImportRow copyWith({
+    String? id,
+    String? profileId,
+    String? fileName,
+    String? pdfSha256,
+    Uint8List? compressedPdf,
+    Uint8List? compressedDocument,
+    Uint8List? compressedDraft,
+    int? updatedAt,
+  }) => PendingImportRow(
+    id: id ?? this.id,
+    profileId: profileId ?? this.profileId,
+    fileName: fileName ?? this.fileName,
+    pdfSha256: pdfSha256 ?? this.pdfSha256,
+    compressedPdf: compressedPdf ?? this.compressedPdf,
+    compressedDocument: compressedDocument ?? this.compressedDocument,
+    compressedDraft: compressedDraft ?? this.compressedDraft,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+  PendingImportRow copyWithCompanion(PendingImportsCompanion data) {
+    return PendingImportRow(
+      id: data.id.present ? data.id.value : this.id,
+      profileId: data.profileId.present ? data.profileId.value : this.profileId,
+      fileName: data.fileName.present ? data.fileName.value : this.fileName,
+      pdfSha256: data.pdfSha256.present ? data.pdfSha256.value : this.pdfSha256,
+      compressedPdf: data.compressedPdf.present
+          ? data.compressedPdf.value
+          : this.compressedPdf,
+      compressedDocument: data.compressedDocument.present
+          ? data.compressedDocument.value
+          : this.compressedDocument,
+      compressedDraft: data.compressedDraft.present
+          ? data.compressedDraft.value
+          : this.compressedDraft,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingImportRow(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('fileName: $fileName, ')
+          ..write('pdfSha256: $pdfSha256, ')
+          ..write('compressedPdf: $compressedPdf, ')
+          ..write('compressedDocument: $compressedDocument, ')
+          ..write('compressedDraft: $compressedDraft, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    profileId,
+    fileName,
+    pdfSha256,
+    $driftBlobEquality.hash(compressedPdf),
+    $driftBlobEquality.hash(compressedDocument),
+    $driftBlobEquality.hash(compressedDraft),
+    updatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PendingImportRow &&
+          other.id == this.id &&
+          other.profileId == this.profileId &&
+          other.fileName == this.fileName &&
+          other.pdfSha256 == this.pdfSha256 &&
+          $driftBlobEquality.equals(other.compressedPdf, this.compressedPdf) &&
+          $driftBlobEquality.equals(
+            other.compressedDocument,
+            this.compressedDocument,
+          ) &&
+          $driftBlobEquality.equals(
+            other.compressedDraft,
+            this.compressedDraft,
+          ) &&
+          other.updatedAt == this.updatedAt);
+}
+
+class PendingImportsCompanion extends UpdateCompanion<PendingImportRow> {
+  final Value<String> id;
+  final Value<String> profileId;
+  final Value<String> fileName;
+  final Value<String> pdfSha256;
+  final Value<Uint8List> compressedPdf;
+  final Value<Uint8List> compressedDocument;
+  final Value<Uint8List> compressedDraft;
+  final Value<int> updatedAt;
+  final Value<int> rowid;
+  const PendingImportsCompanion({
+    this.id = const Value.absent(),
+    this.profileId = const Value.absent(),
+    this.fileName = const Value.absent(),
+    this.pdfSha256 = const Value.absent(),
+    this.compressedPdf = const Value.absent(),
+    this.compressedDocument = const Value.absent(),
+    this.compressedDraft = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PendingImportsCompanion.insert({
+    required String id,
+    required String profileId,
+    required String fileName,
+    required String pdfSha256,
+    required Uint8List compressedPdf,
+    required Uint8List compressedDocument,
+    required Uint8List compressedDraft,
+    required int updatedAt,
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       profileId = Value(profileId),
+       fileName = Value(fileName),
+       pdfSha256 = Value(pdfSha256),
+       compressedPdf = Value(compressedPdf),
+       compressedDocument = Value(compressedDocument),
+       compressedDraft = Value(compressedDraft),
+       updatedAt = Value(updatedAt);
+  static Insertable<PendingImportRow> custom({
+    Expression<String>? id,
+    Expression<String>? profileId,
+    Expression<String>? fileName,
+    Expression<String>? pdfSha256,
+    Expression<Uint8List>? compressedPdf,
+    Expression<Uint8List>? compressedDocument,
+    Expression<Uint8List>? compressedDraft,
+    Expression<int>? updatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (profileId != null) 'profile_id': profileId,
+      if (fileName != null) 'file_name': fileName,
+      if (pdfSha256 != null) 'pdf_sha256': pdfSha256,
+      if (compressedPdf != null) 'compressed_pdf': compressedPdf,
+      if (compressedDocument != null) 'compressed_document': compressedDocument,
+      if (compressedDraft != null) 'compressed_draft': compressedDraft,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PendingImportsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? profileId,
+    Value<String>? fileName,
+    Value<String>? pdfSha256,
+    Value<Uint8List>? compressedPdf,
+    Value<Uint8List>? compressedDocument,
+    Value<Uint8List>? compressedDraft,
+    Value<int>? updatedAt,
+    Value<int>? rowid,
+  }) {
+    return PendingImportsCompanion(
+      id: id ?? this.id,
+      profileId: profileId ?? this.profileId,
+      fileName: fileName ?? this.fileName,
+      pdfSha256: pdfSha256 ?? this.pdfSha256,
+      compressedPdf: compressedPdf ?? this.compressedPdf,
+      compressedDocument: compressedDocument ?? this.compressedDocument,
+      compressedDraft: compressedDraft ?? this.compressedDraft,
+      updatedAt: updatedAt ?? this.updatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (profileId.present) {
+      map['profile_id'] = Variable<String>(profileId.value);
+    }
+    if (fileName.present) {
+      map['file_name'] = Variable<String>(fileName.value);
+    }
+    if (pdfSha256.present) {
+      map['pdf_sha256'] = Variable<String>(pdfSha256.value);
+    }
+    if (compressedPdf.present) {
+      map['compressed_pdf'] = Variable<Uint8List>(compressedPdf.value);
+    }
+    if (compressedDocument.present) {
+      map['compressed_document'] = Variable<Uint8List>(
+        compressedDocument.value,
+      );
+    }
+    if (compressedDraft.present) {
+      map['compressed_draft'] = Variable<Uint8List>(compressedDraft.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PendingImportsCompanion(')
+          ..write('id: $id, ')
+          ..write('profileId: $profileId, ')
+          ..write('fileName: $fileName, ')
+          ..write('pdfSha256: $pdfSha256, ')
+          ..write('compressedPdf: $compressedPdf, ')
+          ..write('compressedDocument: $compressedDocument, ')
+          ..write('compressedDraft: $compressedDraft, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4610,6 +5151,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $VisitPrepsTable visitPreps = $VisitPrepsTable(this);
+  late final $PendingImportsTable pendingImports = $PendingImportsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4623,6 +5165,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     syncState,
     metricMatchRules,
     visitPreps,
+    pendingImports,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4660,6 +5203,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('visit_preps', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'profiles',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('pending_imports', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -4743,6 +5293,24 @@ final class $$ProfilesTableReferences
     ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_visitPrepsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$PendingImportsTable, List<PendingImportRow>>
+  _pendingImportsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.pendingImports,
+    aliasName: 'profiles__id__pending_imports__profile_id',
+  );
+
+  $$PendingImportsTableProcessedTableManager get pendingImportsRefs {
+    final manager = $$PendingImportsTableTableManager(
+      $_db,
+      $_db.pendingImports,
+    ).filter((f) => f.profileId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_pendingImportsRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -4854,6 +5422,31 @@ class $$ProfilesTableFilterComposer
           }) => $$VisitPrepsTableFilterComposer(
             $db: $db,
             $table: $db.visitPreps,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> pendingImportsRefs(
+    Expression<bool> Function($$PendingImportsTableFilterComposer f) f,
+  ) {
+    final $$PendingImportsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pendingImports,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PendingImportsTableFilterComposer(
+            $db: $db,
+            $table: $db.pendingImports,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5010,6 +5603,31 @@ class $$ProfilesTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> pendingImportsRefs<T extends Object>(
+    Expression<T> Function($$PendingImportsTableAnnotationComposer a) f,
+  ) {
+    final $$PendingImportsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.pendingImports,
+      getReferencedColumn: (t) => t.profileId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PendingImportsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.pendingImports,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ProfilesTableTableManager
@@ -5029,6 +5647,7 @@ class $$ProfilesTableTableManager
             bool reportsRefs,
             bool observationsIndexRefs,
             bool visitPrepsRefs,
+            bool pendingImportsRefs,
           })
         > {
   $$ProfilesTableTableManager(_$AppDatabase db, $ProfilesTable table)
@@ -5091,6 +5710,7 @@ class $$ProfilesTableTableManager
                 reportsRefs = false,
                 observationsIndexRefs = false,
                 visitPrepsRefs = false,
+                pendingImportsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5098,6 +5718,7 @@ class $$ProfilesTableTableManager
                     if (reportsRefs) db.reports,
                     if (observationsIndexRefs) db.observationsIndex,
                     if (visitPrepsRefs) db.visitPreps,
+                    if (pendingImportsRefs) db.pendingImports,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -5162,6 +5783,26 @@ class $$ProfilesTableTableManager
                           referencedColumn: 'profile_id',
                           typedResults: items,
                         ),
+                      if (pendingImportsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Profile,
+                          $ProfilesTable,
+                          PendingImportRow,
+                          $PendingImportsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ProfilesTableReferences
+                              ._pendingImportsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ProfilesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).pendingImportsRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'profile_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5186,6 +5827,7 @@ typedef $$ProfilesTableProcessedTableManager =
         bool reportsRefs,
         bool observationsIndexRefs,
         bool visitPrepsRefs,
+        bool pendingImportsRefs,
       })
     >;
 typedef $$AttachmentsTableCreateCompanionBuilder =
@@ -7993,6 +8635,391 @@ typedef $$VisitPrepsTableProcessedTableManager =
       VisitPrepRow,
       PrefetchHooks Function({bool profileId})
     >;
+typedef $$PendingImportsTableCreateCompanionBuilder =
+    PendingImportsCompanion Function({
+      required String id,
+      required String profileId,
+      required String fileName,
+      required String pdfSha256,
+      required Uint8List compressedPdf,
+      required Uint8List compressedDocument,
+      required Uint8List compressedDraft,
+      required int updatedAt,
+      Value<int> rowid,
+    });
+typedef $$PendingImportsTableUpdateCompanionBuilder =
+    PendingImportsCompanion Function({
+      Value<String> id,
+      Value<String> profileId,
+      Value<String> fileName,
+      Value<String> pdfSha256,
+      Value<Uint8List> compressedPdf,
+      Value<Uint8List> compressedDocument,
+      Value<Uint8List> compressedDraft,
+      Value<int> updatedAt,
+      Value<int> rowid,
+    });
+
+final class $$PendingImportsTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $PendingImportsTable, PendingImportRow> {
+  $$PendingImportsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ProfilesTable _profileIdTable(_$AppDatabase db) =>
+      db.profiles.createAlias('pending_imports__profile_id__profiles__id');
+
+  $$ProfilesTableProcessedTableManager get profileId {
+    final $_column = $_itemColumn<String>('profile_id')!;
+
+    final manager = $$ProfilesTableTableManager(
+      $_db,
+      $_db.profiles,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_profileIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PendingImportsTableFilterComposer
+    extends Composer<_$AppDatabase, $PendingImportsTable> {
+  $$PendingImportsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pdfSha256 => $composableBuilder(
+    column: $table.pdfSha256,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get compressedPdf => $composableBuilder(
+    column: $table.compressedPdf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get compressedDocument => $composableBuilder(
+    column: $table.compressedDocument,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<Uint8List> get compressedDraft => $composableBuilder(
+    column: $table.compressedDraft,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ProfilesTableFilterComposer get profileId {
+    final $$ProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PendingImportsTableOrderingComposer
+    extends Composer<_$AppDatabase, $PendingImportsTable> {
+  $$PendingImportsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fileName => $composableBuilder(
+    column: $table.fileName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pdfSha256 => $composableBuilder(
+    column: $table.pdfSha256,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get compressedPdf => $composableBuilder(
+    column: $table.compressedPdf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get compressedDocument => $composableBuilder(
+    column: $table.compressedDocument,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<Uint8List> get compressedDraft => $composableBuilder(
+    column: $table.compressedDraft,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ProfilesTableOrderingComposer get profileId {
+    final $$ProfilesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableOrderingComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PendingImportsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PendingImportsTable> {
+  $$PendingImportsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get fileName =>
+      $composableBuilder(column: $table.fileName, builder: (column) => column);
+
+  GeneratedColumn<String> get pdfSha256 =>
+      $composableBuilder(column: $table.pdfSha256, builder: (column) => column);
+
+  GeneratedColumn<Uint8List> get compressedPdf => $composableBuilder(
+    column: $table.compressedPdf,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<Uint8List> get compressedDocument => $composableBuilder(
+    column: $table.compressedDocument,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<Uint8List> get compressedDraft => $composableBuilder(
+    column: $table.compressedDraft,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  $$ProfilesTableAnnotationComposer get profileId {
+    final $$ProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.profileId,
+      referencedTable: $db.profiles,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.profiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PendingImportsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PendingImportsTable,
+          PendingImportRow,
+          $$PendingImportsTableFilterComposer,
+          $$PendingImportsTableOrderingComposer,
+          $$PendingImportsTableAnnotationComposer,
+          $$PendingImportsTableCreateCompanionBuilder,
+          $$PendingImportsTableUpdateCompanionBuilder,
+          (PendingImportRow, $$PendingImportsTableReferences),
+          PendingImportRow,
+          PrefetchHooks Function({bool profileId})
+        > {
+  $$PendingImportsTableTableManager(
+    _$AppDatabase db,
+    $PendingImportsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PendingImportsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PendingImportsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PendingImportsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> profileId = const Value.absent(),
+                Value<String> fileName = const Value.absent(),
+                Value<String> pdfSha256 = const Value.absent(),
+                Value<Uint8List> compressedPdf = const Value.absent(),
+                Value<Uint8List> compressedDocument = const Value.absent(),
+                Value<Uint8List> compressedDraft = const Value.absent(),
+                Value<int> updatedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PendingImportsCompanion(
+                id: id,
+                profileId: profileId,
+                fileName: fileName,
+                pdfSha256: pdfSha256,
+                compressedPdf: compressedPdf,
+                compressedDocument: compressedDocument,
+                compressedDraft: compressedDraft,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String profileId,
+                required String fileName,
+                required String pdfSha256,
+                required Uint8List compressedPdf,
+                required Uint8List compressedDocument,
+                required Uint8List compressedDraft,
+                required int updatedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => PendingImportsCompanion.insert(
+                id: id,
+                profileId: profileId,
+                fileName: fileName,
+                pdfSha256: pdfSha256,
+                compressedPdf: compressedPdf,
+                compressedDocument: compressedDocument,
+                compressedDraft: compressedDraft,
+                updatedAt: updatedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PendingImportsTable, PendingImportRow>(table),
+                  $$PendingImportsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({profileId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (profileId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.profileId,
+                        referencedTable: $$PendingImportsTableReferences
+                            ._profileIdTable(db),
+                        referencedColumn: $$PendingImportsTableReferences
+                            ._profileIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PendingImportsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PendingImportsTable,
+      PendingImportRow,
+      $$PendingImportsTableFilterComposer,
+      $$PendingImportsTableOrderingComposer,
+      $$PendingImportsTableAnnotationComposer,
+      $$PendingImportsTableCreateCompanionBuilder,
+      $$PendingImportsTableUpdateCompanionBuilder,
+      (PendingImportRow, $$PendingImportsTableReferences),
+      PendingImportRow,
+      PrefetchHooks Function({bool profileId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -8013,4 +9040,6 @@ class $AppDatabaseManager {
       $$MetricMatchRulesTableTableManager(_db, _db.metricMatchRules);
   $$VisitPrepsTableTableManager get visitPreps =>
       $$VisitPrepsTableTableManager(_db, _db.visitPreps);
+  $$PendingImportsTableTableManager get pendingImports =>
+      $$PendingImportsTableTableManager(_db, _db.pendingImports);
 }

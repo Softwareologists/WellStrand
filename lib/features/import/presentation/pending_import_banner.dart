@@ -4,9 +4,10 @@ import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 
 class PendingImportBanner extends ConsumerWidget {
-  const PendingImportBanner({super.key, required this.onTap});
+  const PendingImportBanner({super.key, required this.onTap, this.onDiscard});
 
   final VoidCallback onTap;
+  final VoidCallback? onDiscard;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -32,6 +33,10 @@ class PendingImportBanner extends ConsumerWidget {
       subtitle = fileName;
     }
 
+    final fgColor = isReady
+        ? colors.onPrimaryContainer
+        : colors.onSecondaryContainer;
+
     return Card(
       key: const ValueKey('pending_import_banner'),
       color: isReady ? colors.primaryContainer : colors.secondaryContainer,
@@ -53,9 +58,7 @@ class PendingImportBanner extends ConsumerWidget {
                         ? Icons.fact_check_outlined
                         : Icons.description_outlined,
                     size: 20,
-                    color: isReady
-                        ? colors.onPrimaryContainer
-                        : colors.onSecondaryContainer,
+                    color: fgColor,
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -65,9 +68,7 @@ class PendingImportBanner extends ConsumerWidget {
                         Text(
                           title,
                           style: theme.textTheme.labelLarge?.copyWith(
-                            color: isReady
-                                ? colors.onPrimaryContainer
-                                : colors.onSecondaryContainer,
+                            color: fgColor,
                             fontWeight: FontWeight.w700,
                           ),
                           maxLines: 1,
@@ -76,11 +77,7 @@ class PendingImportBanner extends ConsumerWidget {
                         Text(
                           subtitle,
                           style: theme.textTheme.bodySmall?.copyWith(
-                            color:
-                                (isReady
-                                        ? colors.onPrimaryContainer
-                                        : colors.onSecondaryContainer)
-                                    .withValues(alpha: 0.85),
+                            color: fgColor.withValues(alpha: 0.85),
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -88,18 +85,53 @@ class PendingImportBanner extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Text(
-                    isReady ? 'Review' : 'View',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: isReady
-                          ? colors.onPrimaryContainer
-                          : colors.onSecondaryContainer,
-                      fontWeight: FontWeight.w700,
+                  if (!isReady) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      'View',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: fgColor,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
+                  ] else if (onDiscard == null) ...[
+                    const SizedBox(width: 8),
+                    Text(
+                      'Continue',
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: fgColor,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
                 ],
               ),
+              if (isReady && onDiscard != null) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    TextButton(
+                      key: const ValueKey('pending_import_discard_button'),
+                      style: TextButton.styleFrom(foregroundColor: fgColor),
+                      onPressed: onDiscard,
+                      child: const Text('Discard'),
+                    ),
+                    const SizedBox(width: 4),
+                    TextButton(
+                      key: const ValueKey('pending_import_continue_button'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: fgColor,
+                        textStyle: theme.textTheme.labelLarge?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      onPressed: onTap,
+                      child: const Text('Continue'),
+                    ),
+                  ],
+                ),
+              ],
               if (isRunning) ...[
                 const SizedBox(height: 8),
                 ClipRRect(

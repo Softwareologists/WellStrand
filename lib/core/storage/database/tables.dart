@@ -135,3 +135,20 @@ class VisitPreps extends Table {
   @override
   Set<Column> get primaryKey => {id};
 }
+
+@DataClassName('PendingImportRow')
+class PendingImports extends Table {
+  TextColumn get id => text()();
+  TextColumn get profileId => text().customConstraint(
+    'NOT NULL REFERENCES profiles(id) ON DELETE CASCADE',
+  )();
+  TextColumn get fileName => text()();
+  TextColumn get pdfSha256 => text()();
+  BlobColumn get compressedPdf => blob()();
+  BlobColumn get compressedDocument => blob()();
+  BlobColumn get compressedDraft => blob()();
+  IntColumn get updatedAt => integer()();
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
