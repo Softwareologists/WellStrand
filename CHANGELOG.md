@@ -1,5 +1,40 @@
 # Changelog
 
+## [2.3.0](https://github.com/Softwareologists/WellStrand/compare/v2.2.1...v2.3.0) (2026-12-29)
+
+
+### Features
+
+* **import,parsing:** wire hybrid ML bundle, calibrated accept gate, and phr.ml logs ([#68](https://github.com/Softwareologists/WellStrand/issues/68)) ([3ac92b4](https://github.com/Softwareologists/WellStrand/commit/3ac92b476d628ed4b5ae8a69ae132ae69669b4d9))
+* **ml,parsing:** hybrid lab-report extraction, LOINC matching, and build-time ONNX bundle ([#67](https://github.com/Softwareologists/WellStrand/issues/67)) ([ff383a4](https://github.com/Softwareologists/WellStrand/commit/ff383a47853ffe96389c36ba335996db99f39166))
+* **parsing,import:** select demographic reference ranges from active profile ([#70](https://github.com/Softwareologists/WellStrand/issues/70)) ([12f640a](https://github.com/Softwareologists/WellStrand/commit/12f640a283c80b45d0b3fa0c376b9d8b0c7eec3b))
+* persist in-progress PDF import review across app restarts ([#71](https://github.com/Softwareologists/WellStrand/issues/71)) ([d966dc0](https://github.com/Softwareologists/WellStrand/commit/d966dc0f8d189200f43a0779044af75c71476ebc))
+
+
+### Bug Fixes
+
+* keep PDF import spinner smooth during extraction ([#73](https://github.com/Softwareologists/WellStrand/issues/73)) ([3fe8eb0](https://github.com/Softwareologists/WellStrand/commit/3fe8eb042da2598f0b45cbb9e6cb95479a1e918d))
+* **llm:** skip Vulkan backend on pre-1.2 GPUs and use c++_shared STL ([#65](https://github.com/Softwareologists/WellStrand/issues/65)) ([0f08793](https://github.com/Softwareologists/WellStrand/commit/0f087933df46ba231a553ea536ce1de51e179e76))
+* **parsing:** parse and normalize multiplication-format lab units ([#76](https://github.com/Softwareologists/WellStrand/issues/76)) ([29a8b8b](https://github.com/Softwareologists/WellStrand/commit/29a8b8b144b105d4fedcfb00f2e914032f41b30f))
+* **parsing:** restore LOINC alias fast path, query expansion, and section isolation ([#75](https://github.com/Softwareologists/WellStrand/issues/75)) ([78a9941](https://github.com/Softwareologists/WellStrand/commit/78a9941f0ddb7ed16070b84cfa688b80d97bed28))
+* polish UI cosmetic issues, duplicate badges, and pluralization ([#74](https://github.com/Softwareologists/WellStrand/issues/74)) ([739c3a0](https://github.com/Softwareologists/WellStrand/commit/739c3a096841eebecd92cd212d9df65a780a013e))
+* remove decorative dot from LatestReportCard empty state ([#72](https://github.com/Softwareologists/WellStrand/issues/72)) ([608902d](https://github.com/Softwareologists/WellStrand/commit/608902dd960a70470d08f138e716a1e61e67a9e6))
+
+
+### Documentation
+
+* add Android version code 15 release notes ([#77](https://github.com/Softwareologists/WellStrand/issues/77)) ([29c8c84](https://github.com/Softwareologists/WellStrand/commit/29c8c84d6b5caa71e48098d53a10b9210e56942f))
+
+
+### Refactoring
+
+* remove LLM runtime, BYOK, model downloads, and internet permission ([#69](https://github.com/Softwareologists/WellStrand/issues/69)) ([5468448](https://github.com/Softwareologists/WellStrand/commit/54684488710007fa9b555c34bc938d0c5a52a4ed))
+
+
+### Continuous Integration
+
+* cut pipeline compute minutes with path filtering, ccache, and ABI fixes ([#63](https://github.com/Softwareologists/WellStrand/issues/63)) ([424fa85](https://github.com/Softwareologists/WellStrand/commit/424fa8534d3da6e7cd59173c8cecd9e9173bb6d7))
+
 ## [2.2.1](https://github.com/Softwareologists/WellStrand/compare/v2.2.0...v2.2.1) (2026-12-26)
 
 
