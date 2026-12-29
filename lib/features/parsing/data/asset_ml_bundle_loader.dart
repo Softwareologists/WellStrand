@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:flutter/services.dart';
 import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
+import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
@@ -24,18 +25,25 @@ typedef _ParsedMlArtifacts = ({
 _ParsedMlArtifacts _parseMlArtifacts({
   required Uint8List vectorsBytes,
   required Uint8List scalesF16Bytes,
-  required Uint8List metaGzipBytes,
+  Uint8List? metaGzipBytes,
+  Uint8List? loincTsvGzipBytes,
   required String tokenizerJson,
   required String rankerText,
   required String gateText,
   required String gateCalJson,
   String? aliasesJson,
 }) {
-  final index = LoincInt8Index.fromBytes(
-    vectorsBytes: vectorsBytes,
-    scalesF16Bytes: scalesF16Bytes,
-    metaGzipBytes: metaGzipBytes,
-  );
+  final index = metaGzipBytes != null
+      ? LoincInt8Index.fromBytes(
+          vectorsBytes: vectorsBytes,
+          scalesF16Bytes: scalesF16Bytes,
+          metaGzipBytes: metaGzipBytes,
+        )
+      : LoincInt8Index.fromLoincTsvGzipBytes(
+          vectorsBytes: vectorsBytes,
+          scalesF16Bytes: scalesF16Bytes,
+          loincTsvGzipBytes: loincTsvGzipBytes!,
+        );
   final tokenizer = WordPieceTokenizer.fromJsonString(tokenizerJson);
   final ranker = LgbmTreeEvaluator.parse(rankerText);
   final acceptGate = LgbmTreeEvaluator.parse(
@@ -72,18 +80,28 @@ class AssetMlBundleLoader {
     required this.runtime,
     required this.normalizer,
     this.assetPrefix = 'assets/ml',
+    this.loincTsvAssetPath = LoincKnowledgeBase.assetPath,
   });
 
   final OnnxRuntimePort runtime;
   final MetricNormalizer normalizer;
   final String assetPrefix;
+  final String loincTsvAssetPath;
+
+  Future<OnnxSessionPort> _createSessionWithOrtFallback(String basePath) async {
+    try {
+      return await runtime.createSessionFromAsset('$basePath.ort');
+    } on Object {
+      return runtime.createSessionFromAsset('$basePath.onnx');
+    }
+  }
 
   Future<({OnnxSessionPort? session, String? calibrationJson})> _tryLoadTier1(
     AssetBundle assets,
   ) async {
     try {
-      final session = await runtime.createSessionFromAsset(
-        '$assetPrefix/tier1_tagger_int8.onnx',
+      final session = await _createSessionWithOrtFallback(
+        '$assetPrefix/tier1_tagger_int8',
       );
       final calJson = await assets.loadString(
         '$assetPrefix/tier1_calibration.json',
@@ -103,7 +121,6 @@ class AssetMlBundleLoader {
     final String gateCalJson;
     final ByteData vecData;
     final ByteData scaleData;
-    final ByteData metaData;
     try {
       (
         tokenizerJson,
@@ -112,7 +129,6 @@ class AssetMlBundleLoader {
         gateCalJson,
         vecData,
         scaleData,
-        metaData,
       ) = await (
         assets.loadString('$assetPrefix/loinc_tokenizer.json'),
         assets.loadString('$assetPrefix/loinc_ranker.txt'),
@@ -120,7 +136,6 @@ class AssetMlBundleLoader {
         assets.loadString('$assetPrefix/accept_gate_cal.json'),
         assets.load('$assetPrefix/loinc_index_int8.bin'),
         assets.load('$assetPrefix/loinc_index_scales_f16.bin'),
-        assets.load('$assetPrefix/loinc_index_meta.json.gz'),
       ).wait;
     } on Object {
       sw.stop();
@@ -131,10 +146,35 @@ class AssetMlBundleLoader {
       return null;
     }
 
+    ByteData? metaData;
+    try {
+      metaData = await assets.load('$assetPrefix/loinc_index_meta.json.gz');
+    } on Object {
+      metaData = null;
+    }
+
+    ByteData? loincTsvData;
+    if (metaData == null) {
+      try {
+        loincTsvData = await assets.load(loincTsvAssetPath);
+      } on Object {
+        loincTsvData = null;
+      }
+    }
+
+    if (metaData == null && loincTsvData == null) {
+      sw.stop();
+      logMl('bundle_unavailable', {
+        'ms': sw.elapsedMilliseconds,
+        'reason': 'assets_missing',
+      });
+      return null;
+    }
+
     final OnnxSessionPort encoderSession;
     try {
-      encoderSession = await runtime.createSessionFromAsset(
-        '$assetPrefix/loinc_encoder_int8.onnx',
+      encoderSession = await _createSessionWithOrtFallback(
+        '$assetPrefix/loinc_encoder_int8',
       );
     } on Object {
       sw.stop();
@@ -153,9 +193,13 @@ class AssetMlBundleLoader {
       scaleData.offsetInBytes,
       scaleData.lengthInBytes,
     );
-    final metaGzipBytes = metaData.buffer.asUint8List(
+    final metaGzipBytes = metaData?.buffer.asUint8List(
       metaData.offsetInBytes,
       metaData.lengthInBytes,
+    );
+    final loincTsvGzipBytes = loincTsvData?.buffer.asUint8List(
+      loincTsvData.offsetInBytes,
+      loincTsvData.lengthInBytes,
     );
 
     String? aliasesJson;
@@ -171,6 +215,7 @@ class AssetMlBundleLoader {
           vectorsBytes: vectorsBytes,
           scalesF16Bytes: scalesF16Bytes,
           metaGzipBytes: metaGzipBytes,
+          loincTsvGzipBytes: loincTsvGzipBytes,
           tokenizerJson: tokenizerJson,
           rankerText: rankerText,
           gateText: gateText,

@@ -65,6 +65,14 @@ kotlin {
     }
 }
 
+configurations.configureEach {
+    resolutionStrategy.dependencySubstitution {
+        // Use unbundled Play Services OCR so the native pipeline and models are fetched dynamically.
+        substitute(module("com.google.mlkit:text-recognition"))
+            .using(module("com.google.android.gms:play-services-mlkit-text-recognition:19.0.1"))
+    }
+}
+
 dependencies {
     implementation("androidx.activity:activity-ktx:1.13.1")
     implementation("androidx.biometric:biometric:1.4.0")

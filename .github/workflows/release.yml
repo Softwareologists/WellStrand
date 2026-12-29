@@ -188,6 +188,29 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/phr-release.jks"
       - name: Fetch ML model bundle
         run: bash tool/fetch_ml_bundle.sh
+      - name: Restore minimal ONNX Runtime AAR
+        id: ort-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: build/ort-minimal/onnxruntime-android-minimal.aar
+          key: ort-minimal-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ hashFiles('tool/ml_bundle_manifest.json', 'tool/ort/build_minimal_ort.sh') }}
+      - name: Prepare minimal ONNX Runtime and .ort models
+        env:
+          ANDROID_NDK_HOME: ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
+          ORT_CACHE_HIT: ${{ steps.ort-cache.outputs.cache-hit }}
+        run: |
+          python3 -m pip install --break-system-packages onnxruntime==1.28.0
+          if [[ "$ORT_CACHE_HIT" == 'true' ]]; then
+            bash tool/ort/build_minimal_ort.sh --convert-only --prune-onnx
+          else
+            bash tool/ort/build_minimal_ort.sh --prune-onnx
+          fi
+      - name: Save minimal ONNX Runtime AAR
+        if: steps.ort-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: build/ort-minimal/onnxruntime-android-minimal.aar
+          key: ${{ steps.ort-cache.outputs.cache-primary-key }}
       - name: Build signed APK and app bundle
         env:
           ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/phr-release.jks
@@ -195,8 +218,8 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          flutter build apk --release
-          flutter build appbundle --release
+          flutter build apk --release --obfuscate --split-debug-info=build/app/outputs/symbols/apk
+          flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols/aab
       - name: Verify 16 KB native library alignment
         run: |
           bash tool/release/check-16kb-alignment.sh \
@@ -216,6 +239,7 @@ jobs:
           git log --no-merges --format='- %s (%h)' "$revision_range" >> release/CHANGELOG.md
           cp build/app/outputs/flutter-apk/app-release.apk "release/WellStrand-$RELEASE_TAG.apk"
           cp build/app/outputs/bundle/release/app-release.aab "release/WellStrand-$RELEASE_TAG.aab"
+          (cd build/app/outputs/symbols/aab && zip -r "$GITHUB_WORKSPACE/release/WellStrand-$RELEASE_TAG-symbols.zip" .)
       - uses: actions/upload-artifact@v7
         with:
           name: android-release
@@ -283,7 +307,7 @@ jobs:
       - name: Fetch ML model bundle
         run: bash tool/fetch_ml_bundle.sh
       - name: Build unsigned iOS device app
-        run: flutter build ios --release --no-codesign
+        run: flutter build ios --release --no-codesign --obfuscate --split-debug-info=build/ios/symbols
       - name: Package unsigned iOS app
         env:
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}

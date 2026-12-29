@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 
@@ -39,6 +40,20 @@ class LoincIndexRecord {
             .map((e) => e.toString())
             .toList(),
       );
+
+  factory LoincIndexRecord.fromLoincTerm(LoincTerm term) => LoincIndexRecord(
+    code: term.code,
+    component: term.component,
+    shortName: term.shortName,
+    longCommonName: term.longCommonName,
+    system: term.system,
+    specimen: term.specimen.wireValue,
+    scaleType: term.scaleType,
+    loincClass: term.loincClass,
+    exampleUnits: term.exampleUcumUnits,
+    commonTestRank: term.commonTestRank > 0 ? term.commonTestRank : 99999,
+    relatedNames: term.relatedNames.take(8).toList(),
+  );
 
   final String code;
   final String component;
@@ -80,6 +95,52 @@ class LoincInt8Index {
       for (final r in rawRecords)
         LoincIndexRecord.fromJson(r as Map<String, dynamic>),
     ];
+    final decoded = _decodeVectorsAndScales(vectorsBytes, scalesF16Bytes);
+    return LoincInt8Index(
+      records: records,
+      vectorsInt8: decoded.vectorsInt8,
+      scalesFloat32: decoded.scalesFloat32,
+      dim: dim,
+    );
+  }
+
+  factory LoincInt8Index.fromLoincTsvGzipBytes({
+    required Uint8List vectorsBytes,
+    required Uint8List scalesF16Bytes,
+    required Uint8List loincTsvGzipBytes,
+  }) {
+    final kb = LoincKnowledgeBase.parseGzip(loincTsvGzipBytes);
+    final records = [
+      for (final term in kb.terms) LoincIndexRecord.fromLoincTerm(term),
+    ];
+    if (records.isEmpty) {
+      throw const FormatException('LOINC subset contains no records.');
+    }
+    if (scalesF16Bytes.lengthInBytes != records.length * 2) {
+      throw FormatException(
+        'LOINC index scales length (${scalesF16Bytes.lengthInBytes}) does not '
+        'match record count (${records.length} * 2).',
+      );
+    }
+    if (vectorsBytes.lengthInBytes == 0 ||
+        vectorsBytes.lengthInBytes % records.length != 0) {
+      throw FormatException(
+        'LOINC index vectors length (${vectorsBytes.lengthInBytes}) is not '
+        'divisible by record count (${records.length}).',
+      );
+    }
+    final dim = vectorsBytes.lengthInBytes ~/ records.length;
+    final decoded = _decodeVectorsAndScales(vectorsBytes, scalesF16Bytes);
+    return LoincInt8Index(
+      records: records,
+      vectorsInt8: decoded.vectorsInt8,
+      scalesFloat32: decoded.scalesFloat32,
+      dim: dim,
+    );
+  }
+
+  static ({Int8List vectorsInt8, Float32List scalesFloat32})
+  _decodeVectorsAndScales(Uint8List vectorsBytes, Uint8List scalesF16Bytes) {
     final vectorsInt8 = Int8List.view(
       vectorsBytes.buffer,
       vectorsBytes.offsetInBytes,
@@ -90,12 +151,7 @@ class LoincInt8Index {
     for (var i = 0; i < scalesFloat32.length; i++) {
       scalesFloat32[i] = decodeFloat16(f16Data.getUint16(i * 2, Endian.little));
     }
-    return LoincInt8Index(
-      records: records,
-      vectorsInt8: vectorsInt8,
-      scalesFloat32: scalesFloat32,
-      dim: dim,
-    );
+    return (vectorsInt8: vectorsInt8, scalesFloat32: scalesFloat32);
   }
 
   final List<LoincIndexRecord> records;
