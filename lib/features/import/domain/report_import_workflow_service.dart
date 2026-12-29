@@ -26,6 +26,7 @@ import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
+import 'package:phr/features/parsing/domain/loinc_alias_fast_path.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
@@ -172,18 +173,20 @@ class ReportImportWorkflowService {
             lower.contains('subsequent pages'));
   }
 
+  static Set<int> _summaryHeadingPages(IngestedPdfDocument document) => {
+    for (final page in document.pages)
+      if (_hasAbnormalSummaryHeading(
+        SpatialPageTextFormatter.formatPageText(page),
+      ))
+        page.pageNumber,
+  };
+
   static ParsedReportDraft _removeDuplicateAbnormalSummaryRows(
     IngestedPdfDocument document,
     ParsedReportDraft draft,
   ) {
     if (document.pages.length <= 1) return draft;
-    final summaryHeadingPages = {
-      for (final page in document.pages)
-        if (_hasAbnormalSummaryHeading(
-          SpatialPageTextFormatter.formatPageText(page),
-        ))
-          page.pageNumber,
-    };
+    final summaryHeadingPages = _summaryHeadingPages(document);
     if (summaryHeadingPages.isEmpty) return draft;
 
     final detailKeys = <String>{};
@@ -289,7 +292,12 @@ class ReportImportWorkflowService {
     LoincKnowledgeBase? knowledgeBase,
   ) {
     const classifier = SectionClassifier();
-    final annotated = annotateSections(draft, document, classifier: classifier);
+    final annotated = annotateSections(
+      draft,
+      document,
+      classifier: classifier,
+      skipCarryPages: _summaryHeadingPages(document),
+    );
     final rows = [
       for (final obs in annotated.observations)
         obs.copyWith(
@@ -362,15 +370,64 @@ class ReportImportWorkflowService {
     for (var i = 0; i < draft.observations.length; i++) {
       final obs = draft.observations[i];
       final isStatus = obs.numericValue == null;
+      final unclearSpecimen = obs.reviewReasons.contains(specimenUnclearReason);
       final outcome = resolver.resolve(
         label: obs.rawLabel,
         specimen: obs.specimen,
         unit: obs.unit,
         isStatus: isStatus,
       );
-      final unclearSpecimen = obs.reviewReasons.contains(specimenUnclearReason);
       if (outcome is NoMatchOutcome && outcome.keptSeparate) {
         keptSeparateIndices.add(i);
+        updated.add(
+          obs.copyWith(clearCanonicalCode: true, clearCanonicalName: true),
+        );
+        continue;
+      }
+      final isRuleOrOverlay =
+          outcome is MatchedOutcome &&
+          (outcome.candidate.tier == MatchTier.rule ||
+              outcome.candidate.tier == MatchTier.overlay);
+      if (!isRuleOrOverlay &&
+          !unclearSpecimen &&
+          mlService != null &&
+          mlService.enableAliasFastPath) {
+        final fastCode = LoincAliasFastPath.resolve(
+          label: obs.rawLabel,
+          unit: obs.unit,
+          specimen: obs.specimen,
+        );
+        final normUnit = obs.unit == null
+            ? ''
+            : LoincInt8Index.normalizeUnitToken(obs.unit!);
+        final isMicroscopy = normUnit == '/hpf' || normUnit == '/lpf';
+        final hasExactStatusLoinc =
+            isStatus &&
+            !isMicroscopy &&
+            ((outcome is MatchedOutcome &&
+                    outcome.candidate.tier == MatchTier.loinc) ||
+                (outcome is AutoMatchedOutcome &&
+                    outcome.candidate.tier == MatchTier.loinc));
+        if (fastCode != null &&
+            !hasExactStatusLoinc &&
+            mlService.index.codeToIndex.containsKey(fastCode)) {
+          final candidate = _matchCandidateForLoinc(
+            fastCode,
+            kb: kb,
+            index: mlService.index,
+          );
+          aliasHits++;
+          loincMetaById[obs.id] = (isAlias: true, margin: 1.0);
+          updated.add(
+            obs.copyWith(
+              canonicalCode: candidate.code,
+              canonicalName: candidate.name,
+              automaticMatch: [candidate],
+              matchSuggestions: const [],
+            ),
+          );
+          continue;
+        }
       }
       if (outcome is MatchedOutcome ||
           (outcome is AutoMatchedOutcome && !unclearSpecimen)) {
@@ -440,7 +497,8 @@ class ReportImportWorkflowService {
             final unclearSpecimen = obs.reviewReasons.contains(
               specimenUnclearReason,
             );
-            if (!unclearSpecimen && ml.margin >= _hybridAutoMatchMargin) {
+            if (!unclearSpecimen &&
+                (isAlias || ml.margin >= _hybridAutoMatchMargin)) {
               autoMatched++;
               updated[idx] = obs.copyWith(
                 canonicalCode: candidates.first.code,
@@ -509,6 +567,18 @@ class ReportImportWorkflowService {
     final idxRec = index.recordForCode(code);
     final name =
         def?.canonicalName ??
+        (kbTerm != null && kbTerm.longCommonName.isNotEmpty
+            ? kbTerm.longCommonName
+            : null) ??
+        (kbTerm != null && kbTerm.shortName.isNotEmpty
+            ? kbTerm.shortName
+            : null) ??
+        (idxRec != null && idxRec.longCommonName.isNotEmpty
+            ? idxRec.longCommonName
+            : null) ??
+        (idxRec != null && idxRec.shortName.isNotEmpty
+            ? idxRec.shortName
+            : null) ??
         (kbTerm != null && kbTerm.component.isNotEmpty
             ? kbTerm.component
             : null) ??

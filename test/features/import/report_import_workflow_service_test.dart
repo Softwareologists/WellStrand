@@ -1240,6 +1240,446 @@ void main() {
       expect(serialized, isNot(contains(pii)));
     }
   });
+
+  test('abnormal summary page does not leak LIPID heading onto subsequent CBC page', () async {
+    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
+    final tokenizer = WordPieceTokenizer(
+      vocab: {
+        '[PAD]': 0,
+        '[UNK]': 1,
+        '[CLS]': 2,
+        '[SEP]': 3,
+        'total': 4,
+        'rbc': 5,
+      },
+    );
+    final index = LoincInt8Index(
+      dim: 2,
+      vectorsInt8: Int8List.fromList([100, 0, 100, 0, 100, 0]),
+      scalesFloat32: Float32List.fromList([0.01, 0.01, 0.01]),
+      records: const [
+        LoincIndexRecord(
+          code: '787-2',
+          component: 'Observation',
+          shortName: 'MCV RBC Auto',
+          longCommonName:
+              'MCV [Entitic mean volume] in Red Blood Cells by Automated count',
+          system: 'RBC',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['fL'],
+          commonTestRank: 14,
+          relatedNames: [],
+        ),
+        LoincIndexRecord(
+          code: '786-4',
+          component: 'Hemoglobin',
+          shortName: 'MCHC RBC Auto-EntMCnc',
+          longCommonName: 'MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count',
+          system: 'RBC',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['g/dL'],
+          commonTestRank: 13,
+          relatedNames: [],
+        ),
+        LoincIndexRecord(
+          code: '789-8',
+          component: 'Erythrocytes',
+          shortName: 'RBC # Bld Auto',
+          longCommonName: 'Erythrocytes [#/volume] in Blood by Automated count',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['10*6/uL'],
+          commonTestRank: 16,
+          relatedNames: [],
+        ),
+      ],
+    );
+    final hybrid = HybridLoincService(
+      normalizer: normalizer,
+      encoderSession: session,
+      tokenizer: tokenizer,
+      index: index,
+      enableAliasFastPath: true,
+    );
+    final wf = ReportImportWorkflowService(
+      pdfIngestionService: workflow.pdfIngestionService,
+      parsingPipeline: ParsingPipeline(
+        extractors: [HeuristicReportExtractor(normalizer)],
+      ),
+      draftToFhirMapper: workflow.draftToFhirMapper,
+      layoutTemplateLearner: workflow.layoutTemplateLearner,
+      retentionSettingsRepository: workflow.retentionSettingsRepository,
+      metricNormalizer: normalizer,
+      hybridLoincService: () async => hybrid,
+    );
+
+    final pdfBytes = await _buildPagedLabPdf([
+      [
+        'Tests Outside Reference Range',
+        'Test Name | Observed Value | Units | Bio. Ref. Interval.',
+        'LIPID',
+        'Triglycerides | 184 | mg/dL | < 150',
+      ],
+      [
+        'Sample Type | Barcode : EDTA Whole Blood',
+        'Test Name | Result | Unit | Bio. Ref. Interval.',
+        'Total RBC | 5.04 | X 10^6/uL | 4.5 - 5.5',
+        'Mean Corpuscular Volume (MCV) | 90.7 | fL | 83 - 101',
+        'Mean Corp.Hemo. Conc (MCHC) | 30.9 | g/dL | 31.5 - 34.5',
+      ],
+    ]);
+
+    final res = (await wf.extractFromPdf(
+      file: PickedPdfFile(fileName: 'summary_and_cbc.pdf', bytes: pdfBytes),
+    ) as Success<PreparedPdfImport>).value;
+
+    final rows = res.initialDraft.observations;
+    final rbc = rows.firstWhere((o) => o.rawLabel == 'Total RBC');
+    final mcv = rows.firstWhere(
+      (o) => o.rawLabel == 'Mean Corpuscular Volume (MCV)',
+    );
+    final mchc = rows.firstWhere(
+      (o) => o.rawLabel == 'Mean Corp.Hemo. Conc (MCHC)',
+    );
+
+    expect(rbc.sectionHeading, isNull);
+    expect(mcv.sectionHeading, isNull);
+    expect(mchc.sectionHeading, isNull);
+
+    expect(rbc.canonicalCode, '789-8');
+    expect(mcv.canonicalCode, '787-2');
+    expect(mcv.canonicalName, contains('MCV'));
+    expect(mcv.canonicalName, isNot('Observation'));
+    expect(mchc.canonicalCode, '786-4');
+    expect(mchc.canonicalName, contains('MCHC'));
+    expect(mchc.canonicalName, isNot('Hemoglobin'));
+  });
+
+  test('abnormal summary page does not leak LIPID heading onto subsequent CBC page', () async {
+    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
+    final tokenizer = WordPieceTokenizer(
+      vocab: {
+        '[PAD]': 0,
+        '[UNK]': 1,
+        '[CLS]': 2,
+        '[SEP]': 3,
+        'total': 4,
+        'rbc': 5,
+      },
+    );
+    final index = LoincInt8Index(
+      dim: 2,
+      vectorsInt8: Int8List.fromList([100, 0, 100, 0, 100, 0]),
+      scalesFloat32: Float32List.fromList([0.01, 0.01, 0.01]),
+      records: const [
+        LoincIndexRecord(
+          code: '787-2',
+          component: 'Observation',
+          shortName: 'MCV RBC Auto',
+          longCommonName:
+              'MCV [Entitic mean volume] in Red Blood Cells by Automated count',
+          system: 'RBC',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['fL'],
+          commonTestRank: 14,
+          relatedNames: [],
+        ),
+        LoincIndexRecord(
+          code: '786-4',
+          component: 'Hemoglobin',
+          shortName: 'MCHC RBC Auto-EntMCnc',
+          longCommonName: 'MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count',
+          system: 'RBC',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['g/dL'],
+          commonTestRank: 13,
+          relatedNames: [],
+        ),
+        LoincIndexRecord(
+          code: '789-8',
+          component: 'Erythrocytes',
+          shortName: 'RBC # Bld Auto',
+          longCommonName: 'Erythrocytes [#/volume] in Blood by Automated count',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['10*6/uL'],
+          commonTestRank: 16,
+          relatedNames: [],
+        ),
+      ],
+    );
+    final hybrid = HybridLoincService(
+      normalizer: normalizer,
+      encoderSession: session,
+      tokenizer: tokenizer,
+      index: index,
+      enableAliasFastPath: true,
+    );
+    final wf = ReportImportWorkflowService(
+      pdfIngestionService: workflow.pdfIngestionService,
+      parsingPipeline: ParsingPipeline(
+        extractors: [HeuristicReportExtractor(normalizer)],
+      ),
+      draftToFhirMapper: workflow.draftToFhirMapper,
+      layoutTemplateLearner: workflow.layoutTemplateLearner,
+      retentionSettingsRepository: workflow.retentionSettingsRepository,
+      metricNormalizer: normalizer,
+      hybridLoincService: () async => hybrid,
+    );
+
+    final pdfBytes = await _buildPagedLabPdf([
+      [
+        'Tests Outside Reference Range',
+        'Test Name | Observed Value | Units | Bio. Ref. Interval.',
+        'LIPID',
+        'Triglycerides | 184 | mg/dL | < 150',
+      ],
+      [
+        'Sample Type | Barcode : EDTA Whole Blood',
+        'Test Name | Result | Unit | Bio. Ref. Interval.',
+        'Total RBC | 5.04 | X 10^6/uL | 4.5 - 5.5',
+        'Mean Corpuscular Volume (MCV) | 90.7 | fL | 83 - 101',
+        'Mean Corp.Hemo. Conc (MCHC) | 30.9 | g/dL | 31.5 - 34.5',
+      ],
+    ]);
+
+    final res = (await wf.extractFromPdf(
+      file: PickedPdfFile(fileName: 'summary_and_cbc.pdf', bytes: pdfBytes),
+    ) as Success<PreparedPdfImport>).value;
+
+    final rows = res.initialDraft.observations;
+    final rbc = rows.firstWhere((o) => o.rawLabel == 'Total RBC');
+    final mcv = rows.firstWhere(
+      (o) => o.rawLabel == 'Mean Corpuscular Volume (MCV)',
+    );
+    final mchc = rows.firstWhere(
+      (o) => o.rawLabel == 'Mean Corp.Hemo. Conc (MCHC)',
+    );
+
+    expect(rbc.sectionHeading, isNull);
+    expect(mcv.sectionHeading, isNull);
+    expect(mchc.sectionHeading, isNull);
+
+    expect(rbc.canonicalCode, '789-8');
+    expect(mcv.canonicalCode, '787-2');
+    expect(mcv.canonicalName, contains('MCV'));
+    expect(mcv.canonicalName, isNot('Observation'));
+    expect(mchc.canonicalCode, '786-4');
+    expect(mchc.canonicalName, contains('MCHC'));
+    expect(mchc.canonicalName, isNot('Hemoglobin'));
+  });
+
+  test('Stage 3a alias fast path overrides deceptive LOINC RELATEDNAMES2 exact matches for PCV and NEUTROPHILS', () async {
+    final kb = LoincKnowledgeBase.parseTsv(
+      '#LOINC\t2.83\n'
+      'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\t'
+      'LONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK\n'
+      '31111-8\tReticulocytes/Erythrocytes^^hematocrit adjusted\tBld\tQn\tHEM/BC\t'
+      'Reticulocyte production index\tReticulocyte production index\tPCV\t%\t1470\n'
+      '85376-2\tNeutrophil.PMA stimulated.DHR/Neutrophil.PMA stimulated.total\tBld\tQn\tHEM/BC\t'
+      'Neut PMA DHR/Neut PMA NFr Bld FC\tNeutrophil.PMA stimulated.DHR/Neutrophil.PMA stimulated.total in Blood by Flow cytometry (FC)\t'
+      'Neutrophils\t%\t6662\n'
+      '4544-3\tErythrocyte/Blood\tBld\tQn\tHEM/BC\tHct VFr Bld Auto\t'
+      'Hematocrit [Volume Fraction] of Blood by Automated count\tHct\t%\t28\n'
+      '770-8\tNeutrophils/Leukocytes\tBld\tQn\tHEM/BC\tNeutrophils NFr Bld Auto\t'
+      'Neutrophils/Leukocytes in Blood by Automated count\tNeut\t%\t35\n',
+    );
+    final index = LoincInt8Index(
+      dim: 2,
+      vectorsInt8: Int8List.fromList([100, 0, 100, 0]),
+      scalesFloat32: Float32List.fromList([0.01, 0.01]),
+      records: const [
+        LoincIndexRecord(
+          code: '4544-3',
+          component: 'Erythrocyte/Blood',
+          shortName: 'Hct VFr Bld Auto',
+          longCommonName:
+              'Hematocrit [Volume Fraction] of Blood by Automated count',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['%'],
+          commonTestRank: 28,
+          relatedNames: [],
+        ),
+        LoincIndexRecord(
+          code: '770-8',
+          component: 'Neutrophils/Leukocytes',
+          shortName: 'Neutrophils NFr Bld Auto',
+          longCommonName: 'Neutrophils/Leukocytes in Blood by Automated count',
+          system: 'Bld',
+          specimen: 'blood',
+          scaleType: 'Qn',
+          loincClass: 'HEM/BC',
+          exampleUnits: ['%'],
+          commonTestRank: 35,
+          relatedNames: [],
+        ),
+      ],
+    );
+    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
+    final hybrid = HybridLoincService(
+      normalizer: normalizer,
+      encoderSession: session,
+      tokenizer: WordPieceTokenizer(
+        vocab: {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3},
+      ),
+      index: index,
+      enableAliasFastPath: true,
+    );
+    final wf = ReportImportWorkflowService(
+      pdfIngestionService: workflow.pdfIngestionService,
+      parsingPipeline: ParsingPipeline(
+        extractors: [HeuristicReportExtractor(normalizer)],
+      ),
+      draftToFhirMapper: workflow.draftToFhirMapper,
+      layoutTemplateLearner: workflow.layoutTemplateLearner,
+      retentionSettingsRepository: workflow.retentionSettingsRepository,
+      metricNormalizer: normalizer,
+      knowledgeBase: () async => kb,
+      hybridLoincService: () async => hybrid,
+    );
+
+    final pdfBytes = await _buildPipeLabPdf(
+      vendorHeader: 'Apollo Diagnostics',
+      dateLine: 'Date: 2025-01-20',
+      rows: const [
+        'Test | Result | Unit | Reference Range',
+        'PCV | 41.60 | % | 40 - 50',
+        'NEUTROPHILS | 55 | % | 40 - 80',
+      ],
+    );
+    final res = (await wf.extractFromPdf(
+      file: PickedPdfFile(fileName: 'apollo_cbc.pdf', bytes: pdfBytes),
+    ) as Success<PreparedPdfImport>).value;
+
+    final pcv = res.initialDraft.observations.firstWhere(
+      (o) => o.rawLabel == 'PCV',
+    );
+    final neut = res.initialDraft.observations.firstWhere(
+      (o) => o.rawLabel == 'NEUTROPHILS',
+    );
+    expect(pcv.canonicalCode, '4544-3');
+    expect(pcv.canonicalName, contains('Hematocrit'));
+    expect(neut.canonicalCode, '770-8');
+    expect(neut.canonicalName, contains('Neutrophils/Leukocytes'));
+    expect(session.batchSizes, isEmpty);
+  });
+
+  test(
+    'Stage 3a alias fast path overrides deceptive LOINC RELATEDNAMES2 exact matches for PCV and NEUTROPHILS',
+    () async {
+      final kb = LoincKnowledgeBase.parseTsv(
+        '#LOINC\t2.83\n'
+        'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\t'
+        'LONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK\n'
+        '31111-8\tReticulocytes/Erythrocytes^^hematocrit adjusted\tBld\tQn\tHEM/BC\t'
+        'Reticulocyte production index\tReticulocyte production index\tPCV\t%\t1470\n'
+        '85376-2\tNeutrophil.PMA stimulated.DHR/Neutrophil.PMA stimulated.total\tBld\tQn\tHEM/BC\t'
+        'Neut PMA DHR/Neut PMA NFr Bld FC\tNeutrophil.PMA stimulated.DHR/Neutrophil.PMA stimulated.total in Blood by Flow cytometry (FC)\t'
+        'Neutrophils\t%\t6662\n'
+        '4544-3\tErythrocyte/Blood\tBld\tQn\tHEM/BC\tHct VFr Bld Auto\t'
+        'Hematocrit [Volume Fraction] of Blood by Automated count\tHct\t%\t28\n'
+        '770-8\tNeutrophils/Leukocytes\tBld\tQn\tHEM/BC\tNeutrophils NFr Bld Auto\t'
+        'Neutrophils/Leukocytes in Blood by Automated count\tNeut\t%\t35\n',
+      );
+      final index = LoincInt8Index(
+        dim: 2,
+        vectorsInt8: Int8List.fromList([100, 0, 100, 0]),
+        scalesFloat32: Float32List.fromList([0.01, 0.01]),
+        records: const [
+          LoincIndexRecord(
+            code: '4544-3',
+            component: 'Erythrocyte/Blood',
+            shortName: 'Hct VFr Bld Auto',
+            longCommonName:
+                'Hematocrit [Volume Fraction] of Blood by Automated count',
+            system: 'Bld',
+            specimen: 'blood',
+            scaleType: 'Qn',
+            loincClass: 'HEM/BC',
+            exampleUnits: ['%'],
+            commonTestRank: 28,
+            relatedNames: [],
+          ),
+          LoincIndexRecord(
+            code: '770-8',
+            component: 'Neutrophils/Leukocytes',
+            shortName: 'Neutrophils NFr Bld Auto',
+            longCommonName:
+                'Neutrophils/Leukocytes in Blood by Automated count',
+            system: 'Bld',
+            specimen: 'blood',
+            scaleType: 'Qn',
+            loincClass: 'HEM/BC',
+            exampleUnits: ['%'],
+            commonTestRank: 35,
+            relatedNames: [],
+          ),
+        ],
+      );
+      final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
+      final hybrid = HybridLoincService(
+        normalizer: normalizer,
+        encoderSession: session,
+        tokenizer: WordPieceTokenizer(
+          vocab: {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3},
+        ),
+        index: index,
+        enableAliasFastPath: true,
+      );
+      final wf = ReportImportWorkflowService(
+        pdfIngestionService: workflow.pdfIngestionService,
+        parsingPipeline: ParsingPipeline(
+          extractors: [HeuristicReportExtractor(normalizer)],
+        ),
+        draftToFhirMapper: workflow.draftToFhirMapper,
+        layoutTemplateLearner: workflow.layoutTemplateLearner,
+        retentionSettingsRepository: workflow.retentionSettingsRepository,
+        metricNormalizer: normalizer,
+        knowledgeBase: () async => kb,
+        hybridLoincService: () async => hybrid,
+      );
+
+      final pdfBytes = await _buildPipeLabPdf(
+        vendorHeader: 'Apollo Diagnostics',
+        dateLine: 'Date: 2025-01-20',
+        rows: const [
+          'Test | Result | Unit | Reference Range',
+          'PCV | 41.60 | % | 40 - 50',
+          'NEUTROPHILS | 55 | % | 40 - 80',
+        ],
+      );
+      final res = (await wf.extractFromPdf(
+        file: PickedPdfFile(fileName: 'apollo_cbc.pdf', bytes: pdfBytes),
+      ) as Success<PreparedPdfImport>).value;
+
+      final pcv = res.initialDraft.observations.firstWhere(
+        (o) => o.rawLabel == 'PCV',
+      );
+      final neut = res.initialDraft.observations.firstWhere(
+        (o) => o.rawLabel == 'NEUTROPHILS',
+      );
+      expect(pcv.canonicalCode, '4544-3');
+      expect(pcv.canonicalName, contains('Hematocrit'));
+      expect(neut.canonicalCode, '770-8');
+      expect(neut.canonicalName, contains('Neutrophils/Leukocytes'));
+      expect(session.batchSizes, isEmpty);
+    },
+  );
 }
 
 class _StubOnnxSession implements OnnxSessionPort {

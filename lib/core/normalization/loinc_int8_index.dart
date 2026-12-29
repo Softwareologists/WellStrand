@@ -212,6 +212,77 @@ class LoincInt8Index {
     return ranked.take(maxCandidates).map((e) => e.key).toList();
   }
 
+  static const List<(String, String)> _britishToUs = [
+    ('haemoglobin', 'hemoglobin'),
+    ('haematocrit', 'hematocrit'),
+    ('haematology', 'hematology'),
+    ('leucocytes', 'leukocytes'),
+    ('leucocyte', 'leukocyte'),
+    ('leucocytic', 'leukocytic'),
+    ('oestradiol', 'estradiol'),
+    ('oestrogen', 'estrogen'),
+    ('colour', 'color'),
+    ('faecal', 'fecal'),
+    ('oesophagus', 'esophagus'),
+    ('anaemia', 'anemia'),
+    ('paediatric', 'pediatric'),
+    ('tumour', 'tumor'),
+    ('litre', 'liter'),
+    ('millimetre', 'millimeter'),
+    ('analyse', 'analyze'),
+  ];
+
+  static const Map<String, String> _abbrevExpansions = {
+    'hb': 'hemoglobin hb',
+    'hgb': 'hemoglobin hgb',
+    'pcv': 'hematocrit pcv',
+    'hct': 'hematocrit hct',
+    'tlc': 'white blood cell count wbc tlc',
+    'wbc': 'white blood cell count wbc',
+    'rbc': 'red blood cell count rbc',
+    'plt': 'platelet count plt',
+    'rdw': 'red cell distribution width rdw',
+    'mcv': 'mean corpuscular volume mcv',
+    'mch': 'mean corpuscular hemoglobin mch',
+    'mchc': 'mean corpuscular hemoglobin concentration mchc',
+    'esr': 'erythrocyte sedimentation rate esr',
+    'sgpt': 'alanine aminotransferase alt sgpt',
+    'alt': 'alanine aminotransferase alt',
+    'sgot': 'aspartate aminotransferase ast sgot',
+    'ast': 'aspartate aminotransferase ast',
+    'alp': 'alkaline phosphatase alp',
+    'ggt': 'gamma glutamyl transferase ggt',
+    'ggtp': 'gamma glutamyl transferase ggtp',
+    'bun': 'urea nitrogen bun',
+    'fbs': 'fasting glucose fbs',
+    'ppbs': 'postprandial glucose ppbs',
+    'rbs': 'random glucose rbs',
+    'hba1c': 'hemoglobin a1c hba1c',
+    'a1c': 'hemoglobin a1c',
+    'tsh': 'thyrotropin tsh',
+    'ft3': 'free triiodothyronine ft3',
+    'ft4': 'free thyroxine ft4',
+    't3': 'triiodothyronine t3',
+    't4': 'thyroxine t4',
+    'crp': 'c reactive protein crp',
+    'hscrp': 'high sensitivity c reactive protein hscrp',
+    'hs-crp': 'high sensitivity c reactive protein hscrp',
+    'egfr': 'estimated glomerular filtration rate egfr',
+    'tibc': 'total iron binding capacity tibc',
+    'uibc': 'unsaturated iron binding capacity uibc',
+    'uacr': 'urine albumin creatinine ratio uacr',
+    'vldl': 'very low density lipoprotein cholesterol vldl',
+    'hdl': 'high density lipoprotein cholesterol hdl',
+    'ldl': 'low density lipoprotein cholesterol ldl',
+    'pt': 'prothrombin time pt',
+    'inr': 'international normalized ratio inr',
+    'aptt': 'activated partial thromboplastin time aptt',
+  };
+
+  static final RegExp _invertedCommaRegex = RegExp(
+    r'^([a-z0-9\s\-]+),\s*(total|direct|indirect|free|fasting|random|serum|urine|plasma)$',
+  );
+
   static String normalizeClinicalQuery(String text) {
     var s = text.trim().toLowerCase();
     if (s.isEmpty) return '';
@@ -219,23 +290,35 @@ class LoincInt8Index {
       RegExp(r'\b(?:[a-z]\.){2,}[a-z]?\b'),
       (m) => m.group(0)!.replaceAll('.', ''),
     );
-    const ukToUs = [
-      ('haemoglobin', 'hemoglobin'),
-      ('haematocrit', 'hematocrit'),
-      ('haematology', 'hematology'),
-      ('leucocytes', 'leukocytes'),
-      ('leucocyte', 'leukocyte'),
-      ('colour', 'color'),
-      ('faecal', 'fecal'),
-      ('litre', 'liter'),
-    ];
-    for (final (uk, us) in ukToUs) {
+    final invMatch = _invertedCommaRegex.firstMatch(s);
+    if (invMatch != null) {
+      s = '${invMatch.group(2)} ${invMatch.group(1)}';
+    }
+    for (final (uk, us) in _britishToUs) {
       if (s.contains(uk)) s = s.replaceAll(uk, us);
     }
-    return s
+    s = s
         .replaceAll(RegExp(r'[,;/()]+'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+
+    final toks = s.split(' ');
+    if (toks.length <= 4) {
+      final expanded = <String>[];
+      final seen = <String>{};
+      for (final t in toks) {
+        final rep = _abbrevExpansions[t] ?? t;
+        for (final rt in rep.split(' ')) {
+          if (seen.add(rt)) {
+            expanded.add(rt);
+          }
+        }
+      }
+      s = expanded.join(' ');
+    } else if (_abbrevExpansions.containsKey(s)) {
+      s = _abbrevExpansions[s]!;
+    }
+    return s;
   }
 
   static String formatQueryText(String query, {String? sectionHint}) {

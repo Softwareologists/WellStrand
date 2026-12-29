@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:isolate';
 
 import 'package:flutter/services.dart';
@@ -17,6 +18,7 @@ typedef _ParsedMlArtifacts = ({
   WordPieceTokenizer tokenizer,
   LgbmTreeEvaluator ranker,
   LgbmTreeEvaluator acceptGate,
+  Map<String, List<String>> aliasMap,
 });
 
 _ParsedMlArtifacts _parseMlArtifacts({
@@ -27,6 +29,7 @@ _ParsedMlArtifacts _parseMlArtifacts({
   required String rankerText,
   required String gateText,
   required String gateCalJson,
+  String? aliasesJson,
 }) {
   final index = LoincInt8Index.fromBytes(
     vectorsBytes: vectorsBytes,
@@ -39,12 +42,25 @@ _ParsedMlArtifacts _parseMlArtifacts({
     gateText,
     calibrationJson: gateCalJson,
   );
+  final aliasMap = _parseAliasMap(aliasesJson);
   return (
     index: index,
     tokenizer: tokenizer,
     ranker: ranker,
     acceptGate: acceptGate,
+    aliasMap: aliasMap,
   );
+}
+
+Map<String, List<String>> _parseAliasMap(String? rawJson) {
+  if (rawJson == null || rawJson.trim().isEmpty) return const {};
+  final decoded = jsonDecode(rawJson);
+  if (decoded is! Map<String, dynamic>) return const {};
+  return {
+    for (final entry in decoded.entries)
+      if (entry.value is List)
+        entry.key: [for (final code in entry.value as List) code.toString()],
+  };
 }
 
 /// Loads the build-time bundled ML artifacts from `assets/ml/`.
@@ -142,6 +158,13 @@ class AssetMlBundleLoader {
       metaData.lengthInBytes,
     );
 
+    String? aliasesJson;
+    try {
+      aliasesJson = await assets.loadString('$assetPrefix/loinc_aliases.json');
+    } on Object {
+      aliasesJson = null;
+    }
+
     final (parsed, tier1) = await (
       Isolate.run(
         () => _parseMlArtifacts(
@@ -152,6 +175,7 @@ class AssetMlBundleLoader {
           rankerText: rankerText,
           gateText: gateText,
           gateCalJson: gateCalJson,
+          aliasesJson: aliasesJson,
         ),
       ),
       _tryLoadTier1(assets),
@@ -173,6 +197,8 @@ class AssetMlBundleLoader {
         tokenizer: parsed.tokenizer,
         index: parsed.index,
         ranker: parsed.ranker,
+        aliasMap: parsed.aliasMap,
+        enableAliasFastPath: true,
       ),
       acceptGate: parsed.acceptGate,
       tier1Session: tier1.session,
