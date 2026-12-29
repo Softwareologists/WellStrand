@@ -3458,6 +3458,78 @@ abstract class AppLocalizations {
   /// **'Read clinical FHIR observations when supported by your device'**
   String get healthSyncClinicalHookSubtitle;
 
+  /// No description provided for @healthSyncBackfillTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync history from'**
+  String get healthSyncBackfillTitle;
+
+  /// No description provided for @healthSyncBackfillSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'How far back to sync?'**
+  String get healthSyncBackfillSheetTitle;
+
+  /// No description provided for @healthSyncBackfillSheetSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how much past health data to import. Expanding this range backfills older records on the next sync.'**
+  String get healthSyncBackfillSheetSubtitle;
+
+  /// No description provided for @healthSyncBackfillEarliestReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest imported report'**
+  String get healthSyncBackfillEarliestReport;
+
+  /// No description provided for @healthSyncBackfillEarliestReportDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest imported report ({date})'**
+  String healthSyncBackfillEarliestReportDate(String date);
+
+  /// No description provided for @healthSyncBackfillEarliestReportFallback.
+  ///
+  /// In en, this message translates to:
+  /// **'Earliest imported report (last 1 year until a report is imported)'**
+  String get healthSyncBackfillEarliestReportFallback;
+
+  /// No description provided for @healthSyncBackfillDays90.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 90 days'**
+  String get healthSyncBackfillDays90;
+
+  /// No description provided for @healthSyncBackfillOneYear.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 1 year'**
+  String get healthSyncBackfillOneYear;
+
+  /// No description provided for @healthSyncBackfillTwoYears.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 2 years'**
+  String get healthSyncBackfillTwoYears;
+
+  /// No description provided for @healthSyncBackfillAllAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'All available history'**
+  String get healthSyncBackfillAllAvailable;
+
+  /// No description provided for @healthSyncBackfillCustomDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom start date'**
+  String get healthSyncBackfillCustomDate;
+
+  /// No description provided for @healthSyncBackfillSinceDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Since {date}'**
+  String healthSyncBackfillSinceDate(String date);
+
   /// No description provided for @qrReceiveTitle.
   ///
   /// In en, this message translates to:

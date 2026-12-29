@@ -934,6 +934,151 @@ void main() {
       expect(exportStep!.status, HealthSyncStepStatus.failed);
       expect(exportStep.failure?.message, contains('corrupted JSON'));
     });
+
+    test('earliestReport defaults to 365 days without reports and uses earliest report date once imported', () async {
+      adapter.grantAll(['Steps']);
+      await enable('Steps', HealthSyncDirection.import);
+      adapter.addRecord(
+        'Steps',
+        reading(
+          'steps',
+          's-old',
+          now.subtract(const Duration(days: 700)),
+          5000,
+          'steps',
+        ),
+      );
+      adapter.addRecord(
+        'Steps',
+        reading(
+          'steps',
+          's-mid',
+          now.subtract(const Duration(days: 450)),
+          8500,
+          'steps',
+        ),
+      );
+      adapter.addRecord(
+        'Steps',
+        reading(
+          'steps',
+          's-recent',
+          now.subtract(const Duration(days: 10)),
+          6000,
+          'steps',
+        ),
+      );
+
+      final first = await sync();
+      expect(
+        adapter.readRequests.first.since,
+        now.subtract(const Duration(days: 365)),
+      );
+      expect(first.imported, 1);
+      expect(await summaries('41950-7'), hasLength(1));
+
+      // Re-syncing without expanding the window stays incremental.
+      final incremental = await sync();
+      expect(adapter.readRequests.last.checkpoint, isNotNull);
+      expect(incremental.imported, 0);
+
+      // Importing an older report expands earliestReport and triggers backfill.
+      await repository.saveDiagnosticReport(
+        report: FhirDiagnosticReport(
+          id: 'r-2025-08',
+          patientId: 'p1',
+          title: 'Baseline Panel',
+          effectiveDateTime: now.subtract(const Duration(days: 500)),
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'City Lab',
+          ),
+        ),
+        observations: const [],
+      );
+
+      final expanded = await sync();
+      expect(
+        adapter.readRequests.last.since,
+        now.subtract(const Duration(days: 500)),
+      );
+      expect(adapter.readRequests.last.checkpoint, isNull);
+      expect(expanded.imported, 1);
+      expect(await summaries('41950-7'), hasLength(2));
+
+      adapter.expireNextCheckpoint = true;
+      final rebackfill = await sync();
+      expect(
+        adapter.readRequests.last.since,
+        now.subtract(const Duration(days: 500)),
+      );
+      expect(adapter.readRequests.last.checkpoint, isNull);
+      expect(rebackfill.imported, 0);
+      expect(await summaries('41950-7'), hasLength(2));
+    });
+
+    test('expanding backfill preference to twoYears or customDate re-backfills without duplicates', () async {
+      adapter.grantAll(['Steps']);
+      await enable('Steps', HealthSyncDirection.import);
+      adapter.addRecord(
+        'Steps',
+        reading(
+          'steps',
+          's-very-old',
+          now.subtract(const Duration(days: 900)),
+          8100,
+          'steps',
+        ),
+      );
+      adapter.addRecord(
+        'Steps',
+        reading(
+          'steps',
+          's-year-old',
+          now.subtract(const Duration(days: 500)),
+          7200,
+          'steps',
+        ),
+      );
+      adapter.addRecord(
+        'Steps',
+        reading(
+          'steps',
+          's-recent',
+          now.subtract(const Duration(days: 15)),
+          6000,
+          'steps',
+        ),
+      );
+
+      expect((await sync()).imported, 1);
+
+      await preferences.setBackfill(
+        profileId: 'p1',
+        platform: adapter.platform,
+        backfill: const HealthSyncBackfill.twoYears(),
+      );
+      final twoYears = await sync();
+      expect(
+        adapter.readRequests.last.since,
+        now.subtract(const Duration(days: 730)),
+      );
+      expect(adapter.readRequests.last.checkpoint, isNull);
+      expect(twoYears.imported, 1);
+      expect(await summaries('41950-7'), hasLength(2));
+
+      final customStart = now.subtract(const Duration(days: 1000));
+      await preferences.setBackfill(
+        profileId: 'p1',
+        platform: adapter.platform,
+        backfill: HealthSyncBackfill.customDate(customStart),
+      );
+      final custom = await sync();
+      expect(adapter.readRequests.last.since, customStart);
+      expect(adapter.readRequests.last.checkpoint, isNull);
+      expect(custom.imported, 1);
+      expect(await summaries('41950-7'), hasLength(3));
+    });
   });
 }
 

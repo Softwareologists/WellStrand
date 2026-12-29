@@ -42,4 +42,13 @@ abstract final class HealthSyncKeys {
 
   static String lastReport(String profileId, HealthPlatform platform) =>
       '${_scope(profileId, platform)}.last_report';
+
+  static String backfill(String profileId, HealthPlatform platform) =>
+      '${_scope(profileId, platform)}.backfill';
+
+  static String backfillSince(
+    String profileId,
+    HealthPlatform platform,
+    String platformKey,
+  ) => '${_scope(profileId, platform)}.backfill_since.$platformKey';
 }

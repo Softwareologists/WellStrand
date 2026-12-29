@@ -2124,6 +2124,48 @@ class AppLocalizationsEn extends AppLocalizations {
       'Read clinical FHIR observations when supported by your device';
 
   @override
+  String get healthSyncBackfillTitle => 'Sync history from';
+
+  @override
+  String get healthSyncBackfillSheetTitle => 'How far back to sync?';
+
+  @override
+  String get healthSyncBackfillSheetSubtitle =>
+      'Choose how much past health data to import. Expanding this range backfills older records on the next sync.';
+
+  @override
+  String get healthSyncBackfillEarliestReport => 'Earliest imported report';
+
+  @override
+  String healthSyncBackfillEarliestReportDate(String date) {
+    return 'Earliest imported report ($date)';
+  }
+
+  @override
+  String get healthSyncBackfillEarliestReportFallback =>
+      'Earliest imported report (last 1 year until a report is imported)';
+
+  @override
+  String get healthSyncBackfillDays90 => 'Last 90 days';
+
+  @override
+  String get healthSyncBackfillOneYear => 'Last 1 year';
+
+  @override
+  String get healthSyncBackfillTwoYears => 'Last 2 years';
+
+  @override
+  String get healthSyncBackfillAllAvailable => 'All available history';
+
+  @override
+  String get healthSyncBackfillCustomDate => 'Custom start date';
+
+  @override
+  String healthSyncBackfillSinceDate(String date) {
+    return 'Since $date';
+  }
+
+  @override
   String get qrReceiveTitle => 'Receive via QR';
 
   @override

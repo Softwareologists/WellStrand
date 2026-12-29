@@ -266,16 +266,22 @@ class MetricTrendChart extends StatelessWidget {
       ),
     ];
 
+    final span = detail.maxX - detail.minX;
     final overlayData = overlay;
     var overlayLow = 0.0;
     var overlaySpan = 1.0;
-    if (overlayData != null && overlayData.points.isNotEmpty) {
+    final showOverlay = overlayData != null && overlayData.points.isNotEmpty;
+    if (showOverlay) {
       overlayLow = overlayData.minValue;
       final raw = overlayData.maxValue - overlayLow;
       overlaySpan = raw > 0
           ? raw
           : math.max(overlayData.maxValue.abs() * 0.1, 1.0);
       final chartSpan = detail.maxY - detail.minY;
+      final showOverlayDots = _shouldShowOverlayDots(
+        overlayData.points,
+        axisSpan: span,
+      );
       bars.add(
         LineChartBarData(
           spots: [
@@ -289,13 +295,20 @@ class MetricTrendChart extends StatelessWidget {
           color: colors.tertiary,
           barWidth: 1.8,
           isStrokeCapRound: true,
-          dotData: FlDotData(show: overlayData.points.length <= 31),
+          dotData: FlDotData(
+            show: showOverlayDots,
+            getDotPainter: (spot, percent, barData, index) =>
+                FlDotCirclePainter(
+                  radius: 2.8,
+                  color: colors.tertiary,
+                  strokeWidth: 1.2,
+                  strokeColor: colors.surfaceContainerLow,
+                ),
+          ),
         ),
       );
     }
-    final showOverlay = overlayData != null && overlayData.points.isNotEmpty;
 
-    final span = detail.maxX - detail.minX;
     final xTicks = _computeXTicks(
       minX: detail.minX,
       maxX: detail.maxX,
@@ -504,7 +517,9 @@ class MetricTrendChart extends StatelessWidget {
             ),
           ),
         ),
-        if (detail.hasAnyReferenceRange || detail.gradeLabels != null) ...[
+        if (detail.hasAnyReferenceRange ||
+            detail.gradeLabels != null ||
+            showOverlay) ...[
           const SizedBox(height: 8),
           Wrap(
             spacing: 14,
@@ -524,7 +539,7 @@ class MetricTrendChart extends StatelessWidget {
                   ),
                   label: 'Normal range',
                 ),
-              if (overlayData != null && showOverlay)
+              if (showOverlay)
                 _LegendItem(
                   swatch: Container(
                     width: 14,
@@ -532,29 +547,33 @@ class MetricTrendChart extends StatelessWidget {
                     color: colors.tertiary,
                   ),
                   label:
-                      '${overlayData.label}${overlayData.unit.isEmpty ? '' : ' (${overlayData.unit})'}, right axis',
+                      '${overlayData.label}${overlayData.unit.isEmpty ? '' : ' (${overlayData.unit})'}, '
+                      'right axis · ${_formatOverlayDateRange(overlayData.points)}',
                 ),
-              _LegendItem(
-                swatch: _LegendGlyph(
-                  status: TrendPointStatus.normal,
-                  color: colors.primary,
+              if (detail.hasAnyReferenceRange ||
+                  detail.gradeLabels != null) ...[
+                _LegendItem(
+                  swatch: _LegendGlyph(
+                    status: TrendPointStatus.normal,
+                    color: colors.primary,
+                  ),
+                  label: 'In range',
                 ),
-                label: 'In range',
-              ),
-              _LegendItem(
-                swatch: _LegendGlyph(
-                  status: TrendPointStatus.high,
-                  color: clinical.alertFg,
+                _LegendItem(
+                  swatch: _LegendGlyph(
+                    status: TrendPointStatus.high,
+                    color: clinical.alertFg,
+                  ),
+                  label: 'High',
                 ),
-                label: 'High',
-              ),
-              _LegendItem(
-                swatch: _LegendGlyph(
-                  status: TrendPointStatus.low,
-                  color: clinical.alertFg,
+                _LegendItem(
+                  swatch: _LegendGlyph(
+                    status: TrendPointStatus.low,
+                    color: clinical.alertFg,
+                  ),
+                  label: 'Low',
                 ),
-                label: 'Low',
-              ),
+              ],
             ],
           ),
         ],
@@ -652,6 +671,42 @@ class MetricTrendChart extends StatelessWidget {
     return formatShortMonthYear(
       DateTime.fromMillisecondsSinceEpoch(epochMs.round(), isUtc: true),
     );
+  }
+
+  static bool _shouldShowOverlayDots(
+    List<({double x, double value})> points, {
+    required double axisSpan,
+  }) {
+    if (points.length == 1) return true;
+    if (points.length > 31 || axisSpan <= 0) return false;
+    final firstX = points.first.x;
+    final lastX = points.last.x;
+    final avgStep = (lastX - firstX).abs() / (points.length - 1);
+    return avgStep / axisSpan >= 0.045;
+  }
+
+  static String _formatOverlayDateRange(
+    List<({double x, double value})> points,
+  ) {
+    var minX = points.first.x;
+    var maxX = points.first.x;
+    for (final p in points) {
+      if (p.x < minX) minX = p.x;
+      if (p.x > maxX) maxX = p.x;
+    }
+    final first = DateTime.fromMillisecondsSinceEpoch(minX.round());
+    final last = DateTime.fromMillisecondsSinceEpoch(maxX.round());
+    final sameDay =
+        first.year == last.year &&
+        first.month == last.month &&
+        first.day == last.day;
+    if (sameDay) {
+      return formatShortDate(first);
+    }
+    if (first.year == last.year) {
+      return '${formatShortDayMonth(first)} – ${formatShortDayMonth(last)}';
+    }
+    return '${formatShortDate(first)} – ${formatShortDate(last)}';
   }
 
   static String _formatOverlayTick(double value) {

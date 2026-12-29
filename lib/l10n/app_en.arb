@@ -1505,6 +1505,32 @@
   "healthSyncImportOnly": "Import only",
   "healthSyncMenstruationPrivacyNote": "Used only to show the cycle day next to hormone and iron results. Stays on this device.",
   "healthSyncClinicalHookSubtitle": "Read clinical FHIR observations when supported by your device",
+  "healthSyncBackfillTitle": "Sync history from",
+  "healthSyncBackfillSheetTitle": "How far back to sync?",
+  "healthSyncBackfillSheetSubtitle": "Choose how much past health data to import. Expanding this range backfills older records on the next sync.",
+  "healthSyncBackfillEarliestReport": "Earliest imported report",
+  "healthSyncBackfillEarliestReportDate": "Earliest imported report ({date})",
+  "@healthSyncBackfillEarliestReportDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncBackfillEarliestReportFallback": "Earliest imported report (last 1 year until a report is imported)",
+  "healthSyncBackfillDays90": "Last 90 days",
+  "healthSyncBackfillOneYear": "Last 1 year",
+  "healthSyncBackfillTwoYears": "Last 2 years",
+  "healthSyncBackfillAllAvailable": "All available history",
+  "healthSyncBackfillCustomDate": "Custom start date",
+  "healthSyncBackfillSinceDate": "Since {date}",
+  "@healthSyncBackfillSinceDate": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "qrReceiveTitle": "Receive via QR",
   "qrReceiveScannerError": "Scanner error: {error}",
   "@qrReceiveScannerError": {
