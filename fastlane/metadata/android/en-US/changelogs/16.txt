@@ -1,0 +1,2 @@
+• Prepare the app for multi-language support with full localization infrastructure across screens, exported PDFs, error messages, and date formatting.
+• Fix an Android release-build issue by keeping ONNX Runtime classes intact during minification so on-device ML lab report extraction works reliably.
