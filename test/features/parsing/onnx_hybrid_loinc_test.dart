@@ -21,15 +21,22 @@ class _FakeOnnxRuntime implements OnnxRuntimePort {
   _FakeOnnxRuntime({
     this.failEncoder = false,
     this.failTier1 = false,
+    this.failOrt = false,
     Float32List? output,
   }) : _output = output ?? Float32List.fromList([0.5, 0.5]);
 
   final bool failEncoder;
   final bool failTier1;
+  final bool failOrt;
   final Float32List _output;
+  final List<String> requestedAssets = [];
 
   @override
   Future<OnnxSessionPort> createSessionFromAsset(String assetKey) async {
+    requestedAssets.add(assetKey);
+    if (failOrt && assetKey.endsWith('.ort')) {
+      throw StateError('ort missing: $assetKey');
+    }
     if (assetKey.contains('loinc_encoder') && failEncoder) {
       throw StateError('encoder init failed');
     }
@@ -917,6 +924,168 @@ leaf_value=-1.0 2.0
     }
     expect(fakeSession.calls, 0);
   });
+
+  test(
+    'LoincInt8Index.fromLoincTsvGzipBytes derives records and validates sizes',
+    () {
+      final tsv = [
+        '#LOINC\t2.83',
+        'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\tLONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK',
+        '100-1\tAlpha test\tBld\tQn\tCHEM\tAlpha\tAlpha [Mass/volume] in Blood\tr1;r2;r3;r4;r5;r6;r7;r8;r9;r10\tmg/dL\t10',
+        '200-2\tBeta test\tUrine\tQn\tUA\tBeta\tBeta [Mass/volume] in Urine\tBeta\t%\t0',
+      ].join('\n');
+      final tsvGz = Uint8List.fromList(gzip.encode(utf8.encode(tsv)));
+      final vecs = Uint8List.fromList(
+        Int8List.fromList([100, 0, 0, 100]).buffer.asUint8List(),
+      );
+      final scales = Uint8List(4);
+      ByteData.sublistView(scales)
+        ..setUint16(0, 0x2000, Endian.little)
+        ..setUint16(2, 0x2000, Endian.little);
+
+      final index = LoincInt8Index.fromLoincTsvGzipBytes(
+        vectorsBytes: vecs,
+        scalesF16Bytes: scales,
+        loincTsvGzipBytes: tsvGz,
+      );
+      expect(index.dim, 2);
+      expect(index.records, hasLength(2));
+      expect(index.records[0].specimen, 'blood');
+      expect(index.records[0].relatedNames, [
+        'r1',
+        'r2',
+        'r3',
+        'r4',
+        'r5',
+        'r6',
+        'r7',
+        'r8',
+      ]);
+      expect(index.records[1].specimen, 'urine');
+      expect(index.records[1].commonTestRank, 99999);
+      expect(
+        index.searchTopK(Float32List.fromList([0.1, 0.9]), topK: 1).first.index,
+        1,
+      );
+
+      expect(
+        () => LoincInt8Index.fromLoincTsvGzipBytes(
+          vectorsBytes: vecs,
+          scalesF16Bytes: Uint8List(2),
+          loincTsvGzipBytes: tsvGz,
+        ),
+        throwsFormatException,
+      );
+      expect(
+        () => LoincInt8Index.fromLoincTsvGzipBytes(
+          vectorsBytes: Uint8List(3),
+          scalesF16Bytes: scales,
+          loincTsvGzipBytes: tsvGz,
+        ),
+        throwsFormatException,
+      );
+    },
+  );
+
+  test(
+    'AssetMlBundleLoader falls back to LOINC TSV and prefers .ort over .onnx',
+    () async {
+      const prefix = 'assets/ml';
+      const tsvPath = 'assets/loinc/loinc_lab_subset.tsv.gz';
+      final tsv = [
+        '#LOINC\t2.83',
+        'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\tLONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK',
+        '100-1\tMystery test\tBld\tQn\tCHEM\tMystery\tMystery [Mass/volume] in Blood\tMystery\tmg/dL\t10',
+      ].join('\n');
+      final tsvGz = Uint8List.fromList(gzip.encode(utf8.encode(tsv)));
+      final vecs = Uint8List.fromList(
+        Int8List.fromList([100, 100]).buffer.asUint8List(),
+      );
+      final scales = Uint8List(2);
+      ByteData.sublistView(scales).setUint16(0, 0x2000, Endian.little);
+      final tokJson = jsonEncode({
+        'normalizer': {'lowercase': true},
+        'model': {
+          'unk_token': '[UNK]',
+          'continuing_subword_prefix': '##',
+          'vocab': {
+            '[PAD]': 0,
+            '[UNK]': 1,
+            '[CLS]': 2,
+            '[SEP]': 3,
+            'mystery': 4,
+          },
+        },
+      });
+      const lgbmModel = '''
+tree
+Tree=0
+split_feature=0
+threshold=0.5
+decision_type=2
+left_child=-1
+right_child=-2
+leaf_value=-1.0 2.0
+''';
+      final gateCal = jsonEncode({
+        'platt_a': 1.0,
+        'platt_b': 0.0,
+        'threshold': 0.8,
+      });
+
+      final tsvOnlyBundle = _FakeAssetBundle({
+        '$prefix/loinc_tokenizer.json': _stringAsset(tokJson),
+        '$prefix/loinc_ranker.txt': _stringAsset(lgbmModel),
+        '$prefix/accept_gate.txt': _stringAsset(lgbmModel),
+        '$prefix/accept_gate_cal.json': _stringAsset(gateCal),
+        '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
+        '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
+        tsvPath: ByteData.sublistView(tsvGz),
+        '$prefix/tier1_calibration.json': _stringAsset('{}'),
+      });
+
+      final ortRuntime = _FakeOnnxRuntime();
+      final loadedOrt = await AssetMlBundleLoader(
+        runtime: ortRuntime,
+        normalizer: MetricNormalizer(),
+        assetPrefix: prefix,
+        loincTsvAssetPath: tsvPath,
+      ).tryLoad(bundle: tsvOnlyBundle);
+      expect(loadedOrt, isNotNull);
+      expect(loadedOrt!.loincService.index.records.single.code, '100-1');
+      expect(
+        ortRuntime.requestedAssets,
+        containsAll([
+          '$prefix/loinc_encoder_int8.ort',
+          '$prefix/tier1_tagger_int8.ort',
+        ]),
+      );
+      expect(
+        ortRuntime.requestedAssets.any((a) => a.endsWith('.onnx')),
+        isFalse,
+      );
+      await loadedOrt.dispose();
+
+      final onnxFallbackRuntime = _FakeOnnxRuntime(failOrt: true);
+      final loadedOnnx = await AssetMlBundleLoader(
+        runtime: onnxFallbackRuntime,
+        normalizer: MetricNormalizer(),
+        assetPrefix: prefix,
+        loincTsvAssetPath: tsvPath,
+      ).tryLoad(bundle: tsvOnlyBundle);
+      expect(loadedOnnx, isNotNull);
+      expect(
+        onnxFallbackRuntime.requestedAssets,
+        containsAll([
+          '$prefix/loinc_encoder_int8.ort',
+          '$prefix/loinc_encoder_int8.onnx',
+          '$prefix/tier1_tagger_int8.ort',
+          '$prefix/tier1_tagger_int8.onnx',
+        ]),
+      );
+      await loadedOnnx!.dispose();
+    },
+  );
 
   test('LoincAliasFastPath.isCountUnit distinguishes counts from scaled physical units', () {
     expect(LoincAliasFastPath.isCountUnit('X 10³ / µL'), isTrue);

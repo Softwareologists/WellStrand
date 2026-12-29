@@ -11,6 +11,31 @@ val newBuildDir: Directory =
         .get()
 rootProject.layout.buildDirectory.value(newBuildDir)
 
+val minimalOrtAarProp = project.findProperty("minimalOrtAar") as String?
+val minimalOrtAar = if (!minimalOrtAarProp.isNullOrBlank()) {
+    file(minimalOrtAarProp)
+} else {
+    rootProject.file("../build/ort-minimal/onnxruntime-android-minimal.aar")
+}
+if (minimalOrtAar.isFile) {
+    allprojects {
+        repositories {
+            flatDir {
+                dirs(minimalOrtAar.parentFile)
+                content {
+                    includeGroup("local.ort")
+                }
+            }
+        }
+        configurations.configureEach {
+            resolutionStrategy.dependencySubstitution {
+                substitute(module("com.microsoft.onnxruntime:onnxruntime-android"))
+                    .using(module("local.ort:${minimalOrtAar.nameWithoutExtension}:1.0.0"))
+            }
+        }
+    }
+}
+
 subprojects {
     val newSubprojectBuildDir: Directory = newBuildDir.dir(project.name)
     project.layout.buildDirectory.value(newSubprojectBuildDir)
