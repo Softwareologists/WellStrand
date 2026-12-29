@@ -155,7 +155,7 @@ build_pdfium() {
 
 build_apk() {
   log 'Building the APK'
-  "$flutter" build apk --release
+  "$flutter" build apk --release --obfuscate --split-debug-info=build/app/outputs/symbols
 }
 
 check_toolchain

@@ -48,12 +48,15 @@ mkdir -p "$DEST_DIR"
 all_present() {
   IFS=',' read -r -a files <<< "$EXPECTED_FILES"
   for f in "${files[@]}"; do
+    # Pruned in favor of assets/loinc/loinc_lab_subset.tsv.gz to avoid bundling LOINC metadata twice.
+    [[ "$f" == "loinc_index_meta.json.gz" ]] && continue
     [[ -f "$DEST_DIR/$f" ]] || return 1
   done
   return 0
 }
 
 if [[ -f "$STAMP_FILE" ]] && [[ "$(cat "$STAMP_FILE")" == "$EXPECTED_SHA" ]] && all_present; then
+  rm -f "$DEST_DIR/loinc_index_meta.json.gz"
   echo "ML bundle already present and verified (sha256=$EXPECTED_SHA)"
   exit 0
 fi
@@ -99,6 +102,7 @@ if [[ "$ACTUAL_SHA" != "$EXPECTED_SHA" ]]; then
 fi
 
 tar -xzf "$ARCHIVE" -C "$DEST_DIR"
+rm -f "$DEST_DIR/loinc_index_meta.json.gz"
 
 if ! all_present; then
   echo "ERROR: Unpacked archive is missing expected files from manifest." >&2
