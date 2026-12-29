@@ -6,6 +6,7 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/draft_to_fhir_mapper.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
+import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
 void main() {
@@ -595,80 +596,77 @@ UREA / SR.CREATININE RATIO   CALCULATED   21.01   Ratio   < 52
     },
   );
 
-  test(
-    'preserves full test names extending toward METHODOLOGY column for RDW-SD, RDW-CV, and RDWI',
-    () async {
-      PdfTextBlock blk(String text, double l, double t, double r, double b) =>
-          PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+  test('preserves full test names extending toward METHODOLOGY column for RDW-SD, RDW-CV, and RDWI', () async {
+    PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+        PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
 
-      final doc = IngestedPdfDocument(
-        fileName: 'rdw_block_layout.pdf',
-        sha256: 'hash-rdw-block',
-        sizeBytes: 512,
-        pages: [
-          IngestedPdfPage(
-            pageNumber: 1,
-            width: 595,
-            height: 842,
-            fullText: 'TEST NAME METHODOLOGY VALUE UNITS Bio. Ref. Interval.',
-            isLikelyScanned: false,
-            blocks: [
-              blk('TEST', 44.7, 206.9, 67.1, 214.2),
-              blk('NAME', 70.0, 206.9, 95.0, 214.2),
-              blk('METHODOLOGY', 241.3, 206.9, 312.4, 214.2),
-              blk('VALUE', 361.6, 206.9, 391.3, 214.2),
-              blk('UNITS', 426.7, 206.9, 455.4, 214.2),
-              blk('Bio. Ref. Interval.', 490.0, 206.9, 560.0, 214.2),
-              blk('Red', 44.2, 299.9, 58.9, 307.1),
-              blk('Cell', 62.4, 299.9, 76.8, 307.1),
-              blk('Distribution', 80.7, 299.9, 129.1, 307.1),
-              blk('Width', 132.5, 299.9, 156.5, 307.1),
-              blk('-', 160.0, 299.9, 163.0, 307.1),
-              blk('SD', 166.0, 299.9, 177.0, 307.1),
-              blk('(RDW-SD)', 180.5, 299.9, 222.6, 307.1),
-              blk('Calculated', 242.4, 299.9, 285.1, 307.1),
-              blk('46.4', 362.4, 299.9, 380.3, 307.1),
-              blk('fL', 427.0, 299.9, 435.0, 307.1),
-              blk('39-46', 490.0, 299.9, 515.0, 307.1),
-              blk('Red', 44.2, 312.9, 58.9, 320.1),
-              blk('Cell', 62.4, 312.9, 76.8, 320.1),
-              blk('Distribution', 80.7, 312.9, 129.1, 320.1),
-              blk('Width', 132.5, 312.9, 156.5, 320.1),
-              blk('(RDW', 160.3, 312.9, 183.9, 320.1),
-              blk('-', 186.0, 312.9, 189.0, 320.1),
-              blk('CV)', 191.0, 312.9, 206.0, 320.1),
-              blk('Calculated', 242.4, 312.9, 285.1, 320.1),
-              blk('14.2', 363.0, 312.9, 380.3, 320.1),
-              blk('%', 427.0, 312.9, 435.0, 320.1),
-              blk('11.6-14', 490.0, 312.9, 520.0, 320.1),
-              blk('RED', 44.2, 325.7, 58.7, 333.2),
-              blk('CELL', 62.2, 325.7, 80.0, 333.2),
-              blk('DISTRIBUTION', 83.3, 325.7, 138.5, 333.2),
-              blk('WIDTH', 142.1, 325.7, 167.3, 333.2),
-              blk('INDEX', 171.2, 325.7, 194.7, 333.2),
-              blk('(RDWI)', 198.2, 325.7, 225.0, 333.2),
-              blk('Calculated', 242.4, 325.7, 280.2, 333.2),
-              blk('255.5', 362.7, 325.7, 383.3, 333.2),
-            ],
-          ),
-        ],
-      );
+    final doc = IngestedPdfDocument(
+      fileName: 'rdw_block_layout.pdf',
+      sha256: 'hash-rdw-block',
+      sizeBytes: 512,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 1,
+          width: 595,
+          height: 842,
+          fullText: 'TEST NAME METHODOLOGY VALUE UNITS Bio. Ref. Interval.',
+          isLikelyScanned: false,
+          blocks: [
+            blk('TEST', 44.7, 206.9, 67.1, 214.2),
+            blk('NAME', 70.0, 206.9, 95.0, 214.2),
+            blk('METHODOLOGY', 241.3, 206.9, 312.4, 214.2),
+            blk('VALUE', 361.6, 206.9, 391.3, 214.2),
+            blk('UNITS', 426.7, 206.9, 455.4, 214.2),
+            blk('Bio. Ref. Interval.', 490.0, 206.9, 560.0, 214.2),
+            blk('Red', 44.2, 299.9, 58.9, 307.1),
+            blk('Cell', 62.4, 299.9, 76.8, 307.1),
+            blk('Distribution', 80.7, 299.9, 129.1, 307.1),
+            blk('Width', 132.5, 299.9, 156.5, 307.1),
+            blk('-', 160.0, 299.9, 163.0, 307.1),
+            blk('SD', 166.0, 299.9, 177.0, 307.1),
+            blk('(RDW-SD)', 180.5, 299.9, 222.6, 307.1),
+            blk('Calculated', 242.4, 299.9, 285.1, 307.1),
+            blk('46.4', 362.4, 299.9, 380.3, 307.1),
+            blk('fL', 427.0, 299.9, 435.0, 307.1),
+            blk('39-46', 490.0, 299.9, 515.0, 307.1),
+            blk('Red', 44.2, 312.9, 58.9, 320.1),
+            blk('Cell', 62.4, 312.9, 76.8, 320.1),
+            blk('Distribution', 80.7, 312.9, 129.1, 320.1),
+            blk('Width', 132.5, 312.9, 156.5, 320.1),
+            blk('(RDW', 160.3, 312.9, 183.9, 320.1),
+            blk('-', 186.0, 312.9, 189.0, 320.1),
+            blk('CV)', 191.0, 312.9, 206.0, 320.1),
+            blk('Calculated', 242.4, 312.9, 285.1, 320.1),
+            blk('14.2', 363.0, 312.9, 380.3, 320.1),
+            blk('%', 427.0, 312.9, 435.0, 320.1),
+            blk('11.6-14', 490.0, 312.9, 520.0, 320.1),
+            blk('RED', 44.2, 325.7, 58.7, 333.2),
+            blk('CELL', 62.2, 325.7, 80.0, 333.2),
+            blk('DISTRIBUTION', 83.3, 325.7, 138.5, 333.2),
+            blk('WIDTH', 142.1, 325.7, 167.3, 333.2),
+            blk('INDEX', 171.2, 325.7, 194.7, 333.2),
+            blk('(RDWI)', 198.2, 325.7, 225.0, 333.2),
+            blk('Calculated', 242.4, 325.7, 280.2, 333.2),
+            blk('255.5', 362.7, 325.7, 383.3, 333.2),
+          ],
+        ),
+      ],
+    );
 
-      final draft =
-          (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+    final draft =
+        (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
 
-      expect(
-        draft.observations
-            .map((o) => (o.rawLabel, o.numericValue, o.unit))
-            .toList(),
-        [
-          ('Red Cell Distribution Width - SD (RDW-SD)', 46.4, 'fL'),
-          ('Red Cell Distribution Width (RDW - CV)', 14.2, '%'),
-          ('RED CELL DISTRIBUTION WIDTH INDEX (RDWI)', 255.5, null),
-        ],
-      );
-    },
-  );
+    expect(
+      draft.observations
+          .map((o) => (o.rawLabel, o.numericValue, o.unit))
+          .toList(),
+      [
+        ('Red Cell Distribution Width - SD (RDW-SD)', 46.4, 'fL'),
+        ('Red Cell Distribution Width (RDW - CV)', 14.2, '%'),
+        ('RED CELL DISTRIBUTION WIDTH INDEX (RDWI)', 255.5, null),
+      ],
+    );
+  });
 
   test('preserves full test names extending toward METHODOLOGY column for RDW-SD, RDW-CV, and RDWI', () async {
     PdfTextBlock blk(String text, double l, double t, double r, double b) =>
@@ -740,6 +738,354 @@ UREA / SR.CREATININE RATIO   CALCULATED   21.01   Ratio   < 52
         ('RED CELL DISTRIBUTION WIDTH INDEX (RDWI)', 255.5, null),
       ],
     );
+  });
+
+  test('skips page 12 NCEP ATP III reference table while preserving all 10 lipid rows with inline refs', () async {
+    PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+        PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+
+    final blocks = <PdfTextBlock>[
+      // Main table header
+      blk('TEST NAME', 44, 210, 100, 220),
+      blk('TECHNOLOGY', 262, 210, 326, 220),
+      blk('VALUE', 370, 210, 400, 220),
+      blk('UNITS', 432, 210, 462, 220),
+      blk('Bio. Ref. Interval', 488, 210, 565, 220),
+      // 10 lipid rows
+      blk('TOTAL CHOLESTEROL', 44, 226, 145, 236),
+      blk('PHOTOMETRY', 262, 226, 326, 236),
+      blk('148', 370, 226, 388, 236),
+      blk('mg/dL', 432, 226, 460, 236),
+      blk('< 200', 488, 226, 516, 236),
+      blk('HDL CHOLESTEROL - DIRECT', 44, 240, 175, 250),
+      blk('PHOTOMETRY', 262, 240, 326, 250),
+      blk('39', 370, 240, 383, 250),
+      blk('mg/dL', 432, 240, 460, 250),
+      blk('40-60', 488, 240, 516, 250),
+      blk('LDL CHOLESTEROL - DIRECT', 44, 254, 175, 264),
+      blk('PHOTOMETRY', 262, 254, 326, 264),
+      blk('87', 370, 254, 383, 264),
+      blk('mg/dL', 432, 254, 460, 264),
+      blk('< 100', 488, 254, 516, 264),
+      blk('TRIGLYCERIDES', 44, 268, 120, 278),
+      blk('PHOTOMETRY', 262, 268, 326, 278),
+      blk('184', 370, 268, 388, 278),
+      blk('mg/dL', 432, 268, 460, 278),
+      blk('< 150', 488, 268, 516, 278),
+      blk('TC/ HDL CHOLESTEROL RATIO', 44, 282, 185, 292),
+      blk('CALCULATED', 262, 282, 324, 292),
+      blk('3.8', 370, 282, 385, 292),
+      blk('Ratio', 432, 282, 456, 292),
+      blk('3 - 5', 488, 282, 512, 292),
+      blk('TRIG / HDL RATIO', 44, 296, 130, 306),
+      blk('CALCULATED', 262, 296, 324, 306),
+      blk('4.74', 370, 296, 391, 306),
+      blk('Ratio', 432, 296, 456, 306),
+      blk('< 3.12', 488, 296, 520, 306),
+      blk('LDL / HDL RATIO', 44, 310, 125, 320),
+      blk('CALCULATED', 262, 310, 324, 320),
+      blk('2.2', 370, 310, 385, 320),
+      blk('Ratio', 432, 310, 456, 320),
+      blk('1.5-3.5', 488, 310, 522, 320),
+      blk('HDL / LDL RATIO', 44, 324, 125, 334),
+      blk('CALCULATED', 262, 324, 324, 334),
+      blk('0.45', 370, 324, 391, 334),
+      blk('Ratio', 432, 324, 456, 334),
+      blk('> 0.40', 488, 324, 520, 334),
+      blk('NON-HDL CHOLESTEROL', 44, 338, 165, 348),
+      blk('CALCULATED', 262, 338, 324, 348),
+      blk('109.66', 370, 338, 400, 348),
+      blk('mg/dL', 432, 338, 460, 348),
+      blk('< 160', 488, 338, 516, 348),
+      blk('VLDL CHOLESTEROL', 44, 352, 145, 362),
+      blk('CALCULATED', 262, 352, 324, 362),
+      blk('36.75', 370, 352, 396, 362),
+      blk('mg/dL', 432, 352, 460, 362),
+      blk('5 - 40', 488, 352, 516, 362),
+      // Footer notes and Method section
+      blk('Please correlate with clinical conditions.', 44, 370, 230, 380),
+      blk('Method :', 44, 392, 90, 402),
+      blk(
+        'CHOL - Cholesterol Oxidase, Esterase, Peroxidase',
+        44,
+        408,
+        255,
+        418,
+      ),
+      // Multi-analyte NCEP ATP III reference range table
+      blk(
+        '*REFERENCE RANGES AS PER NCEP ATP III GUIDELINES:',
+        46,
+        516,
+        260,
+        525,
+      ),
+      blk('TOTAL CHOLESTEROL', 46, 532, 138, 541),
+      blk('(mg/dl)', 164, 532, 198, 541),
+      blk('HDL', 208, 532, 228, 541),
+      blk('(mg/dl)', 256, 532, 290, 541),
+      blk('LDL', 298, 532, 316, 541),
+      blk('(mg/dl)', 386, 532, 420, 541),
+      blk('TRIGLYCERIDES', 430, 532, 502, 541),
+      blk('(mg/dl)', 524, 532, 558, 541),
+      blk('DESIRABLE', 46, 548, 95, 557),
+      blk('<200', 164, 548, 188, 557),
+      blk('LOW', 208, 548, 228, 557),
+      blk('<40', 256, 548, 275, 557),
+      blk('OPTIMAL', 298, 548, 336, 557),
+      blk('<100', 386, 548, 410, 557),
+      blk('NORMAL', 430, 548, 468, 557),
+      blk('<150', 524, 548, 548, 557),
+      blk('BORDERLINE HIGH', 46, 562, 126, 571),
+      blk('200-239', 164, 562, 198, 571),
+      blk('HIGH', 208, 562, 232, 571),
+      blk('>60', 256, 562, 275, 571),
+      blk('NEAR OPTIMAL', 298, 562, 366, 571),
+      blk('100-129', 386, 562, 420, 571),
+      blk('BORDERLINE HIGH', 430, 562, 510, 571),
+      blk('150-199', 524, 562, 558, 571),
+      blk('HIGH', 46, 576, 70, 585),
+      blk('>240', 164, 576, 188, 585),
+      blk('BORDERLINE HIGH', 298, 576, 378, 585),
+      blk('130-159', 386, 576, 420, 585),
+      blk('HIGH', 430, 576, 454, 585),
+      blk('200-499', 524, 576, 558, 585),
+      blk('HIGH', 298, 590, 322, 599),
+      blk('160-189', 386, 590, 420, 599),
+      blk('VERY HIGH', 430, 590, 478, 599),
+      blk('>500', 524, 590, 548, 599),
+      blk('VERY HIGH', 298, 604, 346, 613),
+      blk('>190', 386, 604, 410, 613),
+      blk(
+        'Alert !!! 10-12 hours fasting is mandatory for lipid parameters.',
+        46,
+        624,
+        350,
+        633,
+      ),
+    ];
+
+    final doc = IngestedPdfDocument(
+      fileName: 'lipid_page12.pdf',
+      sha256: 'hash-lipid-p12',
+      sizeBytes: 1024,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 12,
+          width: 595,
+          height: 842,
+          fullText: 'LIPID PROFILE TEST NAME TECHNOLOGY VALUE UNITS Bio. Ref. Interval',
+          isLikelyScanned: false,
+          blocks: blocks,
+        ),
+      ],
+    );
+
+    final draft =
+        (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+    expect(draft.observations, hasLength(10));
+    final byLabel = {for (final o in draft.observations) o.rawLabel: o};
+    expect(byLabel.keys, [
+      'TOTAL CHOLESTEROL',
+      'HDL CHOLESTEROL - DIRECT',
+      'LDL CHOLESTEROL - DIRECT',
+      'TRIGLYCERIDES',
+      'TC/ HDL CHOLESTEROL RATIO',
+      'TRIG / HDL RATIO',
+      'LDL / HDL RATIO',
+      'HDL / LDL RATIO',
+      'NON-HDL CHOLESTEROL',
+      'VLDL CHOLESTEROL',
+    ]);
+    expect(byLabel['TOTAL CHOLESTEROL']!.numericValue, 148);
+    expect(byLabel['TOTAL CHOLESTEROL']!.refHigh, 200);
+    expect(byLabel['HDL CHOLESTEROL - DIRECT']!.refLow, 40);
+    expect(byLabel['HDL CHOLESTEROL - DIRECT']!.refHigh, 60);
+    expect(byLabel['LDL CHOLESTEROL - DIRECT']!.refHigh, 100);
+    expect(byLabel['TRIGLYCERIDES']!.refHigh, 150);
+  });
+
+  test('backfills missing inline refs from a multi-analyte NCEP ATP III reference table without mis-matching derived rows', () async {
+    PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+        PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+
+    final blocks = <PdfTextBlock>[
+      blk('TEST NAME', 44, 210, 100, 220),
+      blk('TECHNOLOGY', 262, 210, 326, 220),
+      blk('VALUE', 370, 210, 400, 220),
+      blk('UNITS', 432, 210, 462, 220),
+      blk('TOTAL CHOLESTEROL', 44, 226, 145, 236),
+      blk('PHOTOMETRY', 262, 226, 326, 236),
+      blk('148', 370, 226, 388, 236),
+      blk('mg/dL', 432, 226, 460, 236),
+      blk('LDL CHOLESTEROL - DIRECT', 44, 240, 175, 250),
+      blk('PHOTOMETRY', 262, 240, 326, 250),
+      blk('87', 370, 240, 383, 250),
+      blk('mg/dL', 432, 240, 460, 250),
+      blk('TRIGLYCERIDES', 44, 254, 120, 264),
+      blk('PHOTOMETRY', 262, 254, 326, 264),
+      blk('184', 370, 254, 388, 264),
+      blk('mg/dL', 432, 254, 460, 264),
+      blk('TC/ HDL CHOLESTEROL RATIO', 44, 268, 185, 278),
+      blk('CALCULATED', 262, 268, 324, 278),
+      blk('3.8', 370, 268, 385, 278),
+      blk('Ratio', 432, 268, 456, 278),
+      blk('NON-HDL CHOLESTEROL', 44, 282, 165, 292),
+      blk('CALCULATED', 262, 282, 324, 292),
+      blk('109.66', 370, 282, 400, 292),
+      blk('mg/dL', 432, 282, 460, 292),
+      blk('VLDL CHOLESTEROL', 44, 296, 145, 306),
+      blk('CALCULATED', 262, 296, 324, 306),
+      blk('36.75', 370, 296, 396, 306),
+      blk('mg/dL', 432, 296, 460, 306),
+      blk(
+        '*REFERENCE RANGES AS PER NCEP ATP III GUIDELINES:',
+        46,
+        330,
+        260,
+        339,
+      ),
+      blk('TOTAL CHOLESTEROL', 46, 346, 138, 355),
+      blk('(mg/dl)', 164, 346, 198, 355),
+      blk('HDL', 208, 346, 228, 355),
+      blk('(mg/dl)', 256, 346, 290, 355),
+      blk('LDL', 298, 346, 316, 355),
+      blk('(mg/dl)', 386, 346, 420, 355),
+      blk('TRIGLYCERIDES', 430, 346, 502, 355),
+      blk('(mg/dl)', 524, 346, 558, 355),
+      blk('DESIRABLE', 46, 362, 95, 371),
+      blk('<200', 164, 362, 188, 371),
+      blk('LOW', 208, 362, 228, 371),
+      blk('<40', 256, 362, 275, 371),
+      blk('OPTIMAL', 298, 362, 336, 371),
+      blk('<100', 386, 362, 410, 371),
+      blk('NORMAL', 430, 362, 468, 371),
+      blk('<150', 524, 362, 548, 371),
+      blk('BORDERLINE HIGH', 46, 376, 126, 385),
+      blk('200-239', 164, 376, 198, 385),
+      blk('HIGH', 208, 376, 232, 385),
+      blk('>60', 256, 376, 275, 385),
+      blk('NEAR OPTIMAL', 298, 376, 366, 385),
+      blk('100-129', 386, 376, 420, 385),
+      blk('BORDERLINE HIGH', 430, 376, 510, 385),
+      blk('150-199', 524, 376, 558, 385),
+      blk('HIGH', 46, 390, 70, 399),
+      blk('>240', 164, 390, 188, 399),
+      blk('BORDERLINE HIGH', 298, 390, 378, 399),
+      blk('130-159', 386, 390, 420, 399),
+      blk('HIGH', 430, 390, 454, 399),
+      blk('200-499', 524, 390, 558, 399),
+      blk('VERY HIGH', 298, 404, 346, 413),
+      blk('>190', 386, 404, 410, 413),
+      blk('VERY HIGH', 430, 404, 478, 413),
+      blk('>500', 524, 404, 548, 413),
+    ];
+
+    final doc = IngestedPdfDocument(
+      fileName: 'lipid_backfill.pdf',
+      sha256: 'hash-lipid-backfill',
+      sizeBytes: 1024,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 12,
+          width: 595,
+          height: 842,
+          fullText: 'LIPID PROFILE TEST NAME TECHNOLOGY VALUE UNITS',
+          isLikelyScanned: false,
+          blocks: blocks,
+        ),
+      ],
+    );
+
+    final draft =
+        (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+    expect(draft.observations, hasLength(6));
+    final byLabel = {for (final o in draft.observations) o.rawLabel: o};
+    expect(byLabel['TOTAL CHOLESTEROL']!.refLow, isNull);
+    expect(byLabel['TOTAL CHOLESTEROL']!.refHigh, 200);
+    expect(byLabel['LDL CHOLESTEROL - DIRECT']!.refLow, isNull);
+    expect(byLabel['LDL CHOLESTEROL - DIRECT']!.refHigh, 100);
+    expect(byLabel['TRIGLYCERIDES']!.refLow, isNull);
+    expect(byLabel['TRIGLYCERIDES']!.refHigh, 150);
+    expect(byLabel['TC/ HDL CHOLESTEROL RATIO']!.rawReferenceText, isNull);
+    expect(byLabel['NON-HDL CHOLESTEROL']!.rawReferenceText, isNull);
+    expect(byLabel['VLDL CHOLESTEROL']!.rawReferenceText, isNull);
+  });
+
+  test('parses page 18 two-column below-row fasting glucose reference table with large vertical gap', () async {
+    PdfTextBlock blk(String text, double l, double t, double r, double b) =>
+        PdfTextBlock(text: text, left: l, top: t, right: r, bottom: b);
+
+    final doc = IngestedPdfDocument(
+      fileName: 'glucose_page18.pdf',
+      sha256: 'hash-glucose-p18',
+      sizeBytes: 512,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 18,
+          width: 595,
+          height: 842,
+          fullText: 'TEST NAME TECHNOLOGY VALUE UNITS',
+          isLikelyScanned: false,
+          blocks: [
+            blk('TEST NAME', 44, 210, 100, 220),
+            blk('TECHNOLOGY', 298, 210, 362, 220),
+            blk('VALUE', 426, 210, 456, 220),
+            blk('UNITS', 484, 210, 514, 220),
+            blk('FASTING BLOOD SUGAR(GLUCOSE)', 44, 232, 212, 242),
+            blk('PHOTOMETRY', 298, 232, 362, 242),
+            blk('70', 426, 232, 439, 242),
+            blk('mg/dL', 484, 232, 512, 242),
+            // Large (~55pt) whitespace before ref cue
+            blk('Bio. Ref. Interval. :-', 44, 287, 136, 297),
+            blk(
+              'As per ADA Guideline: Fasting Plasma Glucose (FPG)',
+              50,
+              312,
+              280,
+              322,
+            ),
+            blk('Normal', 50, 329, 86, 339),
+            blk('70 to 100 mg/dl', 142, 329, 216, 339),
+            blk('Prediabetes', 50, 346, 104, 356),
+            blk('100 mg/dl to 125 mg/dl', 142, 346, 246, 356),
+            blk('Diabetes', 50, 363, 92, 373),
+            blk('126 mg/dl or higher', 142, 363, 232, 373),
+            blk('Note :', 44, 392, 74, 402),
+          ],
+        ),
+      ],
+    );
+
+    final draft =
+        (await extractor.extract(doc) as Success<ParsedReportDraft>).value;
+
+    expect(draft.observations, hasLength(1));
+    final obs = draft.observations.first;
+    expect(obs.rawLabel, 'FASTING BLOOD SUGAR(GLUCOSE)');
+    expect(obs.numericValue, 70);
+    expect(obs.unit, 'mg/dL');
+    expect(obs.refLow, 70);
+    expect(obs.refHigh, 100);
+    expect(obs.needsReview, isFalse);
+  });
+
+  test('MultiLineRangeParser.parseSingleRangeExpr handles mid-range units and trailing comparators', () {
+    final betweenWithUnit = MultiLineRangeParser.parseSingleRangeExpr(
+      '100 mg/dl to 125 mg/dl',
+    );
+    expect(betweenWithUnit.ok, isTrue);
+    expect(betweenWithUnit.low, 100);
+    expect(betweenWithUnit.high, 125);
+
+    final orHigher = MultiLineRangeParser.parseSingleRangeExpr(
+      '126 mg/dl or higher',
+    );
+    expect(orHigher.ok, isTrue);
+    expect(orHigher.low, 126);
+    expect(orHigher.high, isNull);
   });
 }
 
