@@ -12,6 +12,7 @@ import 'package:phr/features/parsing/data/asset_ml_bundle_loader.dart';
 import 'package:phr/features/parsing/domain/accept_gate_scorer.dart';
 import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
+import 'package:phr/features/parsing/domain/loinc_alias_fast_path.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
@@ -915,5 +916,18 @@ leaf_value=-1.0 2.0
       );
     }
     expect(fakeSession.calls, 0);
+  });
+
+  test('LoincAliasFastPath.isCountUnit distinguishes counts from scaled physical units', () {
+    expect(LoincAliasFastPath.isCountUnit('X 10³ / µL'), isTrue);
+    expect(LoincAliasFastPath.isCountUnit('lakhs/cumm'), isTrue);
+    expect(LoincAliasFastPath.isCountUnit('X 10^6/µL'), isTrue);
+    expect(LoincAliasFastPath.isCountUnit('Cells/cu.mm'), isTrue);
+    expect(LoincAliasFastPath.isCountUnit('(X 10^3 mg/dL)'), isFalse);
+    expect(LoincAliasFastPath.isCountUnit('10*3.mg/dL'), isFalse);
+    expect(LoincInt8Index.normalizeUnitToken('X 10³ / µL'), '10*3/ul');
+    expect(LoincInt8Index.normalizeUnitToken('(X 10^3 mg/dL)'), '10*3.mg/dl');
+    expect(LoincInt8Index.normalizeUnitToken('lakhs/cumm'), '10*5/ul');
+    expect(LoincInt8Index.normalizeUnitToken('gm/dL'), 'g/dl');
   });
 }

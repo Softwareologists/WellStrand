@@ -8,6 +8,7 @@ import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/status_interpretation.dart';
 import 'package:phr/core/normalization/ucum_converter.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/utils/result.dart';
 
 enum ValueNormalizationStatus {
@@ -50,71 +51,8 @@ class UnitInferenceResult extends Equatable {
 }
 
 class UnitNormalizer {
-  static const Map<String, String> _unitAliases = {
-    'mg/dl': 'mg/dL',
-    'mmol/l': 'mmol/L',
-    'mmol/mol': 'mmol/mol',
-    'umol/l': 'umol/L',
-    'pmol/l': 'pmol/L',
-    'g/dl': 'g/dL',
-    'g/l': 'g/L',
-    'ng/dl': 'ng/dL',
-    'uiu/ml': 'uIU/mL',
-    'miu/l': 'mIU/L',
-    '10*3/ul': '10*3/uL',
-    '10^3/ul': '10*3/uL',
-    'x10^3/ul': '10*3/uL',
-    'x103/ul': '10*3/uL',
-    'k/ul': '10*3/uL',
-    'thou/ul': '10*3/uL',
-    '10*9/l': '10*9/L',
-    '10^9/l': '10*9/L',
-    'x10^9/l': '10*9/L',
-    '/ul': '/uL',
-    'cells/ul': '/uL',
-    'ml/min/1.73m2': 'mL/min/1.73m2',
-    'ml/min/1.73m^2': 'mL/min/1.73m2',
-    'u/l': 'U/L',
-    'iu/l': 'U/L',
-    'ng/ml': 'ng/mL',
-    'pg/ml': 'pg/mL',
-    'ug/dl': 'ug/dL',
-    'mg/l': 'mg/L',
-    'fl': 'fL',
-    '10^6/ul': '10*6/uL',
-    '10*6/ul': '10*6/uL',
-    'x10^6/ul': '10*6/uL',
-    'x106/ul': '10*6/uL',
-    'mil/ul': '10*6/uL',
-    '10*12/l': '10*12/L',
-    'mm/h': 'mm/h',
-    'mm/hr': 'mm/h',
-    'mm/1sthr': 'mm/h',
-    'mmhg': 'mm[Hg]',
-    'mm[hg]': 'mm[Hg]',
-    '/min': '/min',
-    'bpm': '/min',
-    'beats/min': '/min',
-    'kg': 'kg',
-    'kilograms': 'kg',
-    'lb': 'lb',
-    'lbs': 'lb',
-    'pounds': 'lb',
-    'steps': 'steps',
-    'count': 'steps',
-    '%': '%',
-    'percent': '%',
-  };
-
-  static String canonicalize(String rawUnit) {
-    final compact = rawUnit
-        .trim()
-        .replaceAll('\u00B5', 'u')
-        .replaceAll('\u03BC', 'u')
-        .replaceAll(RegExp(r'\s+'), '');
-    final mapped = _unitAliases[compact.toLowerCase()];
-    return mapped ?? rawUnit.trim();
-  }
+  static String canonicalize(String rawUnit) =>
+      UnitParser.canonicalize(rawUnit);
 }
 
 class NormalizedObservation extends Equatable {

@@ -1,0 +1,105 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
+
+void main() {
+  group('UnitParser.canonicalize', () {
+    test('normalizes multiplication-format count units', () {
+      expect(UnitParser.canonicalize('X 10^6/µL'), '10*6/uL');
+      expect(UnitParser.canonicalize('x 10^3/μL'), '10*3/uL');
+      expect(UnitParser.canonicalize('X 10³ / µL'), '10*3/uL');
+      expect(UnitParser.canonicalize('× 10⁶ / µL'), '10*6/uL');
+      expect(UnitParser.canonicalize('· 10⁹ / L'), '10*9/L');
+      expect(UnitParser.canonicalize('• 10¹² / L'), '10*12/L');
+      expect(UnitParser.canonicalize('10*3/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('10^-3/uL'), '10*-3/uL');
+      expect(UnitParser.canonicalize('10e3/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('x 10e9/L'), '10*9/L');
+      expect(UnitParser.canonicalize('x1e3/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('E3/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('X 103/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('x106/uL'), '10*6/uL');
+      expect(UnitParser.canonicalize('x109/L'), '10*9/L');
+      expect(UnitParser.canonicalize('x1012/L'), '10*12/L');
+      expect(UnitParser.canonicalize('(× 10³ / µL)'), '10*3/uL');
+      expect(UnitParser.canonicalize('10^3 cells/uL'), '10*3/uL');
+    });
+
+    test('normalizes scaled physical units with dot notation', () {
+      expect(UnitParser.canonicalize('(X 10^3 mg/dL)'), '10*3.mg/dL');
+      expect(UnitParser.canonicalize('× 10³ mg/dL'), '10*3.mg/dL');
+      expect(UnitParser.canonicalize('x10*2 U/L'), '10*2.U/L');
+      expect(UnitParser.canonicalize('10^-3 g/L'), '10*-3.g/L');
+      expect(UnitParser.canonicalize('10^3*mg/dL'), '10*3.mg/dL');
+    });
+
+    test('normalizes regional count multipliers and synonyms', () {
+      expect(UnitParser.canonicalize('lakhs/cumm'), '10*5/uL');
+      expect(UnitParser.canonicalize('lakh/cu.mm'), '10*5/uL');
+      expect(UnitParser.canonicalize('lac/mm³'), '10*5/uL');
+      expect(UnitParser.canonicalize('thou/cumm'), '10*3/uL');
+      expect(UnitParser.canonicalize('thousand/µL'), '10*3/uL');
+      expect(UnitParser.canonicalize('K/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('mill/cu.mm'), '10*6/uL');
+      expect(UnitParser.canonicalize('Million/cu.mm'), '10*6/uL');
+      expect(UnitParser.canonicalize('M/uL'), '10*6/uL');
+      expect(UnitParser.canonicalize('bill/L'), '10*9/L');
+      expect(UnitParser.canonicalize('gm/dL'), 'g/dL');
+      expect(UnitParser.canonicalize('mcg/dL'), 'ug/dL');
+      expect(UnitParser.canonicalize('mm / hr'), 'mm/h');
+      expect(UnitParser.canonicalize('mm/1sthr'), 'mm/h');
+      expect(UnitParser.canonicalize('Cells/cu.mm'), '/uL');
+      expect(UnitParser.canonicalize('mL/min/1.73 m²'), 'mL/min/1.73m2');
+      expect(UnitParser.canonicalize('mL/min/1.73 m2'), 'mL/min/1.73m2');
+      expect(UnitParser.canonicalize('IU/L'), 'U/L');
+      expect(UnitParser.canonicalize('µIU/mL'), 'uIU/mL');
+      expect(UnitParser.canonicalize('mEq/L'), 'mEq/L');
+      expect(UnitParser.canonicalize('Ratio'), 'Ratio');
+      expect(UnitParser.canonicalize('%'), '%');
+    });
+  });
+
+  group('UnitParser.looksLikeUnit', () {
+    test('accepts valid units and rejects noise and range bands', () {
+      expect(UnitParser.looksLikeUnit('(X 10^3 mg/dL)'), isTrue);
+      expect(UnitParser.looksLikeUnit('X 10³ / µL'), isTrue);
+      expect(UnitParser.looksLikeUnit('lakhs/cumm'), isTrue);
+      expect(UnitParser.looksLikeUnit('mm / hr'), isTrue);
+      expect(UnitParser.looksLikeUnit('mL/min/1.73 m2'), isTrue);
+
+      expect(UnitParser.looksLikeUnit('X'), isFalse);
+      expect(UnitParser.looksLikeUnit('x-ray'), isFalse);
+      expect(UnitParser.looksLikeUnit('100 to 125'), isFalse);
+      expect(UnitParser.looksLikeUnit('70 - 100'), isFalse);
+      expect(UnitParser.looksLikeUnit('H'), isFalse);
+      expect(UnitParser.looksLikeUnit('HIGH'), isFalse);
+      expect(UnitParser.looksLikeUnit('Adult: 17-43'), isFalse);
+      expect(UnitParser.looksLikeUnit('mg/dl to 125 mg/dl'), isFalse);
+      expect(UnitParser.parse('m/s')?.exponent10, isNull);
+    });
+  });
+
+  group('UnitParser.unitFamily and isCountUnit', () {
+    test(
+      'derives unit families dimensionally without misclassifying scaled units',
+      () {
+        expect(UnitParser.unitFamily('X 10³ / µL'), 'count');
+        expect(UnitParser.unitFamily('lakhs/cumm'), 'count');
+        expect(UnitParser.unitFamily('(X 10^3 mg/dL)'), 'mass_vol');
+        expect(UnitParser.unitFamily('gm/dL'), 'mass_vol');
+        expect(UnitParser.unitFamily('mEq/L'), 'molar_vol');
+        expect(UnitParser.unitFamily('10*2.U/L'), 'activity');
+        expect(UnitParser.unitFamily('mm / hr'), 'rate');
+        expect(UnitParser.unitFamily('mL/min/1.73 m²'), 'egfr');
+        expect(UnitParser.unitFamily('%'), 'percent');
+
+        expect(UnitParser.isCountUnit('X 10³ / µL'), isTrue);
+        expect(UnitParser.isCountUnit('lakhs/cumm'), isTrue);
+        expect(UnitParser.isCountUnit('Cells/cu.mm'), isTrue);
+        expect(UnitParser.isCountUnit('/hpf'), isTrue);
+        expect(UnitParser.isCountUnit('(X 10^3 mg/dL)'), isFalse);
+        expect(UnitParser.isCountUnit('10*3.mg/dL'), isFalse);
+        expect(UnitParser.isCountUnit('mg/dL'), isFalse);
+      },
+    );
+  });
+}

@@ -1,43 +1,10 @@
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 
 /// Deterministic Stage 3a alias fast path with specimen and unit-family
 /// disambiguation matching `tool/ml/hybrid/loinc_hybrid.py`.
 abstract final class LoincAliasFastPath {
-  static const Set<String> _countUnits = {
-    '10*3/ul',
-    '10^3/ul',
-    'x10^3/ul',
-    'x10e3/ul',
-    'x103/ul',
-    'thou/ul',
-    'thou/cumm',
-    'k/ul',
-    '10*9/l',
-    '10^9/l',
-    'x10^9/l',
-    'cells/cumm',
-    'cells/cu.mm',
-    'cell/cumm',
-    'cells/ul',
-    '/cumm',
-    '/cu.mm',
-    '/ul',
-    '10*6/ul',
-    '10^6/ul',
-    'x10^6/ul',
-    'x10e6/ul',
-    'x106/ul',
-    'mil/ul',
-    'mill/cumm',
-    'million/cumm',
-    'million/cu.mm',
-    'm/ul',
-    '10*12/l',
-    '10^12/l',
-    'x10^12/l',
-  };
-
   static const Map<String, (String pctCode, String absCode)> _wbcDiffCodes = {
     'neutrophil': ('770-8', '751-8'),
     'neutrophils': ('770-8', '751-8'),
@@ -271,14 +238,8 @@ abstract final class LoincAliasFastPath {
   static bool isPercentUnit(String? unit) =>
       LoincInt8Index.normalizeUnitToken(unit ?? '') == '%';
 
-  static bool isCountUnit(String? unit) {
-    final norm = LoincInt8Index.normalizeUnitToken(unit ?? '');
-    return _countUnits.contains(norm) ||
-        norm.contains('/cu') ||
-        norm.contains('10*3') ||
-        norm.contains('10^3') ||
-        norm.contains('thou/');
-  }
+  static bool isCountUnit(String? unit) =>
+      unit != null && UnitParser.isCountUnit(unit);
 
   static String? resolve({
     required String label,

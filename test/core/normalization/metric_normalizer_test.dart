@@ -383,4 +383,75 @@ void main() {
     expect(reading('Hemoglobin', 0.9, 'g/dL').normalizedValue, 0.9);
     expect(reading('Glucose', 2500, 'mg/dL').normalizedValue, 2500);
   });
+
+  test('normalizes scaled multiplication-format units and regional counts with bounds', () {
+    final glucose = normalizer.normalizeObservation(
+      FhirObservation(
+        id: 'o-glu-scaled',
+        patientId: 'p1',
+        code: const FhirCodeableConcept(text: 'Glucose'),
+        effectiveDateTime: DateTime.utc(2026, 2, 6),
+        valueQuantity: const FhirQuantity(value: 0.095, unit: '(X 10^3 mg/dL)'),
+        referenceRange: const [
+          FhirReferenceRange(
+            low: FhirQuantity(value: 0.07, unit: '(X 10^3 mg/dL)'),
+            high: FhirQuantity(value: 0.1, unit: '(X 10^3 mg/dL)'),
+          ),
+        ],
+        provenance: provenance,
+      ),
+    );
+    expect(glucose.canonicalCode, '2345-7');
+    expect(glucose.normalizedValue, closeTo(95.0, 1e-6));
+    expect(glucose.normalizedUnit, 'mg/dL');
+    expect(glucose.normalizedRefLow, closeTo(70.0, 1e-6));
+    expect(glucose.normalizedRefHigh, closeTo(100.0, 1e-6));
+    expect(glucose.originalValue, 0.095);
+    expect(glucose.originalUnit, '(X 10^3 mg/dL)');
+    expect(glucose.interpretation, ObservationInterpretation.normal);
+
+    final platelet = normalizer.normalizeObservation(
+      FhirObservation(
+        id: 'o-plt-lakhs',
+        patientId: 'p1',
+        code: const FhirCodeableConcept(text: 'Platelet Count'),
+        effectiveDateTime: DateTime.utc(2026, 2, 6),
+        valueQuantity: const FhirQuantity(value: 1.52, unit: 'lakhs/cumm'),
+        referenceRange: const [
+          FhirReferenceRange(
+            low: FhirQuantity(value: 1.5, unit: 'lakhs/cumm'),
+            high: FhirQuantity(value: 4.1, unit: 'lakhs/cumm'),
+          ),
+        ],
+        provenance: provenance,
+      ),
+    );
+    expect(platelet.normalizedValue, closeTo(152.0, 1e-6));
+    expect(platelet.normalizedUnit, '10*3/uL');
+    expect(platelet.normalizedRefLow, closeTo(150.0, 1e-6));
+    expect(platelet.normalizedRefHigh, closeTo(410.0, 1e-6));
+    expect(platelet.interpretation, ObservationInterpretation.normal);
+
+    final wbc = normalizer.normalizeObservation(
+      FhirObservation(
+        id: 'o-wbc-x103',
+        patientId: 'p1',
+        code: const FhirCodeableConcept(text: 'WBC'),
+        effectiveDateTime: DateTime.utc(2026, 2, 6),
+        valueQuantity: const FhirQuantity(value: 8.07, unit: 'X 10³ / µL'),
+        referenceRange: const [
+          FhirReferenceRange(
+            low: FhirQuantity(value: 4.0, unit: 'X 10³ / µL'),
+            high: FhirQuantity(value: 10.0, unit: 'X 10³ / µL'),
+          ),
+        ],
+        provenance: provenance,
+      ),
+    );
+    expect(wbc.normalizedValue, closeTo(8.07, 1e-6));
+    expect(wbc.normalizedUnit, '10*3/uL');
+    expect(wbc.normalizedRefLow, closeTo(4.0, 1e-6));
+    expect(wbc.normalizedRefHigh, closeTo(10.0, 1e-6));
+    expect(wbc.interpretation, ObservationInterpretation.normal);
+  });
 }
