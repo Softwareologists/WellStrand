@@ -262,7 +262,7 @@ class PdfImportController extends Notifier<PdfImportState> {
     return PendingImportDraftState(
       draft: draft,
       retainPdf: state.retainPdf,
-      filterLowConfidenceOnly: state.filterLowConfidenceOnly,
+      filterLowConfidenceOnly: false,
       nextManualIdCounter: state.nextManualIdCounter,
       savedMatchCount: state.savedMatchCount,
       markedForDeletionIds: state.markedForDeletionIds,
@@ -731,11 +731,6 @@ class PdfImportController extends Notifier<PdfImportState> {
 
   void setRetainPdf(bool value) {
     state = state.copyWith(retainPdf: value);
-    _enqueueUpdateDraft();
-  }
-
-  void setFilterLowConfidenceOnly(bool value) {
-    state = state.copyWith(filterLowConfidenceOnly: value);
     _enqueueUpdateDraft();
   }
 

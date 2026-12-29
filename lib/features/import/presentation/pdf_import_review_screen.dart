@@ -8,7 +8,6 @@ import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen_tag_policy.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
-import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/observation_check_page.dart';
@@ -440,14 +439,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     final draft = state.draft!;
     final controller = ref.read(pdfImportControllerProvider.notifier);
     final pageCount = state.document?.pages.length ?? 1;
-    final reviewCount = state.reviewCount;
-
-    final visibleObservations = state.filterLowConfidenceOnly
-        ? draft.observations
-              .where((o) => !state.isMarkedForDeletion(o.id))
-              .where(observationNeedsAttention)
-              .toList()
-        : draft.observations;
     final tagPolicy = _tagPolicyFor(
       draft.observations,
       ref.watch(loincKnowledgeBaseProvider).value,
@@ -467,16 +458,8 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (reviewCount > 0 ||
-                      state.filterLowConfidenceOnly ||
-                      draft.warnings.isNotEmpty) ...[
-                    _buildSummaryCard(
-                      context,
-                      draft: draft,
-                      reviewCount: reviewCount,
-                      filterLowConfidenceOnly: state.filterLowConfidenceOnly,
-                      onToggleFilter: controller.setFilterLowConfidenceOnly,
-                    ),
+                  if (draft.warnings.isNotEmpty) ...[
+                    _buildWarningsStrip(context, draft.warnings),
                     SizedBox(height: layout.sectionSpacing),
                   ],
                   _buildMetadataCard(
@@ -535,35 +518,15 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               ),
             ),
           )
-        else if (visibleObservations.isEmpty)
-          SliverPadding(
-            padding: EdgeInsets.symmetric(
-              horizontal: layout.pageHorizontalPadding,
-            ),
-            sliver: SliverToBoxAdapter(
-              child: ReadableWidthContainer(
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(20),
-                    child: Text(
-                      'No results left to check. Turn off the filter to view all ${formatCount(draft.observations.length, 'result')}.',
-                      style: theme.textTheme.bodyMedium,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
         else
           SliverPadding(
             padding: EdgeInsets.symmetric(
               horizontal: layout.pageHorizontalPadding,
             ),
             sliver: SliverList.builder(
-              itemCount: visibleObservations.length,
+              itemCount: draft.observations.length,
               itemBuilder: (context, index) {
-                final obs = visibleObservations[index];
+                final obs = draft.observations[index];
                 return ReadableWidthContainer(
                   child: Padding(
                     padding: const EdgeInsets.only(bottom: 10),
@@ -664,39 +627,36 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     );
   }
 
-  Widget _buildSummaryCard(
-    BuildContext context, {
-    required ParsedReportDraft draft,
-    required int reviewCount,
-    required bool filterLowConfidenceOnly,
-    required ValueChanged<bool> onToggleFilter,
-  }) {
+  Widget _buildWarningsStrip(BuildContext context, List<String> warnings) {
     final theme = Theme.of(context);
-    final layout = context.layoutTokens;
+    final clinical = context.clinicalColors;
 
-    return Card(
-      child: Padding(
-        padding: EdgeInsets.all(layout.cardPadding),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (reviewCount > 0 || filterLowConfidenceOnly)
-              FilterChip(
-                label: Text('Needs check ($reviewCount)'),
-                selected: filterLowConfidenceOnly,
-                onSelected: onToggleFilter,
-              ),
-            if (draft.warnings.isNotEmpty) ...[
-              if (reviewCount > 0 || filterLowConfidenceOnly)
-                const SizedBox(height: 10),
-              for (final warning in draft.warnings.take(3))
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text('• $warning', style: theme.textTheme.bodySmall),
-                ),
-            ],
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: clinical.reviewBg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_rounded, size: 18, color: clinical.reviewFg),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final warning in warnings.take(3))
+                  Text(
+                    warning,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: clinical.reviewFg,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -663,112 +663,87 @@ void main() {
     },
   );
 
-  testWidgets(
-    'highlights low-confidence rows, filters to needs-check rows, and clears flag after edit',
-    (tester) async {
-      await pumpFlaggedImport(tester);
+  testWidgets('highlights low-confidence rows and clears flag after edit', (
+    tester,
+  ) async {
+    await pumpFlaggedImport(tester);
 
-      expect(find.text('Needs check (3)'), findsOneWidget);
-      expect(find.text('Value needs verification'), findsOneWidget);
-      expect(find.text('Fasting Glucose'), findsOneWidget);
-      expect(find.text('Hemoglobin'), findsOneWidget);
+    expect(find.textContaining('Needs check'), findsNothing);
+    expect(find.text('Value needs verification'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: cardFor('Hemoglobin'),
+        matching: find.text('Check value'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Fasting Glucose'), findsOneWidget);
+    expect(find.text('Hemoglobin'), findsOneWidget);
 
-      await tester.tap(find.text('Needs check (3)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Fasting Glucose'), findsNothing);
-      expect(find.text('Hemoglobin'), findsOneWidget);
+    await tester.tap(checkButtonIn(cardFor('Hemoglobin')));
+    await pumpUntilPageImage(tester);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Value *'),
+      '14.1',
+    );
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await pumpUntilPageImage(tester);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
 
-      await tester.tap(checkButtonIn(cardFor('Hemoglobin')));
-      await pumpUntilPageImage(tester);
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Value *'),
-        '14.1',
-      );
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
-      await pumpUntilPageImage(tester);
-      await tester.tap(find.byTooltip('Close'));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Hemoglobin'), findsNothing);
-      expect(find.text('Needs check (2)'), findsOneWidget);
-    },
-  );
+    expect(find.text('Value needs verification'), findsNothing);
+    expect(
+      find.descendant(
+        of: cardFor('Hemoglobin'),
+        matching: find.text('Check value'),
+      ),
+      findsNothing,
+    );
+  });
 
   testWidgets(
     'approves flagged results from the card and saves them unchanged',
     (tester) async {
       await pumpFlaggedImport(tester);
 
-      expect(find.text('Needs check (3)'), findsOneWidget);
-      await tester.tap(find.text('Needs check (3)'));
-      await tester.pumpAndSettle();
+      expect(find.textContaining('Needs check'), findsNothing);
 
-      await tester.ensureVisible(approveButtonIn(cardFor('TSH')));
-      await tester.pumpAndSettle();
-      await tester.tap(approveButtonIn(cardFor('TSH')));
-      await tester.pumpAndSettle();
-      expect(find.text('TSH'), findsNothing);
-      expect(find.byType(SnackBar), findsNothing);
-
-      // Turn off filter to verify per-card Undo on approved TSH.
-      await scrollToTop(tester);
-      await tester.tap(find.text('Needs check (2)'));
-      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('TSH'),
         250,
         scrollable: find.byType(Scrollable).first,
       );
-      await tester.ensureVisible(undoButtonIn(cardFor('TSH')));
-      await tester.pumpAndSettle();
-      await tester.tap(undoButtonIn(cardFor('TSH')));
-      await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.undo_rounded), findsNothing);
-      await scrollToTop(tester);
-      expect(find.text('Needs check (3)'), findsOneWidget);
-
-      // Turn filter back on and approve TSH and Hemoglobin.
-      await tester.tap(find.text('Needs check (3)'));
-      await tester.pumpAndSettle();
       await tester.ensureVisible(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
       await tester.tap(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
-      expect(find.text('TSH'), findsNothing);
       expect(find.byType(SnackBar), findsNothing);
-
       expect(
-        onPressedOf(tester, approveButtonIn(cardFor('Creatinine'))),
-        isNull,
+        find.descendant(of: cardFor('TSH'), matching: find.text('Check value')),
+        findsNothing,
+      );
+      expect(undoButtonIn(cardFor('TSH')), findsOneWidget);
+
+      await tester.tap(undoButtonIn(cardFor('TSH')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(
+          of: cardFor('TSH'),
+          matching: find.byIcon(Icons.undo_rounded),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: cardFor('TSH'), matching: find.text('Check value')),
+        findsOneWidget,
       );
 
-      await scrollToTop(tester);
-      expect(find.text('Needs check (2)'), findsOneWidget);
-      await tester.ensureVisible(approveButtonIn(cardFor('Hemoglobin')));
+      await tester.ensureVisible(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
-      await tester.tap(approveButtonIn(cardFor('Hemoglobin')));
-      await tester.pumpAndSettle();
-      await scrollToTop(tester);
-      expect(find.text('Needs check (1)'), findsOneWidget);
-
-      final removeCreatinine = find.descendant(
-        of: cardFor('Creatinine'),
-        matching: find.byTooltip('Remove result'),
-      );
-      await tester.scrollUntilVisible(
-        removeCreatinine,
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(removeCreatinine);
+      await tester.tap(approveButtonIn(cardFor('TSH')));
       await tester.pumpAndSettle();
       expect(find.byType(SnackBar), findsNothing);
-      await scrollToTop(tester);
-      expect(find.textContaining('No results left to check'), findsOneWidget);
-      await tester.tap(find.text('Needs check (0)'));
-      await tester.pumpAndSettle();
-      expect(find.text('Hemoglobin'), findsOneWidget);
+
       await tester.scrollUntilVisible(
         find.text('Creatinine'),
         250,
@@ -776,12 +751,35 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
+        onPressedOf(tester, approveButtonIn(cardFor('Creatinine'))),
+        isNull,
+      );
+
+      final removeCreatinine = find.descendant(
+        of: cardFor('Creatinine'),
+        matching: find.byTooltip('Remove result'),
+      );
+      await tester.tap(removeCreatinine);
+      await tester.pumpAndSettle();
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
         find.descendant(
           of: cardFor('Creatinine'),
           matching: find.text('Will remove'),
         ),
         findsOneWidget,
       );
+
+      await tester.scrollUntilVisible(
+        find.text('Hemoglobin'),
+        -250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(approveButtonIn(cardFor('Hemoglobin')));
+      await tester.pumpAndSettle();
+      await tester.tap(approveButtonIn(cardFor('Hemoglobin')));
+      await tester.pumpAndSettle();
+
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
       await tester.pumpAndSettle();
 
