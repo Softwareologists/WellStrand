@@ -132,8 +132,7 @@ class ReportImportWorkflowService {
             : extracted.error,
       );
     }
-    final kb = await _loadKnowledgeBase();
-    final bundle = await _loadMlBundle();
+    final (kb, bundle) = await (_loadKnowledgeBase(), _loadMlBundle()).wait;
     var draft = await _finalizeDraft(
       document: effectiveDocument,
       rawDraft: (extracted as Success<ParsedReportDraft>).value,
@@ -359,6 +358,7 @@ class ReportImportWorkflowService {
     final keptSeparateIndices = <int>{};
     final loincMetaById = <String, LoincGateMeta>{};
     var aliasHits = 0;
+    final frameWatch = Stopwatch()..start();
     for (var i = 0; i < draft.observations.length; i++) {
       final obs = draft.observations[i];
       final isStatus = obs.numericValue == null;
@@ -398,6 +398,11 @@ class ReportImportWorkflowService {
         ),
         NoMatchOutcome() => obs,
       });
+      if (i + 1 < draft.observations.length &&
+          frameWatch.elapsedMilliseconds >= 8) {
+        await Future<void>.delayed(Duration.zero);
+        frameWatch.reset();
+      }
     }
 
     final mlCandidateIndices = [
