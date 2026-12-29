@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/presentation/source_page_view.dart';
@@ -45,6 +46,7 @@ class _SourcePageInspectorSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
 
@@ -66,7 +68,10 @@ class _SourcePageInspectorSheet extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Source PDF', style: theme.textTheme.titleLarge),
+                      Text(
+                        l10n.importSourcePdfTitle,
+                        style: theme.textTheme.titleLarge,
+                      ),
                       Text(
                         document.fileName,
                         maxLines: 1,
@@ -78,7 +83,7 @@ class _SourcePageInspectorSheet extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Close'),
+                  child: Text(l10n.commonClose),
                 ),
               ],
             ),

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
@@ -34,10 +35,17 @@ class LabChangeContextSection extends ConsumerWidget {
       (change.stepsPrevious, change.stepsLatest),
     ].where((pair) => pair.$1 != null && pair.$2 != null).toList();
     if (rows.isEmpty) return const SizedBox.shrink();
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
-    final previousDate = formatShortDate(readingTime(change.previous));
-    final latestDate = formatShortDate(readingTime(change.latest));
+    final previousDate = formatShortDate(
+      readingTime(change.previous),
+      locale: l10n.localeName,
+    );
+    final latestDate = formatShortDate(
+      readingTime(change.latest),
+      locale: l10n.localeName,
+    );
 
     return Padding(
       padding: EdgeInsets.only(top: layout.sectionSpacing),
@@ -49,12 +57,12 @@ class LabChangeContextSection extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Between your last two tests',
+                l10n.insightsLabChangeTitle,
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: 2),
               Text(
-                '$previousDate to $latestDate',
+                l10n.insightsDateToDate(previousDate, latestDate),
                 style: theme.textTheme.bodySmall,
               ),
               const SizedBox(height: 8),
@@ -70,7 +78,10 @@ class LabChangeContextSection extends ConsumerWidget {
                         ),
                       ),
                       Text(
-                        '${previous.formattedValue} to ${latest!.formattedValue}',
+                        l10n.insightsValueToValue(
+                          previous.formattedValue,
+                          latest!.formattedValue,
+                        ),
                         style: theme.textTheme.titleSmall?.copyWith(
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),

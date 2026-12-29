@@ -150,7 +150,10 @@ class PdfRetentionModeController extends AsyncNotifier<PdfRetentionMode?> {
     final repo = ref.read(pdfRetentionRepositoryPortProvider);
     if (repo == null) {
       return const Failure(
-        StorageFailure('PDF retention settings unavailable.'),
+        StorageFailure(
+          'PDF retention settings unavailable.',
+          code: AppFailureCode.pdfRetentionUnavailable,
+        ),
       );
     }
     final mode = keep

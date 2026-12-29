@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/pdf_page_preview.dart';
@@ -113,7 +114,7 @@ class _SourcePageViewState extends State<SourcePageView> {
     if (renderedResult is Failure<RenderedPagePreview>) {
       setState(() {
         _loadingImage = false;
-        _imageError = renderedResult.error.message;
+        _imageError = renderedResult.error.localizedMessage(context.l10n);
       });
       return;
     }
@@ -124,7 +125,7 @@ class _SourcePageViewState extends State<SourcePageView> {
         preview.rgbaBytes.isEmpty) {
       setState(() {
         _loadingImage = false;
-        _imageError = 'Page preview is empty.';
+        _imageError = context.l10n.recordsPagePreviewEmpty;
       });
       return;
     }

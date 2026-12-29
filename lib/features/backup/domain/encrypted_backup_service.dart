@@ -109,7 +109,10 @@ class EncryptedBackupService {
   Result<BackupArchiveHeader> inspectHeader(Uint8List archiveBytes) {
     if (archiveBytes.length < _headerLength + _tagLength) {
       return const Failure(
-        ValidationFailure('Backup file is incomplete or too small.'),
+        ValidationFailure(
+          'Backup file is incomplete or too small.',
+          code: AppFailureCode.backupFileTooSmall,
+        ),
       );
     }
     for (var i = 0; i < _magicBytes.length; i++) {
@@ -129,7 +132,11 @@ class EncryptedBackupService {
     final formatVersion = view.getUint16(4, Endian.big);
     if (formatVersion != _formatVersion) {
       return Failure(
-        ValidationFailure('Unsupported backup format version: $formatVersion.'),
+        ValidationFailure(
+          'Unsupported backup format version: $formatVersion.',
+          code: AppFailureCode.backupUnsupportedVersion,
+          params: {'version': '$formatVersion'},
+        ),
       );
     }
 
@@ -140,7 +147,10 @@ class EncryptedBackupService {
         cipherAlgorithm != _cipherAes256Gcm ||
         compressionAlgorithm != _compressionZstd) {
       return const Failure(
-        ValidationFailure('Backup uses unsupported encryption parameters.'),
+        ValidationFailure(
+          'Backup uses unsupported encryption parameters.',
+          code: AppFailureCode.backupUnsupportedEncryption,
+        ),
       );
     }
 
@@ -155,7 +165,10 @@ class EncryptedBackupService {
         nonceLength != _nonceLength ||
         tagLength != _tagLength) {
       return const Failure(
-        ValidationFailure('Backup header contains invalid key parameters.'),
+        ValidationFailure(
+          'Backup header contains invalid key parameters.',
+          code: AppFailureCode.backupInvalidKeyParams,
+        ),
       );
     }
 
@@ -182,7 +195,10 @@ class EncryptedBackupService {
   }) async {
     if (passphrase.isEmpty) {
       return const Failure(
-        ValidationFailure('Backup passphrase cannot be empty.'),
+        ValidationFailure(
+          'Backup passphrase cannot be empty.',
+          code: AppFailureCode.backupPassphraseEmpty,
+        ),
       );
     }
 
@@ -319,7 +335,10 @@ class EncryptedBackupService {
   }) async {
     if (passphrase.isEmpty) {
       return const Failure(
-        ValidationFailure('Enter the backup passphrase to restore.'),
+        ValidationFailure(
+          'Enter the backup passphrase to restore.',
+          code: AppFailureCode.backupPassphraseRequiredToRestore,
+        ),
       );
     }
 
@@ -354,7 +373,10 @@ class EncryptedBackupService {
     );
     if (compressedPayload == null) {
       return const Failure(
-        AuthFailure('Incorrect passphrase or corrupted backup file.'),
+        AuthFailure(
+          'Incorrect passphrase or corrupted backup file.',
+          code: AppFailureCode.backupWrongPassphraseOrCorrupted,
+        ),
       );
     }
 
@@ -379,14 +401,20 @@ class EncryptedBackupService {
     }
     if (decoded is! Map<String, Object?>) {
       return const Failure(
-        ValidationFailure('Backup payload has unexpected structure.'),
+        ValidationFailure(
+          'Backup payload has unexpected structure.',
+          code: AppFailureCode.backupUnexpectedStructure,
+        ),
       );
     }
 
     final rawBundle = decoded['bundle'];
     if (rawBundle is! Map<String, Object?>) {
       return const Failure(
-        ValidationFailure('Backup payload is missing FHIR Bundle.'),
+        ValidationFailure(
+          'Backup payload is missing FHIR Bundle.',
+          code: AppFailureCode.backupMissingFhirBundle,
+        ),
       );
     }
     final bundleResult = FhirBundle.fromJson(rawBundle);
@@ -402,7 +430,10 @@ class EncryptedBackupService {
         for (final item in rawAttachments) {
           if (item is! Map<String, Object?>) {
             return const Failure(
-              ValidationFailure('Backup contains malformed attachment entry.'),
+              ValidationFailure(
+                'Backup contains malformed attachment entry.',
+                code: AppFailureCode.backupMalformedAttachment,
+              ),
             );
           }
           parsedAttachments.add(BackupAttachmentEntry.fromJson(item));
@@ -535,7 +566,12 @@ class EncryptedBackupService {
     } on Object catch (error) {
       await _discardUnsavedRules(payload['matchRules']);
       return Failure(
-        StorageFailure('Restoring the backup failed: $error', cause: error),
+        StorageFailure(
+          'Restoring the backup failed: $error',
+          cause: error,
+          code: AppFailureCode.backupRestoreFailed,
+          params: {'error': '$error'},
+        ),
       );
     }
 

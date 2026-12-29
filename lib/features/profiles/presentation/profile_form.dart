@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -79,12 +80,33 @@ class _ProfileFormState extends State<ProfileForm> {
     );
   }
 
+  String _genderLabel(AppLocalizations l10n, ProfileGender option) =>
+      switch (option) {
+        ProfileGender.female => l10n.profilesGenderFemale,
+        ProfileGender.male => l10n.profilesGenderMale,
+        ProfileGender.other => l10n.profilesGenderOther,
+        ProfileGender.unknown => l10n.profilesGenderOther,
+      };
+
+  String _relationshipLabel(AppLocalizations l10n, ProfileRelationship rel) =>
+      switch (rel) {
+        ProfileRelationship.self => l10n.profilesRelSelf,
+        ProfileRelationship.spouse => l10n.profilesRelSpouse,
+        ProfileRelationship.parent => l10n.profilesRelParent,
+        ProfileRelationship.child => l10n.profilesRelChild,
+        ProfileRelationship.other => l10n.profilesRelOther,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
+    final formattedDob = _birthDate != null
+        ? formatShortDate(_birthDate!, locale: l10n.localeName)
+        : null;
 
     return Form(
       key: _formKey,
@@ -98,7 +120,7 @@ class _ProfileFormState extends State<ProfileForm> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Full Name *',
+                    l10n.profilesFullNameRequiredLabel,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -108,20 +130,20 @@ class _ProfileFormState extends State<ProfileForm> {
                     controller: _nameController,
                     textCapitalization: TextCapitalization.words,
                     textInputAction: TextInputAction.done,
-                    decoration: const InputDecoration(
-                      labelText: 'Full Name',
+                    decoration: InputDecoration(
+                      labelText: l10n.profilesFullNameLabel,
                       floatingLabelBehavior: FloatingLabelBehavior.never,
                     ),
                     validator: (value) {
                       if (value == null || value.trim().isEmpty) {
-                        return 'Please enter a profile name.';
+                        return l10n.profilesFullNameEmptyError;
                       }
                       return null;
                     },
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Date of Birth (Optional)',
+                    l10n.profilesDobLabel,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -132,9 +154,9 @@ class _ProfileFormState extends State<ProfileForm> {
                       Expanded(
                         child: Semantics(
                           button: true,
-                          label: _birthDate != null
-                              ? 'Date of Birth, ${formatShortDate(_birthDate!)}'
-                              : 'Date of Birth, Select date',
+                          label: l10n.profilesDobSemantics(
+                            formattedDob ?? l10n.profilesDobSelectDate,
+                          ),
                           child: InkWell(
                             borderRadius: BorderRadius.circular(16),
                             onTap: _pickBirthDate,
@@ -155,11 +177,9 @@ class _ProfileFormState extends State<ProfileForm> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
-                                    _birthDate != null
-                                        ? formatShortDate(_birthDate!)
-                                        : 'Select date',
+                                    formattedDob ?? l10n.profilesDobSelectDate,
                                     style: theme.textTheme.bodyMedium?.copyWith(
-                                      color: _birthDate != null
+                                      color: formattedDob != null
                                           ? colors.onSurface
                                           : colors.onSurfaceVariant,
                                       fontFeatures: const [
@@ -181,7 +201,7 @@ class _ProfileFormState extends State<ProfileForm> {
                       if (_birthDate != null) ...[
                         const SizedBox(width: 8),
                         IconButton(
-                          tooltip: 'Clear date of birth',
+                          tooltip: l10n.profilesDobClearTooltip,
                           onPressed: () => setState(() => _birthDate = null),
                           icon: const Icon(Icons.close_rounded),
                         ),
@@ -190,7 +210,7 @@ class _ProfileFormState extends State<ProfileForm> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Sex / Gender (Optional)',
+                    l10n.profilesGenderLabel,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -206,7 +226,7 @@ class _ProfileFormState extends State<ProfileForm> {
                         ProfileGender.other,
                       ])
                         ChoiceChip(
-                          label: Text(option.label),
+                          label: Text(_genderLabel(l10n, option)),
                           selected: _gender == option,
                           onSelected: (selected) => setState(
                             () => _gender = selected ? option : null,
@@ -216,7 +236,7 @@ class _ProfileFormState extends State<ProfileForm> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Relationship',
+                    l10n.profilesRelationshipLabel,
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontWeight: FontWeight.w600,
                     ),
@@ -234,7 +254,7 @@ class _ProfileFormState extends State<ProfileForm> {
                         ProfileRelationship.other,
                       ])
                         ChoiceChip(
-                          label: Text(rel.label),
+                          label: Text(_relationshipLabel(l10n, rel)),
                           selected: _relationship == rel,
                           onSelected: (selected) => setState(
                             () => _relationship = selected ? rel : null,

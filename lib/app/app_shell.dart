@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/route_wrappers.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/theme/system_ui.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
@@ -71,8 +72,17 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
+  String _destinationLabel(AppLocalizations l10n, int index) => switch (index) {
+    0 => l10n.shellNavOverview,
+    1 => l10n.shellNavRecords,
+    2 => l10n.shellNavTrends,
+    3 => l10n.shellNavSettings,
+    _ => kAppDestinations[index].label,
+  };
+
   Future<void> _maybeShowResumeImportDialog() async {
     if (_resumeDialogOpen || !mounted) return;
+    final l10n = context.l10n;
     final importState = ref.read(pdfImportControllerProvider);
     if (importState.stage != PdfImportStage.reviewing ||
         !importState.pendingResumePrompt) {
@@ -105,40 +115,43 @@ class _AppShellState extends ConsumerState<AppShell> {
       final title = importState.draft?.reportTitle.trim();
       final reportLabel = (title != null && title.isNotEmpty)
           ? title
-          : (importState.fileName ?? 'Lab report');
+          : (importState.fileName ?? l10n.shellResumeImportDefaultReport);
       final resultCount = importState.draft?.observations.length ?? 0;
-      final resultWord = resultCount == 1 ? 'result' : 'results';
-      final profileSuffix = snapshot.profiles.length > 1
-          ? ' for ${targetProfile.displayName}'
-          : '';
-      final matchNote = importState.savedMatchCount > 0
-          ? ' Any test name matches you chose stay saved if you discard.'
-          : '';
+      final baseMessage = snapshot.profiles.length > 1
+          ? l10n.shellResumeImportBodyForProfile(
+              reportLabel,
+              resultCount,
+              targetProfile.displayName,
+            )
+          : l10n.shellResumeImportBody(reportLabel, resultCount);
+      final contentMessage = importState.savedMatchCount > 0
+          ? '$baseMessage ${l10n.shellResumeImportSavedMatchesNote}'
+          : baseMessage;
 
       final action = await showDialog<_ResumeImportAction>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Unfinished lab import'),
-          content: Text(
-            'You have an unfinished review for "$reportLabel" '
-            '($resultCount $resultWord)$profileSuffix. Would you like to '
-            'continue reviewing or discard it?$matchNote',
-          ),
-          actions: [
-            TextButton(
-              key: const ValueKey('resume_import_discard_button'),
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(_ResumeImportAction.discard),
-              child: const Text('Discard'),
-            ),
-            FilledButton(
-              key: const ValueKey('resume_import_continue_button'),
-              onPressed: () =>
-                  Navigator.of(dialogContext).pop(_ResumeImportAction.resume),
-              child: const Text('Continue'),
-            ),
-          ],
-        ),
+        builder: (dialogContext) {
+          final dialogL10n = dialogContext.l10n;
+          return AlertDialog(
+            title: Text(dialogL10n.shellResumeImportTitle),
+            content: Text(contentMessage),
+            actions: [
+              TextButton(
+                key: const ValueKey('resume_import_discard_button'),
+                onPressed: () =>
+                    Navigator.of(dialogContext)
+                        .pop(_ResumeImportAction.discard),
+                child: Text(dialogL10n.commonDiscard),
+              ),
+              FilledButton(
+                key: const ValueKey('resume_import_continue_button'),
+                onPressed: () =>
+                    Navigator.of(dialogContext).pop(_ResumeImportAction.resume),
+                child: Text(dialogL10n.commonContinue),
+              ),
+            ],
+          );
+        },
       );
       if (!mounted) return;
       switch (action) {
@@ -156,6 +169,7 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final layout = context.layoutTokens;
     final importState = ref.watch(pdfImportControllerProvider);
     final profilesSnapshot = ref.watch(profilesControllerProvider).value;
@@ -215,8 +229,8 @@ class _AppShellState extends ConsumerState<AppShell> {
                             IconButton(
                               key: const ValueKey('shell_rail_toggle_button'),
                               tooltip: extended
-                                  ? 'Collapse navigation'
-                                  : 'Expand navigation',
+                                  ? l10n.shellCollapseNavigationTooltip
+                                  : l10n.shellExpandNavigationTooltip,
                               onPressed: () {
                                 setState(() {
                                   _railExtendedOverride = !extended;
@@ -238,7 +252,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                                 onPressed: () =>
                                     unawaited(launchPdfImport(context, ref)),
                                 icon: const Icon(Icons.add_rounded),
-                                label: const Text('Import PDF'),
+                                label: Text(l10n.commonImportPdf),
                               )
                             else
                               FloatingActionButton(
@@ -246,7 +260,7 @@ class _AppShellState extends ConsumerState<AppShell> {
                                   'shell_rail_import_pdf_fab',
                                 ),
                                 heroTag: 'shell_rail_import_pdf_fab',
-                                tooltip: 'Import PDF',
+                                tooltip: l10n.commonImportPdf,
                                 onPressed: () =>
                                     unawaited(launchPdfImport(context, ref)),
                                 child: const Icon(Icons.add_rounded),
@@ -255,11 +269,13 @@ class _AppShellState extends ConsumerState<AppShell> {
                         ),
                       ),
                       destinations: [
-                        for (final dest in kAppDestinations)
+                        for (var i = 0; i < kAppDestinations.length; i++)
                           NavigationRailDestination(
-                            icon: Icon(dest.icon),
-                            selectedIcon: Icon(dest.selectedIcon),
-                            label: Text(dest.label),
+                            icon: Icon(kAppDestinations[i].icon),
+                            selectedIcon: Icon(
+                              kAppDestinations[i].selectedIcon,
+                            ),
+                            label: Text(_destinationLabel(l10n, i)),
                           ),
                       ],
                     ),
@@ -298,11 +314,11 @@ class _AppShellState extends ConsumerState<AppShell> {
               selectedIndex: widget.navigationShell.currentIndex,
               onDestinationSelected: _onSelectBranch,
               destinations: [
-                for (final dest in kAppDestinations)
+                for (var i = 0; i < kAppDestinations.length; i++)
                   NavigationDestination(
-                    icon: Icon(dest.icon),
-                    selectedIcon: Icon(dest.selectedIcon),
-                    label: dest.label,
+                    icon: Icon(kAppDestinations[i].icon),
+                    selectedIcon: Icon(kAppDestinations[i].selectedIcon),
+                    label: _destinationLabel(l10n, i),
                   ),
               ],
             ),

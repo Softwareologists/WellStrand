@@ -3,6 +3,7 @@ import 'package:phr/core/theme/system_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -41,7 +42,7 @@ class _OnboardingProfileScreenState
       failure: (error) {
         setState(() {
           _submitting = false;
-          _errorMessage = error.message;
+          _errorMessage = error.localizedMessage(context.l10n);
         });
       },
     );
@@ -49,6 +50,7 @@ class _OnboardingProfileScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
     final overlayStyle = edgeToEdgeOverlayStyle(theme.brightness);
@@ -68,17 +70,20 @@ class _OnboardingProfileScreenState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SizedBox(height: 8),
-                        const Center(
+                        Center(
                           child: PhrIllustration(
                             kind: PhrIllustrationKind.onboardingVault,
                             height: 132,
-                            semanticsLabel:
-                                '${Brand.name} private health vault',
+                            semanticsLabel: l10n.profilesOnboardingSemantics(
+                              Brand.name,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'WELCOME TO ${Brand.name.toUpperCase()}',
+                          l10n.profilesOnboardingEyebrow(
+                            Brand.name.toUpperCase(),
+                          ),
                           style: theme.textTheme.labelMedium?.copyWith(
                             color: theme.colorScheme.primary,
                             letterSpacing: 0.8,
@@ -87,21 +92,21 @@ class _OnboardingProfileScreenState
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Create Your Profile',
+                          l10n.profilesOnboardingTitle,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontSize: 22,
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          'Keep lab reports and health trends organized for yourself and your family.',
+                          l10n.profilesOnboardingSubtitle,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 20),
                         ProfileForm(
-                          submitLabel: 'Create Profile',
+                          submitLabel: l10n.profilesCreateProfile,
                           isSubmitting: _submitting,
                           errorMessage: _errorMessage,
                           onSubmit: _submit,

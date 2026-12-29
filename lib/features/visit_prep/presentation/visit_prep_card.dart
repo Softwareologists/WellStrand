@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 
 /// The Overview card that opens the visit preparation.
@@ -39,12 +40,12 @@ class VisitPrepCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Prepare for a visit',
+                      context.l10n.routeVisitPrepTitle,
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 1),
                     Text(
-                      'What changed and questions for your doctor',
+                      context.l10n.visitPrepCardSubtitle,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       ),

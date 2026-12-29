@@ -12,7 +12,10 @@ class UnavailableOcrEngine implements OcrEngine {
   @override
   Future<Result<String>> recognizeText(RenderedPagePreview pageImage) async {
     return const Failure(
-      PlatformFailure('This build does not include text recognition.'),
+      PlatformFailure(
+        'This build does not include text recognition.',
+        code: AppFailureCode.ocrUnavailableBuild,
+      ),
     );
   }
 }

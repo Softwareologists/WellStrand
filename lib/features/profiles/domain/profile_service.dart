@@ -120,7 +120,12 @@ class ProfileService {
     }
     final existing = (existingResult as Success<ProfileSummary?>).value;
     if (existing == null) {
-      return Failure(ValidationFailure('Profile not found: $profileId'));
+      return Failure(
+        ValidationFailure(
+          'Profile not found: $profileId',
+          code: AppFailureCode.profileNotFound,
+        ),
+      );
     }
 
     final updated = existing.patient.copyWith(
@@ -148,7 +153,12 @@ class ProfileService {
     }
     final existing = (existingResult as Success<ProfileSummary?>).value;
     if (existing == null) {
-      return Failure(ValidationFailure('Profile not found: $profileId'));
+      return Failure(
+        ValidationFailure(
+          'Profile not found: $profileId',
+          code: AppFailureCode.profileNotFound,
+        ),
+      );
     }
 
     final setResult = await _repository.setActiveProfileId(profileId);
@@ -165,7 +175,12 @@ class ProfileService {
       return Failure(existingResult.error);
     }
     if ((existingResult as Success<ProfileSummary?>).value == null) {
-      return Failure(ValidationFailure('Profile not found: $profileId'));
+      return Failure(
+        ValidationFailure(
+          'Profile not found: $profileId',
+          code: AppFailureCode.profileNotFound,
+        ),
+      );
     }
 
     final deleteResult = await _repository.deleteProfile(profileId);
@@ -179,7 +194,12 @@ class ProfileService {
   Result<_ValidatedProfileInput> _validateInput(ProfileInput input) {
     final trimmedName = input.displayName.trim();
     if (trimmedName.isEmpty) {
-      return const Failure(ValidationFailure('Profile name is required.'));
+      return const Failure(
+        ValidationFailure(
+          'Profile name is required.',
+          code: AppFailureCode.profileNameRequired,
+        ),
+      );
     }
 
     String? normalizedBirthDate;
@@ -188,7 +208,10 @@ class ProfileService {
       final match = _isoDatePattern.firstMatch(rawDob);
       if (match == null) {
         return const Failure(
-          ValidationFailure('Date of birth must be in YYYY-MM-DD format.'),
+          ValidationFailure(
+            'Date of birth must be in YYYY-MM-DD format.',
+            code: AppFailureCode.profileDobInvalidFormat,
+          ),
         );
       }
       final year = int.parse(match.group(1)!);
@@ -197,14 +220,20 @@ class ProfileService {
       final parsed = DateTime.utc(year, month, day);
       if (parsed.year != year || parsed.month != month || parsed.day != day) {
         return const Failure(
-          ValidationFailure('Date of birth is not a valid calendar date.'),
+          ValidationFailure(
+            'Date of birth is not a valid calendar date.',
+            code: AppFailureCode.profileDobInvalidDate,
+          ),
         );
       }
       final now = _nowProvider();
       final today = DateTime.utc(now.year, now.month, now.day);
       if (parsed.isAfter(today)) {
         return const Failure(
-          ValidationFailure('Date of birth cannot be in the future.'),
+          ValidationFailure(
+            'Date of birth cannot be in the future.',
+            code: AppFailureCode.profileDobInFuture,
+          ),
         );
       }
       normalizedBirthDate = rawDob;

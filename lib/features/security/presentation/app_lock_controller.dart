@@ -30,7 +30,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.verifyPinAndUnlock(pin);
@@ -48,7 +53,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
         );
         return const Success(null);
       case Failure<String>(error: final error):
-        await _syncFailureState(service, latest, error.message);
+        await _syncFailureState(service, latest, error);
         return Failure(error);
     }
   }
@@ -57,7 +62,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.unlockWithBiometrics();
@@ -75,7 +85,9 @@ class AppLockController extends AsyncNotifier<AppLockState> {
         );
         return const Success(null);
       case Failure<void>(error: final error):
-        state = AsyncData(latest.copyWith(errorMessage: error.message));
+        state = AsyncData(
+          latest.copyWith(errorMessage: error.message, error: error),
+        );
         return Failure(error);
     }
   }
@@ -133,7 +145,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   }) async {
     final service = ref.read(appLockServicePortProvider);
     if (service == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.enablePinLock(
@@ -155,7 +172,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.disablePinLock(currentPin: currentPin);
@@ -165,7 +187,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
         state = AsyncData(next);
         return const Success(null);
       case Failure<AppLockState>(error: final error):
-        await _syncFailureState(service, current, error.message);
+        await _syncFailureState(service, current, error);
         return Failure(error);
     }
   }
@@ -177,7 +199,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.rotatePin(
@@ -189,7 +216,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
         state = AsyncData(next);
         return const Success(null);
       case Failure<AppLockState>(error: final error):
-        await _syncFailureState(service, current, error.message);
+        await _syncFailureState(service, current, error);
         return Failure(error);
     }
   }
@@ -198,7 +225,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.setBiometricsEnabled(enabled);
@@ -221,7 +253,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.setAutoLockTimeout(timeout);
@@ -244,7 +281,12 @@ class AppLockController extends AsyncNotifier<AppLockState> {
     final service = ref.read(appLockServicePortProvider);
     final current = state.value;
     if (service == null || current == null) {
-      return const Failure(ValidationFailure('App lock is unavailable.'));
+      return const Failure(
+        ValidationFailure(
+          'App lock is unavailable.',
+          code: AppFailureCode.appLockUnavailable,
+        ),
+      );
     }
 
     final result = await service.setBlockScreenshots(enabled);
@@ -272,7 +314,7 @@ class AppLockController extends AsyncNotifier<AppLockState> {
   Future<void> _syncFailureState(
     AppLockService service,
     AppLockState current,
-    String errorMessage,
+    AppFailure error,
   ) async {
     final configResult = await service.loadConfig();
     if (configResult is Success<AppLockConfig>) {
@@ -282,12 +324,15 @@ class AppLockController extends AsyncNotifier<AppLockState> {
           failedAttempts: config.failedAttempts,
           lockoutUntil: config.lockoutUntil,
           clearLockout: config.lockoutUntil == null,
-          errorMessage: errorMessage,
+          errorMessage: error.message,
+          error: error,
         ),
       );
       return;
     }
-    state = AsyncData(current.copyWith(errorMessage: errorMessage));
+    state = AsyncData(
+      current.copyWith(errorMessage: error.message, error: error),
+    );
   }
 }
 

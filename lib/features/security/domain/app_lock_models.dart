@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:phr/core/errors/app_failure.dart';
 
 const int appLockPinLength = 6;
 
@@ -160,6 +161,7 @@ class AppLockState extends Equatable {
     this.blockScreenshots = true,
     this.lockoutUntil,
     this.errorMessage,
+    this.error,
   });
 
   factory AppLockState.unlockedDisabled({
@@ -186,6 +188,7 @@ class AppLockState extends Equatable {
   final bool blockScreenshots;
   final DateTime? lockoutUntil;
   final String? errorMessage;
+  final AppFailure? error;
 
   bool isLockedOutAt(DateTime now) {
     final until = lockoutUntil;
@@ -210,6 +213,7 @@ class AppLockState extends Equatable {
     bool? blockScreenshots,
     DateTime? lockoutUntil,
     String? errorMessage,
+    AppFailure? error,
     bool clearLockout = false,
     bool clearError = false,
   }) {
@@ -223,6 +227,7 @@ class AppLockState extends Equatable {
       blockScreenshots: blockScreenshots ?? this.blockScreenshots,
       lockoutUntil: clearLockout ? null : (lockoutUntil ?? this.lockoutUntil),
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      error: clearError ? null : (error ?? this.error),
     );
   }
 
@@ -237,5 +242,6 @@ class AppLockState extends Equatable {
     blockScreenshots,
     lockoutUntil,
     errorMessage,
+    error,
   ];
 }

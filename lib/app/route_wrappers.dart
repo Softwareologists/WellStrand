@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/app_version.dart';
 import 'package:phr/app/insight_slots.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/licenses/third_party_licenses.dart';
 import 'package:phr/core/normalization/loinc_providers.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
@@ -135,9 +136,13 @@ Future<void> launchPdfImport(BuildContext context, WidgetRef ref) async {
   await refreshAfterHealthDataImport(ref);
 
   if (!context.mounted) return;
+  final l10n = context.l10n;
   final message = committed.templateLearned
-      ? 'Saved ${committed.report.title} · Lab format remembered'
-      : 'Saved ${committed.report.title} (${committed.observationCount} results)';
+      ? l10n.importSavedTemplateLearned(committed.report.title)
+      : l10n.importSavedWithCount(
+          committed.report.title,
+          committed.observationCount,
+        );
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
 
   await _maybePromptForBackup(context, ref);
@@ -151,26 +156,27 @@ Future<void> confirmDiscardPendingImport(
       ref.read(pdfImportControllerProvider).savedMatchCount > 0;
   final confirmed = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: const Text('Discard Import?'),
-      content: Text(
-        hasSavedMatches
-            ? 'Any extracted results and edits will be discarded. The '
-                  'test name matches you chose stay saved.'
-            : 'Any extracted results and edits will be discarded. '
-                  'Nothing has been saved.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Keep Editing'),
+    builder: (dialogContext) {
+      final l10n = dialogContext.l10n;
+      return AlertDialog(
+        title: Text(l10n.importDiscardTitle),
+        content: Text(
+          hasSavedMatches
+              ? l10n.importDiscardBodySavedMatches
+              : l10n.importDiscardBodyNothingSaved,
         ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('Discard'),
-        ),
-      ],
-    ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.importKeepEditing),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.commonDiscard),
+          ),
+        ],
+      );
+    },
   );
   if (confirmed == true) {
     ref.read(pdfImportControllerProvider.notifier).discard();
@@ -192,24 +198,27 @@ Future<void> _maybePromptForBackup(BuildContext context, WidgetRef ref) async {
   }
   if (!context.mounted) return;
 
-  final target = defaultTargetPlatform == TargetPlatform.iOS
-      ? 'iCloud'
-      : 'your Google account';
   final setUp = await showDialog<bool>(
     context: context,
-    builder: (dialogContext) => AlertDialog(
-      title: Text('Back up your records to $target?'),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialogContext).pop(false),
-          child: const Text('Not now'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(dialogContext).pop(true),
-          child: const Text('Set passphrase'),
-        ),
-      ],
-    ),
+    builder: (dialogContext) {
+      final l10n = dialogContext.l10n;
+      final target = defaultTargetPlatform == TargetPlatform.iOS
+          ? l10n.cloudBackupTargetIcloud
+          : l10n.cloudBackupTargetGoogle;
+      return AlertDialog(
+        title: Text(l10n.cloudBackupPromptTitle(target)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: Text(l10n.commonNotNow),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: Text(l10n.cloudBackupSetPassphrase),
+          ),
+        ],
+      );
+    },
   );
   try {
     await store.markShown();
@@ -220,11 +229,14 @@ Future<void> _maybePromptForBackup(BuildContext context, WidgetRef ref) async {
 }
 
 void _showFailureSnackBar(
+  BuildContext context,
   ScaffoldMessengerState messenger,
   Result<void> result,
 ) {
   if (result is Failure<void>) {
-    messenger.showSnackBar(SnackBar(content: Text(result.error.message)));
+    messenger.showSnackBar(
+      SnackBar(content: Text(result.error.localizedMessage(context.l10n))),
+    );
   }
 }
 
@@ -266,9 +278,10 @@ class _ImportPdfRouteState extends ConsumerState<ImportPdfRoute> {
         widget.initialProfile ?? ref.read(activeProfileProvider);
     final target = _latchedProfile;
     if (target == null) {
-      return const _MissingProfileScaffold(
-        title: 'Import PDF',
-        message: 'Select a profile before importing a lab report.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.commonImportPdf,
+        message: l10n.routeSelectProfileImport,
       );
     }
     return PdfImportReviewScreen(
@@ -285,8 +298,9 @@ class OverviewTab extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final profilesAsync = ref.watch(profilesControllerProvider);
     if (profilesAsync.hasError) {
+      final l10n = context.l10n;
       return Scaffold(
-        appBar: AppBar(title: const Text('Overview')),
+        appBar: AppBar(title: Text(l10n.shellNavOverview)),
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
@@ -294,14 +308,14 @@ class OverviewTab extends ConsumerWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Unable to load profiles: ${profilesAsync.error}',
+                  l10n.routeLoadProfilesError('${profilesAsync.error}'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: () =>
                       ref.read(profilesControllerProvider.notifier).refresh(),
-                  child: const Text('Retry'),
+                  child: Text(l10n.commonRetry),
                 ),
               ],
             ),
@@ -429,9 +443,9 @@ class _RecordsTabState extends ConsumerState<RecordsTab> {
         }
 
         final detailPane = _selectedReportId == null
-            ? const _EmptyDetailPlaceholder(
+            ? _EmptyDetailPlaceholder(
                 icon: Icons.description_outlined,
-                message: 'Select a report to view results',
+                message: context.l10n.routeSelectReportPlaceholder,
               )
             : ReportDetailRoute(
                 key: ValueKey('pane_report_$_selectedReportId'),
@@ -457,9 +471,10 @@ class ReportDetailRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeProfile = ref.watch(activeProfileProvider);
     if (activeProfile == null) {
-      return const _MissingProfileScaffold(
-        title: 'Report Detail',
-        message: 'Select a profile to view report details.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.routeReportDetailTitle,
+        message: l10n.routeSelectProfileReportDetail,
       );
     }
     return ReportDetailScreen(
@@ -487,9 +502,10 @@ class VisitPrepRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeProfile = ref.watch(activeProfileProvider);
     if (activeProfile == null) {
-      return const _MissingProfileScaffold(
-        title: 'Prepare for a visit',
-        message: 'Select a profile to prepare a visit.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.routeVisitPrepTitle,
+        message: l10n.routeSelectProfileVisitPrep,
       );
     }
     return VisitPrepScreen(
@@ -567,9 +583,9 @@ class _TrendsTabState extends ConsumerState<TrendsTab> {
         }
 
         final detailPane = _selectedCode == null
-            ? const _EmptyDetailPlaceholder(
+            ? _EmptyDetailPlaceholder(
                 icon: Icons.show_chart_rounded,
-                message: 'Select a metric to inspect its trend',
+                message: context.l10n.routeSelectMetricPlaceholder,
               )
             : MetricTrendDetailRoute(
                 key: ValueKey('pane_metric_$_selectedCode'),
@@ -632,9 +648,10 @@ class MetricTrendDetailRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeProfile = ref.watch(activeProfileProvider);
     if (activeProfile == null) {
-      return const _MissingProfileScaffold(
-        title: 'Metric Trend',
-        message: 'Select a profile to view metric trends.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.routeMetricTrendTitle,
+        message: l10n.routeSelectProfileMetricTrend,
       );
     }
 
@@ -678,7 +695,7 @@ class SettingsTab extends ConsumerWidget {
             .read(unitPreferencesControllerProvider.notifier)
             .setDefaultSystem(system);
         if (!context.mounted) return;
-        _showFailureSnackBar(messenger, result);
+        _showFailureSnackBar(context, messenger, result);
       },
       onClearUnitOverrides: () async {
         final messenger = ScaffoldMessenger.of(context);
@@ -686,13 +703,13 @@ class SettingsTab extends ConsumerWidget {
             .read(unitPreferencesControllerProvider.notifier)
             .clearAllOverrides();
         if (!context.mounted) return;
-        _showFailureSnackBar(messenger, result);
+        _showFailureSnackBar(context, messenger, result);
       },
       onManageProfiles: () => context.push('/profiles'),
       onOpenCloudBackup: () => context.push('/settings/cloud-backup'),
       cloudBackupBadge: cloudBackupStatus?.passphraseSet == true
-          ? 'On'
-          : 'Not set up',
+          ? context.l10n.commonOn
+          : context.l10n.settingsNotSetUp,
       onOpenLearnedTemplates: () => context.push('/templates'),
       onToggleKeepPdfs: (keep) async {
         final messenger = ScaffoldMessenger.of(context);
@@ -700,7 +717,7 @@ class SettingsTab extends ConsumerWidget {
             .read(pdfRetentionModeControllerProvider.notifier)
             .setKeepOriginalPdfs(keep);
         if (!context.mounted) return;
-        _showFailureSnackBar(messenger, result);
+        _showFailureSnackBar(context, messenger, result);
       },
       onOpenExport: () {
         if (activeProfile == null) return;
@@ -716,12 +733,12 @@ class SettingsTab extends ConsumerWidget {
         await showDialog<void>(
           context: context,
           builder: (dialogContext) => AlertDialog(
-            title: const Text('LOINC'),
+            title: Text(dialogContext.l10n.routeLoincDialogTitle),
             content: SingleChildScrollView(child: Text(notice)),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Close'),
+                child: Text(dialogContext.l10n.commonClose),
               ),
             ],
           ),
@@ -751,9 +768,10 @@ class HealthSyncRoute extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final activeProfile = ref.watch(activeProfileProvider);
     if (activeProfile == null) {
-      return const _MissingProfileScaffold(
-        title: 'Health Sync',
-        message: 'Select a profile before syncing health data.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.routeHealthSyncTitle,
+        message: l10n.routeSelectProfileHealthSync,
       );
     }
     return HealthSyncScreen(
@@ -828,9 +846,10 @@ class QrSendRoute extends ConsumerWidget {
     final parsed = args is QrSendRouteArgs ? args as QrSendRouteArgs : null;
     final profile = parsed?.profile ?? ref.watch(activeProfileProvider);
     if (profile == null) {
-      return const _MissingProfileScaffold(
-        title: 'Dynamic QR Transfer',
-        message: 'Select a profile before sharing via QR.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.routeQrTransferTitle,
+        message: l10n.routeSelectProfileQr,
       );
     }
     return QrSendScreen(
@@ -859,9 +878,10 @@ class PdfReportRoute extends ConsumerWidget {
         : null;
     final profile = parsed?.profile ?? ref.watch(activeProfileProvider);
     if (profile == null) {
-      return const _MissingProfileScaffold(
-        title: 'Doctor Summary PDF',
-        message: 'Select a profile before generating a PDF report.',
+      final l10n = context.l10n;
+      return _MissingProfileScaffold(
+        title: l10n.routeDoctorSummaryPdfTitle,
+        message: l10n.routeSelectProfilePdf,
       );
     }
 

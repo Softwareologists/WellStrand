@@ -4,9 +4,10 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
@@ -66,17 +67,15 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
   }
 
   Future<void> _createBackup() async {
+    final l10n = context.l10n;
     final passphrase = _backupPassphraseController.text;
     final confirm = _confirmPassphraseController.text;
     if (passphrase.length < 8) {
-      _setStatus(
-        'Choose a backup passphrase of at least 8 characters.',
-        isError: true,
-      );
+      _setStatus(l10n.backupPassphraseTooShort, isError: true);
       return;
     }
     if (passphrase != confirm) {
-      _setStatus('Backup passphrases do not match.', isError: true);
+      _setStatus(l10n.backupPassphrasesMismatch, isError: true);
       return;
     }
 
@@ -106,80 +105,85 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
             bytes: created.bytes,
           );
           if (!mounted) return;
+          final currentL10n = context.l10n;
           saveResult.when(
             success: (savedPath) {
               if (savedPath == null) {
-                _setStatus('Backup creation cancelled.', isError: false);
+                _setStatus(currentL10n.backupCreationCancelled, isError: false);
                 return;
               }
               _backupPassphraseController.clear();
               _confirmPassphraseController.clear();
               _setStatus(
-                'Saved backup ($savedPath): '
-                '${formatCount(created.profileCount, 'profile')}, '
-                '${formatCount(created.reportCount, 'report')}, '
-                '${formatCount(created.observationCount, 'metric')}, '
-                '${formatCount(created.attachmentCount, 'PDF')}.',
+                currentL10n.backupSavedStatus(
+                  savedPath,
+                  currentL10n.settingsProfileCount(created.profileCount),
+                  currentL10n.profilesReportCount(created.reportCount),
+                  currentL10n.profilesMetricCount(created.observationCount),
+                  currentL10n.backupPdfCount(created.attachmentCount),
+                ),
               );
             },
-            failure: (error) => _setStatus(error.message, isError: true),
+            failure: (error) =>
+                _setStatus(error.localizedMessage(context.l10n), isError: true),
           );
           return;
         }
 
+        final currentL10n = context.l10n;
         _setStatus(
-          'Created backup (${formatByteSize(created.bytes.length)}): '
-          '${formatCount(created.profileCount, 'profile')}, '
-          '${formatCount(created.reportCount, 'report')}, '
-          '${formatCount(created.observationCount, 'metric')}.',
+          currentL10n.backupCreatedStatus(
+            formatByteSize(created.bytes.length),
+            currentL10n.settingsProfileCount(created.profileCount),
+            currentL10n.profilesReportCount(created.reportCount),
+            currentL10n.profilesMetricCount(created.observationCount),
+          ),
         );
       },
       failure: (error) async {
-        _setStatus(error.message, isError: true);
+        _setStatus(error.localizedMessage(context.l10n), isError: true);
       },
     );
   }
 
   Future<void> _restoreBackup() async {
+    final l10n = context.l10n;
     final passphrase = _restorePassphraseController.text;
     if (passphrase.isEmpty) {
-      _setStatus('Enter your backup passphrase first.', isError: true);
+      _setStatus(l10n.backupEnterPassphraseFirst, isError: true);
       return;
     }
 
     final filePort = ref.read(backupFilePortProvider);
     if (filePort == null) {
-      _setStatus(
-        'Backup file picker is unavailable on this platform.',
-        isError: true,
-      );
+      _setStatus(l10n.backupPickerUnavailable, isError: true);
       return;
     }
 
     if (_restoreMode == BackupRestoreMode.replaceAll) {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Replace all existing records?'),
-          content: const Text(
-            'Replace All deletes every profile, report, and reading currently '
-            'on this device and replaces them with the backup file.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancel'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: Theme.of(dialogContext).colorScheme.error,
-                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+        builder: (dialogContext) {
+          final dialogL10n = dialogContext.l10n;
+          return AlertDialog(
+            title: Text(dialogL10n.backupReplaceAllTitle),
+            content: Text(dialogL10n.backupReplaceAllBody),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(dialogL10n.commonCancel),
               ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Replace All'),
-            ),
-          ],
-        ),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                  foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+                ),
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(dialogL10n.backupReplaceAll),
+              ),
+            ],
+          );
+        },
       );
       if (confirmed != true || !mounted) return;
     }
@@ -199,12 +203,12 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
     switch (pickedResult) {
       case Success(:final value):
         if (value == null) {
-          _setStatus('Restore cancelled.');
+          _setStatus(context.l10n.backupRestoreCancelled);
           return;
         }
         pickedFile = value;
       case Failure(:final error):
-        _setStatus(error.message, isError: true);
+        _setStatus(error.localizedMessage(context.l10n), isError: true);
         return;
     }
 
@@ -225,17 +229,20 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
       success: (summary) async {
         await widget.onDataImported?.call();
         if (!mounted) return;
+        final currentL10n = context.l10n;
         _restorePassphraseController.clear();
         _setStatus(
-          'Restored ${pickedFile.fileName}: '
-          '${formatCount(summary.profilesImported, 'profile')}, '
-          '${formatCount(summary.reportsImported, 'report')}, '
-          '${formatCount(summary.observationsImported, 'metric')}, '
-          '${formatCount(summary.attachmentsRestored, 'PDF')}.',
+          currentL10n.backupRestoredStatus(
+            pickedFile.fileName,
+            currentL10n.settingsProfileCount(summary.profilesImported),
+            currentL10n.profilesReportCount(summary.reportsImported),
+            currentL10n.profilesMetricCount(summary.observationsImported),
+            currentL10n.backupPdfCount(summary.attachmentsRestored),
+          ),
         );
       },
       failure: (error) async {
-        _setStatus(error.message, isError: true);
+        _setStatus(error.localizedMessage(context.l10n), isError: true);
       },
     );
   }
@@ -274,16 +281,19 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
             bytes: bytes,
           );
           if (!mounted) return;
+          final currentL10n = context.l10n;
           final handled = await saveResult.when(
             success: (path) async {
               if (path != null) {
                 _setStatus(
-                  'Exported FHIR R4 file ($path): '
-                  '${formatCount(reportCount, 'report')}, '
-                  '${formatCount(obsCount, 'metric')}.',
+                  currentL10n.backupFhirExportedStatus(
+                    path,
+                    currentL10n.profilesReportCount(reportCount),
+                    currentL10n.profilesMetricCount(obsCount),
+                  ),
                 );
               } else {
-                _setStatus('FHIR export cancelled.');
+                _setStatus(currentL10n.backupFhirExportCancelled);
               }
               return true;
             },
@@ -291,14 +301,11 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
           );
           if (handled) return;
         }
-
-        _setStatus(
-          'Unable to export FHIR R4 file on this device.',
-          isError: true,
-        );
+        if (!mounted) return;
+        _setStatus(context.l10n.backupFhirExportUnavailable, isError: true);
       },
       failure: (error) async {
-        _setStatus(error.message, isError: true);
+        _setStatus(error.localizedMessage(context.l10n), isError: true);
       },
     );
   }
@@ -322,16 +329,16 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
           try {
             rawJson = utf8.decode(picked.value!.bytes, allowMalformed: false);
           } on FormatException {
-            _setStatus('Selected file is not valid UTF-8 JSON.', isError: true);
+            _setStatus(context.l10n.backupInvalidUtf8Json, isError: true);
             return;
           }
         } else {
-          _setStatus('Import cancelled.');
+          _setStatus(context.l10n.backupImportCancelled);
           return;
         }
       } else if (picked is Failure<PickedBackupFile?> &&
           picked.error is! PlatformFailure) {
-        _setStatus(picked.error.message, isError: true);
+        _setStatus(picked.error.localizedMessage(context.l10n), isError: true);
         return;
       }
       setState(() => _busy = false);
@@ -351,7 +358,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
     final bundleService = ref.read(fhirBundleServicePortProvider);
     final decoded = bundleService.decodeBundleJson(rawJson);
     if (decoded is Failure<FhirBundle>) {
-      _setStatus(decoded.error.message, isError: true);
+      _setStatus(decoded.error.localizedMessage(context.l10n), isError: true);
       return;
     }
     final bundle = (decoded as Success<FhirBundle>).value;
@@ -366,24 +373,28 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
       success: (summary) async {
         await widget.onDataImported?.call();
         if (!mounted) return;
+        final currentL10n = context.l10n;
         _setStatus(
-          'Imported FHIR records: '
-          '${formatCount(summary.profilesImported, 'profile')}, '
-          '${formatCount(summary.reportsImported, 'report')}, '
-          '${formatCount(summary.observationsImported, 'metric')} '
-          '(${summary.reportsSkipped + summary.observationsSkipped} existing skipped).',
+          currentL10n.backupFhirImportedStatus(
+            currentL10n.settingsProfileCount(summary.profilesImported),
+            currentL10n.profilesReportCount(summary.reportsImported),
+            currentL10n.profilesMetricCount(summary.observationsImported),
+            summary.reportsSkipped + summary.observationsSkipped,
+          ),
         );
       },
-      failure: (error) async => _setStatus(error.message, isError: true),
+      failure: (error) async =>
+          _setStatus(error.localizedMessage(context.l10n), isError: true),
     );
   }
 
   Future<String?> _promptPasteFhirJson() {
+    final l10n = context.l10n;
     return TextInputDialog.show(
       context,
-      title: 'Import FHIR R4 JSON',
-      confirmLabel: 'Import',
-      hintText: 'Paste a FHIR R4 Bundle JSON document',
+      title: l10n.backupPasteFhirTitle,
+      confirmLabel: l10n.backupPasteFhirConfirm,
+      hintText: l10n.backupPasteFhirHint,
       maxLines: 6,
       fieldKey: const ValueKey('fhir_paste_json_field'),
     );
@@ -391,11 +402,12 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Local Backup & Restore')),
+      appBar: AppBar(title: Text(l10n.settingsLocalBackupTitle)),
       body: ReadableWidthContainer(
         child: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -405,11 +417,11 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
             32 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            const Center(
+            Center(
               child: PhrIllustration(
                 kind: PhrIllustrationKind.offlineQrBackup,
                 height: 112,
-                semanticsLabel: 'Encrypted backup and offline transfer',
+                semanticsLabel: l10n.backupIllustrationSemantics,
               ),
             ),
             const SizedBox(height: 12),
@@ -428,22 +440,19 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Create Encrypted Backup',
+                      l10n.backupCreateCardTitle,
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Save all family profiles, reports, and lab results in a '
-                      'passphrase-protected backup file.',
+                      l10n.backupCreateCardSubtitle,
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Include original PDFs'),
-                      subtitle: const Text(
-                        'Keep PDF attachments inside the backup file',
-                      ),
+                      title: Text(l10n.backupIncludePdfsTitle),
+                      subtitle: Text(l10n.backupIncludePdfsSubtitle),
                       value: _includeAttachments,
                       onChanged: _busy
                           ? null
@@ -456,13 +465,13 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       obscureText: _obscureBackupPassphrase,
                       enabled: !_busy,
                       decoration: InputDecoration(
-                        labelText: 'Backup passphrase',
-                        helperText: 'At least 8 characters',
+                        labelText: l10n.backupPassphraseLabel,
+                        helperText: l10n.backupPassphraseHelper,
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscureBackupPassphrase
-                              ? 'Show passphrase'
-                              : 'Hide passphrase',
+                              ? l10n.backupShowPassphraseTooltip
+                              : l10n.backupHidePassphraseTooltip,
                           onPressed: () => setState(
                             () => _obscureBackupPassphrase =
                                 !_obscureBackupPassphrase,
@@ -481,9 +490,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       controller: _confirmPassphraseController,
                       obscureText: _obscureBackupPassphrase,
                       enabled: !_busy,
-                      decoration: const InputDecoration(
-                        labelText: 'Confirm passphrase',
-                        border: OutlineInputBorder(),
+                      decoration: InputDecoration(
+                        labelText: l10n.backupConfirmPassphraseLabel,
+                        border: const OutlineInputBorder(),
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -491,7 +500,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       key: const ValueKey('backup_create_button'),
                       onPressed: _busy ? null : _createBackup,
                       icon: const Icon(Icons.lock_outlined),
-                      label: const Text('Create Backup File'),
+                      label: Text(l10n.backupCreateFileButton),
                     ),
                   ],
                 ),
@@ -505,31 +514,30 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'Restore from Backup',
+                      l10n.backupRestoreCardTitle,
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Choose how restored records combine with data already on '
-                      'this device.',
+                      l10n.backupRestoreCardSubtitle,
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 12),
                     ConnectedButtonGroup<BackupRestoreMode>(
                       key: const ValueKey('backup_restore_mode_segmented'),
                       enabled: !_busy,
-                      options: const [
+                      options: [
                         ConnectedButtonOption(
                           value: BackupRestoreMode.mergeKeepExisting,
-                          label: 'Merge',
+                          label: l10n.backupModeMerge,
                         ),
                         ConnectedButtonOption(
                           value: BackupRestoreMode.mergeOverwrite,
-                          label: 'Overwrite',
+                          label: l10n.backupModeOverwrite,
                         ),
                         ConnectedButtonOption(
                           value: BackupRestoreMode.replaceAll,
-                          label: 'Replace All',
+                          label: l10n.backupReplaceAll,
                         ),
                       ],
                       selected: _restoreMode,
@@ -542,12 +550,12 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       obscureText: _obscureRestorePassphrase,
                       enabled: !_busy,
                       decoration: InputDecoration(
-                        labelText: 'Backup passphrase',
+                        labelText: l10n.backupPassphraseLabel,
                         border: const OutlineInputBorder(),
                         suffixIcon: IconButton(
                           tooltip: _obscureRestorePassphrase
-                              ? 'Show passphrase'
-                              : 'Hide passphrase',
+                              ? l10n.backupShowPassphraseTooltip
+                              : l10n.backupHidePassphraseTooltip,
                           onPressed: () => setState(
                             () => _obscureRestorePassphrase =
                                 !_obscureRestorePassphrase,
@@ -565,7 +573,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                       key: const ValueKey('backup_restore_button'),
                       onPressed: _busy ? null : _restoreBackup,
                       icon: const Icon(Icons.restore_rounded),
-                      label: const Text('Select Backup File'),
+                      label: Text(l10n.backupSelectFileButton),
                     ),
                   ],
                 ),
@@ -579,13 +587,12 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      'FHIR R4 Health Records',
+                      l10n.backupFhirCardTitle,
                       style: theme.textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'Export or import standard HL7 FHIR R4 bundles for '
-                      'interoperability with clinics and other apps.',
+                      l10n.backupFhirCardSubtitle,
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 14),
@@ -596,7 +603,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                             key: const ValueKey('fhir_export_button'),
                             onPressed: _busy ? null : _exportFhirBundle,
                             icon: const Icon(Icons.file_upload_outlined),
-                            label: const Text('Export FHIR'),
+                            label: Text(l10n.backupExportFhirButton),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -605,7 +612,7 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
                             key: const ValueKey('fhir_import_button'),
                             onPressed: _busy ? null : _importFhirBundle,
                             icon: const Icon(Icons.file_download_outlined),
-                            label: const Text('Import FHIR'),
+                            label: Text(l10n.backupImportFhirButton),
                           ),
                         ),
                       ],

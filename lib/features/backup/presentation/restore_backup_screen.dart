@@ -3,6 +3,7 @@ import 'package:phr/core/theme/system_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/result.dart';
@@ -49,7 +50,7 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Could not restore the backup. Try again.';
+          _error = context.l10n.restoreError;
         });
       }
       return;
@@ -68,8 +69,8 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
         setState(() {
           _busy = false;
           _error = error is AuthFailure
-              ? "That passphrase doesn't open this backup"
-              : 'Could not restore the backup. Try again.';
+              ? context.l10n.cloudBackupWrongPassphrase
+              : context.l10n.restoreError;
         });
     }
   }
@@ -84,7 +85,7 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'Could not start fresh. Try again.';
+          _error = context.l10n.restoreStartFreshError;
         });
       }
       return;
@@ -95,12 +96,15 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
     final createdAt = ref.watch(pendingRestoreProvider)?.createdAt;
     final prompt = createdAt == null
-        ? 'Restore your records from an earlier backup?'
-        : 'Restore your records from ${formatShortDate(createdAt)}?';
+        ? l10n.cloudBackupRestoreEarlierDialogTitle
+        : l10n.restoreFromDatePrompt(
+            formatShortDate(createdAt, locale: l10n.localeName),
+          );
 
     final overlayStyle = edgeToEdgeOverlayStyle(theme.brightness);
 
@@ -126,7 +130,7 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
                           obscureText: true,
                           enabled: !_busy,
                           decoration: InputDecoration(
-                            labelText: 'Backup passphrase',
+                            labelText: l10n.backupPassphraseLabel,
                             errorText: _error,
                           ),
                           onSubmitted: (_) => _restore(),
@@ -143,13 +147,13 @@ class _RestoreBackupScreenState extends ConsumerState<RestoreBackupScreen> {
                                     strokeWidth: 2,
                                   ),
                                 )
-                              : const Text('Restore'),
+                              : Text(l10n.cloudBackupRestoreButton),
                         ),
                         const SizedBox(height: 8),
                         TextButton(
                           key: const ValueKey('restore_backup_start_fresh'),
                           onPressed: _busy ? null : _startFresh,
-                          child: const Text('Start fresh'),
+                          child: Text(l10n.restoreStartFreshButton),
                         ),
                       ],
                     ),

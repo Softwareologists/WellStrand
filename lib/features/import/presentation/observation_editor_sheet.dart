@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
@@ -44,6 +45,7 @@ class _ObservationEditorSheetState extends State<_ObservationEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final layout = context.layoutTokens;
     final bottomInset = sheetBottomInset(context);
     final isNew = widget.existing == null;
@@ -63,13 +65,15 @@ class _ObservationEditorSheetState extends State<_ObservationEditorSheet> {
             children: [
               Expanded(
                 child: Text(
-                  isNew ? 'Add Test Result' : 'Edit Test Result',
+                  isNew
+                      ? l10n.importAddTestResultTitle
+                      : l10n.importEditTestResultTitle,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(),
-                child: const Text('Cancel'),
+                child: Text(l10n.commonCancel),
               ),
             ],
           ),
@@ -82,7 +86,7 @@ class _ObservationEditorSheetState extends State<_ObservationEditorSheet> {
           const SizedBox(height: 18),
           FilledButton(
             onPressed: _submit,
-            child: Text(isNew ? 'Add Result' : 'Apply Changes'),
+            child: Text(isNew ? l10n.importAddResult : l10n.importApplyChanges),
           ),
         ],
       ),

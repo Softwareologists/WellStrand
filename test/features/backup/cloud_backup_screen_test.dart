@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/utils/result.dart';
@@ -40,6 +41,8 @@ Future<void> _pump(
     ProviderScope(
       overrides: [autoBackupServiceProvider.overrideWithValue(service)],
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: CloudBackupScreen(onDataImported: onDataImported),
       ),
     ),

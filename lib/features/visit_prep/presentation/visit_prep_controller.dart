@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/explanation_strings.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
@@ -141,7 +144,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   Future<VisitPrepState> _begin({
     VisitPrep? open,
-    List<VisitPrep>? saved,
+    ExplanationStrings strings = const EnglishExplanationStrings(),
   }) async {
     final service = await ref.read(visitPrepServiceProvider.future);
     final today = ref.read(visitPrepNowProvider)();
@@ -154,7 +157,11 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     final facts = await service.factsFor(_args.profileId, period);
     if (facts is Failure<VisitFacts>) throw facts.error;
     final value = (facts as Success<VisitFacts>).value;
-    final built = service.templateQuestions(value, today: today);
+    final built = service.templateQuestions(
+      value,
+      today: today,
+      strings: strings,
+    );
     return VisitPrepState(
       profileId: _args.profileId,
       visitId: open?.id ?? service.newId(),
@@ -183,26 +190,60 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     state = AsyncData(change(current));
   }
 
-  Future<void> startNewVisit() async {
-    state = await AsyncValue.guard(_begin);
+  Future<void> startNewVisit({
+    ExplanationStrings strings = const EnglishExplanationStrings(),
+  }) async {
+    state = await AsyncValue.guard(() => _begin(strings: strings));
   }
 
-  Future<void> openSaved(VisitPrep visit) async {
-    state = await AsyncValue.guard(() => _begin(open: visit));
+  Future<void> openSaved(
+    VisitPrep visit, {
+    ExplanationStrings strings = const EnglishExplanationStrings(),
+  }) async {
+    state = await AsyncValue.guard(() => _begin(open: visit, strings: strings));
+  }
+
+  Future<void> refreshTemplateLanguage(ExplanationStrings strings) async {
+    final current = _disposed ? null : state.value;
+    if (current == null || current.isSaved || current.baseline.isEmpty) return;
+    final service = await ref.read(visitPrepServiceProvider.future);
+    final today = ref.read(visitPrepNowProvider)();
+    final built = service.templateQuestions(
+      current.facts,
+      today: today,
+      strings: strings,
+    );
+    _update(
+      (s) => s.copyWith(
+        questions: service.mergeQuestions(
+          current: s.questions,
+          baseline: s.baseline,
+          built: built,
+        ),
+        baseline: built,
+      ),
+    );
   }
 
   void setVisitDate(DateTime day) => _update(
     (s) => s.copyWith(visitDate: DateTime(day.year, day.month, day.day)),
   );
 
-  Future<void> setPeriod(TimeRange period) async {
+  Future<void> setPeriod(
+    TimeRange period, {
+    ExplanationStrings strings = const EnglishExplanationStrings(),
+  }) async {
     final generation = ++_generation;
     final service = await ref.read(visitPrepServiceProvider.future);
     final facts = await service.factsFor(_args.profileId, period);
     if (facts is Failure<VisitFacts> || generation != _generation) return;
     final value = (facts as Success<VisitFacts>).value;
     final today = ref.read(visitPrepNowProvider)();
-    final built = service.templateQuestions(value, today: today);
+    final built = service.templateQuestions(
+      value,
+      today: today,
+      strings: strings,
+    );
     _update(
       (s) => s.copyWith(
         origin: PeriodOrigin.custom,
@@ -270,22 +311,32 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   void setNotes(String notes) => _update((s) => s.copyWith(notes: notes));
 
-  Future<VisitActionOutcome> save() async {
-    final saved = await _save(_current.toVisit());
-    return saved ?? const VisitActionOutcome('Visit saved.');
+  Future<VisitActionOutcome> save({AppLocalizations? l10n}) async {
+    final saved = await _save(_current.toVisit(), l10n: l10n);
+    return saved ??
+        VisitActionOutcome(l10n?.visitPrepSavedOutcome ?? 'Visit saved.');
   }
 
-  Future<VisitActionOutcome> exportPdf() => _pdf(share: false);
+  Future<VisitActionOutcome> exportPdf({
+    VisitPdfStrings pdfStrings = const VisitPdfStrings.english(),
+    AppLocalizations? l10n,
+  }) => _pdf(share: false, pdfStrings: pdfStrings, l10n: l10n);
 
-  Future<VisitActionOutcome> share() => _pdf(share: true);
+  Future<VisitActionOutcome> share({
+    VisitPdfStrings pdfStrings = const VisitPdfStrings.english(),
+    AppLocalizations? l10n,
+  }) => _pdf(share: true, pdfStrings: pdfStrings, l10n: l10n);
 
   /// Null on success.
-  Future<VisitActionOutcome?> _save(VisitPrep visit) async {
+  Future<VisitActionOutcome?> _save(
+    VisitPrep visit, {
+    AppLocalizations? l10n,
+  }) async {
     final service = await ref.read(visitPrepServiceProvider.future);
     final result = await service.save(visit);
     if (result is Failure<void>) {
-      return const VisitActionOutcome(
-        'Unable to save this visit. Try again.',
+      return VisitActionOutcome(
+        l10n?.visitPrepSaveError ?? 'Unable to save this visit. Try again.',
         isError: true,
       );
     }
@@ -299,11 +350,16 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     return null;
   }
 
-  Future<VisitActionOutcome> _pdf({required bool share}) async {
+  Future<VisitActionOutcome> _pdf({
+    required bool share,
+    VisitPdfStrings pdfStrings = const VisitPdfStrings.english(),
+    AppLocalizations? l10n,
+  }) async {
     final port = ref.read(visitPdfSharePortProvider);
     if (port == null) {
-      return const VisitActionOutcome(
-        'Saving and sharing PDFs is unavailable on this device.',
+      return VisitActionOutcome(
+        l10n?.visitPrepShareUnavailable ??
+            'Saving and sharing PDFs is unavailable on this device.',
         isError: true,
       );
     }
@@ -311,7 +367,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     final visit = current.toVisit();
     _update((s) => s.copyWith(busy: true));
     try {
-      final failed = await _save(visit);
+      final failed = await _save(visit, l10n: l10n);
       if (failed != null) return failed;
       final service = await ref.read(visitPrepServiceProvider.future);
       final rendered = await service.renderPdf(
@@ -319,15 +375,24 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
         visit: visit,
         facts: current.facts,
         now: ref.read(visitPrepNowProvider)(),
+        strings: pdfStrings,
       );
       if (rendered is Failure<GeneratedVisitPdf>) {
-        return const VisitActionOutcome(
-          'Unable to create the PDF. Try again.',
+        return VisitActionOutcome(
+          l10n?.visitPrepCreatePdfError ??
+              'Unable to create the PDF. Try again.',
           isError: true,
         );
       }
       final pdf = (rendered as Success<GeneratedVisitPdf>).value;
-      return share ? await _sharePdf(port, pdf) : await _savePdf(port, pdf);
+      return share
+          ? await _sharePdf(
+              port,
+              pdf,
+              subject: pdfStrings.shareSubject,
+              l10n: l10n,
+            )
+          : await _savePdf(port, pdf, l10n: l10n);
     } finally {
       _update((s) => s.copyWith(busy: false));
     }
@@ -335,21 +400,25 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   Future<VisitActionOutcome> _savePdf(
     PdfSharePort port,
-    GeneratedVisitPdf pdf,
-  ) async {
+    GeneratedVisitPdf pdf, {
+    AppLocalizations? l10n,
+  }) async {
     final result = await port.savePdf(
       suggestedFileName: pdf.fileName,
       bytes: pdf.bytes,
     );
     return switch (result) {
-      Success<String?>(value: null) => const VisitActionOutcome(
-        'Visit saved. PDF export cancelled.',
+      Success<String?>(value: null) => VisitActionOutcome(
+        l10n?.visitPrepPdfExportCancelled ??
+            'Visit saved. PDF export cancelled.',
       ),
-      Success<String?>() => const VisitActionOutcome(
-        'Visit saved and PDF exported.',
+      Success<String?>() => VisitActionOutcome(
+        l10n?.visitPrepPdfExported ?? 'Visit saved and PDF exported.',
       ),
       Failure<String?>(error: final AppFailure error) => VisitActionOutcome(
-        'Visit saved, but the PDF could not be exported: ${error.message}',
+        l10n != null
+            ? l10n.visitPrepPdfExportFailed(error.localizedMessage(l10n))
+            : 'Visit saved, but the PDF could not be exported: ${error.message}',
         isError: true,
       ),
     };
@@ -357,17 +426,23 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   Future<VisitActionOutcome> _sharePdf(
     PdfSharePort port,
-    GeneratedVisitPdf pdf,
-  ) async {
+    GeneratedVisitPdf pdf, {
+    String subject = 'Visit preparation',
+    AppLocalizations? l10n,
+  }) async {
     final result = await port.sharePdf(
       fileName: pdf.fileName,
       bytes: pdf.bytes,
-      subject: 'Visit preparation',
+      subject: subject,
     );
     return switch (result) {
-      Success<bool>() => const VisitActionOutcome('Visit saved.'),
+      Success<bool>() => VisitActionOutcome(
+        l10n?.visitPrepSavedOutcome ?? 'Visit saved.',
+      ),
       Failure<bool>(error: final AppFailure error) => VisitActionOutcome(
-        'Visit saved, but the PDF could not be shared: ${error.message}',
+        l10n != null
+            ? l10n.visitPrepPdfShareFailed(error.localizedMessage(l10n))
+            : 'Visit saved, but the PDF could not be shared: ${error.message}',
         isError: true,
       ),
     };

@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/profile_avatar.dart';
 import 'package:phr/features/profiles/domain/profile_formatters.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -14,24 +15,25 @@ class ManageProfilesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final snapshotAsync = ref.watch(profilesControllerProvider);
     final layout = context.layoutTokens;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Manage Profiles')),
+      appBar: AppBar(title: Text(l10n.settingsManageProfilesTitle)),
       floatingActionButton: FloatingActionButton.extended(
         heroTag: 'manage_profiles_add_fab',
         onPressed: () => showProfileEditorSheet(context),
         icon: const Icon(Icons.person_add_alt_1_outlined),
-        label: const Text('Add Profile'),
+        label: Text(l10n.profilesAddProfile),
       ),
       body: ReadableWidthContainer(
         child: snapshotAsync.when(
           loading: () => const Center(child: LoadingIndicator()),
           error: (error, _) {
             final message = error is AppFailure
-                ? error.message
-                : 'Failed to load profiles: $error';
+                ? error.localizedMessage(l10n)
+                : l10n.profilesLoadError('$error');
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -44,7 +46,7 @@ class ManageProfilesScreen extends ConsumerWidget {
                       onPressed: () => ref
                           .read(profilesControllerProvider.notifier)
                           .refresh(),
-                      child: const Text('Retry'),
+                      child: Text(l10n.commonRetry),
                     ),
                   ],
                 ),
@@ -55,10 +57,10 @@ class ManageProfilesScreen extends ConsumerWidget {
             final profiles = snapshot.profiles;
             final activeId = snapshot.activeProfile?.id;
             if (profiles.isEmpty) {
-              return const Center(
+              return Center(
                 child: Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Text('No family profiles yet.'),
+                  padding: const EdgeInsets.all(24),
+                  child: Text(l10n.profilesEmpty),
                 ),
               );
             }
@@ -103,12 +105,15 @@ class ManageProfilesScreen extends ConsumerWidget {
     result.when(
       success: (_) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Switched to ${profile.displayName}.')),
+          SnackBar(
+            content: Text(context.l10n.profilesSwitchedTo(profile.displayName)),
+          ),
         );
       },
       failure: (error) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.localizedMessage(context.l10n))),
+        );
       },
     );
   }
@@ -118,35 +123,35 @@ class ManageProfilesScreen extends ConsumerWidget {
     WidgetRef ref,
     ProfileSummary profile,
   ) async {
-    final reportLabel = profile.reportCount == 1
-        ? '1 report'
-        : '${profile.reportCount} reports';
-    final obsLabel = profile.observationCount == 1
-        ? '1 health metric'
-        : '${profile.observationCount} health metrics';
-
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Profile'),
-        content: Text(
-          'Permanently delete ${profile.displayName}, $reportLabel, and $obsLabel? This cannot be undone.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.profilesDeleteTitle),
+          content: Text(
+            l10n.profilesDeleteConfirm(
+              profile.displayName,
+              l10n.profilesReportCount(profile.reportCount),
+              l10n.profilesHealthMetricCount(profile.observationCount),
             ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
           ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonDelete),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !context.mounted) return;
 
@@ -158,12 +163,15 @@ class ManageProfilesScreen extends ConsumerWidget {
     result.when(
       success: (_) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Deleted ${profile.displayName}.')),
+          SnackBar(
+            content: Text(context.l10n.profilesDeleted(profile.displayName)),
+          ),
         );
       },
       failure: (error) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.localizedMessage(context.l10n))),
+        );
       },
     );
   }
@@ -186,16 +194,13 @@ class _ManageProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
-    final reportText = profile.reportCount == 1
-        ? '1 report'
-        : '${profile.reportCount} reports';
-    final metricText = profile.observationCount == 1
-        ? '1 metric'
-        : '${profile.observationCount} metrics';
+    final reportText = l10n.profilesReportCount(profile.reportCount);
+    final metricText = l10n.profilesMetricCount(profile.observationCount);
 
     return Card(
       child: Padding(
@@ -242,7 +247,7 @@ class _ManageProfileCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(layout.chipRadius),
                     ),
                     child: Text(
-                      'Active',
+                      l10n.profilesActiveBadge,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: clinical.primaryActionFg,
                         fontWeight: FontWeight.w700,
@@ -259,12 +264,12 @@ class _ManageProfileCard extends StatelessWidget {
                 if (!isActive)
                   FilledButton.tonal(
                     onPressed: onSwitch,
-                    child: const Text('Switch'),
+                    child: Text(l10n.commonSwitch),
                   ),
                 OutlinedButton.icon(
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 17),
-                  label: const Text('Edit'),
+                  label: Text(l10n.commonEdit),
                 ),
                 OutlinedButton.icon(
                   style: OutlinedButton.styleFrom(
@@ -272,7 +277,7 @@ class _ManageProfileCard extends StatelessWidget {
                   ),
                   onPressed: onDelete,
                   icon: const Icon(Icons.delete_outline_rounded, size: 17),
-                  label: const Text('Delete'),
+                  label: Text(l10n.commonDelete),
                 ),
               ],
             ),

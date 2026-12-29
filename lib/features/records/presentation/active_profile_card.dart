@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/profile_avatar.dart';
 import 'package:phr/core/widgets/strand_motifs.dart';
@@ -17,6 +18,7 @@ class ActiveProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -93,7 +95,7 @@ class ActiveProfileCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Text(
-                              'Switch',
+                              l10n.commonSwitch,
                               style: theme.textTheme.labelMedium?.copyWith(
                                 color: colors.onSurface,
                                 fontWeight: FontWeight.w700,
@@ -116,7 +118,7 @@ class ActiveProfileCard extends StatelessWidget {
                       Expanded(
                         child: _StatTile(
                           value: '${profile.reportCount}',
-                          label: 'Lab Reports',
+                          label: l10n.recordsOverviewLabReportsLabel,
                           backgroundColor: statBg,
                         ),
                       ),
@@ -124,7 +126,7 @@ class ActiveProfileCard extends StatelessWidget {
                       Expanded(
                         child: _StatTile(
                           value: '${profile.observationCount}',
-                          label: 'Health Metrics',
+                          label: l10n.recordsOverviewHealthMetricsLabel,
                           backgroundColor: statBg,
                         ),
                       ),

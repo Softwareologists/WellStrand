@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -51,7 +52,7 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
       failure: (error) {
         setState(() {
           _submitting = false;
-          _errorMessage = error.message;
+          _errorMessage = error.localizedMessage(context.l10n);
         });
       },
     );
@@ -59,6 +60,7 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final existing = widget.existing;
     final layout = context.layoutTokens;
     final bottomInset = sheetBottomInset(context);
@@ -78,19 +80,23 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
             children: [
               Expanded(
                 child: Text(
-                  existing == null ? 'Add Family Member' : 'Edit Profile',
+                  existing == null
+                      ? l10n.profilesAddFamilyMember
+                      : l10n.profilesEditProfileTitle,
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
               TextButton(
                 onPressed: () => Navigator.of(context).pop(false),
-                child: const Text('Cancel'),
+                child: Text(l10n.commonCancel),
               ),
             ],
           ),
           const SizedBox(height: 12),
           ProfileForm(
-            submitLabel: existing == null ? 'Add Profile' : 'Save Changes',
+            submitLabel: existing == null
+                ? l10n.profilesAddProfile
+                : l10n.commonSaveChanges,
             initialName: existing?.displayName ?? '',
             initialBirthDate: existing?.birthDate,
             initialGender: existing?.gender,

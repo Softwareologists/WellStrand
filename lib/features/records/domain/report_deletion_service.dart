@@ -88,7 +88,12 @@ class ReportDeletionService {
     }
     final report = (loaded as Success<ReportWithObservations?>).value;
     if (report == null) {
-      return const Failure(StorageFailure('Report not found.'));
+      return const Failure(
+        StorageFailure(
+          'Report not found.',
+          code: AppFailureCode.reportNotFound,
+        ),
+      );
     }
 
     var platformCopies = 0;

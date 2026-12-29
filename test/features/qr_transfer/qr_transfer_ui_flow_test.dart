@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/app/theme.dart';
 import 'package:phr/core/brand.dart';
@@ -170,6 +171,8 @@ void main() {
             qrTransferCodecPortProvider.overrideWithValue(qrCodec),
           ],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.dark(),
             home: QrSendScreen(
               profile: senderProfile,
@@ -266,6 +269,8 @@ void main() {
             qrScannerPortProvider.overrideWithValue(fakeScanner),
           ],
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: const QrReceiveScreen(),
           ),

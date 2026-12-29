@@ -15,7 +15,10 @@ class MlKitOcrEngine implements OcrEngine {
   Future<Result<String>> recognizeText(RenderedPagePreview pageImage) async {
     if (!isAvailable) {
       return const Failure(
-        PlatformFailure('ML Kit OCR is only supported on Android and iOS.'),
+        PlatformFailure(
+          'ML Kit OCR is only supported on Android and iOS.',
+          code: AppFailureCode.ocrUnsupportedPlatform,
+        ),
       );
     }
 

@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
-import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/widgets/profile_avatar.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/presentation/profile_editor_dialog.dart';
@@ -32,6 +32,7 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final snapshot = ref.watch(profilesControllerProvider).value;
     final profiles = snapshot?.profiles ?? const <ProfileSummary>[];
     final activeId = snapshot?.activeProfile?.id;
@@ -56,13 +57,13 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Switch Profile',
+                    l10n.profilesSwitchProfileTitle,
                     style: theme.textTheme.titleLarge,
                   ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Done'),
+                  child: Text(l10n.commonDone),
                 ),
               ],
             ),
@@ -79,7 +80,11 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
                   result.when(
                     success: (_) => Navigator.of(context).pop(),
                     failure: (error) => ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(error.message))),
+                        .showSnackBar(
+                          SnackBar(
+                            content: Text(error.localizedMessage(context.l10n)),
+                          ),
+                        ),
                   );
                 },
                 onEdit: () =>
@@ -91,7 +96,7 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
             FilledButton.icon(
               onPressed: () => showProfileEditorSheet(context),
               icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: const Text('Add Family Member'),
+              label: Text(l10n.profilesAddFamilyMember),
             ),
             const SizedBox(height: 8),
             OutlinedButton(
@@ -99,7 +104,7 @@ class _ProfileSwitcherSheet extends ConsumerWidget {
                 backgroundColor: colors.surfaceContainerHigh,
               ),
               onPressed: onManageAllProfiles,
-              child: const Text('Manage All Profiles'),
+              child: Text(l10n.profilesManageAllProfiles),
             ),
           ],
         ),
@@ -128,7 +133,8 @@ class _SwitcherProfileTile extends StatelessWidget {
     final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
-    final meta = _buildMeta(profile);
+    final l10n = context.l10n;
+    final meta = _buildMeta(l10n, profile);
 
     return Material(
       color: isActive ? colors.primaryContainer : colors.surfaceContainer,
@@ -189,7 +195,7 @@ class _SwitcherProfileTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(layout.chipRadius),
                       ),
                       child: Text(
-                        'Active',
+                        l10n.profilesActiveBadge,
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: clinical.primaryActionFg,
                           fontWeight: FontWeight.w700,
@@ -198,7 +204,7 @@ class _SwitcherProfileTile extends StatelessWidget {
                     )
                   else
                     Text(
-                      'Switch ›',
+                      l10n.profilesSwitchChevron,
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: colors.primary,
                       ),
@@ -214,7 +220,7 @@ class _SwitcherProfileTile extends StatelessWidget {
                   ),
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Edit Details'),
+                  label: Text(l10n.profilesEditDetails),
                 ),
               ],
             ],
@@ -224,16 +230,21 @@ class _SwitcherProfileTile extends StatelessWidget {
     );
   }
 
-  String _buildMeta(ProfileSummary summary) {
+  String _buildMeta(AppLocalizations l10n, ProfileSummary summary) {
     final parts = <String>[];
     final rel = summary.relationship;
-    if (rel != null) parts.add(rel.label);
+    if (rel != null) {
+      parts.add(switch (rel) {
+        ProfileRelationship.self => l10n.profilesRelSelf,
+        ProfileRelationship.spouse => l10n.profilesRelSpouse,
+        ProfileRelationship.parent => l10n.profilesRelParent,
+        ProfileRelationship.child => l10n.profilesRelChild,
+        ProfileRelationship.other => l10n.profilesRelOther,
+      });
+    }
     final age = summary.ageYearsAt(DateTime.now());
-    if (age != null) parts.add(formatCount(age, 'yr'));
-    final reportLabel = summary.reportCount == 1
-        ? '1 report'
-        : '${summary.reportCount} reports';
-    parts.add(reportLabel);
+    if (age != null) parts.add(l10n.profilesAgeYears(age));
+    parts.add(l10n.profilesReportCount(summary.reportCount));
     return parts.join(' · ');
   }
 }

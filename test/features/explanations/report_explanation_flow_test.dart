@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/features/explanations/domain/template_summary.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
@@ -51,6 +52,8 @@ void main() {
           ),
         ],
         child: const MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           home: Scaffold(
             body: ReportExplanationSection(profileId: 'p1', reportId: 'r1'),
           ),

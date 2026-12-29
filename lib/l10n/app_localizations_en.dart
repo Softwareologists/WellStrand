@@ -1,0 +1,3152 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class AppLocalizationsEn extends AppLocalizations {
+  AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get appTitle => 'WellStrand';
+
+  @override
+  String get commonCancel => 'Cancel';
+
+  @override
+  String get commonClose => 'Close';
+
+  @override
+  String get commonContinue => 'Continue';
+
+  @override
+  String get commonDiscard => 'Discard';
+
+  @override
+  String get commonDone => 'Done';
+
+  @override
+  String get commonDelete => 'Delete';
+
+  @override
+  String get commonEdit => 'Edit';
+
+  @override
+  String get commonNotNow => 'Not now';
+
+  @override
+  String get commonOff => 'Off';
+
+  @override
+  String get commonOn => 'On';
+
+  @override
+  String get commonRemove => 'Remove';
+
+  @override
+  String get commonReset => 'Reset';
+
+  @override
+  String get commonRetry => 'Retry';
+
+  @override
+  String get commonSaveChanges => 'Save Changes';
+
+  @override
+  String get commonSwitch => 'Switch';
+
+  @override
+  String get commonImportPdf => 'Import PDF';
+
+  @override
+  String get statusNormal => 'Normal';
+
+  @override
+  String get statusReview => 'Review';
+
+  @override
+  String get statusVeryHigh => 'Very High';
+
+  @override
+  String get statusHigh => 'High';
+
+  @override
+  String get statusVeryLow => 'Very Low';
+
+  @override
+  String get statusLow => 'Low';
+
+  @override
+  String get statusOutOfRange => 'Out of Range';
+
+  @override
+  String get statusRecorded => 'Recorded';
+
+  @override
+  String get pdfPreviewPreviousPageTooltip => 'Previous page';
+
+  @override
+  String get pdfPreviewNextPageTooltip => 'Next page';
+
+  @override
+  String pdfPreviewPageOfTotal(int currentPage, int pageCount) {
+    return 'Page $currentPage of $pageCount';
+  }
+
+  @override
+  String get pdfPreviewUnavailable => 'Page preview unavailable.';
+
+  @override
+  String get shellNavOverview => 'Overview';
+
+  @override
+  String get shellNavRecords => 'Records';
+
+  @override
+  String get shellNavTrends => 'Trends';
+
+  @override
+  String get shellNavSettings => 'Settings';
+
+  @override
+  String get shellCollapseNavigationTooltip => 'Collapse navigation';
+
+  @override
+  String get shellExpandNavigationTooltip => 'Expand navigation';
+
+  @override
+  String get shellResumeImportTitle => 'Unfinished lab import';
+
+  @override
+  String get shellResumeImportDefaultReport => 'Lab report';
+
+  @override
+  String shellResumeImportBody(String reportLabel, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'results',
+      one: 'result',
+    );
+    return 'You have an unfinished review for \"$reportLabel\" ($count $_temp0). Would you like to continue reviewing or discard it?';
+  }
+
+  @override
+  String shellResumeImportBodyForProfile(
+    String reportLabel,
+    int count,
+    String profileName,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'results',
+      one: 'result',
+    );
+    return 'You have an unfinished review for \"$reportLabel\" ($count $_temp0) for $profileName. Would you like to continue reviewing or discard it?';
+  }
+
+  @override
+  String get shellResumeImportSavedMatchesNote =>
+      'Any test name matches you chose stay saved if you discard.';
+
+  @override
+  String importSavedTemplateLearned(String reportTitle) {
+    return 'Saved $reportTitle · Lab format remembered';
+  }
+
+  @override
+  String importSavedWithCount(String reportTitle, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return 'Saved $reportTitle ($_temp0)';
+  }
+
+  @override
+  String get importDiscardTitle => 'Discard Import?';
+
+  @override
+  String get importDiscardBodySavedMatches =>
+      'Any extracted results and edits will be discarded. The test name matches you chose stay saved.';
+
+  @override
+  String get importDiscardBodyNothingSaved =>
+      'Any extracted results and edits will be discarded. Nothing has been saved.';
+
+  @override
+  String get importKeepEditing => 'Keep Editing';
+
+  @override
+  String get cloudBackupTargetIcloud => 'iCloud';
+
+  @override
+  String get cloudBackupTargetGoogle => 'your Google account';
+
+  @override
+  String cloudBackupPromptTitle(String target) {
+    return 'Back up your records to $target?';
+  }
+
+  @override
+  String get cloudBackupSetPassphrase => 'Set passphrase';
+
+  @override
+  String get routeSelectProfileImport =>
+      'Select a profile before importing a lab report.';
+
+  @override
+  String routeLoadProfilesError(String error) {
+    return 'Unable to load profiles: $error';
+  }
+
+  @override
+  String get routeSelectReportPlaceholder => 'Select a report to view results';
+
+  @override
+  String get routeReportDetailTitle => 'Report Detail';
+
+  @override
+  String get routeSelectProfileReportDetail =>
+      'Select a profile to view report details.';
+
+  @override
+  String get routeVisitPrepTitle => 'Prepare for a visit';
+
+  @override
+  String get routeSelectProfileVisitPrep =>
+      'Select a profile to prepare a visit.';
+
+  @override
+  String get routeSelectMetricPlaceholder =>
+      'Select a metric to inspect its trend';
+
+  @override
+  String get routeMetricTrendTitle => 'Metric Trend';
+
+  @override
+  String get routeSelectProfileMetricTrend =>
+      'Select a profile to view metric trends.';
+
+  @override
+  String get routeLoincDialogTitle => 'LOINC';
+
+  @override
+  String get routeHealthSyncTitle => 'Health Sync';
+
+  @override
+  String get routeSelectProfileHealthSync =>
+      'Select a profile before syncing health data.';
+
+  @override
+  String get routeQrTransferTitle => 'Dynamic QR Transfer';
+
+  @override
+  String get routeSelectProfileQr => 'Select a profile before sharing via QR.';
+
+  @override
+  String get routeDoctorSummaryPdfTitle => 'Doctor Summary PDF';
+
+  @override
+  String get routeSelectProfilePdf =>
+      'Select a profile before generating a PDF report.';
+
+  @override
+  String get settingsNotSetUp => 'Not set up';
+
+  @override
+  String get settingsTitle => 'Settings';
+
+  @override
+  String get settingsSectionFamily => 'Family';
+
+  @override
+  String get settingsManageProfilesTitle => 'Manage Profiles';
+
+  @override
+  String get settingsManageProfilesSubtitle =>
+      'Add, edit, switch, or remove family profiles';
+
+  @override
+  String settingsProfileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count profiles',
+      one: '1 profile',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get settingsSectionAutoBackup => 'Automatic Backup';
+
+  @override
+  String get settingsCloudBackupTitle => 'Cloud Backup';
+
+  @override
+  String get settingsCloudBackupSubtitleIos => 'Automatic backup to iCloud';
+
+  @override
+  String get settingsCloudBackupSubtitleAndroid =>
+      'Automatic backup to your Google account';
+
+  @override
+  String get settingsSectionLabImport => 'Lab Import';
+
+  @override
+  String get settingsLearnedTemplatesTitle => 'Learned Lab Formats';
+
+  @override
+  String get settingsLearnedTemplatesSubtitle =>
+      'Saved lab report layouts for faster imports';
+
+  @override
+  String get settingsKeepOriginalPdfsTitle => 'Keep Original PDFs';
+
+  @override
+  String get settingsKeepOriginalPdfsSubtitle =>
+      'Save original PDF files after import';
+
+  @override
+  String get settingsSectionDisplayUnits => 'Display & Units';
+
+  @override
+  String get settingsPreferredUnitSystemTitle => 'Preferred Unit System';
+
+  @override
+  String get settingsPreferredUnitSystemSubtitle =>
+      'US conventional (mg/dL) or international SI (mmol/L)';
+
+  @override
+  String get settingsUnitConventional => 'Conventional';
+
+  @override
+  String get settingsUnitSi => 'SI (Metric)';
+
+  @override
+  String settingsResetCustomUnitsTitle(int count) {
+    return 'Reset custom units ($count)';
+  }
+
+  @override
+  String get settingsResetCustomUnitsSubtitle =>
+      'Use preferred unit system for all metrics';
+
+  @override
+  String get settingsResetCustomUnitsDialogTitle => 'Reset custom units?';
+
+  @override
+  String get settingsResetCustomUnitsDialogBody =>
+      'All metrics will return to your preferred unit system.';
+
+  @override
+  String get settingsSectionSharingData => 'Sharing & Data';
+
+  @override
+  String get settingsExportShareTitle => 'Export & Share';
+
+  @override
+  String get settingsExportShareSubtitle =>
+      'Doctor PDF, Dynamic QR, or Health File';
+
+  @override
+  String get settingsLocalBackupTitle => 'Local Backup & Restore';
+
+  @override
+  String get settingsLocalBackupSubtitle =>
+      'Encrypted backup files and FHIR R4 portability';
+
+  @override
+  String get settingsSectionConnectedHealth => 'Connected Health';
+
+  @override
+  String get settingsHealthSyncTitle => 'Health Sync';
+
+  @override
+  String get settingsHealthSyncSubtitleIos =>
+      'Sync vitals and activity with Apple Health';
+
+  @override
+  String get settingsHealthSyncSubtitleAndroid =>
+      'Sync vitals and activity with Health Connect';
+
+  @override
+  String get settingsSectionSecurity => 'Security';
+
+  @override
+  String get settingsAppLockTitle => 'App Lock';
+
+  @override
+  String get settingsAppLockSubtitle =>
+      'PIN and biometric protection for your health records';
+
+  @override
+  String get settingsSectionAbout => 'About';
+
+  @override
+  String get settingsMatchRulesTitle => 'Test name matches';
+
+  @override
+  String get settingsMatchRulesSubtitle => 'Names you joined or kept apart';
+
+  @override
+  String get settingsLoincTitle => 'Lab test terminology';
+
+  @override
+  String settingsLoincVersion(String version) {
+    return 'LOINC $version';
+  }
+
+  @override
+  String get settingsLoincNotBundled => 'LOINC data not bundled';
+
+  @override
+  String get settingsPrivacyPolicyTitle => 'Privacy Policy';
+
+  @override
+  String settingsPrivacyPolicySubtitle(String appName) {
+    return 'How $appName keeps your records private';
+  }
+
+  @override
+  String get settingsLicensesTitle => 'Open source licenses';
+
+  @override
+  String settingsLicensesSubtitle(String appName) {
+    return 'Software $appName is built with';
+  }
+
+  @override
+  String get settingsFooterTagline => 'Private, local-first health vault';
+
+  @override
+  String settingsMatchRulesLoadError(String error) {
+    return 'Failed to load test name matches: $error';
+  }
+
+  @override
+  String get settingsMatchRulesEmpty =>
+      'No saved matches yet. When you accept or reject a suggested match during import, it appears here.';
+
+  @override
+  String settingsMatchRulesJoinedWith(String target) {
+    return 'Joined with $target';
+  }
+
+  @override
+  String get settingsMatchRulesAnotherTest => 'another test';
+
+  @override
+  String get settingsMatchRulesKeptSeparate => 'Kept separate';
+
+  @override
+  String get settingsMatchRulesRemoveTitle => 'Remove this match?';
+
+  @override
+  String get settingsMatchRulesRemoveBody =>
+      'Past readings with this name go back to their own trend.';
+
+  @override
+  String get settingsMatchRulesRemoveError => 'Couldn\'t remove the match';
+
+  @override
+  String get settingsPrivacyPolicyLoadError =>
+      'Could not load the privacy policy.';
+
+  @override
+  String securityVaultLockedSemantics(String appName) {
+    return '$appName vault locked';
+  }
+
+  @override
+  String securityAppLockedTitle(String appName) {
+    return '$appName Locked';
+  }
+
+  @override
+  String get securityUnlockPaused => 'Unlock temporarily paused';
+
+  @override
+  String get securityEnterPinPrompt =>
+      'Enter your 6-digit PIN to view your health records';
+
+  @override
+  String securityTooManyAttempts(int seconds) {
+    return 'Too many failed attempts. Try again in ${seconds}s.';
+  }
+
+  @override
+  String securityLoadSettingsError(String error) {
+    return 'Unable to load security settings: $error';
+  }
+
+  @override
+  String get securityProtectRecordsTitle => 'Protect Your Health Records';
+
+  @override
+  String securityProtectRecordsBody(String appName) {
+    return 'Require a 6-digit PIN or device biometrics when opening $appName or returning from the background.';
+  }
+
+  @override
+  String get securitySetupPinLock => 'Set Up PIN Lock';
+
+  @override
+  String get securityBlockScreenshotsTitle =>
+      'Block screenshots & app switcher preview';
+
+  @override
+  String get securityBlockScreenshotsSubtitle =>
+      'Hides health records from screenshots, screen recordings, and Recents';
+
+  @override
+  String get securityBiometricUnlockTitle => 'Biometric Unlock';
+
+  @override
+  String get securityBiometricAvailableSubtitle =>
+      'Unlock with Face ID or fingerprint';
+
+  @override
+  String get securityBiometricUnavailableSubtitle =>
+      'Unavailable on this device';
+
+  @override
+  String get securityAutoLockTitle => 'Auto-Lock';
+
+  @override
+  String get securityAutoLockTimeoutTitle => 'Auto-Lock Timeout';
+
+  @override
+  String get securityTimeoutImmediate => 'Immediately';
+
+  @override
+  String get securityTimeout30s => 'After 30 seconds';
+
+  @override
+  String get securityTimeout1m => 'After 1 minute';
+
+  @override
+  String get securityTimeout5m => 'After 5 minutes';
+
+  @override
+  String get securityTimeout15m => 'After 15 minutes';
+
+  @override
+  String get securityTimeoutNever => 'Never';
+
+  @override
+  String get securityChangePinTitle => 'Change PIN';
+
+  @override
+  String get securityChangePinSubtitle => 'Update your 6-digit unlock PIN';
+
+  @override
+  String get securityLockNowTitle => 'Lock Now';
+
+  @override
+  String get securityLockNowSubtitle => 'Immediately require unlock';
+
+  @override
+  String get securityTurnOffAppLock => 'Turn Off App Lock';
+
+  @override
+  String get securityAppLockEnabled => 'App lock enabled';
+
+  @override
+  String get securityPinUpdated => 'PIN updated';
+
+  @override
+  String get securityAppLockTurnedOff => 'App lock turned off';
+
+  @override
+  String get securityCreatePinTitle => 'Create a 6-digit PIN';
+
+  @override
+  String get securityConfirmPinTitle => 'Confirm your PIN';
+
+  @override
+  String get securityEnterCurrentPinTitle => 'Enter Current PIN';
+
+  @override
+  String get securityEnterNewPinTitle => 'Enter New PIN';
+
+  @override
+  String get securityConfirmNewPinTitle => 'Confirm New PIN';
+
+  @override
+  String get securityCreatePinSubtitle =>
+      'Choose a 6-digit PIN to lock your health records';
+
+  @override
+  String get securityConfirmPinSubtitle =>
+      'Re-enter your 6-digit PIN to confirm';
+
+  @override
+  String get securityEnterCurrentPinSubtitle =>
+      'Verify your current 6-digit PIN';
+
+  @override
+  String get securityEnterNewPinSubtitle => 'Choose a new 6-digit PIN';
+
+  @override
+  String get securityConfirmNewPinSubtitle =>
+      'Re-enter your new 6-digit PIN to confirm';
+
+  @override
+  String get securityDisablePinSubtitle =>
+      'Confirm your current PIN to turn off app lock';
+
+  @override
+  String get securityPinsMismatchError => 'PINs did not match. Try again.';
+
+  @override
+  String get securityNewPinSameError =>
+      'New PIN must be different from current PIN.';
+
+  @override
+  String get securityNewPinsMismatchError =>
+      'New PINs did not match. Try again.';
+
+  @override
+  String securityPinEntrySemantics(int entered, int total) {
+    return 'PIN entry, $entered of $total digits entered';
+  }
+
+  @override
+  String get securityUnlockBiometricsTooltip => 'Unlock with biometrics';
+
+  @override
+  String get securityBackspaceTooltip => 'Backspace';
+
+  @override
+  String get profilesAddProfile => 'Add Profile';
+
+  @override
+  String profilesLoadError(String error) {
+    return 'Failed to load profiles: $error';
+  }
+
+  @override
+  String get profilesEmpty => 'No family profiles yet.';
+
+  @override
+  String profilesSwitchedTo(String name) {
+    return 'Switched to $name.';
+  }
+
+  @override
+  String get profilesDeleteTitle => 'Delete Profile';
+
+  @override
+  String profilesDeleteConfirm(String name, String reports, String metrics) {
+    return 'Permanently delete $name, $reports, and $metrics? This cannot be undone.';
+  }
+
+  @override
+  String profilesReportCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count reports',
+      one: '1 report',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profilesHealthMetricCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count health metrics',
+      one: '1 health metric',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profilesMetricCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count metrics',
+      one: '1 metric',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profilesAgeYears(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count yrs',
+      one: '1 yr',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String profilesDeleted(String name) {
+    return 'Deleted $name.';
+  }
+
+  @override
+  String get profilesActiveBadge => 'Active';
+
+  @override
+  String get profilesSwitchProfileTitle => 'Switch Profile';
+
+  @override
+  String get profilesAddFamilyMember => 'Add Family Member';
+
+  @override
+  String get profilesManageAllProfiles => 'Manage All Profiles';
+
+  @override
+  String get profilesSwitchChevron => 'Switch ›';
+
+  @override
+  String get profilesEditDetails => 'Edit Details';
+
+  @override
+  String get profilesEditProfileTitle => 'Edit Profile';
+
+  @override
+  String profilesOnboardingSemantics(String appName) {
+    return '$appName private health vault';
+  }
+
+  @override
+  String profilesOnboardingEyebrow(String appNameUpper) {
+    return 'WELCOME TO $appNameUpper';
+  }
+
+  @override
+  String get profilesOnboardingTitle => 'Create Your Profile';
+
+  @override
+  String get profilesCreateProfile => 'Create Profile';
+
+  @override
+  String get profilesOnboardingSubtitle =>
+      'Keep lab reports and health trends organized for yourself and your family.';
+
+  @override
+  String get profilesFullNameRequiredLabel => 'Full Name *';
+
+  @override
+  String get profilesFullNameLabel => 'Full Name';
+
+  @override
+  String get profilesFullNameEmptyError => 'Please enter a profile name.';
+
+  @override
+  String get profilesDobLabel => 'Date of Birth (Optional)';
+
+  @override
+  String get profilesDobSelectDate => 'Select date';
+
+  @override
+  String profilesDobSemantics(String date) {
+    return 'Date of Birth, $date';
+  }
+
+  @override
+  String get profilesDobClearTooltip => 'Clear date of birth';
+
+  @override
+  String get profilesGenderLabel => 'Sex / Gender (Optional)';
+
+  @override
+  String get profilesGenderFemale => 'Female';
+
+  @override
+  String get profilesGenderMale => 'Male';
+
+  @override
+  String get profilesGenderOther => 'Other';
+
+  @override
+  String get profilesRelationshipLabel => 'Relationship';
+
+  @override
+  String get profilesRelSelf => 'Self';
+
+  @override
+  String get profilesRelSpouse => 'Spouse';
+
+  @override
+  String get profilesRelParent => 'Parent';
+
+  @override
+  String get profilesRelChild => 'Child';
+
+  @override
+  String get profilesRelOther => 'Other';
+
+  @override
+  String get exportWhatToInclude => 'What to include';
+
+  @override
+  String get exportScopeLatestSummary => 'Latest Summary';
+
+  @override
+  String get exportScopeLast12Months => 'Last 12 Months';
+
+  @override
+  String get exportScopeAllRecords => 'All Records';
+
+  @override
+  String get exportShareViaQrTitle => 'Share via Dynamic QR';
+
+  @override
+  String get exportShareViaQrSubtitle =>
+      'Send health records directly to another phone or clinic screen, offline.';
+
+  @override
+  String get exportDoctorPdfTitle => 'Doctor Summary PDF';
+
+  @override
+  String get exportDoctorPdfSubtitle =>
+      'Printable summary & trends for WhatsApp, email, or clinic visits.';
+
+  @override
+  String get exportHealthFileTitle => 'Health Record File';
+
+  @override
+  String exportHealthFileSubtitle(String name) {
+    return 'Save or copy a portable health record file for $name.';
+  }
+
+  @override
+  String get exportLocalBackupTitle => 'Encrypted Local Backup';
+
+  @override
+  String get exportLocalBackupSubtitle =>
+      'Back up or restore all profiles with a passphrase.';
+
+  @override
+  String get exportScanQrButton => 'Scan QR to Receive Records';
+
+  @override
+  String exportSavedFileStatus(
+    String name,
+    String reports,
+    String metrics,
+    String path,
+  ) {
+    return 'Saved $name\'s health file ($reports, $metrics) to $path.';
+  }
+
+  @override
+  String exportCopiedFileStatus(String name, String reports, String metrics) {
+    return 'Copied $name\'s health file ($reports, $metrics) to clipboard.';
+  }
+
+  @override
+  String get exportCancelled => 'Export cancelled.';
+
+  @override
+  String recordsActiveFilterClear(int count) {
+    return '$count active · Clear';
+  }
+
+  @override
+  String get recordsFilterByDateTitle => 'Filter by date';
+
+  @override
+  String get recordsDateRangeAny => 'Any time';
+
+  @override
+  String get recordsDateRangeLast30Days => 'Last 30 days';
+
+  @override
+  String get recordsDateRangeLast6Months => 'Last 6 months';
+
+  @override
+  String get recordsDateRangeLastYear => 'Last year';
+
+  @override
+  String get recordsDateRangeCustom => 'Custom date range...';
+
+  @override
+  String get recordsSearchHint => 'Search tests, aliases (FBS, A1c), labs...';
+
+  @override
+  String get recordsClearSearchTooltip => 'Clear search';
+
+  @override
+  String get recordsFlaggedOnly => 'Flagged only';
+
+  @override
+  String get recordsAllSources => 'All sources';
+
+  @override
+  String get recordsSourceLabPdf => 'Lab PDF';
+
+  @override
+  String get recordsSourceVendorDevice => 'Device / App';
+
+  @override
+  String get recordsSourceHealthConnect => 'Health Connect';
+
+  @override
+  String get recordsSourceHealthKit => 'Apple Health';
+
+  @override
+  String get recordsSourceFhirImport => 'FHIR Import';
+
+  @override
+  String get recordsSourceManual => 'Manual';
+
+  @override
+  String recordsLoadError(String error) {
+    return 'Unable to load medical records: $error';
+  }
+
+  @override
+  String get recordsEmptySemantics => 'No medical records yet';
+
+  @override
+  String get recordsEmptyTitle => 'No records yet';
+
+  @override
+  String recordsEmptyTitleForProfile(String name) {
+    return 'No records yet for $name';
+  }
+
+  @override
+  String get recordsEmptyBody =>
+      'Import a lab report PDF to organize test results and track changes over time.';
+
+  @override
+  String get recordsNoMatchesTitle => 'No matching records';
+
+  @override
+  String get recordsNoMatchesBody =>
+      'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.';
+
+  @override
+  String get recordsClearFilters => 'Clear filters';
+
+  @override
+  String recordsNormalCount(int count) {
+    return '$count Normal';
+  }
+
+  @override
+  String recordsOutOfRangeCount(int count) {
+    return '$count Out of Range';
+  }
+
+  @override
+  String get recordsMatchedPrefix => 'Matched: ';
+
+  @override
+  String get recordsPdfBadge => 'PDF';
+
+  @override
+  String get recordsOverviewExport => 'Export';
+
+  @override
+  String get recordsOverviewLabReportsLabel => 'Lab Reports';
+
+  @override
+  String get recordsOverviewHealthMetricsLabel => 'Health Metrics';
+
+  @override
+  String get recordsLatestReportTitle => 'Latest Report';
+
+  @override
+  String get recordsSeeAllChevron => 'See all ›';
+
+  @override
+  String recordsLatestReportEmpty(String name) {
+    return 'No reports yet for $name. Everything stays private on this device.';
+  }
+
+  @override
+  String get recordsEmptyStepImportTitle => 'Import a lab PDF';
+
+  @override
+  String get recordsEmptyStepImportSubtitle =>
+      'Extracted privately on this device';
+
+  @override
+  String get recordsEmptyStepReviewTitle => 'Review against the source';
+
+  @override
+  String get recordsEmptyStepReviewSubtitle =>
+      'Verify flagged values side by side';
+
+  @override
+  String get recordsEmptyStepTrackTitle => 'Track trends over time';
+
+  @override
+  String get recordsEmptyStepTrackSubtitle =>
+      'Automatic units and reference ranges';
+
+  @override
+  String get recordsMetricsToWatchTitle => 'Metrics to Watch';
+
+  @override
+  String get recordsTrendsChevron => 'Trends ›';
+
+  @override
+  String get recordsStatusAbnormal => 'Abnormal';
+
+  @override
+  String get recordsStatusBelowRange => 'Below range';
+
+  @override
+  String get recordsStatusAboveRange => 'Above range';
+
+  @override
+  String recordsReadingCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count readings',
+      one: '1 reading',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recordsSourceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sources',
+      one: '1 source',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recordsDeleteReportTitle => 'Delete report?';
+
+  @override
+  String get recordsDeleteReportMenu => 'Delete report';
+
+  @override
+  String recordsDeleteReportBody(String title, String date, String results) {
+    return 'Permanently delete $title from $date and its $results? This cannot be undone.';
+  }
+
+  @override
+  String recordsDeleteReportPlatformSuffix(
+    int count,
+    String appName,
+    String platform,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$appName will also remove the copies it saved to $platform.',
+      one: '$appName will also remove the copy it saved to $platform.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recordsResultCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get recordsReportDeleted => 'Report deleted.';
+
+  @override
+  String recordsReportDeletedWithPlatform(
+    int count,
+    String appName,
+    String platform,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Report deleted. $appName will remove its $platform copies at the next sync.',
+      one:
+          'Report deleted. $appName will remove its $platform copy at the next sync.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String recordsLoadReportError(String error) {
+    return 'Unable to load report: $error';
+  }
+
+  @override
+  String get recordsReportNotFound => 'Report not found';
+
+  @override
+  String get recordsBack => 'Back';
+
+  @override
+  String recordsFilterAllCount(int count) {
+    return 'All ($count)';
+  }
+
+  @override
+  String recordsFilterOutOfRangeCount(int count) {
+    return 'Out of Range ($count)';
+  }
+
+  @override
+  String recordsFilterNormalCount(int count) {
+    return 'Normal ($count)';
+  }
+
+  @override
+  String get recordsFilterNoResults => 'No results match the selected filter.';
+
+  @override
+  String get recordsViewOriginalPdf => 'View Original PDF';
+
+  @override
+  String get recordsOriginalPdfNotKeptTitle => 'Original PDF not kept';
+
+  @override
+  String get recordsOriginalPdfNotKeptSubtitle =>
+      'Extracted results remain stored in structured FHIR format.';
+
+  @override
+  String get recordsOriginalPdfTitle => 'Original PDF';
+
+  @override
+  String get recordsPagePreviewEmpty => 'Page preview is empty.';
+
+  @override
+  String recordsZoomPercent(int percent) {
+    return 'Zoom: $percent%';
+  }
+
+  @override
+  String recordsPanelFlaggedCount(int count) {
+    return '$count flagged';
+  }
+
+  @override
+  String recordsLabLabel(String label) {
+    return 'Lab label: $label';
+  }
+
+  @override
+  String get recordsHideDetailsTooltip => 'Hide details';
+
+  @override
+  String get recordsShowDetailsTooltip => 'Show details';
+
+  @override
+  String recordsExpectedValue(String text) {
+    return 'Expected: $text';
+  }
+
+  @override
+  String recordsReportedValue(String value) {
+    return 'Reported: $value';
+  }
+
+  @override
+  String recordsRefValue(String range) {
+    return 'Ref: $range';
+  }
+
+  @override
+  String get recordsMetaLoincCode => 'LOINC Code';
+
+  @override
+  String get recordsMetaNormalized => 'Normalized';
+
+  @override
+  String get recordsMetaReferenceText => 'Reference Text';
+
+  @override
+  String get recordsMetaSource => 'Source';
+
+  @override
+  String trendsLoadError(String error) {
+    return 'Unable to load trends: $error';
+  }
+
+  @override
+  String get trendsEmptySemantics => 'No health trends yet';
+
+  @override
+  String get trendsEmptyTitle => 'No health trends yet';
+
+  @override
+  String trendsEmptyTitleForProfile(String name) {
+    return 'No health trends yet for $name';
+  }
+
+  @override
+  String get trendsEmptyBody =>
+      'Health metrics from imported lab reports and connected apps will appear here over time.';
+
+  @override
+  String get trendsFilterAll => 'All';
+
+  @override
+  String get trendsFilterOutOfRange => 'Out of range';
+
+  @override
+  String trendsFilterOutOfRangeCount(int count) {
+    return 'Out of range · $count';
+  }
+
+  @override
+  String get trendsNoOutOfRangeTitle => 'No out-of-range metrics';
+
+  @override
+  String get trendsNoOutOfRangeBody =>
+      'All latest readings are within normal reference limits.';
+
+  @override
+  String get trendsShowAllMetrics => 'Show all metrics';
+
+  @override
+  String trendsQualitativeFlaggedSemantics(String label) {
+    return '$label, flagged';
+  }
+
+  @override
+  String get trendsUnitCannotBePlotted => 'Unit cannot be plotted';
+
+  @override
+  String get trendsImportMoreToSeeTrend => 'Import more reports to see a trend';
+
+  @override
+  String trendsDetailLoadError(String error) {
+    return 'Unable to load metric trend: $error';
+  }
+
+  @override
+  String get trendsNoReadingsForMetric => 'No readings found for this metric';
+
+  @override
+  String trendsMixedUnitsFootnote(String unit) {
+    return 'Values reported in other units are converted to $unit. Reference ranges come from each lab\'s report.';
+  }
+
+  @override
+  String get trendsRangeNotProvided => 'Not provided';
+
+  @override
+  String get trendsStandaloneReading => 'Standalone reading';
+
+  @override
+  String trendsLatestHeader(String date) {
+    return 'LATEST · $date';
+  }
+
+  @override
+  String trendsNoChangeSince(String date) {
+    return 'No change since $date';
+  }
+
+  @override
+  String trendsDeltaSince(String arrow, String delta, String date) {
+    return '$arrow $delta since $date';
+  }
+
+  @override
+  String trendsRangeLabel(String range) {
+    return 'Range $range';
+  }
+
+  @override
+  String get trendsUnconvertibleBanner =>
+      'These readings use units that cannot be converted for charting. Review the original values below.';
+
+  @override
+  String get trendsNoReadingsInPeriod => 'No readings in this period';
+
+  @override
+  String get trendsShowAll => 'Show all';
+
+  @override
+  String trendsSingleReadingHint(String metric) {
+    return 'Only one reading so far. Import another report with $metric to see a trend.';
+  }
+
+  @override
+  String get trendsNoRefRangeHint =>
+      'These reports didn\'t include a reference range, so readings aren\'t marked high or low.';
+
+  @override
+  String get trendsTextResultsNote =>
+      'Text results aren\'t plotted. Values the lab flagged are highlighted.';
+
+  @override
+  String get trendsReadingsHeader => 'Readings';
+
+  @override
+  String get trendsNewestFirst => 'Newest first';
+
+  @override
+  String trendsReportedLower(String value) {
+    return 'reported $value';
+  }
+
+  @override
+  String get trendsNotPlottedHeader => 'Not plotted';
+
+  @override
+  String get trendsInspectAsReported => 'As reported';
+
+  @override
+  String trendsInspectAsReportedConverted(String value) {
+    return '$value (converted)';
+  }
+
+  @override
+  String get trendsInspectLabRange => 'Lab\'s range';
+
+  @override
+  String get trendsInspectSource => 'Source';
+
+  @override
+  String get trendsInspectReport => 'Report';
+
+  @override
+  String get trendsInspectOrigin => 'Origin';
+
+  @override
+  String get trendsInspectOpenReport => 'Open report';
+
+  @override
+  String get insightsAroundThisTestTitle => 'Around this test';
+
+  @override
+  String get insightsCompareWithTitle => 'Compare with';
+
+  @override
+  String get insightsWeightLabel => 'Weight';
+
+  @override
+  String get insightsHba1cTitle => 'HbA1c and home glucose';
+
+  @override
+  String insightsHba1cEstimateBody(String percent, String eag) {
+    return 'Your HbA1c of $percent% corresponds to an estimated average glucose of $eag.';
+  }
+
+  @override
+  String insightsHba1cHomeAvgBody(String average, int days) {
+    return 'Your home readings over the 90 days before averaged $average, from readings on $days days.';
+  }
+
+  @override
+  String get insightsLabChangeTitle => 'Between your last two tests';
+
+  @override
+  String insightsDateToDate(String start, String end) {
+    return '$start to $end';
+  }
+
+  @override
+  String insightsValueToValue(String previous, String latest) {
+    return '$previous to $latest';
+  }
+
+  @override
+  String get parsingTitle => 'Learned Lab Templates';
+
+  @override
+  String get parsingResetAll => 'Reset All';
+
+  @override
+  String parsingLoadError(String error) {
+    return 'Failed to load learned templates: $error';
+  }
+
+  @override
+  String get parsingEmptySemantics => 'No learned lab templates yet';
+
+  @override
+  String get parsingEmptyTitle => 'No learned lab templates yet';
+
+  @override
+  String get parsingEmptySubtitle =>
+      'Confirming a parsed lab report saves its layout here for instant future parsing.';
+
+  @override
+  String parsingPageLayoutCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count page layouts',
+      one: '1 page layout',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String parsingConfirmedSummary(String layouts, int count) {
+    return '$layouts • Confirmed ${count}x';
+  }
+
+  @override
+  String get parsingResetVendorTooltip => 'Reset vendor';
+
+  @override
+  String parsingColumnsLabel(String delimiter, int count) {
+    return '$delimiter ($count cols)';
+  }
+
+  @override
+  String parsingLayoutMeta(int count, String hash) {
+    return 'Confirmed ${count}x • #$hash';
+  }
+
+  @override
+  String get parsingRemovePageLayoutTooltip => 'Remove page layout';
+
+  @override
+  String get parsingRemovePageLayoutTitle => 'Remove Page Layout';
+
+  @override
+  String parsingRemovePageLayoutBody(String hash, String vendor) {
+    return 'Remove layout #$hash from $vendor?';
+  }
+
+  @override
+  String parsingRemovedPageLayout(String vendor) {
+    return 'Removed page layout from $vendor.';
+  }
+
+  @override
+  String get parsingResetVendorTitle => 'Reset Vendor Templates';
+
+  @override
+  String parsingResetVendorBody(String vendor) {
+    return 'Remove all learned page layouts for $vendor? Future reports will use full parsing until re-confirmed.';
+  }
+
+  @override
+  String parsingRemovedVendor(String vendor) {
+    return 'Removed templates for $vendor.';
+  }
+
+  @override
+  String get parsingResetAllTitle => 'Reset All Templates';
+
+  @override
+  String get parsingResetAllBody =>
+      'Clear all learned lab layout templates? Future reports will be parsed from scratch until re-confirmed.';
+
+  @override
+  String get parsingClearedAll => 'Cleared all learned lab templates.';
+
+  @override
+  String get importReadyToReview => 'Lab report ready to review';
+
+  @override
+  String get importProcessingDefault => 'Processing lab report';
+
+  @override
+  String get importView => 'View';
+
+  @override
+  String get importCheckResultTitle => 'Check result';
+
+  @override
+  String importFlaggedPosition(int position, int total) {
+    return '$position of $total flagged';
+  }
+
+  @override
+  String importFlaggedTotal(int total) {
+    return '$total flagged';
+  }
+
+  @override
+  String get importSaveMatchError => 'Couldn\'t save the match';
+
+  @override
+  String get importDiscardChangesTitle => 'Discard changes?';
+
+  @override
+  String get importKeepEditingLower => 'Keep editing';
+
+  @override
+  String get importSaveOrDiscardHint => 'Save or discard changes to move on';
+
+  @override
+  String get importPreviousFlaggedTooltip => 'Previous flagged';
+
+  @override
+  String get importNextFlaggedTooltip => 'Next flagged';
+
+  @override
+  String get importAccept => 'Accept';
+
+  @override
+  String get importKeepSeparate => 'Keep separate';
+
+  @override
+  String get importApprove => 'Approve';
+
+  @override
+  String get importSave => 'Save';
+
+  @override
+  String get importTypeNumeric => 'Numeric';
+
+  @override
+  String get importTypeQualitative => 'Text / Qualitative';
+
+  @override
+  String get importTestNameRequiredLabel => 'Test Name *';
+
+  @override
+  String get importTestNameEmptyError => 'Please enter a test name.';
+
+  @override
+  String get importValueRequiredLabel => 'Value *';
+
+  @override
+  String get importRequiredError => 'Required';
+
+  @override
+  String get importInvalidNumberError => 'Invalid number';
+
+  @override
+  String get importUnitLabel => 'Unit';
+
+  @override
+  String get importRefLowLabel => 'Ref Low';
+
+  @override
+  String get importRefHighLabel => 'Ref High';
+
+  @override
+  String get importRefHighRangeError => 'Must be >= Ref Low';
+
+  @override
+  String get importRefTextOptionalLabel => 'Reference Text (Optional)';
+
+  @override
+  String get importResultRequiredLabel => 'Result *';
+
+  @override
+  String get importResultEmptyError => 'Please enter a result.';
+
+  @override
+  String get importExpectedOptionalLabel => 'Expected / Reference (Optional)';
+
+  @override
+  String get importSourcePageLabel => 'Source Page';
+
+  @override
+  String importPageNumber(int page) {
+    return 'Page $page';
+  }
+
+  @override
+  String get importAddTestResultTitle => 'Add Test Result';
+
+  @override
+  String get importEditTestResultTitle => 'Edit Test Result';
+
+  @override
+  String get importAddResult => 'Add Result';
+
+  @override
+  String get importApplyChanges => 'Apply Changes';
+
+  @override
+  String importMatchedTo(String name) {
+    return 'Matched to $name';
+  }
+
+  @override
+  String importMatchedToWithCode(String name, String code) {
+    return 'Matched to $name ($code)';
+  }
+
+  @override
+  String get importWillRemove => 'Will remove';
+
+  @override
+  String get importChooseMatch => 'Choose match';
+
+  @override
+  String get importCheckValue => 'Check value';
+
+  @override
+  String get importUndo => 'Undo';
+
+  @override
+  String get importCheck => 'Check';
+
+  @override
+  String get importRemoveResultTooltip => 'Remove result';
+
+  @override
+  String get importMissingValue => 'Missing value';
+
+  @override
+  String importAiPickSuffix(String label) {
+    return '$label · AI pick';
+  }
+
+  @override
+  String importLooksLikeSingle(String label) {
+    return 'Looks like: $label';
+  }
+
+  @override
+  String get importLooksLikePrefix => 'Looks like:';
+
+  @override
+  String importChangeMatchSemantics(String testName) {
+    return 'Change match for $testName';
+  }
+
+  @override
+  String get importChange => 'Change';
+
+  @override
+  String get importSourcePdfTitle => 'Source PDF';
+
+  @override
+  String get importCancelTooltip => 'Cancel import';
+
+  @override
+  String get importReviewTitle => 'Review Lab Report';
+
+  @override
+  String importReviewForProfile(String name) {
+    return 'For $name';
+  }
+
+  @override
+  String get importSourceAction => 'Source';
+
+  @override
+  String get importPreparingPdf => 'Preparing PDF...';
+
+  @override
+  String get importUnableToExtractTitle => 'Unable to Extract Results';
+
+  @override
+  String get importCouldNotReadPdf => 'Could not read results from this PDF.';
+
+  @override
+  String get importChooseAnotherPdf => 'Choose Another PDF';
+
+  @override
+  String get importEnterManually => 'Enter Results Manually';
+
+  @override
+  String importTestResultsHeader(int count) {
+    return 'Test Results ($count)';
+  }
+
+  @override
+  String get importNoResultsYetTitle => 'No test results yet';
+
+  @override
+  String get importNoResultsYetSubtitle =>
+      'Tap Add Result above to enter values from your lab report.';
+
+  @override
+  String get importKeepOriginalPdfTitle => 'Keep original PDF';
+
+  @override
+  String get importKeepOriginalPdfSubtitle =>
+      'Save a compressed copy of this PDF with the report';
+
+  @override
+  String get importAccuracyDisclaimer =>
+      'Automated extraction can make mistakes — check every value against your original report before saving.';
+
+  @override
+  String get importReportDetailsTitle => 'Report Details';
+
+  @override
+  String get importReportTitleRequiredLabel => 'Report Title *';
+
+  @override
+  String get importVendorNameLabel => 'Lab / Source Name';
+
+  @override
+  String get importReportDateOptional => 'Report Date (Optional)';
+
+  @override
+  String get importClearReportDateTooltip => 'Clear report date';
+
+  @override
+  String get importConfirmAndSave => 'Confirm & Save';
+
+  @override
+  String get backupPassphraseTooShort =>
+      'Choose a backup passphrase of at least 8 characters.';
+
+  @override
+  String get backupPassphrasesMismatch => 'Backup passphrases do not match.';
+
+  @override
+  String get backupCreationCancelled => 'Backup creation cancelled.';
+
+  @override
+  String backupSavedStatus(
+    String path,
+    String profiles,
+    String reports,
+    String metrics,
+    String pdfs,
+  ) {
+    return 'Saved backup ($path): $profiles, $reports, $metrics, $pdfs.';
+  }
+
+  @override
+  String backupCreatedStatus(
+    String size,
+    String profiles,
+    String reports,
+    String metrics,
+  ) {
+    return 'Created backup ($size): $profiles, $reports, $metrics.';
+  }
+
+  @override
+  String backupPdfCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count PDFs',
+      one: '1 PDF',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get backupEnterPassphraseFirst =>
+      'Enter your backup passphrase first.';
+
+  @override
+  String get backupPickerUnavailable =>
+      'Backup file picker is unavailable on this platform.';
+
+  @override
+  String get backupReplaceAllTitle => 'Replace all existing records?';
+
+  @override
+  String get backupReplaceAllBody =>
+      'Replace All deletes every profile, report, and reading currently on this device and replaces them with the backup file.';
+
+  @override
+  String get backupReplaceAll => 'Replace All';
+
+  @override
+  String get backupRestoreCancelled => 'Restore cancelled.';
+
+  @override
+  String backupRestoredStatus(
+    String fileName,
+    String profiles,
+    String reports,
+    String metrics,
+    String pdfs,
+  ) {
+    return 'Restored $fileName: $profiles, $reports, $metrics, $pdfs.';
+  }
+
+  @override
+  String backupFhirExportedStatus(String path, String reports, String metrics) {
+    return 'Exported FHIR R4 file ($path): $reports, $metrics.';
+  }
+
+  @override
+  String get backupFhirExportCancelled => 'FHIR export cancelled.';
+
+  @override
+  String get backupFhirExportUnavailable =>
+      'Unable to export FHIR R4 file on this device.';
+
+  @override
+  String get backupInvalidUtf8Json => 'Selected file is not valid UTF-8 JSON.';
+
+  @override
+  String get backupImportCancelled => 'Import cancelled.';
+
+  @override
+  String backupFhirImportedStatus(
+    String profiles,
+    String reports,
+    String metrics,
+    int skipped,
+  ) {
+    return 'Imported FHIR records: $profiles, $reports, $metrics ($skipped existing skipped).';
+  }
+
+  @override
+  String get backupPasteFhirTitle => 'Import FHIR R4 JSON';
+
+  @override
+  String get backupPasteFhirConfirm => 'Import';
+
+  @override
+  String get backupPasteFhirHint => 'Paste a FHIR R4 Bundle JSON document';
+
+  @override
+  String get backupIllustrationSemantics =>
+      'Encrypted backup and offline transfer';
+
+  @override
+  String get backupCreateCardTitle => 'Create Encrypted Backup';
+
+  @override
+  String get backupCreateCardSubtitle =>
+      'Save all family profiles, reports, and lab results in a passphrase-protected backup file.';
+
+  @override
+  String get backupIncludePdfsTitle => 'Include original PDFs';
+
+  @override
+  String get backupIncludePdfsSubtitle =>
+      'Keep PDF attachments inside the backup file';
+
+  @override
+  String get backupPassphraseLabel => 'Backup passphrase';
+
+  @override
+  String get backupPassphraseHelper => 'At least 8 characters';
+
+  @override
+  String get backupShowPassphraseTooltip => 'Show passphrase';
+
+  @override
+  String get backupHidePassphraseTooltip => 'Hide passphrase';
+
+  @override
+  String get backupConfirmPassphraseLabel => 'Confirm passphrase';
+
+  @override
+  String get backupCreateFileButton => 'Create Backup File';
+
+  @override
+  String get backupRestoreCardTitle => 'Restore from Backup';
+
+  @override
+  String get backupRestoreCardSubtitle =>
+      'Choose how restored records combine with data already on this device.';
+
+  @override
+  String get backupModeMerge => 'Merge';
+
+  @override
+  String get backupModeOverwrite => 'Overwrite';
+
+  @override
+  String get backupSelectFileButton => 'Select Backup File';
+
+  @override
+  String get backupFhirCardTitle => 'FHIR R4 Health Records';
+
+  @override
+  String get backupFhirCardSubtitle =>
+      'Export or import standard HL7 FHIR R4 bundles for interoperability with clinics and other apps.';
+
+  @override
+  String get backupExportFhirButton => 'Export FHIR';
+
+  @override
+  String get backupImportFhirButton => 'Import FHIR';
+
+  @override
+  String get cloudBackupEarlierTitle => 'Earlier backup';
+
+  @override
+  String cloudBackupFromDateTitle(String date) {
+    return 'Backup from $date';
+  }
+
+  @override
+  String get cloudBackupPassphraseTooShort =>
+      'The passphrase needs at least 8 characters.';
+
+  @override
+  String get cloudBackupPassphrasesMismatch => 'The passphrases do not match.';
+
+  @override
+  String get cloudBackupPassphraseSaved => 'Backup passphrase saved.';
+
+  @override
+  String get cloudBackupDeleteTitle => 'Delete backup?';
+
+  @override
+  String get cloudBackupDeleteBody =>
+      'This deletes the backup file on this phone. Your phone removes its cloud copy at its next backup, and a new file appears at the next change.';
+
+  @override
+  String get cloudBackupDeleteButton => 'Delete backup';
+
+  @override
+  String get cloudBackupDeleteError => 'Unable to delete backup.';
+
+  @override
+  String get cloudBackupDeleteEarlierTitle => 'Delete this backup?';
+
+  @override
+  String get cloudBackupDeleteEarlierBody => 'This can\'t be undone.';
+
+  @override
+  String cloudBackupRestoredEarlier(String title) {
+    return 'Restored $title.';
+  }
+
+  @override
+  String get cloudBackupWrongPassphrase =>
+      'That passphrase doesn\'t open this backup';
+
+  @override
+  String get cloudBackupOverviewBody =>
+      'Your records are backed up automatically in an encrypted file. Only your backup passphrase opens it. The file leaves out original PDFs and settings, and your phone uploads it with its own backup.';
+
+  @override
+  String get cloudBackupChangePassphrase => 'Change passphrase';
+
+  @override
+  String get cloudBackupSetPassphraseTitle => 'Set a backup passphrase';
+
+  @override
+  String get cloudBackupUpdateButton => 'Update';
+
+  @override
+  String get cloudBackupSaveButton => 'Save';
+
+  @override
+  String get cloudBackupPhoneBackupNote =>
+      'Your phone\'s own backup must be on for the file to reach the cloud.';
+
+  @override
+  String get cloudBackupOpenSettingsButton => 'Open backup settings';
+
+  @override
+  String get cloudBackupIcloudInstructions =>
+      'Settings › your name › iCloud › iCloud Backup';
+
+  @override
+  String get cloudBackupAndroidLimitWarning =>
+      'Backup is larger than Android\'s 25 MB limit, so Android won\'t upload it.';
+
+  @override
+  String get cloudBackupEarlierSectionTitle => 'Earlier backups';
+
+  @override
+  String get cloudBackupRestoreButton => 'Restore';
+
+  @override
+  String get cloudBackupRestoreEarlierDialogTitle =>
+      'Restore your records from an earlier backup?';
+
+  @override
+  String get cloudBackupThisPassphraseLabel => 'This backup\'s passphrase';
+
+  @override
+  String get restoreError => 'Could not restore the backup. Try again.';
+
+  @override
+  String get restoreStartFreshError => 'Could not start fresh. Try again.';
+
+  @override
+  String restoreFromDatePrompt(String date) {
+    return 'Restore your records from $date?';
+  }
+
+  @override
+  String get restoreStartFreshButton => 'Start fresh';
+
+  @override
+  String healthSyncSyncedWithIssues(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count issues',
+      one: '1 issue',
+    );
+    return 'Synced with $_temp0.';
+  }
+
+  @override
+  String healthSyncCompleteDuplicates(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count duplicates',
+      one: '1 duplicate',
+    );
+    return 'Sync complete ($_temp0 skipped).';
+  }
+
+  @override
+  String get healthSyncComplete => 'Sync complete.';
+
+  @override
+  String get healthSyncNotConfigured =>
+      'Health Sync is not configured on this device.';
+
+  @override
+  String get healthSyncSectionMetrics => 'Health Metrics';
+
+  @override
+  String get healthSyncSectionClinical => 'Clinical Records';
+
+  @override
+  String get healthSyncStatusConnected => 'Connected';
+
+  @override
+  String get healthSyncStatusNotInstalled => 'Not installed';
+
+  @override
+  String get healthSyncStatusUpdateRequired => 'Update required';
+
+  @override
+  String get healthSyncStatusUnavailable => 'Unavailable';
+
+  @override
+  String get healthSyncNotSyncedYet => 'Not synced yet';
+
+  @override
+  String healthSyncLastSyncedSummary(
+    String timestamp,
+    int imported,
+    int exported,
+    String extra,
+  ) {
+    return 'Last synced $timestamp • $imported imported, $exported exported$extra';
+  }
+
+  @override
+  String healthSyncUpdatedSuffix(int count) {
+    return ', $count updated';
+  }
+
+  @override
+  String healthSyncDeletedSuffix(int count) {
+    return ', $count deleted';
+  }
+
+  @override
+  String get healthSyncSyncing => 'Syncing…';
+
+  @override
+  String get healthSyncSyncNow => 'Sync Now';
+
+  @override
+  String get healthSyncGrantPermissions => 'Grant Permissions';
+
+  @override
+  String healthSyncGuidanceNotInstalled(String platform) {
+    return '$platform is not installed on this device. Install $platform from the app store to sync vitals and activity.';
+  }
+
+  @override
+  String healthSyncGuidanceUpdateRequired(String platform, String appName) {
+    return '$platform needs an update before $appName can sync health metrics.';
+  }
+
+  @override
+  String healthSyncGuidanceUnsupported(String platform) {
+    return '$platform is unavailable on this device.';
+  }
+
+  @override
+  String get healthSyncAllMetricsTitle => 'All metrics';
+
+  @override
+  String healthSyncAllMetricsImporting(int enabled, int total) {
+    return '$enabled of $total importing';
+  }
+
+  @override
+  String healthSyncAllMetricsBoth(
+    int importing,
+    int totalImport,
+    int exporting,
+    int totalExport,
+  ) {
+    return '$importing of $totalImport importing • $exporting of $totalExport exporting';
+  }
+
+  @override
+  String get healthSyncImportAll => 'Import all';
+
+  @override
+  String get healthSyncExportAll => 'Export all';
+
+  @override
+  String get healthSyncChipFailed => 'Failed';
+
+  @override
+  String get healthSyncChipPermissionNeeded => 'Permission needed';
+
+  @override
+  String healthSyncAppleReadHint(String appName) {
+    return 'No new data from Apple Health. If you expected some, check that reading is allowed in Settings > Health > Data Access & Devices > $appName.';
+  }
+
+  @override
+  String get healthSyncImport => 'Import';
+
+  @override
+  String get healthSyncExport => 'Export';
+
+  @override
+  String get healthSyncImportOnly => 'Import only';
+
+  @override
+  String get healthSyncMenstruationPrivacyNote =>
+      'Used only to show the cycle day next to hormone and iron results. Stays on this device.';
+
+  @override
+  String get healthSyncClinicalHookSubtitle =>
+      'Read clinical FHIR observations when supported by your device';
+
+  @override
+  String get qrReceiveTitle => 'Receive via QR';
+
+  @override
+  String qrReceiveScannerError(String error) {
+    return 'Scanner error: $error';
+  }
+
+  @override
+  String qrReceiveImportedSummary(
+    String profiles,
+    String reports,
+    String metrics,
+  ) {
+    return 'Imported $profiles, $reports, $metrics.';
+  }
+
+  @override
+  String get qrReceivePasteTitle => 'Paste QR Frame';
+
+  @override
+  String get qrReceivePasteConfirm => 'Ingest';
+
+  @override
+  String get qrReceivePasteHint => 'Paste one or more VAQR1 frame lines';
+
+  @override
+  String get qrReceiveCameraActive =>
+      'Camera scanner active — hold steady over the sender\'s QR screen';
+
+  @override
+  String get qrReceiveWaiting => 'Waiting for QR transfer frames';
+
+  @override
+  String qrReceiveProgress(int received, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total frames',
+      one: '1 frame',
+    );
+    return '$received of $_temp0 received';
+  }
+
+  @override
+  String get qrReceiveNoFrames => 'No frames received yet';
+
+  @override
+  String qrReceiveFrameReceivedSemantics(int index) {
+    return 'Frame $index received';
+  }
+
+  @override
+  String qrReceiveFramePendingSemantics(int index) {
+    return 'Frame $index pending';
+  }
+
+  @override
+  String get qrReceivePasteButton => 'Paste Frame Text';
+
+  @override
+  String get qrReceiveActiveProfile => 'Active profile';
+
+  @override
+  String get qrReceiveReadyToImport => 'Ready to Import';
+
+  @override
+  String qrReceiveProfileLine(String names) {
+    return 'Profile: $names';
+  }
+
+  @override
+  String qrReceiveBundleCounts(String reports, String metrics) {
+    return '$reports · $metrics';
+  }
+
+  @override
+  String qrReceiveLabMetricCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lab metrics',
+      one: '1 lab metric',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get qrReceiveImportRecords => 'Import Records';
+
+  @override
+  String qrSendSharingOffline(String name) {
+    return 'Sharing $name\'s health records offline';
+  }
+
+  @override
+  String get qrSendInstructions =>
+      'Point the receiving phone camera at this screen until all frames complete.';
+
+  @override
+  String qrSendFrameCounter(int current, int total) {
+    return 'Frame $current of $total';
+  }
+
+  @override
+  String get qrSendPreviousFrameTooltip => 'Previous frame';
+
+  @override
+  String get qrSendNextFrameTooltip => 'Next frame';
+
+  @override
+  String get qrSendPause => 'Pause';
+
+  @override
+  String get qrSendPlay => 'Play';
+
+  @override
+  String get qrSendSpeedSlow => 'Slow';
+
+  @override
+  String get qrSendSpeedNormal => 'Normal';
+
+  @override
+  String get qrSendSpeedFast => 'Fast';
+
+  @override
+  String get explanationsExplainReport => 'Explain this report';
+
+  @override
+  String get explanationsUnableToExplain =>
+      'Unable to explain this report right now.';
+
+  @override
+  String explanationsDisclaimer(String appName) {
+    return '$appName explains your results in plain words. It doesn\'t give medical advice. Talk to your doctor about what your results mean for you.';
+  }
+
+  @override
+  String get explanationsWhatMeasuresTitle => 'What this test measures';
+
+  @override
+  String get explanationsYourResultTitle => 'Your result';
+
+  @override
+  String get explanationsWhatResultsMeanTitle => 'What results can mean';
+
+  @override
+  String explanationsResultLowRange(String value, String range) {
+    return 'Your result is $value, below the reference range of $range.';
+  }
+
+  @override
+  String explanationsResultHighRange(String value, String range) {
+    return 'Your result is $value, above the reference range of $range.';
+  }
+
+  @override
+  String explanationsResultNormalRange(String value, String range) {
+    return 'Your result is $value, within the reference range of $range.';
+  }
+
+  @override
+  String explanationsResultLow(String value) {
+    return 'Your result is $value, which is below the lab\'s reference range.';
+  }
+
+  @override
+  String explanationsResultHigh(String value) {
+    return 'Your result is $value, which is above the lab\'s reference range.';
+  }
+
+  @override
+  String explanationsResultAbnormal(String value) {
+    return 'Your result is $value, which the lab flagged as outside the reference range.';
+  }
+
+  @override
+  String explanationsResultNormal(String value) {
+    return 'Your result is $value, which the lab marked as normal.';
+  }
+
+  @override
+  String explanationsResultUnknown(String value) {
+    return 'Your result is $value.';
+  }
+
+  @override
+  String get explanationsMedlinePlusAttribution =>
+      'Source: MedlinePlus, National Library of Medicine';
+
+  @override
+  String pdfReportLoadOptionsError(String error) {
+    return 'Unable to load report options: $error';
+  }
+
+  @override
+  String pdfReportExportingFor(String name) {
+    return 'Exporting for $name';
+  }
+
+  @override
+  String get pdfReportSubtitle =>
+      'Combines lab PDFs, medical devices, and health platform vitals with normalized units and full provenance.';
+
+  @override
+  String get pdfReportFormatSection => 'Report Format';
+
+  @override
+  String get pdfReportModeLatestSnapshot => 'Latest Snapshot';
+
+  @override
+  String get pdfReportModeTrendSummary => 'Trend Summary';
+
+  @override
+  String get pdfReportDateRangeSection => 'Date Range';
+
+  @override
+  String get pdfReportRangeLast30Days => 'Last 30 Days';
+
+  @override
+  String get pdfReportRangeLast90Days => 'Last 90 Days';
+
+  @override
+  String get pdfReportRangeLast6Months => 'Last 6 Months';
+
+  @override
+  String get pdfReportRangeLast12Months => 'Last 12 Months';
+
+  @override
+  String get pdfReportRangeAllTime => 'All Time';
+
+  @override
+  String get pdfReportRangeCustom => 'Custom';
+
+  @override
+  String pdfReportRangeCustomFormatted(String start, String end) {
+    return 'Custom ($start - $end)';
+  }
+
+  @override
+  String get pdfReportIncludedSourcesSection => 'Included Sources';
+
+  @override
+  String get pdfReportOutOfRangeOnlyTitle => 'Out-of-range metrics only';
+
+  @override
+  String get pdfReportOutOfRangeOnlySubtitle =>
+      'Focus the report on flagged or abnormal findings';
+
+  @override
+  String pdfReportMetricsAll(int count) {
+    return 'Metrics (All $count)';
+  }
+
+  @override
+  String pdfReportMetricsSelected(int count) {
+    return 'Metrics ($count selected)';
+  }
+
+  @override
+  String get pdfReportSelectAll => 'Select all';
+
+  @override
+  String get pdfReportGenerating => 'Generating...';
+
+  @override
+  String get pdfReportGenerateButton => 'Generate PDF';
+
+  @override
+  String pdfReportPageCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pages',
+      one: '1 page',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get pdfReportSaveButton => 'Save PDF';
+
+  @override
+  String get pdfReportShareButton => 'Share PDF';
+
+  @override
+  String pdfReportSummaryLine(
+    String pages,
+    String size,
+    String metrics,
+    String sources,
+  ) {
+    return '$pages · $size · $metrics · $sources';
+  }
+
+  @override
+  String get visitPrepCardSubtitle =>
+      'What changed and questions for your doctor';
+
+  @override
+  String get visitPrepLoadError => 'Unable to prepare a visit right now.';
+
+  @override
+  String get visitPrepChangeDateTooltip => 'Change visit date';
+
+  @override
+  String visitPrepVisitHeader(String date) {
+    return 'Visit $date';
+  }
+
+  @override
+  String get visitPrepChangePeriodTooltip => 'Change period';
+
+  @override
+  String get visitPrepToday => 'today';
+
+  @override
+  String get visitPrepReasonSinceLast => ' (since your last prepared visit)';
+
+  @override
+  String get visitPrepReasonFirstVisit => ' (the last 6 months)';
+
+  @override
+  String visitPrepCovers(String start, String end, String reason) {
+    return 'Covers $start – $end$reason';
+  }
+
+  @override
+  String get visitPrepSavedVisitsTitle => 'Saved visits';
+
+  @override
+  String get visitPrepNewVisitButton => 'New visit';
+
+  @override
+  String visitPrepSavedVisitTitle(String date) {
+    return 'Visit on $date';
+  }
+
+  @override
+  String visitPrepSavedVisitSubtitle(String start, String end) {
+    return 'Covering $start – $end';
+  }
+
+  @override
+  String get visitPrepWhatChangedTitle => 'What changed';
+
+  @override
+  String get visitPrepBetweenVisitsTitle => 'Between visits';
+
+  @override
+  String visitPrepDayCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitPrepSameEveryDay => 'Same every day';
+
+  @override
+  String get visitPrepQuestionsTitle => 'Questions for my doctor';
+
+  @override
+  String get visitPrepQuestionsHint => 'Tap to cross off · long-press to edit';
+
+  @override
+  String get visitPrepAddQuestionHint => 'Add your own question';
+
+  @override
+  String get visitPrepAddQuestionTooltip => 'Add question';
+
+  @override
+  String get visitPrepIncludedInPdf => 'Included in PDF';
+
+  @override
+  String get visitPrepLeftOutOfPdf => 'Left out of PDF';
+
+  @override
+  String get visitPrepNotesTitle => 'My notes';
+
+  @override
+  String get visitPrepNotesPrivacy => 'Notes stay on this device.';
+
+  @override
+  String get visitPrepNotesHint => 'Anything you want to remember to say';
+
+  @override
+  String get visitPrepExportPdfButton => 'Export PDF';
+
+  @override
+  String get visitPrepShareButton => 'Share';
+
+  @override
+  String get visitPrepDisclaimer =>
+      'For personal visit preparation only — not medical advice or diagnosis. Discuss your results with your healthcare provider.';
+
+  @override
+  String explanationResultCountSentence(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count results',
+      one: '1 result',
+    );
+    return 'This report has $_temp0.';
+  }
+
+  @override
+  String get explanationNoneOutsideRange => 'None are outside the range.';
+
+  @override
+  String explanationOutsideRangeSentence(int count, String items) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count are',
+      one: '1 is',
+    );
+    return '$_temp0 outside the range: $items.';
+  }
+
+  @override
+  String explanationListConjunction(String head, String last) {
+    return '$head and $last';
+  }
+
+  @override
+  String explanationComparedWithSentence(
+    String previousDate,
+    String test,
+    String previousValue,
+    String currentValue,
+  ) {
+    return 'Compared with $previousDate, $test went from $previousValue to $currentValue.';
+  }
+
+  @override
+  String get explanationDirectionDrop => 'drop';
+
+  @override
+  String get explanationDirectionRise => 'rise';
+
+  @override
+  String get explanationDirectionChange => 'change';
+
+  @override
+  String explanationQuestionLabChange(
+    String test,
+    String previousValue,
+    String previousDate,
+    String latestValue,
+    String latestDate,
+    String directionWord,
+  ) {
+    return 'My $test went from $previousValue on $previousDate to $latestValue on $latestDate. Is this $directionWord of any concern?';
+  }
+
+  @override
+  String get explanationFlagLow => 'low';
+
+  @override
+  String get explanationFlagHigh => 'high';
+
+  @override
+  String explanationQuestionNotRetested(String test, String flag, String date) {
+    return 'My $test was flagged $flag on $date and hasn\'t been retested since. Is it time to recheck it?';
+  }
+
+  @override
+  String explanationQuestionHomeMetricChange(
+    String metric,
+    String previousAverage,
+    String previousStart,
+    String previousEnd,
+    String currentAverage,
+    String currentStart,
+    String currentEnd,
+  ) {
+    return 'My average $metric was $previousAverage from $previousStart to $previousEnd and $currentAverage from $currentStart to $currentEnd. Is this change of any concern?';
+  }
+
+  @override
+  String explanationQuestionHba1cDifference(
+    String percent,
+    String date,
+    String eag,
+    String homeAverage,
+    String glucoseUnit,
+  ) {
+    return 'My HbA1c of $percent% on $date corresponds to an estimated average glucose of $eag $glucoseUnit, while my home readings in the 90 days before averaged $homeAverage $glucoseUnit. Is this difference of any concern?';
+  }
+
+  @override
+  String pdfFooterGeneratedBy(String appName) {
+    return 'Generated by $appName. Verify clinical decisions against original lab reports.';
+  }
+
+  @override
+  String pdfFooterPageOfTotal(int page, int total) {
+    return 'Page $page of $total';
+  }
+
+  @override
+  String pdfReportRunningHeader(String modeUpper) {
+    return 'PHR | $modeUpper';
+  }
+
+  @override
+  String get pdfReportEyebrow => 'PHR HEALTH SUMMARY';
+
+  @override
+  String pdfReportPeriodLine(String range) {
+    return 'Period: $range';
+  }
+
+  @override
+  String pdfReportUnitsLine(String units) {
+    return 'Units: $units';
+  }
+
+  @override
+  String pdfReportGeneratedLine(String date) {
+    return 'Generated: $date';
+  }
+
+  @override
+  String get pdfReportStatMetrics => 'Metrics';
+
+  @override
+  String get pdfReportStatOutOfRange => 'Out of Range';
+
+  @override
+  String get pdfReportStatOutOfRangeLatest => 'Out of Range (Latest)';
+
+  @override
+  String pdfReportStatTotalReadingsInPeriod(int count) {
+    return '$count total readings in period';
+  }
+
+  @override
+  String get pdfReportStatReadingsInPeriod => 'Readings in Period';
+
+  @override
+  String get pdfReportStatLatestReadings => 'Latest Readings';
+
+  @override
+  String get pdfReportStatDataSources => 'Data Sources';
+
+  @override
+  String pdfReportCalloutHeader(int count) {
+    return 'OUT OF RANGE ($count)';
+  }
+
+  @override
+  String get pdfReportOutOfRangeHeading => 'OUT OF RANGE';
+
+  @override
+  String get pdfReportSourcesHeader => 'DATA SOURCES';
+
+  @override
+  String get pdfReportColSource => 'Source';
+
+  @override
+  String get pdfReportColType => 'Type';
+
+  @override
+  String get pdfReportColReadings => 'Readings';
+
+  @override
+  String get pdfReportColDateCoverage => 'Date Coverage';
+
+  @override
+  String get pdfReportColMetric => 'Metric';
+
+  @override
+  String get pdfReportColLatestValue => 'Latest Value';
+
+  @override
+  String get pdfReportColReference => 'Reference';
+
+  @override
+  String get pdfReportColStatus => 'Status';
+
+  @override
+  String get pdfReportColDate => 'Date';
+
+  @override
+  String get pdfReportColValue => 'Value';
+
+  @override
+  String get pdfReportEmptyTitle => 'No matching results found';
+
+  @override
+  String pdfReportEmptyBody(String range, String profileName) {
+    return 'No results matched the selected period ($range), sources, or metrics for $profileName.';
+  }
+
+  @override
+  String pdfReportConvertedTo(String unit) {
+    return 'Converted to $unit';
+  }
+
+  @override
+  String pdfReportShowingLatestReadings(int shown, int total) {
+    return 'Showing latest $shown of $total readings:';
+  }
+
+  @override
+  String pdfReportOrigPrefix(String value) {
+    return 'Orig: $value';
+  }
+
+  @override
+  String get pdfReportStatLatest => 'Latest';
+
+  @override
+  String get pdfReportStatMin => 'Min';
+
+  @override
+  String get pdfReportStatMax => 'Max';
+
+  @override
+  String get pdfReportStatAvg => 'Avg';
+
+  @override
+  String get pdfReportStatVsPrev => 'Vs. Prev';
+
+  @override
+  String get pdfReportLegendNormalRange => 'Normal range';
+
+  @override
+  String get pdfReportLegendNormal => 'Normal';
+
+  @override
+  String get pdfReportLegendOutOfRange => 'Out of range';
+
+  @override
+  String get pdfReportStatusCritHigh => 'Crit High';
+
+  @override
+  String get pdfReportStatusCritLow => 'Crit Low';
+
+  @override
+  String get pdfReportStatusHigh => 'High';
+
+  @override
+  String get pdfReportStatusLow => 'Low';
+
+  @override
+  String get pdfReportStatusAbnormal => 'Abnormal';
+
+  @override
+  String get pdfReportStatusNormal => 'Normal';
+
+  @override
+  String get pdfReportStatusFlagged => 'Flagged';
+
+  @override
+  String pdfReportDobLabel(String dob) {
+    return 'DOB: $dob';
+  }
+
+  @override
+  String pdfReportDobWithAgeLabel(String dob, int age) {
+    return 'DOB: $dob (${age}y)';
+  }
+
+  @override
+  String pdfReportDocTitle(String appName, String mode, String profileName) {
+    return '$appName $mode - $profileName';
+  }
+
+  @override
+  String pdfReportGeneratedSuccess(int pages, String mode) {
+    return 'Generated $pages-page $mode PDF.';
+  }
+
+  @override
+  String pdfReportSavedTo(String path) {
+    return 'Saved PDF to $path.';
+  }
+
+  @override
+  String get pdfReportSaveCancelled => 'Save cancelled.';
+
+  @override
+  String pdfReportSharedSheet(String fileName) {
+    return 'Opened share sheet for $fileName.';
+  }
+
+  @override
+  String get pdfReportShareCancelled => 'Share cancelled.';
+
+  @override
+  String visitPdfDocTitle(String appName, String profileName) {
+    return '$appName visit preparation - $profileName';
+  }
+
+  @override
+  String get visitPdfEyebrow => 'PHR VISIT PREPARATION';
+
+  @override
+  String visitPdfVisitDateLine(String date) {
+    return 'Visit date: $date';
+  }
+
+  @override
+  String visitPdfCoveringLine(String start, String end) {
+    return 'Covering: $start - $end';
+  }
+
+  @override
+  String get visitPdfColTest => 'Test';
+
+  @override
+  String get visitPdfColPrevious => 'Previous';
+
+  @override
+  String get visitPdfColLatest => 'Latest';
+
+  @override
+  String get visitPdfColAverage => 'Average';
+
+  @override
+  String get visitPdfColMin => 'Min';
+
+  @override
+  String get visitPdfColMax => 'Max';
+
+  @override
+  String get visitPdfColDays => 'Days';
+
+  @override
+  String get visitPdfStatusNoRange => 'No range';
+
+  @override
+  String visitPdfGapText(String metric, String date) {
+    return 'No $metric readings since $date';
+  }
+
+  @override
+  String get visitPrepSavedOutcome => 'Visit saved.';
+
+  @override
+  String get visitPrepSaveError => 'Unable to save this visit. Try again.';
+
+  @override
+  String get visitPrepShareUnavailable =>
+      'Saving and sharing PDFs is unavailable on this device.';
+
+  @override
+  String get visitPrepCreatePdfError => 'Unable to create the PDF. Try again.';
+
+  @override
+  String get visitPrepPdfExportCancelled =>
+      'Visit saved. PDF export cancelled.';
+
+  @override
+  String get visitPrepPdfExported => 'Visit saved and PDF exported.';
+
+  @override
+  String visitPrepPdfExportFailed(String error) {
+    return 'Visit saved, but the PDF could not be exported: $error';
+  }
+
+  @override
+  String visitPrepPdfShareFailed(String error) {
+    return 'Visit saved, but the PDF could not be shared: $error';
+  }
+
+  @override
+  String get visitPrepPdfShareSubject => 'Visit preparation';
+
+  @override
+  String failureAppLockPinLength(int length) {
+    return 'PIN must be $length digits.';
+  }
+
+  @override
+  String get failureAppLockPinSameAsCurrent =>
+      'New PIN must be different from current PIN.';
+
+  @override
+  String get failureAppLockNotEnabled => 'App lock is not enabled.';
+
+  @override
+  String get failureAppLockUnavailable => 'App lock is unavailable.';
+
+  @override
+  String get failureAppLockCredentialsNotFound =>
+      'PIN credentials could not be found.';
+
+  @override
+  String get failureAppLockIncorrectPin => 'Incorrect PIN.';
+
+  @override
+  String failureAppLockTooManyAttempts(int seconds) {
+    return 'Too many failed attempts. Try again in ${seconds}s.';
+  }
+
+  @override
+  String get failureAppLockBiometricsNotEnabled =>
+      'Biometric unlock is not enabled.';
+
+  @override
+  String get failureAppLockBiometricsUnavailable =>
+      'Biometric unlock is unavailable on this device.';
+
+  @override
+  String get failureAppLockBiometricsCancelled => 'Biometric unlock cancelled.';
+
+  @override
+  String get failureAppLockBiometricsFailed =>
+      'Biometric authentication failed.';
+
+  @override
+  String get failureAppLockEnablePinFirst => 'Enable PIN lock first.';
+
+  @override
+  String get failureAutoBackupUnavailable =>
+      'Automatic backup is not available.';
+
+  @override
+  String get failureAutoBackupWriteFailed => 'Backup write failed.';
+
+  @override
+  String get failureAutoBackupNoneToOpen => 'There is no backup to open.';
+
+  @override
+  String get failureAutoBackupRestoreInProgress =>
+      'Another restore is already running.';
+
+  @override
+  String get failureAutoBackupRestoreFailed => 'Restore failed.';
+
+  @override
+  String get failureBackupFileTooSmall =>
+      'Backup file is incomplete or too small.';
+
+  @override
+  String failureBackupUnsupportedVersion(String version) {
+    return 'Unsupported backup format version: $version.';
+  }
+
+  @override
+  String get failureBackupUnsupportedEncryption =>
+      'Backup uses unsupported encryption parameters.';
+
+  @override
+  String get failureBackupInvalidKeyParams =>
+      'Backup header contains invalid key parameters.';
+
+  @override
+  String get failureBackupPassphraseEmpty =>
+      'Backup passphrase cannot be empty.';
+
+  @override
+  String get failureBackupPassphraseRequiredToRestore =>
+      'Enter the backup passphrase to restore.';
+
+  @override
+  String get failureBackupWrongPassphraseOrCorrupted =>
+      'Incorrect passphrase or corrupted backup file.';
+
+  @override
+  String get failureBackupUnexpectedStructure =>
+      'Backup payload has unexpected structure.';
+
+  @override
+  String get failureBackupMissingFhirBundle =>
+      'Backup payload is missing FHIR Bundle.';
+
+  @override
+  String get failureBackupMalformedAttachment =>
+      'Backup contains malformed attachment entry.';
+
+  @override
+  String failureBackupRestoreFailed(String error) {
+    return 'Restoring the backup failed: $error';
+  }
+
+  @override
+  String get failureFhirExpectedJsonObject =>
+      'Expected a JSON object for FHIR Bundle.';
+
+  @override
+  String get failureProfileNotFound => 'Profile not found.';
+
+  @override
+  String get failureProfileNameRequired => 'Profile name is required.';
+
+  @override
+  String get failureProfileDobInvalidFormat =>
+      'Date of birth must be in YYYY-MM-DD format.';
+
+  @override
+  String get failureProfileDobInvalidDate =>
+      'Date of birth is not a valid calendar date.';
+
+  @override
+  String get failureProfileDobInFuture =>
+      'Date of birth cannot be in the future.';
+
+  @override
+  String get failureReportNotFound => 'Report not found.';
+
+  @override
+  String get failureReportDoesNotExist => 'The report does not exist.';
+
+  @override
+  String get failurePdfNotRetained =>
+      'Original PDF was not retained for this report.';
+
+  @override
+  String get failurePdfViewerUnavailable =>
+      'PDF viewer is unavailable in this configuration.';
+
+  @override
+  String get failurePdfRetentionUnavailable =>
+      'PDF retention settings unavailable.';
+
+  @override
+  String get failureImportActiveProfileRequired =>
+      'Active profile is required before saving.';
+
+  @override
+  String get failureImportReportTitleRequired =>
+      'Please enter a report title before saving.';
+
+  @override
+  String get failureImportAtLeastOneResult =>
+      'Add at least one test result before saving.';
+
+  @override
+  String get failureImportTestNameRequired =>
+      'Every test result must have a name.';
+
+  @override
+  String get failureImportNoPdfForPreview => 'No PDF loaded for preview.';
+
+  @override
+  String get failureImportNoReportReady =>
+      'No extracted report is ready to save.';
+
+  @override
+  String get failurePdfInvalidHeader =>
+      'File is empty or does not have a valid PDF header.';
+
+  @override
+  String get failurePdfZeroPages => 'PDF document contains zero pages.';
+
+  @override
+  String failurePdfRenderPageFailed(int page) {
+    return 'Failed to render PDF page $page.';
+  }
+
+  @override
+  String get failurePdfEmptyDocument =>
+      'Cannot extract report from empty PDF document.';
+
+  @override
+  String get failurePdfNoReadableLines =>
+      'No readable text lines found in PDF document.';
+
+  @override
+  String get failureOcrUnsupportedPlatform =>
+      'ML Kit OCR is only supported on Android and iOS.';
+
+  @override
+  String get failureOcrUnavailableBuild =>
+      'This build does not include text recognition.';
+
+  @override
+  String get failureQrChunkSizeInvalid => 'QR chunk size must be positive.';
+
+  @override
+  String failureQrMissingFrame(int frame) {
+    return 'Missing frame $frame during assembly.';
+  }
+
+  @override
+  String get failureQrPayloadNotBundle =>
+      'Decoded transfer payload is not a FHIR Bundle.';
+
+  @override
+  String get failureHealthPermissionNotGranted =>
+      'Permission has not been granted.';
+
+  @override
+  String get failureHealthCheckpointExpired => 'Sync checkpoint kept expiring.';
+
+  @override
+  String get failureFileSaveFailed => 'Failed to save file.';
+
+  @override
+  String get failureFileOpenFailed => 'Failed to open file.';
+
+  @override
+  String get failureFileUnreadableBytes =>
+      'Selected file did not return readable bytes.';
+
+  @override
+  String get failurePdfShareFailed => 'Failed to share PDF.';
+
+  @override
+  String failurePdfGenerateFailed(String error) {
+    return 'Failed to generate PDF report: $error';
+  }
+
+  @override
+  String failureVisitPdfGenerateFailed(String error) {
+    return 'Failed to generate the visit PDF: $error';
+  }
+
+  @override
+  String get failureVisitSaveFailed => 'Failed to save the visit.';
+
+  @override
+  String get failureVisitListFailed => 'Failed to read saved visits.';
+
+  @override
+  String get failureVisitLoadLastFailed => 'Failed to read the last visit.';
+}

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/features/trends/domain/trend_models.dart';
@@ -78,6 +79,7 @@ class _MetricTrendDetailScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -89,7 +91,7 @@ class _MetricTrendDetailScreenState
       range: _range,
     );
     final detailAsync = ref.watch(metricTrendDetailProvider(args));
-    final title = detailAsync.value?.displayName ?? 'Metric Trend';
+    final title = detailAsync.value?.displayName ?? l10n.routeMetricTrendTitle;
 
     return PopScope(
       canPop: widget.onClose == null,
@@ -115,8 +117,8 @@ class _MetricTrendDetailScreenState
           loading: () => const Center(child: LoadingIndicator()),
           error: (error, _) {
             final message = error is AppFailure
-                ? error.message
-                : 'Unable to load metric trend: $error';
+                ? error.localizedMessage(l10n)
+                : l10n.trendsDetailLoadError('$error');
             return SafeArea(
               top: false,
               child: Center(
@@ -130,7 +132,7 @@ class _MetricTrendDetailScreenState
                       FilledButton(
                         onPressed: () =>
                             ref.invalidate(metricTrendDetailProvider(args)),
-                        child: const Text('Retry'),
+                        child: Text(l10n.commonRetry),
                       ),
                     ],
                   ),
@@ -155,7 +157,7 @@ class _MetricTrendDetailScreenState
                         ),
                         const SizedBox(height: 12),
                         Text(
-                          'No readings found for this metric',
+                          l10n.trendsNoReadingsForMetric,
                           style: theme.textTheme.titleMedium,
                           textAlign: TextAlign.center,
                         ),
@@ -164,7 +166,7 @@ class _MetricTrendDetailScreenState
                           onPressed: widget.onClose != null
                               ? widget.onClose!
                               : () => Navigator.of(context).maybePop(),
-                          child: const Text('Back'),
+                          child: Text(l10n.recordsBack),
                         ),
                       ],
                     ),
@@ -263,7 +265,7 @@ class _MetricTrendDetailScreenState
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: Text(
-                    'Values reported in other units are converted to ${detail.activeUnit}. Reference ranges come from each lab\'s report.',
+                    l10n.trendsMixedUnitsFootnote(detail.activeUnit),
                     style: theme.textTheme.bodySmall,
                   ),
                 ),
@@ -308,9 +310,11 @@ class _MetricTrendDetailScreenState
         interpretation: point.interpretation,
         asReportedDisplay: point.reportedDisplay,
         wasConverted: point.wasConverted,
-        labRangeDisplay: point.labRangeDisplay ?? 'Not provided',
+        labRangeDisplay:
+            point.labRangeDisplay ?? sheetContext.l10n.trendsRangeNotProvided,
         sourceName: point.sourceName,
-        reportTitle: point.reportTitle ?? 'Standalone reading',
+        reportTitle:
+            point.reportTitle ?? sheetContext.l10n.trendsStandaloneReading,
         sourceType: point.sourceType,
         reportId: point.reportId,
         onOpenReport: point.reportId != null
@@ -340,9 +344,11 @@ class _MetricTrendDetailScreenState
         interpretation: reading.interpretation,
         asReportedDisplay: reading.valueText,
         wasConverted: false,
-        labRangeDisplay: reading.expectedText ?? 'Not provided',
+        labRangeDisplay:
+            reading.expectedText ?? sheetContext.l10n.trendsRangeNotProvided,
         sourceName: reading.sourceName,
-        reportTitle: reading.reportTitle ?? 'Standalone reading',
+        reportTitle:
+            reading.reportTitle ?? sheetContext.l10n.trendsStandaloneReading,
         sourceType: reading.sourceType,
         reportId: reading.reportId,
         onOpenReport: reading.reportId != null

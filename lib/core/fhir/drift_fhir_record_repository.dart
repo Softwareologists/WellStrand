@@ -427,7 +427,12 @@ class DriftFhirRecordRepository implements FhirRecordRepository {
         );
       });
       if (deleted == null) {
-        return const Failure(StorageFailure('Report not found.'));
+        return const Failure(
+          StorageFailure(
+            'Report not found.',
+            code: AppFailureCode.reportNotFound,
+          ),
+        );
       }
       return Success(deleted);
     } catch (error) {
@@ -692,7 +697,12 @@ class DriftFhirRecordRepository implements FhirRecordRepository {
       }
       final patient = (patientResult as Success<FhirPatient?>).value;
       if (patient == null) {
-        return Failure(StorageFailure('Profile not found: $profileId'));
+        return Failure(
+          StorageFailure(
+            'Profile not found: $profileId',
+            code: AppFailureCode.profileNotFound,
+          ),
+        );
       }
 
       final entries = <FhirResource>[patient];
