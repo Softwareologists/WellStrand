@@ -1,6 +1,7 @@
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
 abstract class ReportExtractor {
   String get extractorId;
@@ -9,7 +10,10 @@ abstract class ReportExtractor {
 
   bool get isAvailable;
 
-  Future<Result<ParsedReportDraft>> extract(IngestedPdfDocument document);
+  Future<Result<ParsedReportDraft>> extract(
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  });
 }
 
 class PartialExtractionResult {
@@ -26,6 +30,7 @@ class PartialExtractionResult {
 
 abstract class PartialPageExtractor implements ReportExtractor {
   Future<Result<PartialExtractionResult>> extractPartial(
-    IngestedPdfDocument document,
-  );
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  });
 }

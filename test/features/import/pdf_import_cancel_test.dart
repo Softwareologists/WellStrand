@@ -10,6 +10,7 @@ import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
 class _OnePdfPicker implements PdfFilePicker {
   @override
@@ -42,6 +43,7 @@ class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
   runExtraction({
     required IngestedPdfDocument document,
     required Uint8List pdfBytes,
+    PatientDemographics? patient,
   }) async {
     started.complete();
     await release.future;

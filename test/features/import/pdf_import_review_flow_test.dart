@@ -42,6 +42,7 @@ import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_controller.dart';
@@ -1204,8 +1205,9 @@ class _StubSuggestionExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
@@ -1261,8 +1263,9 @@ class _StubMatchAndCheckExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
@@ -1300,8 +1303,9 @@ class _StubAutomaticExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
@@ -1350,8 +1354,9 @@ class _StubFlaggedExtractor implements ReportExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',

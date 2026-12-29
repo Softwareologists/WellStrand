@@ -6,7 +6,9 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
+import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
@@ -37,9 +39,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
 
   @override
   Future<Result<ParsedReportDraft>> extract(
-    IngestedPdfDocument document,
-  ) async {
-    final partialResult = await extractPartial(document);
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
+    final partialResult = await extractPartial(document, patient: patient);
     if (partialResult is Failure<PartialExtractionResult>) {
       return Failure(partialResult.error);
     }
@@ -70,8 +73,9 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
 
   @override
   Future<Result<PartialExtractionResult>> extractPartial(
-    IngestedPdfDocument document,
-  ) async {
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
     if (document.pages.isEmpty) {
       return const Failure(
         ParsingFailure('Cannot extract report from empty PDF document.'),
@@ -125,13 +129,23 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     final warnings = <String>[];
     final firstPageTopLines = <String>[];
     final matchedPageTopLines = <String>[];
+    DateTime? docReportDate;
+    for (final page in document.pages) {
+      if (page.pageNumber == 1) {
+        final top = SpatialPageTextFormatter.formatPageLines(page).take(25);
+        firstPageTopLines.addAll(top);
+        docReportDate = _extractReportDate(firstPageTopLines);
+        break;
+      }
+    }
 
     for (final page in document.pages) {
       final lines = SpatialPageTextFormatter.formatPageLines(page);
-      if (page.pageNumber == 1) {
+      if (page.pageNumber == 1 && firstPageTopLines.isEmpty) {
         firstPageTopLines.addAll(lines.take(25));
       }
       if (lines.isEmpty) continue;
+      final asOf = docReportDate ?? _extractReportDate(lines) ?? DateTime.now();
 
       final fp = pageFingerprints[page.pageNumber];
       if (fp == null) {
@@ -189,7 +203,13 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
             labelRules: vendorTemplates.labelRules,
           );
           if (parsed != null) {
-            final below = _rangeBelow(parsed, lines, i);
+            final below = _rangeBelow(
+              parsed,
+              lines,
+              i,
+              patient: patient,
+              asOf: asOf,
+            );
             i += below.consumed;
             pageObservations.add(below.observation);
           }
@@ -210,9 +230,17 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
           index: matchedObservations.length + pageObservations.length + 1,
           pageTemplate: pageTemplate,
           labelRules: vendorTemplates.labelRules,
+          patient: patient,
+          asOf: asOf,
         );
         if (parsed != null) {
-          final below = _rangeBelow(parsed, lines, i);
+          final below = _rangeBelow(
+            parsed,
+            lines,
+            i,
+            patient: patient,
+            asOf: asOf,
+          );
           i += below.consumed;
           pageObservations.add(below.observation);
         }
@@ -279,14 +307,21 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
   static ({ExtractedObservationDraft observation, int consumed}) _rangeBelow(
     ExtractedObservationDraft parsed,
     List<String> lines,
-    int rowIndex,
-  ) {
+    int rowIndex, {
+    PatientDemographics? patient,
+    DateTime? asOf,
+  }) {
     if (parsed.refLow != null ||
         parsed.refHigh != null ||
         parsed.rawReferenceText != null) {
       return (observation: parsed, consumed: 0);
     }
-    final below = ReportTextUtils.rangeBelowRow(lines, rowIndex);
+    final below = ReportTextUtils.rangeBelowRow(
+      lines,
+      rowIndex,
+      patient: patient,
+      asOf: asOf,
+    );
     if (below == null) return (observation: parsed, consumed: 0);
     return (
       observation: below.text == null
@@ -295,6 +330,14 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
               refLow: below.low,
               refHigh: below.high,
               rawReferenceText: below.text,
+              needsReview: parsed.needsReview || below.isAmbiguous,
+              refAmbiguous: below.isAmbiguous,
+              reviewReasons: below.isAmbiguous
+                  ? [
+                      ...parsed.reviewReasons,
+                      MultiLineRangeParser.confirmRangeReason,
+                    ]
+                  : parsed.reviewReasons,
             ),
       consumed: below.consumed,
     );
@@ -307,6 +350,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     required int index,
     required LearnedPageTemplate pageTemplate,
     required Map<String, LearnedLabelRule> labelRules,
+    PatientDemographics? patient,
+    DateTime? asOf,
   }) {
     final mapping = pageTemplate.columnMapping;
     if (mapping.labelColumn >= cells.length ||
@@ -385,15 +430,21 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     double? refLow;
     double? refHigh;
     String? rawRefText;
+    var refAmbiguous = false;
     if (mapping.referenceColumn != null &&
         mapping.referenceColumn! < cells.length) {
       final candidateRef = cells[mapping.referenceColumn!].trim();
       if (candidateRef.isNotEmpty && candidateRef != '-') {
-        final parsedRange = ReportTextUtils.parseReferenceRange(candidateRef);
-        if (parsedRange != null) {
-          refLow = parsedRange.low;
-          refHigh = parsedRange.high;
-          rawRefText = candidateRef;
+        final picked = MultiLineRangeParser.parseInlineReference(
+          candidateRef,
+          patient: patient,
+          asOf: asOf,
+        );
+        if (picked.rawText != null) {
+          refLow = picked.low;
+          refHigh = picked.high;
+          rawRefText = picked.rawText;
+          refAmbiguous = picked.isAmbiguous;
         } else if (ReportTextUtils.isStatusText(candidateRef)) {
           rawRefText = candidateRef;
         }
@@ -413,6 +464,11 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       sourceSnippet: rawLine,
       labelRules: labelRules,
       printedFlag: printedFlag,
+      needsReview: refAmbiguous,
+      refAmbiguous: refAmbiguous,
+      reviewReasons: refAmbiguous
+          ? const [MultiLineRangeParser.confirmRangeReason]
+          : const [],
     );
   }
 
@@ -496,6 +552,9 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     double? refHigh,
     String? rawReferenceText,
     String? printedFlag,
+    bool needsReview = false,
+    bool refAmbiguous = false,
+    List<String> reviewReasons = const [],
   }) {
     final normLabel = LayoutFingerprinter.normalizeLabel(label);
     final rule = labelRules[normLabel];
@@ -527,6 +586,9 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       sourcePage: pageNumber,
       sourceSnippet: sourceSnippet,
       printedFlag: printedFlag,
+      needsReview: needsReview,
+      refAmbiguous: refAmbiguous,
+      reviewReasons: reviewReasons,
     );
   }
 

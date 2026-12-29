@@ -29,6 +29,7 @@ import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
+import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 
@@ -96,6 +97,7 @@ class ReportImportWorkflowService {
   runExtraction({
     required IngestedPdfDocument document,
     required Uint8List pdfBytes,
+    PatientDemographics? patient,
   }) async {
     final sw = Stopwatch()..start();
     var effectiveDocument = document;
@@ -119,7 +121,10 @@ class ReportImportWorkflowService {
     final skipsScannedPages =
         effectiveDocument.hasScannedPages && !canReadScannedPages;
 
-    final extracted = await parsingPipeline.extract(effectiveDocument);
+    final extracted = await parsingPipeline.extract(
+      effectiveDocument,
+      patient: patient,
+    );
     if (extracted is Failure<ParsedReportDraft>) {
       return Failure(
         skipsScannedPages
@@ -634,6 +639,7 @@ class ReportImportWorkflowService {
 
   Future<Result<PreparedPdfImport>> extractFromPdf({
     required PickedPdfFile file,
+    PatientDemographics? patient,
   }) async {
     final inspectedResult = await inspectDocument(file);
     if (inspectedResult
@@ -650,6 +656,7 @@ class ReportImportWorkflowService {
     final extractedResult = await runExtraction(
       document: inspected.document,
       pdfBytes: file.bytes,
+      patient: patient,
     );
     if (extractedResult
         is Failure<({IngestedPdfDocument document, ParsedReportDraft draft})>) {
