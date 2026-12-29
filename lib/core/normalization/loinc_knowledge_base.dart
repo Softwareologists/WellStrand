@@ -60,27 +60,50 @@ class LoincTerm {
   }
 }
 
-/// The bundled LOINC laboratory subset, indexed by code and by normalized
-/// name.
+const Set<String> loincIndexStopTokens = {
+  'in',
+  'of',
+  'or',
+  'and',
+  'the',
+  'by',
+  'serum',
+  'plasma',
+  'blood',
+  'urine',
+  'level',
+  'levels',
+  'test',
+  'value',
+};
+
+/// The bundled LOINC laboratory subset, indexed by code, normalized name,
+/// and search token.
 class LoincKnowledgeBase {
   const LoincKnowledgeBase.empty()
     : version = null,
       _byCode = const {},
-      _byName = const {};
+      _byName = const {},
+      _byToken = const {};
 
-  LoincKnowledgeBase._(this.version, this._byCode, this._byName);
+  LoincKnowledgeBase._(this.version, this._byCode, this._byName, this._byToken);
 
   static const assetPath = 'assets/loinc/loinc_lab_subset.tsv.gz';
 
   final String? version;
   final Map<String, LoincTerm> _byCode;
   final Map<String, List<LoincTerm>> _byName;
+  final Map<String, List<LoincTerm>> _byToken;
 
   bool get isEmpty => _byCode.isEmpty;
 
   Iterable<LoincTerm> get terms => _byCode.values;
 
   LoincTerm? byCode(String code) => _byCode[code.trim()];
+
+  /// Terms one of whose names contains [token], excluding
+  /// [loincIndexStopTokens].
+  List<LoincTerm> termsForToken(String token) => _byToken[token] ?? const [];
 
   /// Terms one of whose names normalizes to the same text as [label], most
   /// commonly ordered tests first.
@@ -125,6 +148,7 @@ class LoincKnowledgeBase {
 
     final byCode = <String, LoincTerm>{};
     final byName = <String, List<LoincTerm>>{};
+    final byToken = <String, List<LoincTerm>>{};
     for (final line in lines.skip(2)) {
       if (line.trim().isEmpty) continue;
       final fields = line.split('\t');
@@ -142,14 +166,23 @@ class LoincKnowledgeBase {
         commonTestRank: int.tryParse(fields[rank].trim()) ?? 0,
       );
       byCode[term.code] = term;
+      final termTokens = <String>{};
       for (final name in term.names.map(normalizeMetricLabel).toSet()) {
         if (name.isEmpty) continue;
         (byName[name] ??= []).add(term);
+        for (final word in name.split(' ')) {
+          if (word.isNotEmpty && !loincIndexStopTokens.contains(word)) {
+            termTokens.add(word);
+          }
+        }
+      }
+      for (final token in termTokens) {
+        (byToken[token] ??= []).add(term);
       }
     }
     for (final terms in byName.values) {
       terms.sort((a, b) => a.commonTestRank.compareTo(b.commonTestRank));
     }
-    return LoincKnowledgeBase._(version, byCode, byName);
+    return LoincKnowledgeBase._(version, byCode, byName, byToken);
   }
 }

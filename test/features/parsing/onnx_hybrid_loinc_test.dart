@@ -2,16 +2,66 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/features/parsing/data/asset_ml_bundle_loader.dart';
 import 'package:phr/features/parsing/domain/accept_gate_scorer.dart';
 import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
+
+class _FakeOnnxRuntime implements OnnxRuntimePort {
+  _FakeOnnxRuntime({
+    this.failEncoder = false,
+    this.failTier1 = false,
+    Float32List? output,
+  }) : _output = output ?? Float32List.fromList([0.5, 0.5]);
+
+  final bool failEncoder;
+  final bool failTier1;
+  final Float32List _output;
+
+  @override
+  Future<OnnxSessionPort> createSessionFromAsset(String assetKey) async {
+    if (assetKey.contains('loinc_encoder') && failEncoder) {
+      throw StateError('encoder init failed');
+    }
+    if (assetKey.contains('tier1_tagger') && failTier1) {
+      throw StateError('tier1 init failed');
+    }
+    return _FakeOnnxSession(_output);
+  }
+
+  @override
+  Future<OnnxSessionPort> createSessionFromFile(String path) =>
+      createSessionFromAsset(path);
+}
+
+class _FakeAssetBundle extends CachingAssetBundle {
+  _FakeAssetBundle(this._assets);
+
+  final Map<String, ByteData> _assets;
+
+  @override
+  Future<ByteData> load(String key) async {
+    final data = _assets[key];
+    if (data == null) {
+      throw FlutterError('Missing asset: $key');
+    }
+    return data;
+  }
+}
+
+ByteData _stringAsset(String value) {
+  final bytes = Uint8List.fromList(utf8.encode(value));
+  return ByteData.sublistView(bytes);
+}
 
 class _FakeOnnxSession implements OnnxSessionPort {
   _FakeOnnxSession(this._output);
@@ -374,5 +424,168 @@ void main() {
     expect(gated.draft.observations[2].confidence, greaterThan(0.89));
     expect(gated.autoAccepted, 1);
     expect(gated.needsReview, 2);
+  });
+
+  test(
+    'LoincInt8Index.searchTopK handles topK bounds and negative similarities',
+    () {
+      final index = LoincInt8Index(
+        dim: 2,
+        // Record 0: dot=-1.0, Record 1: dot=-0.2, Record 2: dot=-0.5, Record 3: dot=-2.0
+        vectorsInt8: Int8List.fromList([-100, 0, -20, 0, -50, 0, -100, -100]),
+        scalesFloat32: Float32List.fromList([0.01, 0.01, 0.01, 0.01]),
+        records: [
+          for (var i = 0; i < 4; i++)
+            LoincIndexRecord(
+              code: '100-$i',
+              component: 'Test $i',
+              shortName: 'T$i',
+              longCommonName: 'Test $i in Blood',
+              system: 'Bld',
+              specimen: 'blood',
+              scaleType: 'Qn',
+              loincClass: 'CHEM',
+              exampleUnits: const ['mg/dL'],
+              commonTestRank: i + 1,
+              relatedNames: const [],
+            ),
+        ],
+      );
+      final query = Float32List.fromList([1.0, 1.0]);
+
+      expect(index.searchTopK(query, topK: 0), isEmpty);
+
+      final top2 = index.searchTopK(query, topK: 2);
+      expect(top2.map((e) => e.index), [1, 2]);
+      expect(top2[0].sim, closeTo(-0.2, 1e-6));
+      expect(top2[1].sim, closeTo(-0.5, 1e-6));
+
+      final topAll = index.searchTopK(query, topK: 10);
+      expect(topAll.map((e) => e.index), [1, 2, 0, 3]);
+      expect(topAll[3].sim, closeTo(-2.0, 1e-6));
+
+      final emptyIndex = LoincInt8Index(
+        dim: 2,
+        vectorsInt8: Int8List(0),
+        scalesFloat32: Float32List(0),
+        records: const [],
+      );
+      expect(emptyIndex.searchTopK(query, topK: 5), isEmpty);
+    },
+  );
+
+  test('AssetMlBundleLoader parses artifacts off the UI isolate and handles failures', () async {
+    const prefix = 'assets/ml';
+    final meta = {
+      'dim': 2,
+      'records': [
+        {
+          'c': '100-1',
+          'cp': 'Mystery test',
+          'sn': 'Mystery',
+          'ln': 'Mystery [Mass/volume] in Blood',
+          'sy': 'Bld',
+          'sp': 'blood',
+          'sc': 'Qn',
+          'cl': 'CHEM',
+          'u': ['mg/dL'],
+          'r': 10,
+          'rn': ['Mystery'],
+        },
+      ],
+    };
+    final metaGz = Uint8List.fromList(
+      gzip.encode(utf8.encode(jsonEncode(meta))),
+    );
+    final vecs = Uint8List.fromList(
+      Int8List.fromList([100, 100]).buffer.asUint8List(),
+    );
+    final scales = Uint8List(2);
+    ByteData.sublistView(scales).setUint16(0, 0x2000, Endian.little);
+    final tokJson = jsonEncode({
+      'normalizer': {'lowercase': true},
+      'model': {
+        'unk_token': '[UNK]',
+        'continuing_subword_prefix': '##',
+        'vocab': {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3, 'mystery': 4},
+      },
+    });
+    const lgbmModel = '''
+tree
+Tree=0
+split_feature=0
+threshold=0.5
+decision_type=2
+left_child=-1
+right_child=-2
+leaf_value=-1.0 2.0
+''';
+    final gateCal = jsonEncode({
+      'platt_a': 1.0,
+      'platt_b': 0.0,
+      'threshold': 0.8,
+    });
+
+    final fullBundle = _FakeAssetBundle({
+      '$prefix/loinc_tokenizer.json': _stringAsset(tokJson),
+      '$prefix/loinc_ranker.txt': _stringAsset(lgbmModel),
+      '$prefix/accept_gate.txt': _stringAsset(lgbmModel),
+      '$prefix/accept_gate_cal.json': _stringAsset(gateCal),
+      '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
+      '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
+      '$prefix/loinc_index_meta.json.gz': ByteData.sublistView(metaGz),
+      '$prefix/tier1_calibration.json': _stringAsset('{}'),
+    });
+
+    final loader = AssetMlBundleLoader(
+      runtime: _FakeOnnxRuntime(),
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+    );
+    final loaded = await loader.tryLoad(bundle: fullBundle);
+    expect(loaded, isNotNull);
+    expect(loaded!.loincService.index.records, hasLength(1));
+    expect(loaded.acceptGate.trees, hasLength(1));
+    expect(loaded.acceptGate.acceptThreshold, closeTo(0.8, 1e-6));
+    expect(loaded.tier1Session, isNotNull);
+    expect(loaded.tier1CalibrationJson, '{}');
+    await loaded.dispose();
+
+    final matches = await loaded.loincService.matchBatch(const [
+      ExtractedObservationDraft(
+        id: '1',
+        rawLabel: 'Mystery test',
+        numericValue: 4.2,
+        unit: 'mg/dL',
+        confidence: 0.9,
+        sourcePage: 1,
+        specimen: Specimen.blood,
+      ),
+    ]);
+    expect(matches.first.top3Codes, ['100-1']);
+
+    // Missing assets returns null.
+    final missing = await loader.tryLoad(bundle: _FakeAssetBundle({}));
+    expect(missing, isNull);
+
+    // Encoder init failure returns null.
+    final encoderFailLoader = AssetMlBundleLoader(
+      runtime: _FakeOnnxRuntime(failEncoder: true),
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+    );
+    expect(await encoderFailLoader.tryLoad(bundle: fullBundle), isNull);
+
+    // Optional tier1 failure still returns a valid bundle.
+    final tier1FailLoader = AssetMlBundleLoader(
+      runtime: _FakeOnnxRuntime(failTier1: true),
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+    );
+    final withoutTier1 = await tier1FailLoader.tryLoad(bundle: fullBundle);
+    expect(withoutTier1, isNotNull);
+    expect(withoutTier1!.tier1Session, isNull);
+    expect(withoutTier1.tier1CalibrationJson, isNull);
+    await withoutTier1.dispose();
   });
 }

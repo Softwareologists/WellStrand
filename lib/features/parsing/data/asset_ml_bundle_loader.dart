@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import 'package:flutter/services.dart';
 import 'package:phr/core/logging/phr_log.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
@@ -9,6 +11,41 @@ import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
 
 export 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
+
+typedef _ParsedMlArtifacts = ({
+  LoincInt8Index index,
+  WordPieceTokenizer tokenizer,
+  LgbmTreeEvaluator ranker,
+  LgbmTreeEvaluator acceptGate,
+});
+
+_ParsedMlArtifacts _parseMlArtifacts({
+  required Uint8List vectorsBytes,
+  required Uint8List scalesF16Bytes,
+  required Uint8List metaGzipBytes,
+  required String tokenizerJson,
+  required String rankerText,
+  required String gateText,
+  required String gateCalJson,
+}) {
+  final index = LoincInt8Index.fromBytes(
+    vectorsBytes: vectorsBytes,
+    scalesF16Bytes: scalesF16Bytes,
+    metaGzipBytes: metaGzipBytes,
+  );
+  final tokenizer = WordPieceTokenizer.fromJsonString(tokenizerJson);
+  final ranker = LgbmTreeEvaluator.parse(rankerText);
+  final acceptGate = LgbmTreeEvaluator.parse(
+    gateText,
+    calibrationJson: gateCalJson,
+  );
+  return (
+    index: index,
+    tokenizer: tokenizer,
+    ranker: ranker,
+    acceptGate: acceptGate,
+  );
+}
 
 /// Loads the build-time bundled ML artifacts from `assets/ml/`.
 /// Returns `null` when binaries are absent (e.g. local dev checkout without
@@ -25,6 +62,22 @@ class AssetMlBundleLoader {
   final MetricNormalizer normalizer;
   final String assetPrefix;
 
+  Future<({OnnxSessionPort? session, String? calibrationJson})> _tryLoadTier1(
+    AssetBundle assets,
+  ) async {
+    try {
+      final session = await runtime.createSessionFromAsset(
+        '$assetPrefix/tier1_tagger_int8.onnx',
+      );
+      final calJson = await assets.loadString(
+        '$assetPrefix/tier1_calibration.json',
+      );
+      return (session: session, calibrationJson: calJson);
+    } on Object {
+      return (session: null, calibrationJson: null);
+    }
+  }
+
   Future<LoadedMlBundle?> tryLoad({AssetBundle? bundle}) async {
     final sw = Stopwatch()..start();
     final assets = bundle ?? rootBundle;
@@ -36,17 +89,23 @@ class AssetMlBundleLoader {
     final ByteData scaleData;
     final ByteData metaData;
     try {
-      tokenizerJson = await assets.loadString(
-        '$assetPrefix/loinc_tokenizer.json',
-      );
-      rankerText = await assets.loadString('$assetPrefix/loinc_ranker.txt');
-      gateText = await assets.loadString('$assetPrefix/accept_gate.txt');
-      gateCalJson = await assets.loadString(
-        '$assetPrefix/accept_gate_cal.json',
-      );
-      vecData = await assets.load('$assetPrefix/loinc_index_int8.bin');
-      scaleData = await assets.load('$assetPrefix/loinc_index_scales_f16.bin');
-      metaData = await assets.load('$assetPrefix/loinc_index_meta.json.gz');
+      (
+        tokenizerJson,
+        rankerText,
+        gateText,
+        gateCalJson,
+        vecData,
+        scaleData,
+        metaData,
+      ) = await (
+        assets.loadString('$assetPrefix/loinc_tokenizer.json'),
+        assets.loadString('$assetPrefix/loinc_ranker.txt'),
+        assets.loadString('$assetPrefix/accept_gate.txt'),
+        assets.loadString('$assetPrefix/accept_gate_cal.json'),
+        assets.load('$assetPrefix/loinc_index_int8.bin'),
+        assets.load('$assetPrefix/loinc_index_scales_f16.bin'),
+        assets.load('$assetPrefix/loinc_index_meta.json.gz'),
+      ).wait;
     } on Object {
       sw.stop();
       logMl('bundle_unavailable', {
@@ -69,61 +128,55 @@ class AssetMlBundleLoader {
       });
       return null;
     }
-    OnnxSessionPort? tier1Session;
-    String? tier1CalJson;
-    try {
-      tier1Session = await runtime.createSessionFromAsset(
-        '$assetPrefix/tier1_tagger_int8.onnx',
-      );
-      tier1CalJson = await assets.loadString(
-        '$assetPrefix/tier1_calibration.json',
-      );
-    } on Object {
-      tier1Session = null;
-      tier1CalJson = null;
-    }
 
-    final index = LoincInt8Index.fromBytes(
-      vectorsBytes: vecData.buffer.asUint8List(
-        vecData.offsetInBytes,
-        vecData.lengthInBytes,
-      ),
-      scalesF16Bytes: scaleData.buffer.asUint8List(
-        scaleData.offsetInBytes,
-        scaleData.lengthInBytes,
-      ),
-      metaGzipBytes: metaData.buffer.asUint8List(
-        metaData.offsetInBytes,
-        metaData.lengthInBytes,
-      ),
+    final vectorsBytes = vecData.buffer.asUint8List(
+      vecData.offsetInBytes,
+      vecData.lengthInBytes,
     );
-    final tokenizer = WordPieceTokenizer.fromJsonString(tokenizerJson);
-    final ranker = LgbmTreeEvaluator.parse(rankerText);
-    final acceptGate = LgbmTreeEvaluator.parse(
-      gateText,
-      calibrationJson: gateCalJson,
+    final scalesF16Bytes = scaleData.buffer.asUint8List(
+      scaleData.offsetInBytes,
+      scaleData.lengthInBytes,
     );
+    final metaGzipBytes = metaData.buffer.asUint8List(
+      metaData.offsetInBytes,
+      metaData.lengthInBytes,
+    );
+
+    final (parsed, tier1) = await (
+      Isolate.run(
+        () => _parseMlArtifacts(
+          vectorsBytes: vectorsBytes,
+          scalesF16Bytes: scalesF16Bytes,
+          metaGzipBytes: metaGzipBytes,
+          tokenizerJson: tokenizerJson,
+          rankerText: rankerText,
+          gateText: gateText,
+          gateCalJson: gateCalJson,
+        ),
+      ),
+      _tryLoadTier1(assets),
+    ).wait;
 
     sw.stop();
     logMl('bundle_loaded', {
       'ms': sw.elapsedMilliseconds,
-      'loinc_records': index.records.length,
-      'has_tier1': tier1Session != null,
-      'gate_trees': acceptGate.trees.length,
-      'gate_threshold': acceptGate.acceptThreshold,
+      'loinc_records': parsed.index.records.length,
+      'has_tier1': tier1.session != null,
+      'gate_trees': parsed.acceptGate.trees.length,
+      'gate_threshold': parsed.acceptGate.acceptThreshold,
     });
 
     return LoadedMlBundle(
       loincService: HybridLoincService(
         normalizer: normalizer,
         encoderSession: encoderSession,
-        tokenizer: tokenizer,
-        index: index,
-        ranker: ranker,
+        tokenizer: parsed.tokenizer,
+        index: parsed.index,
+        ranker: parsed.ranker,
       ),
-      acceptGate: acceptGate,
-      tier1Session: tier1Session,
-      tier1CalibrationJson: tier1CalJson,
+      acceptGate: parsed.acceptGate,
+      tier1Session: tier1.session,
+      tier1CalibrationJson: tier1.calibrationJson,
     );
   }
 }

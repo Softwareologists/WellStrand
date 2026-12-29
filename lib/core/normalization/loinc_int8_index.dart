@@ -149,13 +149,46 @@ class LoincInt8Index {
   }) {
     final count = records.length;
     if (count == 0 || topK <= 0) return const [];
-    final scored = List<({int index, double sim})>.generate(
-      count,
-      (i) => (index: i, sim: dotProduct(queryVec, i)),
-      growable: false,
-    );
-    scored.sort((a, b) => b.sim.compareTo(a.sim));
-    return scored.take(min(topK, count)).toList();
+    final k = min(topK, count);
+    final topIndices = Int32List(k);
+    final topSims = Float64List(k);
+    var filled = 0;
+    final vecs = vectorsInt8;
+    final scales = scalesFloat32;
+    final dCount = dim;
+
+    for (var i = 0; i < count; i++) {
+      final offset = i * dCount;
+      var sum = 0.0;
+      for (var d = 0; d < dCount; d++) {
+        sum += vecs[offset + d] * queryVec[d];
+      }
+      final sim = sum * scales[i];
+      if (filled < k) {
+        var pos = filled;
+        while (pos > 0 && sim > topSims[pos - 1]) {
+          topSims[pos] = topSims[pos - 1];
+          topIndices[pos] = topIndices[pos - 1];
+          pos--;
+        }
+        topSims[pos] = sim;
+        topIndices[pos] = i;
+        filled++;
+      } else if (sim > topSims[filled - 1]) {
+        var pos = filled - 1;
+        while (pos > 0 && sim > topSims[pos - 1]) {
+          topSims[pos] = topSims[pos - 1];
+          topIndices[pos] = topIndices[pos - 1];
+          pos--;
+        }
+        topSims[pos] = sim;
+        topIndices[pos] = i;
+      }
+    }
+
+    return [
+      for (var i = 0; i < filled; i++) (index: topIndices[i], sim: topSims[i]),
+    ];
   }
 
   List<int> lexicalCandidates(String query, {int maxCandidates = 10}) {
