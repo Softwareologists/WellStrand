@@ -215,11 +215,11 @@ class MultiLineRangeParser {
     caseSensitive: false,
   );
   static final RegExp _upperRegex = RegExp(
-    r'(?:<\s*or\s*=|less\s+than\s+or\s+equal\s+to|<\s*=|≤|<=|\bup\s*to\b|\bupto\b|\bbelow\b|\bless\s+than\b|<)\s*([+-]?\d+(?:[.,]\d+)?)\s*%?',
+    r'(?:<\s*or\s*=|less\s+than\s+or\s+equal\s+to|<\s*/\s*=|<\s*=|≤|<=|\bup\s*to\b|\bupto\b|\bbelow\b|\bless\s+than\b|<)\s*([+-]?\d+(?:[.,]\d+)?)\s*%?',
     caseSensitive: false,
   );
   static final RegExp _lowerRegex = RegExp(
-    r'(?:>\s*or\s*=|greater\s+than\s+or\s+equal\s+to|>\s*=|≥|>=|\babove\b|\bgreater\s+than\b|\bmore\s+than\b|>)\s*([+-]?\d+(?:[.,]\d+)?)\s*%?',
+    r'(?:>\s*or\s*=|greater\s+than\s+or\s+equal\s+to|>\s*/\s*=|>\s*=|≥|>=|\babove\b|\bgreater\s+than\b|\bmore\s+than\b|>)\s*([+-]?\d+(?:[.,]\d+)?)\s*%?',
     caseSensitive: false,
   );
   static final RegExp _qualRefRegex = RegExp(
@@ -263,7 +263,10 @@ class MultiLineRangeParser {
     (kw: 'fair control', weight: -3.0),
     (kw: 'borderline', weight: -3.0),
     (kw: 'near optimal', weight: -2.0),
+    (kw: 'above optimal', weight: -2.0),
     (kw: 'very high', weight: -3.5),
+    (kw: 'hypoglycemia', weight: -4.0),
+    (kw: 'hyperglycemia', weight: -4.0),
     (kw: 'critical', weight: -4.5),
     (kw: 'mild decrease', weight: -3.5),
     (kw: 'moderate decrease', weight: -3.5),
@@ -813,10 +816,26 @@ class MultiLineRangeParser {
         final left = clauses[i];
         final right = clauses[i + 1];
         final leftHasDigit = RegExp(r'\d').hasMatch(left.text);
+        final rightHasDigit = RegExp(r'\d').hasMatch(right.text);
         if (!leftHasDigit && left.text.length <= 40) {
           final parsedRight = parseSingleRangeExpr(right.text);
           if (parsedRight.ok &&
               (parsedRight.low != null || parsedRight.high != null)) {
+            paired.add(
+              RefClause(
+                text: '${left.text} : ${right.text}',
+                xLeft: left.xLeft,
+                xRight: right.xRight,
+              ),
+            );
+            i += 2;
+            continue;
+          }
+        }
+        if (!rightHasDigit && right.text.length <= 40) {
+          final parsedLeft = parseSingleRangeExpr(left.text);
+          if (parsedLeft.ok &&
+              (parsedLeft.low != null || parsedLeft.high != null)) {
             paired.add(
               RefClause(
                 text: '${left.text} : ${right.text}',
@@ -840,6 +859,10 @@ class MultiLineRangeParser {
   );
   static final RegExp _tierPrefixHintRegex = RegExp(
     r'\b(?:desirable|borderline|optimal|normal|high|low|deficiency|insufficiency|sufficiency|toxicity|prediabet|diabet)\b',
+    caseSensitive: false,
+  );
+  static final RegExp _tierHeaderCellRegex = RegExp(
+    r'^(?:desirable|optimal|normal|acceptable|borderline(?:\s+high)?|elevated|high|very\s+high|low|critical|pre-?diabetes|diabetes|deficiency|insufficiency|sufficiency|toxicity)$',
     caseSensitive: false,
   );
 
@@ -914,12 +937,130 @@ class MultiLineRangeParser {
       }
       if (!RegExp(r'[A-Za-z]').hasMatch(cell.text) ||
           isStopCueLine(cell.text) ||
-          parseSingleRangeExpr(cell.text).ok) {
+          (!_tierHeaderCellRegex.hasMatch(cell.text.trim()) &&
+              parseSingleRangeExpr(cell.text).ok)) {
         continue;
       }
       groups.add(cell);
     }
     if (groups.isEmpty) return (analyteClauses: const {}, consumed: 0);
+
+    final tierHeaderCount = groups
+        .where((g) => _tierHeaderCellRegex.hasMatch(g.text.trim()))
+        .length;
+    final isRowOriented =
+        groups.length >= 2 && tierHeaderCount * 2 >= groups.length;
+
+    if (isRowOriented) {
+      final analyteRight = groups.first.left - 6.0;
+      final tierSpans = <({String header, double left, double right})>[];
+      for (var k = 0; k < groups.length; k++) {
+        final left = k == 0
+            ? analyteRight
+            : max(groups[k - 1].right, groups[k].left - 6.0);
+        final right = k == groups.length - 1
+            ? 9999.0
+            : max(groups[k].right, groups[k + 1].left - 6.0);
+        tierSpans.add((header: groups[k].text, left: left, right: right));
+      }
+
+      final analyteClauses = <String, List<RefClause>>{};
+      String? currentAnalyte;
+      var prevY = lineY(headerLine);
+      var rowsParsed = 0;
+      final maxGap = 3.0 * max(lineHeight, 8.0);
+      for (var j = startIdx + 2; j < visualLines.length; j++) {
+        final rowBlocks = visualLines[j];
+        if (rowBlocks.isEmpty) break;
+        final txt = lineText(rowBlocks);
+        if (txt.isEmpty) break;
+        final curY = lineY(rowBlocks);
+        if (curY - prevY > maxGap) break;
+        if (isStopCueLine(txt) ||
+            _tableHeaderLineRegex.hasMatch(txt) ||
+            _refTableStopRegex.hasMatch(txt)) {
+          break;
+        }
+
+        final analyteBlocks = <NormalizedPdfBlock>[];
+        final buckets = [
+          for (var k = 0; k < tierSpans.length; k++) <NormalizedPdfBlock>[],
+        ];
+        for (final b in rowBlocks) {
+          final cx = 0.5 * (b.left + b.right);
+          if (cx < analyteRight) {
+            analyteBlocks.add(b);
+            continue;
+          }
+          var idx = -1;
+          var bestDist = double.infinity;
+          for (var k = 0; k < tierSpans.length; k++) {
+            final sp = tierSpans[k];
+            if (cx >= sp.left && cx <= sp.right) {
+              idx = k;
+              break;
+            }
+            final d = min((cx - sp.left).abs(), (cx - sp.right).abs());
+            if (d < bestDist) {
+              bestDist = d;
+              idx = k;
+            }
+          }
+          if (idx >= 0) buckets[idx].add(b);
+        }
+
+        analyteBlocks.sort((a, b) => a.left.compareTo(b.left));
+        final rowAnalyte = analyteBlocks
+            .map((b) => b.text.trim())
+            .where((t) => t.isNotEmpty)
+            .join(' ');
+        if (rowAnalyte.isNotEmpty &&
+            RegExp(r'[A-Za-z]').hasMatch(rowAnalyte) &&
+            !parseSingleRangeExpr(rowAnalyte).ok) {
+          currentAnalyte = rowAnalyte;
+        }
+
+        var rowHasSignal = false;
+        if (currentAnalyte != null) {
+          for (var k = 0; k < tierSpans.length; k++) {
+            final colBlocks = buckets[k]
+              ..sort((a, b) => a.left.compareTo(b.left));
+            if (colBlocks.isEmpty) continue;
+            final colText = colBlocks
+                .map((b) => b.text.trim())
+                .where((t) => t.isNotEmpty)
+                .join(' ');
+            if (colText.isEmpty) continue;
+            final colLeft = colBlocks.map((b) => b.left).reduce(min);
+            final colRight = colBlocks.map((b) => b.right).reduce(max);
+            for (final piece in splitInlineText(colText)) {
+              final pieceText = piece.text.trim();
+              if (!parseSingleRangeExpr(pieceText).ok) continue;
+              rowHasSignal = true;
+              final clauseText = _tierPrefixHintRegex.hasMatch(pieceText)
+                  ? pieceText
+                  : '${tierSpans[k].header} : $pieceText';
+              analyteClauses
+                  .putIfAbsent(currentAnalyte, () => <RefClause>[])
+                  .add(
+                    RefClause(
+                      text: clauseText,
+                      xLeft: colLeft,
+                      xRight: colRight,
+                    ),
+                  );
+            }
+          }
+        }
+
+        if (!rowHasSignal) break;
+        rowsParsed++;
+        prevY = curY;
+      }
+
+      if (rowsParsed == 0) return (analyteClauses: const {}, consumed: 0);
+      return (analyteClauses: analyteClauses, consumed: 2 + rowsParsed);
+    }
 
     final spans = <({String header, double left, double right})>[];
     for (var k = 0; k < groups.length; k++) {

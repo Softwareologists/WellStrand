@@ -175,22 +175,7 @@ class HeuristicReportExtractor implements ReportExtractor {
         i++;
         continue;
       }
-      if (PageSectionTracker.isTableHeaderLine(txt)) {
-        final parsedCols = _parseHeaderColumns(lnBlocks);
-        if (parsedCols != null) {
-          colRanges = parsedCols;
-          final methodCol = colRanges['method'];
-          final valueCol = colRanges['value'];
-          methodBeforeValue =
-              methodCol != null &&
-              valueCol != null &&
-              methodCol.left < valueCol.left;
-        }
-        i++;
-        continue;
-      }
-      if (MultiLineRangeParser.isRefTableHeadingLine(txt) &&
-          !PageSectionTracker.isTableHeaderLine(txt)) {
+      if (MultiLineRangeParser.isRefTableHeadingLine(txt)) {
         final table = MultiLineRangeParser.parseMultiAnalyteRefTable(
           visualLines,
           i,
@@ -206,6 +191,20 @@ class HeuristicReportExtractor implements ReportExtractor {
           i += table.consumed;
           continue;
         }
+      }
+      if (PageSectionTracker.isTableHeaderLine(txt)) {
+        final parsedCols = _parseHeaderColumns(lnBlocks);
+        if (parsedCols != null) {
+          colRanges = parsedCols;
+          final methodCol = colRanges['method'];
+          final valueCol = colRanges['value'];
+          methodBeforeValue =
+              methodCol != null &&
+              valueCol != null &&
+              methodCol.left < valueCol.left;
+        }
+        i++;
+        continue;
       }
       if (MultiLineRangeParser.isStopCueLine(txt) ||
           MultiLineRangeParser.isRefCueLine(txt)) {
@@ -369,8 +368,7 @@ class HeuristicReportExtractor implements ReportExtractor {
     final tracked = PageSectionTracker.detectSectionsAndSpecimen(lines);
     var methodBeforeValue = false;
     for (var i = 0; i < lines.length; i++) {
-      if (MultiLineRangeParser.isRefTableHeadingLine(lines[i]) &&
-          !_isTableHeader(lines[i])) {
+      if (MultiLineRangeParser.isRefTableHeadingLine(lines[i])) {
         continue;
       }
       if (_isTableHeader(lines[i])) {
@@ -1161,7 +1159,11 @@ class HeuristicReportExtractor implements ReportExtractor {
     caseSensitive: false,
   );
   static final RegExp _labelRangeComparatorRegex = RegExp(
-    r'[<>]=?\s*\d|[≤≥]\s*\d',
+    r'[<>]=?\s*\d|[≤≥]\s*\d|^\d+(?:\.\d+)?\s*[-–—]\s*\d+',
+  );
+  static final RegExp _riskTierHeadingLabelRegex = RegExp(
+    r'\brisk\s+(?:group|category|level|tier|stratification)\b',
+    caseSensitive: false,
   );
   static final RegExp _interpTierPrefixWithNumRegex = RegExp(
     r'^(?:desirable|borderline\s+high|near\s+optimal|optimal|very\s+high|high|low|normal|deficiency|insufficiency|sufficiency|toxicity|prediabetes|prediabetic|diabetes|diabetic)\s+(?:[<>]=?|[≤≥]|\d)',
@@ -1177,6 +1179,7 @@ class HeuristicReportExtractor implements ReportExtractor {
     if (!_isValidLabel(s)) return false;
     if (_interpTierLabelRegex.hasMatch(s) ||
         _labelRangeComparatorRegex.hasMatch(s) ||
+        _riskTierHeadingLabelRegex.hasMatch(s) ||
         _interpTierPrefixWithNumRegex.hasMatch(s) ||
         _methodOnlyRegex.hasMatch(s)) {
       return false;
