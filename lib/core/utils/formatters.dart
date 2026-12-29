@@ -6,6 +6,9 @@ String formatByteSize(int bytes) {
   return '${mb.toStringAsFixed(1)} MB';
 }
 
+String formatCount(int count, String singular, [String? plural]) =>
+    '$count ${count == 1 ? singular : (plural ?? '${singular}s')}';
+
 String sanitizeFileName(
   String raw, {
   String fallback = 'export',

@@ -8,6 +8,7 @@ import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen_tag_policy.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
@@ -561,7 +562,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Text(
-                      'No results left to check. Turn off the filter to view all ${draft.observations.length} results.',
+                      'No results left to check. Turn off the filter to view all ${formatCount(draft.observations.length, 'result')}.',
                       style: theme.textTheme.bodyMedium,
                       textAlign: TextAlign.center,
                     ),
@@ -721,15 +722,13 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     ),
                   ),
                 ),
-                if (reviewCount > 0)
-                  ClinicalStatusBadge.review(
-                    colors: clinical,
-                    label: '$reviewCount need check',
-                  )
-                else if (draft.observations.isNotEmpty)
+                if (reviewCount == 0 &&
+                    !filterLowConfidenceOnly &&
+                    draft.observations.isNotEmpty)
                   ClinicalStatusBadge.normal(
                     colors: clinical,
-                    label: 'Review ${draft.observations.length} results',
+                    label:
+                        'Review ${formatCount(draft.observations.length, 'result')}',
                   ),
               ],
             ),

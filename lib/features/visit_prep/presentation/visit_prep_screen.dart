@@ -427,11 +427,14 @@ class _ChangesSection extends StatelessWidget {
                     Expanded(
                       child: Text(c.test, style: theme.textTheme.titleSmall),
                     ),
-                    const SizedBox(width: 8),
-                    ClinicalStatusBadge.fromInterpretation(
-                      colors: clinical,
-                      interpretation: _interpretationOf(c.latest.status),
-                    ),
+                    if (_interpretationOf(c.latest.status)
+                        case final interp?) ...[
+                      const SizedBox(width: 8),
+                      ClinicalStatusBadge.fromInterpretation(
+                        colors: clinical,
+                        interpretation: interp,
+                      ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 2),
@@ -556,13 +559,15 @@ class _QuestionsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const _SectionHeading('Questions for my doctor'),
-        const SizedBox(height: 2),
-        Text(
-          'Tap to cross off · long-press to edit',
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+        if (questions.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            'Tap to cross off · long-press to edit',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 8),
         SegmentedListGroup(
           children: [

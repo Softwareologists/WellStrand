@@ -8,7 +8,6 @@ import 'package:phr/core/normalization/unit_preferences_providers.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
-import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/records/domain/records_models.dart';
 import 'package:phr/features/records/domain/records_service.dart';
 import 'package:phr/features/records/domain/report_deletion_service.dart';
@@ -108,7 +107,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           'Permanently delete ${preview.title} from '
           '${formatShortDate(preview.reportDate)} and its $results? '
           'This cannot be undone.'
-          '${preview.platformCopies > 0 ? ' ${Brand.name} will also remove the copies it saved to ${preview.platformName}.' : ''}',
+          '${preview.platformCopies > 0 ? ' ${Brand.name} will also remove ${preview.platformCopies == 1 ? 'the copy' : 'the copies'} it saved to ${preview.platformName}.' : ''}',
         ),
         actions: [
           TextButton(
@@ -155,7 +154,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           content: Text(
             outcome.platformCopiesQueued > 0
                 ? 'Report deleted. ${Brand.name} will remove its '
-                      '${preview.platformName} copies at the next sync.'
+                      '${preview.platformName} '
+                      '${outcome.platformCopiesQueued == 1 ? 'copy' : 'copies'} at the next sync.'
                 : 'Report deleted.',
           ),
         ),
@@ -489,16 +489,6 @@ class _ReportSummaryHeaderCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (detail.normalCount > 0)
-                  ClinicalStatusBadge.normal(
-                    colors: clinical,
-                    label: '${detail.normalCount} Normal',
-                  ),
-                if (detail.abnormalCount > 0)
-                  ClinicalStatusBadge.alert(
-                    colors: clinical,
-                    label: '${detail.abnormalCount} Out of Range',
-                  ),
               ],
             ),
           ],

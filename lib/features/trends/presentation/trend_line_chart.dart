@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/theme/motion_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/features/trends/domain/trend_models.dart';
 
 class TrendSparkline extends StatelessWidget {
@@ -332,7 +333,8 @@ class MetricTrendChart extends StatelessWidget {
             child: Semantics(
               image: true,
               label:
-                  '${detail.displayName} trend chart with ${points.length} readings in ${detail.activeUnit}',
+                  '${detail.displayName} trend chart with ${formatCount(points.length, 'reading')}'
+                  '${detail.activeUnit.trim().isEmpty ? '' : ' in ${detail.activeUnit}'}',
               child: SizedBox(
                 height: 220,
                 child: LineChart(
@@ -502,54 +504,60 @@ class MetricTrendChart extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 14,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (hasBand)
-              _LegendItem(
-                swatch: Container(
-                  width: 14,
-                  height: 9,
-                  decoration: BoxDecoration(
-                    color: bandFillColor,
-                    border: Border.all(color: bandEdgeColor),
-                    borderRadius: BorderRadius.circular(2),
+        if (detail.hasAnyReferenceRange || detail.gradeLabels != null) ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (hasBand)
+                _LegendItem(
+                  swatch: Container(
+                    width: 14,
+                    height: 9,
+                    decoration: BoxDecoration(
+                      color: bandFillColor,
+                      border: Border.all(color: bandEdgeColor),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
+                  label: 'Normal range',
                 ),
-                label: 'Normal range',
-              ),
-            if (overlayData != null && showOverlay)
+              if (overlayData != null && showOverlay)
+                _LegendItem(
+                  swatch: Container(
+                    width: 14,
+                    height: 3,
+                    color: colors.tertiary,
+                  ),
+                  label:
+                      '${overlayData.label}${overlayData.unit.isEmpty ? '' : ' (${overlayData.unit})'}, right axis',
+                ),
               _LegendItem(
-                swatch: Container(width: 14, height: 3, color: colors.tertiary),
-                label:
-                    '${overlayData.label}${overlayData.unit.isEmpty ? '' : ' (${overlayData.unit})'}, right axis',
+                swatch: _LegendGlyph(
+                  status: TrendPointStatus.normal,
+                  color: colors.primary,
+                ),
+                label: 'In range',
               ),
-            _LegendItem(
-              swatch: _LegendGlyph(
-                status: TrendPointStatus.normal,
-                color: colors.primary,
+              _LegendItem(
+                swatch: _LegendGlyph(
+                  status: TrendPointStatus.high,
+                  color: clinical.alertFg,
+                ),
+                label: 'High',
               ),
-              label: 'In range',
-            ),
-            _LegendItem(
-              swatch: _LegendGlyph(
-                status: TrendPointStatus.high,
-                color: clinical.alertFg,
+              _LegendItem(
+                swatch: _LegendGlyph(
+                  status: TrendPointStatus.low,
+                  color: clinical.alertFg,
+                ),
+                label: 'Low',
               ),
-              label: 'High',
-            ),
-            _LegendItem(
-              swatch: _LegendGlyph(
-                status: TrendPointStatus.low,
-                color: clinical.alertFg,
-              ),
-              label: 'Low',
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ],
     );
   }

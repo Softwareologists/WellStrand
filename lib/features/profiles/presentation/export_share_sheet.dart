@@ -107,7 +107,7 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
                   _exportingFile = false;
                   _statusMessage =
                       'Saved ${widget.profile.displayName}\'s health file '
-                      '($reportCount reports, $obsCount metrics) to $path.';
+                      '(${formatCount(reportCount, 'report')}, ${formatCount(obsCount, 'metric')}) to $path.';
                 });
               } else {
                 setState(() {
@@ -128,7 +128,7 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
           _exportingFile = false;
           _statusMessage =
               'Copied ${widget.profile.displayName}\'s health file '
-              '($reportCount reports, $obsCount metrics) to clipboard.';
+              '(${formatCount(reportCount, 'report')}, ${formatCount(obsCount, 'metric')}) to clipboard.';
         });
       },
       failure: (error) async {

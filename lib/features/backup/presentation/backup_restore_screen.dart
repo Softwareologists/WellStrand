@@ -115,10 +115,11 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
               _backupPassphraseController.clear();
               _confirmPassphraseController.clear();
               _setStatus(
-                'Saved backup ($savedPath): ${created.profileCount} profiles, '
-                '${created.reportCount} reports, '
-                '${created.observationCount} metrics, '
-                '${created.attachmentCount} PDFs.',
+                'Saved backup ($savedPath): '
+                '${formatCount(created.profileCount, 'profile')}, '
+                '${formatCount(created.reportCount, 'report')}, '
+                '${formatCount(created.observationCount, 'metric')}, '
+                '${formatCount(created.attachmentCount, 'PDF')}.',
               );
             },
             failure: (error) => _setStatus(error.message, isError: true),
@@ -128,8 +129,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
 
         _setStatus(
           'Created backup (${formatByteSize(created.bytes.length)}): '
-          '${created.profileCount} profiles, ${created.reportCount} reports, '
-          '${created.observationCount} metrics.',
+          '${formatCount(created.profileCount, 'profile')}, '
+          '${formatCount(created.reportCount, 'report')}, '
+          '${formatCount(created.observationCount, 'metric')}.',
         );
       },
       failure: (error) async {
@@ -226,10 +228,10 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
         _restorePassphraseController.clear();
         _setStatus(
           'Restored ${pickedFile.fileName}: '
-          '${summary.profilesImported} profiles, '
-          '${summary.reportsImported} reports, '
-          '${summary.observationsImported} metrics, '
-          '${summary.attachmentsRestored} PDFs.',
+          '${formatCount(summary.profilesImported, 'profile')}, '
+          '${formatCount(summary.reportsImported, 'report')}, '
+          '${formatCount(summary.observationsImported, 'metric')}, '
+          '${formatCount(summary.attachmentsRestored, 'PDF')}.',
         );
       },
       failure: (error) async {
@@ -277,7 +279,8 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
               if (path != null) {
                 _setStatus(
                   'Exported FHIR R4 file ($path): '
-                  '$reportCount reports, $obsCount metrics.',
+                  '${formatCount(reportCount, 'report')}, '
+                  '${formatCount(obsCount, 'metric')}.',
                 );
               } else {
                 _setStatus('FHIR export cancelled.');
@@ -365,9 +368,9 @@ class _BackupRestoreScreenState extends ConsumerState<BackupRestoreScreen> {
         if (!mounted) return;
         _setStatus(
           'Imported FHIR records: '
-          '${summary.profilesImported} profiles, '
-          '${summary.reportsImported} reports, '
-          '${summary.observationsImported} metrics '
+          '${formatCount(summary.profilesImported, 'profile')}, '
+          '${formatCount(summary.reportsImported, 'report')}, '
+          '${formatCount(summary.observationsImported, 'metric')} '
           '(${summary.reportsSkipped + summary.observationsSkipped} existing skipped).',
         );
       },

@@ -263,7 +263,7 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
         ],
         if (_dirty)
           Text(
-            'Save or cancel to move on',
+            'Save or discard changes to move on',
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),

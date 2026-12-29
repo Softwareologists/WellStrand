@@ -650,7 +650,7 @@ void main() {
     (tester) async {
       await pumpFlaggedImport(tester);
 
-      expect(find.text('3 need check'), findsOneWidget);
+      expect(find.text('Needs check (3)'), findsOneWidget);
       expect(find.text('Value needs verification'), findsOneWidget);
       expect(find.text('Fasting Glucose'), findsOneWidget);
       expect(find.text('Hemoglobin'), findsOneWidget);
@@ -672,7 +672,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Hemoglobin'), findsNothing);
-      expect(find.text('2 need check'), findsOneWidget);
+      expect(find.text('Needs check (2)'), findsOneWidget);
     },
   );
 
@@ -681,7 +681,7 @@ void main() {
     (tester) async {
       await pumpFlaggedImport(tester);
 
-      expect(find.text('3 need check'), findsOneWidget);
+      expect(find.text('Needs check (3)'), findsOneWidget);
       await tester.tap(find.text('Needs check (3)'));
       await tester.pumpAndSettle();
 
@@ -712,7 +712,7 @@ void main() {
       await tester.tap(approveButtonIn(cardFor('Hemoglobin')));
       await tester.pumpAndSettle();
       await scrollToTop(tester);
-      expect(find.text('1 need check'), findsOneWidget);
+      expect(find.text('Needs check (1)'), findsOneWidget);
 
       final removeCreatinine = find.descendant(
         of: cardFor('Creatinine'),
@@ -767,7 +767,7 @@ void main() {
       );
       expect(find.widgetWithText(TextFormField, 'Value *'), findsOneWidget);
       expect(find.text('1 of 3 flagged'), findsOneWidget);
-      expect(find.text('Save or cancel to move on'), findsNothing);
+      expect(find.text('Save or discard changes to move on'), findsNothing);
 
       await tester.tap(find.byTooltip('Next flagged'));
       await pumpUntilPageImage(tester);
@@ -794,7 +794,7 @@ void main() {
         '2.5',
       );
       await tester.pump();
-      expect(find.text('Save or cancel to move on'), findsOneWidget);
+      expect(find.text('Save or discard changes to move on'), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(

@@ -108,8 +108,10 @@ class MetricLatestSummaryCard extends StatelessWidget {
                 if (detail.formattedDelta != null &&
                     detail.previousDate != null)
                   Text(
-                    '${detail.deltaPositive == true ? '▲' : '▼'} '
-                    '${detail.formattedDelta} since ${formatMonthYear(detail.previousDate!)}',
+                    detail.formattedDelta == '0'
+                        ? 'No change since ${formatMonthYear(detail.previousDate!)}'
+                        : '${detail.deltaPositive == true ? '▲' : '▼'} '
+                              '${detail.formattedDelta} since ${formatMonthYear(detail.previousDate!)}',
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),

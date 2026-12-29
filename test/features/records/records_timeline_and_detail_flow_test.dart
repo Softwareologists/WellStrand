@@ -299,7 +299,8 @@ void main() {
       expect(find.text('DECEMBER 2026'), findsOneWidget);
       expect(find.text('NOVEMBER 2026'), findsOneWidget);
       expect(find.text('SEPTEMBER 2026'), findsOneWidget);
-      expect(find.text('PDF'), findsOneWidget);
+      expect(find.text('PDF'), findsNothing);
+      expect(find.text('Lab PDF'), findsNWidgets(2));
 
       await tester.enterText(
         find.byKey(const ValueKey('records_search_field')),

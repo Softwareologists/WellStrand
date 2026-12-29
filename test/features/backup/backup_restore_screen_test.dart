@@ -194,7 +194,7 @@ void main() {
 
       expect(filePort.savedBytes, isNotNull);
       expect(
-        find.textContaining('1 profiles, 1 reports, 1 metrics'),
+        find.textContaining('1 profile, 1 report, 1 metric'),
         findsOneWidget,
       );
 

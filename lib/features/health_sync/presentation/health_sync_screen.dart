@@ -6,6 +6,7 @@ import 'package:phr/core/health_sync/health_platform.dart';
 import 'package:phr/core/health_sync/health_platform_adapter.dart';
 import 'package:phr/core/health_sync/health_sync_models.dart';
 import 'package:phr/core/utils/date_formatters.dart';
+import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/section_header.dart';
 import 'package:phr/features/health_sync/domain/health_sync_service.dart';
@@ -166,11 +167,10 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
           if (report != null) {
             final issueCount = report.issues.length;
             _statusMessage = issueCount > 0
-                ? 'Synced with $issueCount issue(s): '
-                      '${report.imported} imported, ${report.exported} exported.'
-                : 'Sync complete: ${report.imported} imported, '
-                      '${report.exported} exported, '
-                      '${report.duplicatesSkipped} duplicates skipped.';
+                ? 'Synced with ${formatCount(issueCount, 'issue')}.'
+                : report.duplicatesSkipped > 0
+                ? 'Sync complete (${formatCount(report.duplicatesSkipped, 'duplicate')} skipped).'
+                : 'Sync complete.';
             _statusIsError =
                 issueCount > 0 && report.imported == 0 && report.exported == 0;
           }
