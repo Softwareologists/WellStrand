@@ -448,8 +448,6 @@ class _ReportSummaryHeaderCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
     final report = detail.report;
 
@@ -466,30 +464,6 @@ class _ReportSummaryHeaderCard extends StatelessWidget {
               style: theme.textTheme.bodySmall?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: clinical.tonalCard,
-                    borderRadius: BorderRadius.circular(layout.chipRadius),
-                  ),
-                  child: Text(
-                    recordSourceTypeLabel(report.provenance.sourceType),
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
             ),
           ],
         ),

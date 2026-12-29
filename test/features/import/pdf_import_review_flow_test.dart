@@ -359,7 +359,6 @@ void main() {
 
       expect(find.text('Review Lab Report'), findsOneWidget);
       expect(find.text('For Priya Sharma'), findsOneWidget);
-      expect(find.text('Extracted automatically'), findsOneWidget);
       expect(find.text('Fasting Glucose'), findsOneWidget);
       expect(find.text('Hemoglobin'), findsOneWidget);
       expect(find.text('Remember lab format'), findsNothing);
@@ -496,7 +495,13 @@ void main() {
 
       await tester.tap(find.text('Import PDF'));
       await tester.pumpAndSettle();
-      expect(find.text('Matched saved lab format'), findsOneWidget);
+      final container = ProviderScope.containerOf(
+        tester.element(find.text('Review Lab Report')),
+      );
+      expect(
+        container.read(pdfImportControllerProvider).draft?.strategyUsed,
+        ExtractionStrategy.learnedTemplate,
+      );
       await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
       await tester.pumpAndSettle();
 
@@ -841,7 +846,8 @@ void main() {
       expect(find.text('Check result'), findsNothing);
 
       await scrollToTop(tester);
-      expect(find.text('Review 4 results'), findsOneWidget);
+      expect(find.text('Test Results (4)'), findsOneWidget);
+      expect(find.textContaining('Needs check'), findsNothing);
       await tester.scrollUntilVisible(
         find.byKey(const ValueKey('import_accuracy_disclaimer')),
         250,

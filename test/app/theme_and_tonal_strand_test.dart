@@ -269,7 +269,10 @@ void main() {
       expect(find.byType(StrandWatermark), findsOneWidget);
       expect(find.byType(StrandEmptyGraphic), findsOneWidget);
       expect(find.text('Start your health strand'), findsOneWidget);
-      expect(find.text('On-device · Private'), findsOneWidget);
+      expect(
+        find.textContaining('Everything stays private on this device.'),
+        findsOneWidget,
+      );
       expect(find.byType(OutlinedButton), findsNothing);
       expect(find.byType(Divider), findsNothing);
 

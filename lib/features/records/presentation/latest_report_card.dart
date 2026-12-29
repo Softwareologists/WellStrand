@@ -72,26 +72,8 @@ class LatestReportCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Import a lab report PDF for ${profile.displayName} to track blood tests, prescriptions, and trends over time.',
+                  'Import a lab report PDF for ${profile.displayName} to track blood tests, prescriptions, and trends over time. Everything stays private on this device.',
                   style: theme.textTheme.bodySmall,
-                ),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 11,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: colors.tertiaryContainer,
-                    borderRadius: BorderRadius.circular(layout.chipRadius),
-                  ),
-                  child: Text(
-                    'On-device · Private',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.onTertiaryContainer,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
                 ),
               ] else ...[
                 Text(

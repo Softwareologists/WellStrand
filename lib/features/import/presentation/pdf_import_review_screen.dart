@@ -10,7 +10,6 @@ import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
-import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/presentation/observation_check_page.dart';
 import 'package:phr/features/import/presentation/observation_editor_sheet.dart';
@@ -487,14 +486,18 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _buildSummaryCard(
-                    context,
-                    draft: draft,
-                    reviewCount: reviewCount,
-                    filterLowConfidenceOnly: state.filterLowConfidenceOnly,
-                    onToggleFilter: controller.setFilterLowConfidenceOnly,
-                  ),
-                  SizedBox(height: layout.sectionSpacing),
+                  if (reviewCount > 0 ||
+                      state.filterLowConfidenceOnly ||
+                      draft.warnings.isNotEmpty) ...[
+                    _buildSummaryCard(
+                      context,
+                      draft: draft,
+                      reviewCount: reviewCount,
+                      filterLowConfidenceOnly: state.filterLowConfidenceOnly,
+                      onToggleFilter: controller.setFilterLowConfidenceOnly,
+                    ),
+                    SizedBox(height: layout.sectionSpacing),
+                  ],
                   _buildMetadataCard(
                     context,
                     draft: draft,
@@ -685,14 +688,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     required ValueChanged<bool> onToggleFilter,
   }) {
     final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
-
-    final strategyLabel = switch (draft.strategyUsed) {
-      ExtractionStrategy.learnedTemplate => 'Matched saved lab format',
-      ExtractionStrategy.heuristic => 'Extracted automatically',
-    };
 
     return Card(
       child: Padding(
@@ -700,48 +696,15 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: clinical.tonalCard,
-                    borderRadius: BorderRadius.circular(layout.chipRadius),
-                  ),
-                  child: Text(
-                    strategyLabel,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: colors.primary,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (reviewCount == 0 &&
-                    !filterLowConfidenceOnly &&
-                    draft.observations.isNotEmpty)
-                  ClinicalStatusBadge.normal(
-                    colors: clinical,
-                    label:
-                        'Review ${formatCount(draft.observations.length, 'result')}',
-                  ),
-              ],
-            ),
-            if (reviewCount > 0 || filterLowConfidenceOnly) ...[
-              const SizedBox(height: 10),
+            if (reviewCount > 0 || filterLowConfidenceOnly)
               FilterChip(
                 label: Text('Needs check ($reviewCount)'),
                 selected: filterLowConfidenceOnly,
                 onSelected: onToggleFilter,
               ),
-            ],
             if (draft.warnings.isNotEmpty) ...[
-              const SizedBox(height: 10),
+              if (reviewCount > 0 || filterLowConfidenceOnly)
+                const SizedBox(height: 10),
               for (final warning in draft.warnings.take(3))
                 Padding(
                   padding: const EdgeInsets.only(top: 2),

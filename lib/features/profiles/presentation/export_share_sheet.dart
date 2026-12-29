@@ -144,7 +144,6 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     final reportLabel = widget.profile.reportCount == 1
@@ -211,10 +210,7 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
             _ExportOptionCard(
               icon: Icons.qr_code_2_rounded,
               title: 'Share via Dynamic QR',
-              subtitle: 'Send health records directly to another phone or clinic screen.',
-              badgeText: 'No internet needed',
-              badgeBg: clinical.normalBg,
-              badgeFg: clinical.normalFg,
+              subtitle: 'Send health records directly to another phone or clinic screen, offline.',
               highlighted: true,
               onTap: widget.onShareViaDynamicQr == null
                   ? null
@@ -293,9 +289,6 @@ class _ExportOptionCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    this.badgeText,
-    this.badgeBg,
-    this.badgeFg,
     this.highlighted = false,
     this.isLoading = false,
     this.onTap,
@@ -304,9 +297,6 @@ class _ExportOptionCard extends StatelessWidget {
   final IconData icon;
   final String title;
   final String subtitle;
-  final String? badgeText;
-  final Color? badgeBg;
-  final Color? badgeFg;
   final bool highlighted;
   final bool isLoading;
   final VoidCallback? onTap;
@@ -315,7 +305,6 @@ class _ExportOptionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final clinical = context.clinicalColors;
     final layout = context.layoutTokens;
 
     return Material(
@@ -351,34 +340,7 @@ class _ExportOptionCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(title, style: theme.textTheme.titleMedium),
-                        if (badgeText != null)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: badgeBg ?? clinical.normalBg,
-                              borderRadius: BorderRadius.circular(
-                                layout.chipRadius,
-                              ),
-                            ),
-                            child: Text(
-                              badgeText!,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: badgeFg ?? clinical.normalFg,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                    Text(title, style: theme.textTheme.titleMedium),
                     const SizedBox(height: 4),
                     Text(subtitle, style: theme.textTheme.bodySmall),
                   ],
