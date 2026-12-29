@@ -3,9 +3,11 @@ package tech.softwareologists.phr
 import android.app.AlertDialog
 import android.os.Build
 import androidx.health.connect.client.HealthConnectClient
+import androidx.health.connect.client.HealthConnectFeatures
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.changes.DeletionChange
 import androidx.health.connect.client.changes.UpsertionChange
+import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.Record
 import androidx.health.connect.client.request.ChangesTokenRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
@@ -56,8 +58,17 @@ internal class HealthConnectBridge(private val activity: FlutterFragmentActivity
                     "grantedPermissions", "requestPermissions" -> {
                         val read = keys(args["read"])
                         val write = keys(args["write"])
-                        val permissions = read.map { HealthRecordCodec.permission(it, false) }.toSet() +
+                        val dataPermissions = read.map { HealthRecordCodec.permission(it, false) }.toSet() +
                             write.map { HealthRecordCodec.permission(it, true) }
+                        val permissions = if (
+                            call.method == "requestPermissions" &&
+                            read.isNotEmpty() &&
+                            supportsHistory()
+                        ) {
+                            dataPermissions + HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY
+                        } else {
+                            dataPermissions
+                        }
                         val granted = client.permissionController.getGrantedPermissions()
                         if (call.method == "grantedPermissions" || granted.containsAll(permissions)) {
                             result.success(permissionPayload(granted, read, write))
@@ -175,6 +186,15 @@ internal class HealthConnectBridge(private val activity: FlutterFragmentActivity
         result?.success(permissionPayload(grants, requestedRead, requestedWrite))
     }
 
+    private fun supportsHistory(): Boolean =
+        try {
+            client.features.getFeatureStatus(
+                HealthConnectFeatures.FEATURE_READ_HEALTH_DATA_HISTORY,
+            ) == HealthConnectFeatures.FEATURE_STATUS_AVAILABLE
+        } catch (_: Exception) {
+            false
+        }
+
     private suspend fun requirePermission(key: String, write: Boolean) {
         if (HealthRecordCodec.permission(key, write) !in client.permissionController.getGrantedPermissions()) {
             throw SecurityException("Health Connect ${if (write) "write" else "read"} permission is not granted for $key.")
@@ -183,20 +203,41 @@ internal class HealthConnectBridge(private val activity: FlutterFragmentActivity
 
     private suspend fun read(key: String, args: Map<*, *>): Map<String, Any?> {
         val rawCursor = args["checkpoint"]
+        val hasHistory =
+            HealthPermission.PERMISSION_READ_HEALTH_DATA_HISTORY in
+                client.permissionController.getGrantedPermissions()
         val cursor = if (rawCursor == null) null else try {
             require(rawCursor is String)
-            JSONObject(String(Base64.getUrlDecoder().decode(rawCursor), Charsets.UTF_8)).also {
-                require(it.getInt("version") == 1 && it.getString("key") == key)
-                require(it.getString("kind") in setOf("snapshot", "changes"))
-                require(it.getString("token").isNotBlank())
-                if (it.getString("kind") == "snapshot") {
-                    require(it.getString("page").isNotBlank())
-                    require(Instant.parse(it.getString("since")) < Instant.parse(it.getString("until")))
-                }
+            val json = JSONObject(String(Base64.getUrlDecoder().decode(rawCursor), Charsets.UTF_8))
+            require(json.getInt("version") == 1 && json.getString("key") == key)
+            val kind = json.getString("kind")
+            require(kind in setOf("snapshot", "changes"))
+            val token = json.getString("token")
+            require(token.isNotBlank())
+            val since = if (kind == "snapshot") json.getString("since") else null
+            val until = if (kind == "snapshot") json.getString("until") else null
+            val page = if (kind == "snapshot") json.getString("page") else null
+            if (kind == "snapshot") {
+                require(!page.isNullOrBlank())
+                require(Instant.parse(since) < Instant.parse(until))
             }
+            HealthConnectCursor.fromFields(
+                version = 1,
+                key = key,
+                kind = kind,
+                token = token,
+                hasHistory = json.optBoolean("history", false),
+                since = since,
+                until = until,
+                page = page,
+            )
         } catch (_: Exception) { return mapOf("checkpointExpired" to true) }
-        if (cursor?.getString("kind") == "changes") {
-            val changes = client.getChanges(cursor.getString("token"))
+        // Re-backfill once history access is granted so older records are imported.
+        if (cursor != null && cursor.shouldExpireForHistory(hasHistory)) {
+            return mapOf("checkpointExpired" to true)
+        }
+        if (cursor?.kind == "changes") {
+            val changes = client.getChanges(cursor.token)
             if (changes.changesTokenExpired) return mapOf("checkpointExpired" to true)
             return mapOf(
                 "records" to changes.changes.filterIsInstance<UpsertionChange>().flatMap {
@@ -205,29 +246,38 @@ internal class HealthConnectBridge(private val activity: FlutterFragmentActivity
                 "deletedPlatformRecordIds" to changes.changes.filterIsInstance<DeletionChange>().map { it.recordId },
                 "hasMore" to changes.hasMore,
                 "checkpointExpired" to false,
-                "nextCheckpoint" to checkpoint(key, "changes", changes.nextChangesToken),
+                "nextCheckpoint" to checkpoint(key, "changes", changes.nextChangesToken, hasHistory),
             )
         }
         val since = if (cursor == null) Instant.parse(args["since"] as? String
-            ?: throw IllegalArgumentException("Missing since.")) else Instant.parse(cursor.getString("since"))
+            ?: throw IllegalArgumentException("Missing since.")) else Instant.parse(cursor.since)
         val type = HealthRecordCodec.recordType(key)
-        val changesToken = cursor?.getString("token") ?: client.getChangesToken(
+        val changesToken = cursor?.token ?: client.getChangesToken(
             ChangesTokenRequest(recordTypes = setOf(type))
         )
         // Capture changes before the snapshot upper bound so concurrent inserts cannot fall into a gap.
-        val until = if (cursor == null) Instant.now() else Instant.parse(cursor.getString("until"))
+        val until = if (cursor == null) Instant.now() else Instant.parse(cursor.until)
         require(since < until) { "since must precede now." }
         @Suppress("UNCHECKED_CAST")
         val page = client.readRecords(ReadRecordsRequest(
             recordType = type as KClass<Record>,
             timeRangeFilter = TimeRangeFilter.between(since, until),
             pageSize = 500,
-            pageToken = cursor?.getString("page"),
+            pageToken = cursor?.page,
         ))
-        val next = if (page.pageToken == null) checkpoint(key, "changes", changesToken) else {
-            encodeCursor(JSONObject().put("version", 1).put("key", key).put("kind", "snapshot")
-                .put("token", changesToken).put("since", since.toString()).put("until", until.toString())
-                .put("page", page.pageToken))
+        val next = if (page.pageToken == null) checkpoint(key, "changes", changesToken, hasHistory) else {
+            encodeCursor(
+                HealthConnectCursor.fromFields(
+                    version = 1,
+                    key = key,
+                    kind = "snapshot",
+                    token = changesToken,
+                    hasHistory = hasHistory,
+                    since = since.toString(),
+                    until = until.toString(),
+                    page = page.pageToken,
+                ),
+            )
         }
         return mapOf(
             "records" to page.records.flatMap { HealthRecordCodec.encode(it) },
@@ -238,12 +288,18 @@ internal class HealthConnectBridge(private val activity: FlutterFragmentActivity
         )
     }
 
-    private fun checkpoint(key: String, kind: String, token: String): String = encodeCursor(
-        JSONObject().put("version", 1).put("key", key).put("kind", kind).put("token", token)
+    private fun checkpoint(key: String, kind: String, token: String, hasHistory: Boolean): String = encodeCursor(
+        HealthConnectCursor.fromFields(
+            version = 1,
+            key = key,
+            kind = kind,
+            token = token,
+            hasHistory = hasHistory,
+        ),
     )
 
-    private fun encodeCursor(cursor: JSONObject): String = Base64.getUrlEncoder().withoutPadding()
-        .encodeToString(cursor.toString().toByteArray(Charsets.UTF_8))
+    private fun encodeCursor(cursor: HealthConnectCursor): String = Base64.getUrlEncoder().withoutPadding()
+        .encodeToString(JSONObject(cursor.toJsonMap()).toString().toByteArray(Charsets.UTF_8))
 
     private fun fail(result: MethodChannel.Result, error: Exception) {
         val code = when (error) {

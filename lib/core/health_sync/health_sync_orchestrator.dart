@@ -29,7 +29,7 @@ class HealthSyncOrchestrator {
     this._mapper = const HealthRecordMapper(),
     this._deduplicator = const HealthRecordDeduplicator(),
     DateTime Function()? clock,
-    this.initialBackfill = const Duration(days: 90),
+    this.initialBackfill = const Duration(days: 365),
     this.maxPagesPerStep = 200,
   }) : _clock = clock ?? DateTime.now;
 
@@ -67,6 +67,75 @@ class HealthSyncOrchestrator {
           return const Success(null);
         }
     }
+  }
+
+  Future<Result<DateTime?>> earliestReportDate(String profileId) async {
+    final reports = await _repository.listReportsForProfile(profileId);
+    switch (reports) {
+      case Failure<List<FhirDiagnosticReport>>(:final error):
+        return Failure(error);
+      case Success<List<FhirDiagnosticReport>>(:final value):
+        if (value.isEmpty) return const Success(null);
+        var earliest = value.first.effectiveDateTime.toUtc();
+        for (final report in value.skip(1)) {
+          final date = report.effectiveDateTime.toUtc();
+          if (date.isBefore(earliest)) earliest = date;
+        }
+        return Success(earliest);
+    }
+  }
+
+  Future<Result<DateTime>> resolveBackfillSince({
+    required String profileId,
+    required HealthPlatform platform,
+    HealthSyncBackfill? backfill,
+  }) async {
+    HealthSyncBackfill effectiveBackfill;
+    if (backfill != null) {
+      effectiveBackfill = backfill;
+    } else {
+      final loaded = await _preferences.loadBackfill(
+        profileId: profileId,
+        platform: platform,
+      );
+      if (loaded is Failure<HealthSyncBackfill>) return Failure(loaded.error);
+      effectiveBackfill = (loaded as Success<HealthSyncBackfill>).value;
+    }
+
+    final now = _clock().toUtc();
+    return switch (effectiveBackfill.mode) {
+      HealthSyncBackfillMode.earliestReport => () async {
+        final earliest = await earliestReportDate(profileId);
+        if (earliest is Failure<DateTime?>) {
+          return Failure<DateTime>(earliest.error);
+        }
+        final date = (earliest as Success<DateTime?>).value;
+        if (date != null && date.isBefore(now)) {
+          return Success(date);
+        }
+        return Success(now.subtract(initialBackfill));
+      }(),
+      HealthSyncBackfillMode.days90 => Success(
+        now.subtract(const Duration(days: 90)),
+      ),
+      HealthSyncBackfillMode.oneYear => Success(
+        now.subtract(const Duration(days: 365)),
+      ),
+      HealthSyncBackfillMode.twoYears => Success(
+        now.subtract(const Duration(days: 730)),
+      ),
+      HealthSyncBackfillMode.allAvailable => Success(
+        DateTime.utc(2000, 1, 1).isBefore(now)
+            ? DateTime.utc(2000, 1, 1)
+            : now.subtract(initialBackfill),
+      ),
+      HealthSyncBackfillMode.customDate => Success(
+        effectiveBackfill.customSince != null &&
+                effectiveBackfill.customSince!.toUtc().isBefore(now)
+            ? effectiveBackfill.customSince!.toUtc()
+            : now.subtract(const Duration(days: 1)),
+      ),
+    };
   }
 
   /// Syncs every enabled type of [adapter]'s platform for [profileId]. Runs
@@ -144,12 +213,22 @@ class HealthSyncOrchestrator {
       }
       final grants = (granted as Success<HealthPermissionSet>).value;
 
-      for (final key in importKeys) {
-        steps.add(
-          grants.read.contains(key)
-              ? await _importKey(adapter, profileId, key)
-              : _permissionRequired(key, HealthSyncDirection.import),
+      if (importKeys.isNotEmpty) {
+        final sinceResult = await resolveBackfillSince(
+          profileId: profileId,
+          platform: platform,
         );
+        if (sinceResult is Failure<DateTime>) {
+          return Failure(sinceResult.error);
+        }
+        final since = (sinceResult as Success<DateTime>).value;
+        for (final key in importKeys) {
+          steps.add(
+            grants.read.contains(key)
+                ? await _importKey(adapter, profileId, key, since: since)
+                : _permissionRequired(key, HealthSyncDirection.import),
+          );
+        }
       }
       for (final key in exportKeys) {
         steps.add(
@@ -218,18 +297,48 @@ class HealthSyncOrchestrator {
   Future<HealthSyncStepReport> _importKey(
     HealthPlatformAdapter adapter,
     String profileId,
-    String key,
-  ) async {
+    String key, {
+    required DateTime since,
+  }) async {
     final platform = adapter.platform;
     final types = _registry.typesForKey(platform, key);
     final typesById = {for (final type in types) type.id: type};
     final checkpointKey = HealthSyncKeys.checkpoint(profileId, platform, key);
+    final backfillSinceKey = HealthSyncKeys.backfillSince(
+      profileId,
+      platform,
+      key,
+    );
 
     final stored = await _store.read(checkpointKey);
     if (stored is Failure<String?>) {
       return _failed(key, HealthSyncDirection.import, stored.error);
     }
     var checkpoint = (stored as Success<String?>).value;
+    final storedSinceResult = await _store.read(backfillSinceKey);
+    if (storedSinceResult is Failure<String?>) {
+      return _failed(key, HealthSyncDirection.import, storedSinceResult.error);
+    }
+    final rawStoredSince = (storedSinceResult as Success<String?>).value;
+    final storedSince = rawStoredSince != null
+        ? DateTime.tryParse(rawStoredSince)?.toUtc()
+        : null;
+    if (checkpoint != null &&
+        (storedSince == null || since.toUtc().isBefore(storedSince))) {
+      checkpoint = null;
+      final clearedCheckpoint = await _store.delete(checkpointKey);
+      if (clearedCheckpoint is Failure<void>) {
+        return _failed(
+          key,
+          HealthSyncDirection.import,
+          clearedCheckpoint.error,
+        );
+      }
+      final clearedSince = await _store.delete(backfillSinceKey);
+      if (clearedSince is Failure<void>) {
+        return _failed(key, HealthSyncDirection.import, clearedSince.error);
+      }
+    }
     var restarted = false;
     var counts = const _IngestCounts();
 
@@ -249,7 +358,7 @@ class HealthSyncOrchestrator {
         HealthReadRequest(
           platformKey: key,
           checkpoint: checkpoint,
-          since: _clock().subtract(initialBackfill),
+          since: since.toUtc(),
         ),
       );
       if (read is Failure<HealthReadBatch>) {
@@ -279,6 +388,10 @@ class HealthSyncOrchestrator {
         final cleared = await _store.delete(checkpointKey);
         if (cleared is Failure<void>) {
           return _failed(key, HealthSyncDirection.import, cleared.error);
+        }
+        final clearedSince = await _store.delete(backfillSinceKey);
+        if (clearedSince is Failure<void>) {
+          return _failed(key, HealthSyncDirection.import, clearedSince.error);
         }
         continue;
       }
@@ -347,6 +460,7 @@ class HealthSyncOrchestrator {
 
       final next = batch.nextCheckpoint;
       if (next != null) {
+        final startingFresh = checkpoint == null;
         final saved = await _store.write(checkpointKey, next);
         if (saved is Failure<void>) {
           return _failed(
@@ -355,6 +469,20 @@ class HealthSyncOrchestrator {
             saved.error,
             counts: counts,
           );
+        }
+        if (startingFresh) {
+          final savedSince = await _store.write(
+            backfillSinceKey,
+            since.toUtc().toIso8601String(),
+          );
+          if (savedSince is Failure<void>) {
+            return _failed(
+              key,
+              HealthSyncDirection.import,
+              savedSince.error,
+              counts: counts,
+            );
+          }
         }
         checkpoint = next;
       }

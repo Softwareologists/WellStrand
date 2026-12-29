@@ -73,6 +73,9 @@ class HealthSyncPlatformState extends Equatable {
     this.clinicalHooks = const [],
     this.lastSummary,
     this.lastReport,
+    this.backfill = const HealthSyncBackfill.earliestReport(),
+    this.earliestReportDate,
+    this.resolvedBackfillSince,
   });
 
   final String profileId;
@@ -82,6 +85,9 @@ class HealthSyncPlatformState extends Equatable {
   final List<HealthSyncClinicalHookStatus> clinicalHooks;
   final HealthSyncSummary? lastSummary;
   final HealthSyncReport? lastReport;
+  final HealthSyncBackfill backfill;
+  final DateTime? earliestReportDate;
+  final DateTime? resolvedBackfillSince;
 
   bool get hasEnabledTypes =>
       types.any((t) => t.importEnabled || t.exportEnabled) ||
@@ -126,6 +132,9 @@ class HealthSyncPlatformState extends Equatable {
     clinicalHooks,
     lastSummary,
     lastReport,
+    backfill,
+    earliestReportDate,
+    resolvedBackfillSince,
   ];
 }
 
@@ -173,6 +182,31 @@ class HealthSyncService {
       return Failure(summaryResult.error);
     }
     final lastSummary = (summaryResult as Success<HealthSyncSummary?>).value;
+
+    final backfillResult = await preferences.loadBackfill(
+      profileId: profileId,
+      platform: platform,
+    );
+    if (backfillResult is Failure<HealthSyncBackfill>) {
+      return Failure(backfillResult.error);
+    }
+    final backfill = (backfillResult as Success<HealthSyncBackfill>).value;
+
+    final earliestResult = await orchestrator.earliestReportDate(profileId);
+    if (earliestResult is Failure<DateTime?>) {
+      return Failure(earliestResult.error);
+    }
+    final earliestReportDate = (earliestResult as Success<DateTime?>).value;
+
+    final sinceResult = await orchestrator.resolveBackfillSince(
+      profileId: profileId,
+      platform: platform,
+      backfill: backfill,
+    );
+    if (sinceResult is Failure<DateTime>) {
+      return Failure(sinceResult.error);
+    }
+    final resolvedBackfillSince = (sinceResult as Success<DateTime>).value;
 
     final keys = registry.platformKeysFor(platform);
     var grants = HealthPermissionSet.none;
@@ -241,8 +275,26 @@ class HealthSyncService {
         clinicalHooks: hookStatuses,
         lastSummary: lastSummary,
         lastReport: lastReport,
+        backfill: backfill,
+        earliestReportDate: earliestReportDate,
+        resolvedBackfillSince: resolvedBackfillSince,
       ),
     );
+  }
+
+  Future<Result<HealthSyncPlatformState>> setBackfill({
+    required String profileId,
+    required HealthSyncBackfill backfill,
+  }) async {
+    final saved = await preferences.setBackfill(
+      profileId: profileId,
+      platform: adapter.platform,
+      backfill: backfill,
+    );
+    if (saved is Failure<void>) {
+      return Failure(saved.error);
+    }
+    return loadState(profileId: profileId);
   }
 
   Future<Result<HealthSyncPlatformState>> setDirection({

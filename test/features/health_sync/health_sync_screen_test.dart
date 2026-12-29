@@ -530,6 +530,62 @@ void main() {
     },
   );
 
+  testWidgets(
+    'shows earliest imported report as default backfill and persists user selection for sync',
+    (tester) async {
+      await repository.saveDiagnosticReport(
+        report: FhirDiagnosticReport(
+          id: 'rep-earliest',
+          patientId: 'p-ui-1',
+          title: 'Baseline Lab',
+          effectiveDateTime: DateTime.utc(2025, 3, 10),
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'City Lab',
+          ),
+        ),
+        observations: const [],
+      );
+      adapter.grantAll(['Steps']);
+
+      await tester.pumpWidget(buildScreen());
+      await tester.pumpAndSettle();
+
+      final backfillTile = find.byKey(
+        const ValueKey('health_sync_backfill_tile'),
+      );
+      expect(backfillTile, findsOneWidget);
+      expect(find.textContaining('10 Mar 2025'), findsOneWidget);
+
+      await tester.tap(backfillTile);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('health_sync_backfill_option_twoYears')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Last 2 years'), findsOneWidget);
+
+      final stepsImport = find.byKey(
+        const ValueKey('health_sync_import_Steps'),
+      );
+      await tester.ensureVisible(stepsImport);
+      await tester.tap(stepsImport);
+      await tester.pumpAndSettle();
+
+      final syncButton = find.byKey(const ValueKey('health_sync_now_button'));
+      await tester.ensureVisible(syncButton);
+      await tester.tap(syncButton);
+      await tester.pumpAndSettle();
+
+      expect(adapter.readRequests, isNotEmpty);
+      expect(
+        adapter.readRequests.last.since,
+        DateTime.utc(2026, 12, 15, 14, 30).subtract(const Duration(days: 730)),
+      );
+    },
+  );
+
   test('enforces clean architecture boundaries in health_sync feature', () {
     final domainFile = File(
       'lib/features/health_sync/domain/health_sync_service.dart',

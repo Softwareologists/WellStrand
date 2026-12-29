@@ -27,6 +27,7 @@ void main() {
         for (final key in keys)
           if (registry.keySupportsExport(HealthPlatform.healthConnect, key))
             'WRITE_${permissionName(key)}',
+        'READ_HEALTH_DATA_HISTORY',
       };
 
       expect(declared, expected);

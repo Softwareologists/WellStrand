@@ -788,4 +788,133 @@ void main() {
       expect(find.textContaining('right axis'), findsNothing);
     },
   );
+
+  testWidgets(
+    'hides crowded overlay dots and shows date range for narrow steps overlay on multi-year chart',
+    (tester) async {
+      const lab = SourceProvenance(
+        sourceType: RecordSourceType.labPdf,
+        sourceName: 'City Lab',
+      );
+      for (final (id, date, value) in [
+        ('ldl-y1', DateTime.utc(2024, 1, 10), 140.0),
+        ('ldl-y2', DateTime.utc(2026, 12, 10), 125.0),
+      ]) {
+        await fhirRepo.saveStandaloneObservation(
+          FhirObservation(
+            id: id,
+            patientId: profileId,
+            code: const FhirCodeableConcept(
+              coding: [
+                FhirCoding(
+                  system: MetricNormalizer.loincSystem,
+                  code: '13457-7',
+                  display: 'LDL Cholesterol',
+                ),
+              ],
+              text: 'LDL-C Direct',
+            ),
+            effectiveDateTime: date,
+            valueQuantity: FhirQuantity(value: value, unit: 'mg/dL'),
+            provenance: lab,
+          ),
+        );
+      }
+      for (var d = 1; d <= 10; d++) {
+        await saveHomeReading(
+          fhirRepo,
+          profileId,
+          'steps',
+          DateTime(2026, 12, d, 12),
+          5000.0 + d * 300,
+        );
+      }
+
+      await openLdlTrend(tester);
+      await tester.tap(find.byKey(const ValueKey('compare_chip_steps')));
+      await tester.pumpAndSettle();
+
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
+      final overlayBar = chart.data.lineBarsData.last;
+      expect(overlayBar.dotData.show, isFalse);
+      expect(
+        find.textContaining('right axis · 1 Dec – 10 Dec'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('shows dots for a well-spaced or single-point overlay', (
+    tester,
+  ) async {
+    await seedLdl();
+    for (final (day, kg) in [
+      (DateTime(2026, 9, 25, 12), 84.0),
+      (DateTime(2026, 10, 25, 12), 82.0),
+      (DateTime(2026, 12, 5, 12), 80.0),
+    ]) {
+      await saveHomeReading(fhirRepo, profileId, 'body_weight', day, kg);
+    }
+
+    await openLdlTrend(tester);
+    await tester.tap(find.byKey(const ValueKey('compare_chip_body_weight')));
+    await tester.pumpAndSettle();
+
+    final chart = tester.widget<LineChart>(find.byType(LineChart));
+    expect(chart.data.lineBarsData.last.dotData.show, isTrue);
+    expect(find.textContaining('right axis · 25 Sep – 5 Dec'), findsOneWidget);
+  });
+
+  testWidgets(
+    'shows overlay legend even when the lab metric has no reference range',
+    (tester) async {
+      const lab = SourceProvenance(
+        sourceType: RecordSourceType.labPdf,
+        sourceName: 'City Lab',
+      );
+      for (final (id, date, value) in [
+        ('cm-1', DateTime.utc(2025, 11, 10), 42.0),
+        ('cm-2', DateTime.utc(2026, 12, 10), 50.0),
+      ]) {
+        await fhirRepo.saveStandaloneObservation(
+          FhirObservation(
+            id: id,
+            patientId: profileId,
+            code: const FhirCodeableConcept(text: 'Custom Marker'),
+            effectiveDateTime: date,
+            valueQuantity: FhirQuantity(value: value, unit: 'U/L'),
+            provenance: lab,
+          ),
+        );
+      }
+      await saveHomeReading(
+        fhirRepo,
+        profileId,
+        'steps',
+        DateTime(2026, 12, 5, 12),
+        7500,
+      );
+
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(buildApp());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Trends').last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('trend_metric_card_custom:custom_marker')),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('compare_chip_steps')));
+      await tester.pumpAndSettle();
+
+      final chart = tester.widget<LineChart>(find.byType(LineChart));
+      expect(chart.data.lineBarsData.last.dotData.show, isTrue);
+      expect(find.textContaining('right axis · 05 Dec 2026'), findsOneWidget);
+      expect(find.text('In range'), findsNothing);
+    },
+  );
 }

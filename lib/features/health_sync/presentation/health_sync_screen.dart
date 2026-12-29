@@ -4,6 +4,7 @@ import 'package:phr/core/brand.dart';
 import 'package:phr/core/health_sync/health_platform.dart';
 import 'package:phr/core/health_sync/health_platform_adapter.dart';
 import 'package:phr/core/health_sync/health_sync_models.dart';
+import 'package:phr/core/health_sync/health_sync_preferences.dart';
 import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/date_formatters.dart';
@@ -143,6 +144,57 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
     _applyMutationResult(result);
   }
 
+  Future<void> _setBackfill(HealthSyncBackfill backfill) async {
+    final service = ref.read(healthSyncServicePortProvider);
+    if (service == null || _busy) return;
+    setState(() {
+      _busy = true;
+      _statusMessage = null;
+      _statusIsError = false;
+    });
+    final result = await service.setBackfill(
+      profileId: widget.profileId,
+      backfill: backfill,
+    );
+    if (!mounted) return;
+    _applyMutationResult(result);
+  }
+
+  Future<void> _openBackfillPicker(HealthSyncPlatformState state) async {
+    if (_busy) return;
+    final picked = await showModalBottomSheet<HealthSyncBackfill>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => _BackfillHistorySheet(state: state),
+    );
+    if (!mounted || picked == null) return;
+    if (picked.mode == HealthSyncBackfillMode.customDate &&
+        picked.customSince == null) {
+      final now = DateTime.now();
+      final today = DateTime(now.year, now.month, now.day);
+      final initial =
+          state.backfill.customSince?.toLocal() ??
+          state.resolvedBackfillSince?.toLocal() ??
+          state.earliestReportDate?.toLocal() ??
+          today.subtract(const Duration(days: 365));
+      final clampedInitial = initial.isBefore(DateTime(2000))
+          ? DateTime(2000)
+          : (initial.isAfter(today) ? today : initial);
+      final date = await showDatePicker(
+        context: context,
+        initialDate: clampedInitial,
+        firstDate: DateTime(2000),
+        lastDate: today,
+      );
+      if (!mounted || date == null) return;
+      await _setBackfill(HealthSyncBackfill.customDate(date));
+      return;
+    }
+    await _setBackfill(picked);
+  }
+
   Future<void> _syncNow() async {
     final service = ref.read(healthSyncServicePortProvider);
     if (service == null || _busy) return;
@@ -234,6 +286,12 @@ class _HealthSyncScreenState extends ConsumerState<HealthSyncScreen> {
                       statusIsError: _statusIsError,
                       onSyncNow: _syncNow,
                       onGrantPermissions: _requestMissingPermissions,
+                    ),
+                    const SizedBox(height: 12),
+                    _BackfillHistoryCard(
+                      state: state,
+                      enabled: !_busy,
+                      onTap: () => _openBackfillPicker(state),
                     ),
                     if (!state.availability.isAvailable) ...[
                       const SizedBox(height: 16),
@@ -926,6 +984,162 @@ class _SwitchChip extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+String _formatBackfillLabel(
+  BuildContext context,
+  HealthSyncPlatformState state,
+) {
+  final l10n = context.l10n;
+  return switch (state.backfill.mode) {
+    HealthSyncBackfillMode.earliestReport =>
+      state.earliestReportDate != null
+          ? l10n.healthSyncBackfillEarliestReportDate(
+              formatShortDate(
+                state.earliestReportDate!,
+                locale: l10n.localeName,
+              ),
+            )
+          : l10n.healthSyncBackfillEarliestReportFallback,
+    HealthSyncBackfillMode.days90 => l10n.healthSyncBackfillDays90,
+    HealthSyncBackfillMode.oneYear => l10n.healthSyncBackfillOneYear,
+    HealthSyncBackfillMode.twoYears => l10n.healthSyncBackfillTwoYears,
+    HealthSyncBackfillMode.allAvailable => l10n.healthSyncBackfillAllAvailable,
+    HealthSyncBackfillMode.customDate =>
+      state.backfill.customSince != null
+          ? l10n.healthSyncBackfillSinceDate(
+              formatShortDate(
+                state.backfill.customSince!,
+                locale: l10n.localeName,
+              ),
+            )
+          : l10n.healthSyncBackfillCustomDate,
+  };
+}
+
+class _BackfillHistoryCard extends StatelessWidget {
+  const _BackfillHistoryCard({
+    required this.state,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final HealthSyncPlatformState state;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: ListTile(
+        key: const ValueKey('health_sync_backfill_tile'),
+        enabled: enabled,
+        leading: Icon(Icons.history_rounded, color: colors.primary),
+        title: Text(
+          l10n.healthSyncBackfillTitle,
+          style: theme.textTheme.titleSmall?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        subtitle: Text(_formatBackfillLabel(context, state)),
+        trailing: const Icon(Icons.chevron_right_rounded),
+        onTap: enabled ? onTap : null,
+      ),
+    );
+  }
+}
+
+class _BackfillHistorySheet extends StatelessWidget {
+  const _BackfillHistorySheet({required this.state});
+
+  final HealthSyncPlatformState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final options = <(HealthSyncBackfill, String)>[
+      (
+        const HealthSyncBackfill.earliestReport(),
+        state.earliestReportDate != null
+            ? l10n.healthSyncBackfillEarliestReportDate(
+                formatShortDate(
+                  state.earliestReportDate!,
+                  locale: l10n.localeName,
+                ),
+              )
+            : l10n.healthSyncBackfillEarliestReportFallback,
+      ),
+      (const HealthSyncBackfill.days90(), l10n.healthSyncBackfillDays90),
+      (const HealthSyncBackfill.oneYear(), l10n.healthSyncBackfillOneYear),
+      (const HealthSyncBackfill.twoYears(), l10n.healthSyncBackfillTwoYears),
+      (
+        const HealthSyncBackfill.allAvailable(),
+        l10n.healthSyncBackfillAllAvailable,
+      ),
+      (
+        const HealthSyncBackfill(mode: HealthSyncBackfillMode.customDate),
+        state.backfill.mode == HealthSyncBackfillMode.customDate &&
+                state.backfill.customSince != null
+            ? l10n.healthSyncBackfillSinceDate(
+                formatShortDate(
+                  state.backfill.customSince!,
+                  locale: l10n.localeName,
+                ),
+              )
+            : l10n.healthSyncBackfillCustomDate,
+      ),
+    ];
+
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                l10n.healthSyncBackfillSheetTitle,
+                style: theme.textTheme.titleLarge,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Text(
+                l10n.healthSyncBackfillSheetSubtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            for (final (option, label) in options)
+              ListTile(
+                key: ValueKey(
+                  'health_sync_backfill_option_${option.mode.name}',
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                title: Text(label),
+                trailing: state.backfill.mode == option.mode
+                    ? Icon(Icons.check_rounded, color: colors.primary)
+                    : null,
+                onTap: () => Navigator.of(context).pop(option),
+              ),
+          ],
         ),
       ),
     );
