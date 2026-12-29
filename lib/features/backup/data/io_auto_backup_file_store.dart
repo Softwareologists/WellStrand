@@ -68,7 +68,6 @@ class IoAutoBackupFileStore implements AutoBackupFileStore {
       flush: true,
     );
     final sidecar = File(_path('$_currentName$_sidecarSuffix'));
-    if (await sidecar.exists()) await sidecar.delete();
     await _move(stagedBackup, _path(_currentName));
     await _move(stagedSidecar, sidecar.path);
   }

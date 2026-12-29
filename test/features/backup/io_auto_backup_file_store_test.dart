@@ -91,4 +91,32 @@ void main() {
     expect(await store.earlier(), isEmpty);
     expect(root.listSync(), isEmpty);
   });
+
+  test(
+    'concurrent reads during writeCurrent overwrites never observe a null date',
+    () async {
+      await store.writeCurrent(bytes(10), DateTime.utc(2026, 12, 18, 9, 0));
+
+      var writing = true;
+      final writer = () async {
+        for (var i = 1; i <= 50; i++) {
+          await store.writeCurrent(
+            bytes(10 + i),
+            DateTime.utc(2026, 12, 18, 9, 0, i),
+          );
+        }
+        writing = false;
+      }();
+
+      while (writing) {
+        final current = await store.current();
+        expect(current, isNotNull);
+        expect(current!.createdAt, isNotNull);
+      }
+      await writer;
+      final finalEntry = await store.current();
+      expect(finalEntry, isNotNull);
+      expect(finalEntry!.createdAt, DateTime.utc(2026, 12, 18, 9, 0, 50));
+    },
+  );
 }
