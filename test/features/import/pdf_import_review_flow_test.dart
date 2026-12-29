@@ -1359,6 +1359,96 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Not set up'), findsOneWidget);
   });
+
+  testWidgets(
+    'returning from check page preserves scroll position instead of jumping to metadata field',
+    (tester) async {
+      await pumpFlaggedImport(tester, extractor: _StubLongReportExtractor());
+
+      final titleField = find.widgetWithText(TextFormField, 'Report Title *');
+      final vendorField = find.widgetWithText(
+        TextFormField,
+        'Lab / Source Name',
+      );
+      expect(titleField, findsOneWidget);
+      expect(vendorField, findsOneWidget);
+
+      await tester.tap(titleField);
+      await tester.enterText(titleField, 'Full Panel Checkup');
+      await tester.pumpAndSettle();
+
+      final scrollable = find.byType(Scrollable).first;
+      const targetLabel = 'Marker 12';
+      await tester.scrollUntilVisible(
+        find.text(targetLabel),
+        300,
+        scrollable: scrollable,
+      );
+      await tester.pumpAndSettle();
+
+      final offsetBefore = tester
+          .state<ScrollableState>(scrollable)
+          .position
+          .pixels;
+      expect(offsetBefore, greaterThan(400));
+
+      await tester.tap(checkButtonIn(cardFor(targetLabel)));
+      await pumpUntilPageImage(tester);
+      expect(find.text('Check result'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+
+      final offsetAfter = tester
+          .state<ScrollableState>(scrollable)
+          .position
+          .pixels;
+      expect(offsetAfter, closeTo(offsetBefore, 50));
+      expect(offsetAfter, greaterThan(400));
+      expect(
+        FocusManager.instance.primaryFocus?.context?.widget,
+        isNot(isA<EditableText>()),
+      );
+    },
+  );
+}
+
+class _StubLongReportExtractor implements ReportExtractor {
+  @override
+  String get extractorId => 'stub_long_report';
+
+  @override
+  bool get isAvailable => true;
+
+  @override
+  ExtractionStrategy get strategy => ExtractionStrategy.heuristic;
+
+  @override
+  Future<Result<ParsedReportDraft>> extract(
+    IngestedPdfDocument document, {
+    PatientDemographics? patient,
+  }) async {
+    return Success(
+      ParsedReportDraft(
+        reportTitle: 'Apollo Long Checkup',
+        vendorName: 'Apollo Diagnostics',
+        reportDate: DateTime.utc(2026, 10, 1),
+        strategyUsed: ExtractionStrategy.heuristic,
+        overallConfidence: 0.9,
+        observations: [
+          for (var i = 1; i <= 14; i++)
+            ExtractedObservationDraft(
+              id: 'obs-$i',
+              rawLabel: 'Marker $i',
+              numericValue: 10.0 + i,
+              unit: 'mg/dL',
+              confidence: 0.95,
+              sourcePage: 1,
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class _StubSuggestionExtractor implements ReportExtractor {
