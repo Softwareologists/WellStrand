@@ -92,6 +92,7 @@ class HybridLoincService {
       final embData = embTensor.float32Data;
       if (embData != null) {
         final dim = index.dim;
+        final frameWatch = Stopwatch()..start();
         for (var localI = 0; localI < mlIndices.length; localI++) {
           final globalI = mlIndices[localI];
           final obs = observations[globalI];
@@ -106,6 +107,11 @@ class HybridLoincService {
           }
           final qVec = Float32List.sublistView(embData, offset, offset + dim);
           results[globalI] = _rankCandidates(obs, qVec);
+          if (localI + 1 < mlIndices.length &&
+              frameWatch.elapsedMilliseconds >= 8) {
+            await Future<void>.delayed(Duration.zero);
+            frameWatch.reset();
+          }
         }
       }
     }

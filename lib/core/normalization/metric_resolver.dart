@@ -104,27 +104,10 @@ class MetricResolver {
   /// automatically.
   static const double autoMatchMargin = 0.1;
 
-  static const _stopTokens = {
-    'in',
-    'of',
-    'or',
-    'and',
-    'the',
-    'by',
-    'serum',
-    'plasma',
-    'blood',
-    'urine',
-    'level',
-    'levels',
-    'test',
-    'value',
-  };
+  static const _stopTokens = loincIndexStopTokens;
   static const _bloodPrefixes = {'s', 'sr', 'serum', 'plasma', 'blood', 'b'};
   static const _trailingNoise = {'level', 'levels', 'test', 'value'};
   static const _abbreviations = {'vit': 'vitamin'};
-
-  static final Expando<Map<String, List<LoincTerm>>> _tokenIndex = Expando();
 
   MatchOutcome resolve({
     required String label,
@@ -220,10 +203,9 @@ class MetricResolver {
     }
     final kb = knowledgeBase;
     if (kb != null && !kb.isEmpty) {
-      final index = _indexFor(kb);
       final terms = <String, LoincTerm>{
         for (final token in tokens)
-          for (final term in index[token] ?? const <LoincTerm>[])
+          for (final term in kb.termsForToken(token))
             if (_fits(term, specimen, unit, isStatus)) term.code: term,
       }.values.toList()..sort(_byRank);
       for (final term in terms) {
@@ -303,11 +285,9 @@ class MetricResolver {
     }
     final kb = knowledgeBase;
     if (kb != null && !kb.isEmpty) {
-      final index = _indexFor(kb);
       final terms = <String, LoincTerm>{
         for (final token in tokens)
-          for (final term in index[token] ?? const <LoincTerm>[])
-            term.code: term,
+          for (final term in kb.termsForToken(token)) term.code: term,
       };
       for (final term in terms.values) {
         if (!_fits(term, specimen, unit, isStatus)) continue;
@@ -393,20 +373,6 @@ class MetricResolver {
           normalizer.convertUnits(value: 1, from: printedUnit, to: example)
               is Success<double>,
     );
-  }
-
-  Map<String, List<LoincTerm>> _indexFor(LoincKnowledgeBase kb) {
-    final cached = _tokenIndex[kb];
-    if (cached != null) return cached;
-    final index = <String, List<LoincTerm>>{};
-    for (final term in kb.terms) {
-      final tokens = <String>{for (final name in term.names) ..._tokens(name)};
-      for (final token in tokens) {
-        (index[token] ??= <LoincTerm>[]).add(term);
-      }
-    }
-    _tokenIndex[kb] = index;
-    return index;
   }
 
   MatchCandidate _fromDefinition(MetricDefinition def, MatchTier tier) =>

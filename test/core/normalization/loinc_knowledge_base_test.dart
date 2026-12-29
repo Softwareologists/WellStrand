@@ -60,4 +60,27 @@ void main() {
       contains('718-7'),
     );
   });
+
+  test('termsForToken indexes component and synonym tokens without stop words or duplicates', () {
+    final kb = fixtureKnowledgeBase();
+
+    final creatCodes = kb
+        .termsForToken('creatinine')
+        .map((t) => t.code)
+        .toList();
+    expect(creatCodes, ['2160-0', '2161-8']);
+    expect(creatCodes.toSet().length, creatCodes.length);
+
+    expect(
+      kb.termsForToken('haemoglobin').map((t) => t.code),
+      contains('718-7'),
+    );
+
+    for (final stop in loincIndexStopTokens) {
+      expect(kb.termsForToken(stop), isEmpty, reason: 'stop token: $stop');
+    }
+
+    const empty = LoincKnowledgeBase.empty();
+    expect(empty.termsForToken('creatinine'), isEmpty);
+  });
 }
