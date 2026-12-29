@@ -64,11 +64,15 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     final needsAttention =
         !markedForDeletion && observationNeedsAttention(observation);
     final automatic = observation.automaticMatch;
-    final hasNormalizedAlias =
+    final hasMatchedMetric =
         automatic.isEmpty &&
-        observation.canonicalName != null &&
-        observation.canonicalName!.trim().toLowerCase() !=
-            observation.rawLabel.trim().toLowerCase();
+        observation.canonicalCode != null &&
+        observation.canonicalName != null;
+    final matchSubtitle = !hasMatchedMetric
+        ? null
+        : observation.canonicalCode!.startsWith('custom:')
+        ? 'Matched to ${observation.canonicalName}'
+        : 'Matched to ${observation.canonicalName} (${observation.canonicalCode})';
 
     final offered = observation.matchSuggestions.isNotEmpty
         ? observation.matchSuggestions
@@ -132,10 +136,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                               )
                             : theme.textTheme.titleMedium,
                       ),
-                      if (hasNormalizedAlias) ...[
+                      if (matchSubtitle != null) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Matched to ${observation.canonicalName}',
+                          matchSubtitle,
                           style: markedForDeletion
                               ? theme.textTheme.bodySmall?.copyWith(
                                   color: colors.onSurfaceVariant,

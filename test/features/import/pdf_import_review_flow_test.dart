@@ -1236,6 +1236,25 @@ void main() {
   );
 
   testWidgets(
+    'exact-name match still shows matched metric and LOINC code on review card',
+    (tester) async {
+      await pumpFlaggedImport(tester);
+
+      final hbCard = cardFor('Hemoglobin');
+      await tester.ensureVisible(hbCard);
+      await tester.pumpAndSettle();
+
+      expect(
+        find.descendant(
+          of: hbCard,
+          matching: find.text('Matched to Hemoglobin (718-7)'),
+        ),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets(
     'asks before discarding unsaved Check page edits and closes after saving an unflagged result',
     (tester) async {
       await pumpFlaggedImport(tester);
