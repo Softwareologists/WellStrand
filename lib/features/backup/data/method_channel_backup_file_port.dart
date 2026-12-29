@@ -29,11 +29,16 @@ class MethodChannelBackupFilePort implements BackupFilePort {
         PlatformFailure(
           'File saving is unavailable on this platform.',
           cause: error,
+          code: AppFailureCode.fileSaveFailed,
         ),
       );
     } on PlatformException catch (error) {
       return Failure(
-        PlatformFailure(error.message ?? 'Failed to save file.', cause: error),
+        PlatformFailure(
+          error.message ?? 'Failed to save file.',
+          cause: error,
+          code: error.message == null ? AppFailureCode.fileSaveFailed : null,
+        ),
       );
     }
   }
@@ -53,7 +58,10 @@ class MethodChannelBackupFilePort implements BackupFilePort {
       final rawBytes = raw['bytes'];
       if (rawBytes is! Uint8List) {
         return const Failure(
-          PlatformFailure('Selected file did not return readable bytes.'),
+          PlatformFailure(
+            'Selected file did not return readable bytes.',
+            code: AppFailureCode.fileUnreadableBytes,
+          ),
         );
       }
       final rawName = raw['fileName'];
@@ -66,11 +74,16 @@ class MethodChannelBackupFilePort implements BackupFilePort {
         PlatformFailure(
           'File picking is unavailable on this platform.',
           cause: error,
+          code: AppFailureCode.fileOpenFailed,
         ),
       );
     } on PlatformException catch (error) {
       return Failure(
-        PlatformFailure(error.message ?? 'Failed to open file.', cause: error),
+        PlatformFailure(
+          error.message ?? 'Failed to open file.',
+          cause: error,
+          code: error.message == null ? AppFailureCode.fileOpenFailed : null,
+        ),
       );
     }
   }

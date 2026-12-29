@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 
@@ -156,6 +157,7 @@ class ObservationEditFormState extends State<ObservationEditForm> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Form(
       key: _formKey,
       child: Column(
@@ -166,12 +168,12 @@ class ObservationEditFormState extends State<ObservationEditForm> {
             spacing: 8,
             children: [
               ChoiceChip(
-                label: const Text('Numeric'),
+                label: Text(l10n.importTypeNumeric),
                 selected: _isNumeric,
                 onSelected: (_) => _setNumeric(true),
               ),
               ChoiceChip(
-                label: const Text('Text / Qualitative'),
+                label: Text(l10n.importTypeQualitative),
                 selected: !_isNumeric,
                 onSelected: (_) => _setNumeric(false),
               ),
@@ -181,10 +183,12 @@ class ObservationEditFormState extends State<ObservationEditForm> {
           TextFormField(
             controller: _labelController,
             textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Test Name *'),
+            decoration: InputDecoration(
+              labelText: l10n.importTestNameRequiredLabel,
+            ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {
-                return 'Please enter a test name.';
+                return l10n.importTestNameEmptyError;
               }
               return null;
             },
@@ -202,12 +206,14 @@ class ObservationEditFormState extends State<ObservationEditForm> {
                       decimal: true,
                       signed: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Value *'),
+                    decoration: InputDecoration(
+                      labelText: l10n.importValueRequiredLabel,
+                    ),
                     validator: (value) {
                       final raw = value?.trim() ?? '';
-                      if (raw.isEmpty) return 'Required';
+                      if (raw.isEmpty) return l10n.importRequiredError;
                       if (double.tryParse(raw) == null) {
-                        return 'Invalid number';
+                        return l10n.importInvalidNumberError;
                       }
                       return null;
                     },
@@ -218,7 +224,9 @@ class ObservationEditFormState extends State<ObservationEditForm> {
                   flex: 2,
                   child: TextFormField(
                     controller: _unitController,
-                    decoration: const InputDecoration(labelText: 'Unit'),
+                    decoration: InputDecoration(
+                      labelText: l10n.importUnitLabel,
+                    ),
                   ),
                 ),
               ],
@@ -234,12 +242,14 @@ class ObservationEditFormState extends State<ObservationEditForm> {
                       decimal: true,
                       signed: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Ref Low'),
+                    decoration: InputDecoration(
+                      labelText: l10n.importRefLowLabel,
+                    ),
                     validator: (value) {
                       final raw = value?.trim() ?? '';
                       if (raw.isEmpty) return null;
                       if (double.tryParse(raw) == null) {
-                        return 'Invalid number';
+                        return l10n.importInvalidNumberError;
                       }
                       return null;
                     },
@@ -253,19 +263,21 @@ class ObservationEditFormState extends State<ObservationEditForm> {
                       decimal: true,
                       signed: true,
                     ),
-                    decoration: const InputDecoration(labelText: 'Ref High'),
+                    decoration: InputDecoration(
+                      labelText: l10n.importRefHighLabel,
+                    ),
                     validator: (value) {
                       final raw = value?.trim() ?? '';
                       if (raw.isEmpty) return null;
                       final high = double.tryParse(raw);
                       if (high == null) {
-                        return 'Invalid number';
+                        return l10n.importInvalidNumberError;
                       }
                       final low = double.tryParse(
                         _refLowController.text.trim(),
                       );
                       if (low != null && low > high) {
-                        return 'Must be >= Ref Low';
+                        return l10n.importRefHighRangeError;
                       }
                       return null;
                     },
@@ -276,17 +288,19 @@ class ObservationEditFormState extends State<ObservationEditForm> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _rawRefController,
-              decoration: const InputDecoration(
-                labelText: 'Reference Text (Optional)',
+              decoration: InputDecoration(
+                labelText: l10n.importRefTextOptionalLabel,
               ),
             ),
           ] else ...[
             TextFormField(
               controller: _textController,
-              decoration: const InputDecoration(labelText: 'Result *'),
+              decoration: InputDecoration(
+                labelText: l10n.importResultRequiredLabel,
+              ),
               validator: (value) {
                 if (value == null || value.trim().isEmpty) {
-                  return 'Please enter a result.';
+                  return l10n.importResultEmptyError;
                 }
                 return null;
               },
@@ -294,8 +308,8 @@ class ObservationEditFormState extends State<ObservationEditForm> {
             const SizedBox(height: 12),
             TextFormField(
               controller: _rawRefController,
-              decoration: const InputDecoration(
-                labelText: 'Expected / Reference (Optional)',
+              decoration: InputDecoration(
+                labelText: l10n.importExpectedOptionalLabel,
               ),
             ),
           ],
@@ -303,10 +317,15 @@ class ObservationEditFormState extends State<ObservationEditForm> {
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               initialValue: _sourcePage,
-              decoration: const InputDecoration(labelText: 'Source Page'),
+              decoration: InputDecoration(
+                labelText: l10n.importSourcePageLabel,
+              ),
               items: [
                 for (var p = 1; p <= _pageCount; p++)
-                  DropdownMenuItem<int>(value: p, child: Text('Page $p')),
+                  DropdownMenuItem<int>(
+                    value: p,
+                    child: Text(l10n.importPageNumber(p)),
+                  ),
               ],
               onChanged: (value) {
                 if (value != null) {

@@ -40,23 +40,30 @@ extension _PwPdfStyles on PwPdfReportRenderer {
     align: align,
   );
 
-  pw.Widget _statusBadgeOrDash(PdfReportPoint point, {double fontSize = 7.0}) {
-    if (_statusLabel(point).isEmpty) {
+  pw.Widget _statusBadgeOrDash(
+    PdfReportPoint point,
+    PdfReportStrings strings, {
+    double fontSize = 7.0,
+  }) {
+    if (_statusLabel(point, strings).isEmpty) {
       return pw.Text(
         '-',
         style: pw.TextStyle(fontSize: fontSize, color: _muted),
       );
     }
-    return _statusBadge(point, fontSize: fontSize);
+    return _statusBadge(point, strings, fontSize: fontSize);
   }
 
-  pw.Widget _statusBadge(PdfReportPoint point, {double fontSize = 7.2}) {
-    final label = _statusLabel(point);
+  pw.Widget _statusBadge(
+    PdfReportPoint point,
+    PdfReportStrings strings, {
+    double fontSize = 7.2,
+  }) {
+    final label = _statusLabel(point, strings);
     final abnormal = point.isAbnormal;
-    final bg = abnormal
-        ? _alertBg
-        : (label == 'Normal' ? _normalBg : _surfaceAlt);
-    final fg = abnormal ? _alertFg : (label == 'Normal' ? _normalFg : _muted);
+    final isNormal = label == strings.statusNormal;
+    final bg = abnormal ? _alertBg : (isNormal ? _normalBg : _surfaceAlt);
+    final fg = abnormal ? _alertFg : (isNormal ? _normalFg : _muted);
     final borderColor = abnormal ? _borderStrong : _border;
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
@@ -77,52 +84,56 @@ extension _PwPdfStyles on PwPdfReportRenderer {
   }
 }
 
-String _statusLabel(PdfReportPoint point) {
+String _statusLabel(PdfReportPoint point, PdfReportStrings strings) {
   switch (point.interpretation) {
     case ObservationInterpretation.criticalHigh:
-      return 'Crit High';
+      return strings.statusCritHigh;
     case ObservationInterpretation.criticalLow:
-      return 'Crit Low';
+      return strings.statusCritLow;
     case ObservationInterpretation.high:
-      return 'High';
+      return strings.statusHigh;
     case ObservationInterpretation.low:
-      return 'Low';
+      return strings.statusLow;
     case ObservationInterpretation.abnormal:
-      return 'Abnormal';
+      return strings.statusAbnormal;
     case ObservationInterpretation.normal:
-      return 'Normal';
+      return strings.statusNormal;
     case ObservationInterpretation.unknown:
     case null:
       if (point.isAbnormal) {
         if (point.numericValue != null &&
             point.refHigh != null &&
             point.numericValue! > point.refHigh!) {
-          return 'High';
+          return strings.statusHigh;
         }
         if (point.numericValue != null &&
             point.refLow != null &&
             point.numericValue! < point.refLow!) {
-          return 'Low';
+          return strings.statusLow;
         }
-        return 'Flagged';
+        return strings.statusFlagged;
       }
       if (point.refLow != null || point.refHigh != null) {
-        return 'Normal';
+        return strings.statusNormal;
       }
       return '';
   }
 }
 
-String? _patientMetaLine(UnifiedReportData data) {
+String? _patientMetaLine(UnifiedReportData data, PdfReportStrings strings) {
   final parts = <String>[];
   if (data.profileBirthDate != null && data.profileBirthDate!.isNotEmpty) {
     final parsedDob = DateTime.tryParse(data.profileBirthDate!);
     if (parsedDob != null) {
       final age = _ageYears(parsedDob, data.generatedAt);
-      final dobLabel = formatHumanDate(parsedDob);
-      parts.add(age != null ? 'DOB: $dobLabel (${age}y)' : 'DOB: $dobLabel');
+      final dobLabel = formatHumanDate(parsedDob, locale: strings.locale);
+      parts.add(
+        age != null
+            ? '${strings.dobPrefix} $dobLabel (${age}y)'
+            : '${strings.dobPrefix} $dobLabel',
+      );
     } else {
-      parts.add('DOB: ${data.profileBirthDate}');
+      parts.add('${strings.dobPrefix} ${data.profileBirthDate}');
     }
   }
   if (data.profileGender != null && data.profileGender!.isNotEmpty) {
@@ -143,26 +154,27 @@ int? _ageYears(DateTime dob, DateTime reference) {
   return years < 0 ? null : years;
 }
 
-String _dateSpan(DateTime start, DateTime end) {
-  final s = _formatHumanDate(start);
-  final e = _formatHumanDate(end);
+String _dateSpan(DateTime start, DateTime end, {String? locale}) {
+  final s = _formatHumanDate(start, locale: locale);
+  final e = _formatHumanDate(end, locale: locale);
   return s == e ? s : '$s - $e';
 }
 
-String _humanizeDateRange(String label) {
+String _humanizeDateRange(String label, {String? locale}) {
   final match = RegExp(r'^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$')
       .firstMatch(label);
   if (match != null) {
     final s = DateTime.tryParse(match.group(1)!);
     final e = DateTime.tryParse(match.group(2)!);
     if (s != null && e != null) {
-      return '${_formatHumanDate(s)} - ${_formatHumanDate(e)}';
+      return '${_formatHumanDate(s, locale: locale)} - ${_formatHumanDate(e, locale: locale)}';
     }
   }
   return label;
 }
 
-String _formatHumanDate(DateTime dt) => formatHumanUtcDate(dt);
+String _formatHumanDate(DateTime dt, {String? locale}) =>
+    formatHumanUtcDate(dt, locale: locale);
 
 String _humanizeUnits(String raw) => PdfStyle.humanizeUnits(raw);
 

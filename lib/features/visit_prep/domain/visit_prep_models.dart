@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:equatable/equatable.dart';
+import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
@@ -206,17 +207,25 @@ class GeneratedVisitPdf {
 }
 
 abstract class VisitPdfRenderer {
-  Future<Result<GeneratedVisitPdf>> render(VisitPdfData data);
+  Future<Result<GeneratedVisitPdf>> render(
+    VisitPdfData data, {
+    VisitPdfStrings strings = const VisitPdfStrings.english(),
+  });
 }
 
 /// "No blood pressure readings since 12 Aug 2026", from a gap row of the
 /// visit facts.
-String visitGapText(Map<String, Object?> gap) {
+String visitGapText(
+  Map<String, Object?> gap, {
+  String template = 'No {metric} readings since {date}',
+}) {
   final metric = '${gap['metric']}';
   final lowered = metric.length > 1 && metric[1] == metric[1].toUpperCase()
       ? metric
       : metric.toLowerCase();
-  return 'No $lowered readings since ${gap['lastReading']}';
+  return template
+      .replaceAll('{metric}', lowered)
+      .replaceAll('{date}', '${gap['lastReading']}');
 }
 
 String visitStatusLabel(ResultStatus status) => switch (status) {

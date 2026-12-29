@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
@@ -27,6 +28,7 @@ class MetricsToWatchCard extends ConsumerWidget {
       return const SizedBox.shrink();
     }
 
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -45,13 +47,13 @@ class MetricsToWatchCard extends ConsumerWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Metrics to Watch',
+                    l10n.recordsMetricsToWatchTitle,
                     style: theme.textTheme.titleMedium,
                   ),
                 ),
                 TextButton(
                   onPressed: onSeeTrends,
-                  child: const Text('Trends ›'),
+                  child: Text(l10n.recordsTrendsChevron),
                 ),
               ],
             ),
@@ -113,13 +115,14 @@ class _WatchMetricRow extends StatelessWidget {
     final valueDisplay = formatted.formattedValue;
     final unitDisplay = formatted.displayUnit;
 
+    final l10n = context.l10n;
     final isLow =
         item.interpretation == ObservationInterpretation.low ||
         item.interpretation == ObservationInterpretation.criticalLow;
     final statusLabel =
         item.interpretation == ObservationInterpretation.abnormal
-        ? 'Abnormal'
-        : (isLow ? 'Below range' : 'Above range');
+        ? l10n.recordsStatusAbnormal
+        : (isLow ? l10n.recordsStatusBelowRange : l10n.recordsStatusAboveRange);
 
     return InkWell(
       key: ValueKey('watch_metric_row_${item.canonicalCode}'),
@@ -140,9 +143,7 @@ class _WatchMetricRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    item.observationCount == 1
-                        ? '1 reading'
-                        : '${item.observationCount} readings',
+                    l10n.recordsReadingCount(item.observationCount),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),

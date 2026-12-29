@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/features/insights/presentation/insights_controller.dart';
 
@@ -40,7 +41,10 @@ class AroundThisTestCard extends ConsumerWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Around this test', style: theme.textTheme.titleMedium),
+              Text(
+                context.l10n.insightsAroundThisTestTitle,
+                style: theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
               for (final line in around.lines)
                 Padding(

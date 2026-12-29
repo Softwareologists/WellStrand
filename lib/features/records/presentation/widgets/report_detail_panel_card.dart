@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
@@ -81,7 +82,9 @@ class ReportDetailPanelCard extends StatelessWidget {
                         borderRadius: BorderRadius.circular(layout.chipRadius),
                       ),
                       child: Text(
-                        '${panel.abnormalCount} flagged',
+                        context.l10n.recordsPanelFlaggedCount(
+                          panel.abnormalCount,
+                        ),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: clinical.alertFg,
                           fontFeatures: const [FontFeature.tabularFigures()],
@@ -192,7 +195,7 @@ class _ObservationRow extends StatelessWidget {
                       if (showLabLabel) ...[
                         const SizedBox(height: 2),
                         Text(
-                          'Lab label: $rawLabel',
+                          context.l10n.recordsLabLabel(rawLabel),
                           style: theme.textTheme.bodySmall,
                         ),
                       ],
@@ -207,7 +210,9 @@ class _ObservationRow extends StatelessWidget {
                   ),
                 IconButton(
                   key: ValueKey('observation_details_${obs.id}'),
-                  tooltip: expanded ? 'Hide details' : 'Show details',
+                  tooltip: expanded
+                      ? context.l10n.recordsHideDetailsTooltip
+                      : context.l10n.recordsShowDetailsTooltip,
                   onPressed: onToggleDetails,
                   icon: Icon(
                     expanded
@@ -237,7 +242,7 @@ class _ObservationRow extends StatelessWidget {
                     qualitativeRefText.isNotEmpty)
                   Flexible(
                     child: Text(
-                      'Expected: $qualitativeRefText',
+                      context.l10n.recordsExpectedValue(qualitativeRefText),
                       textAlign: TextAlign.end,
                       style: theme.textTheme.bodySmall,
                     ),
@@ -248,7 +253,7 @@ class _ObservationRow extends StatelessWidget {
                 formatted.reportedDisplay != null) ...[
               const SizedBox(height: 2),
               Text(
-                'Reported: ${formatted.reportedDisplay}',
+                context.l10n.recordsReportedValue(formatted.reportedDisplay!),
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -387,7 +392,7 @@ class _ObservationRangeBar extends StatelessWidget {
         ),
         const SizedBox(height: 4),
         Text(
-          'Ref: $rangeLabel',
+          context.l10n.recordsRefValue(rangeLabel),
           style: theme.textTheme.bodySmall?.copyWith(
             fontFeatures: const [FontFeature.tabularFigures()],
           ),
@@ -499,23 +504,29 @@ class _ExpandedObservationMetadata extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (hasLoinc)
-            _MetaRow(label: 'LOINC Code', value: item.canonicalCode),
+            _MetaRow(
+              label: context.l10n.recordsMetaLoincCode,
+              value: item.canonicalCode,
+            ),
           if (showNormalized) ...[
             if (hasLoinc) const SizedBox(height: 6),
             _MetaRow(
-              label: 'Normalized',
+              label: context.l10n.recordsMetaNormalized,
               value:
                   '${formatClinicalNumber(item.normalizedValue!)} ${item.normalizedUnit}',
             ),
           ],
           if (refText != null && refText!.isNotEmpty) ...[
             if (hasLoinc || showNormalized) const SizedBox(height: 6),
-            _MetaRow(label: 'Reference Text', value: refText!),
+            _MetaRow(
+              label: context.l10n.recordsMetaReferenceText,
+              value: refText!,
+            ),
           ],
           if (hasLoinc || showNormalized || (refText?.isNotEmpty ?? false))
             const SizedBox(height: 6),
           _MetaRow(
-            label: 'Source',
+            label: context.l10n.recordsMetaSource,
             value:
                 '${recordSourceTypeLabel(detail.report.provenance.sourceType)} · ${detail.report.provenance.sourceName}',
           ),

@@ -3,8 +3,9 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/backup/domain/backup_file_port.dart';
@@ -100,19 +101,23 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
             bytes: Uint8List.fromList(utf8.encode(formatted)),
           );
           if (!mounted) return;
+          final l10n = context.l10n;
           final saved = await saveResult.when(
             success: (path) async {
               if (path != null) {
                 setState(() {
                   _exportingFile = false;
-                  _statusMessage =
-                      'Saved ${widget.profile.displayName}\'s health file '
-                      '(${formatCount(reportCount, 'report')}, ${formatCount(obsCount, 'metric')}) to $path.';
+                  _statusMessage = l10n.exportSavedFileStatus(
+                    widget.profile.displayName,
+                    l10n.profilesReportCount(reportCount),
+                    l10n.profilesMetricCount(obsCount),
+                    path,
+                  );
                 });
               } else {
                 setState(() {
                   _exportingFile = false;
-                  _statusMessage = 'Export cancelled.';
+                  _statusMessage = l10n.exportCancelled;
                 });
               }
               return true;
@@ -124,31 +129,40 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
 
         await Clipboard.setData(ClipboardData(text: formatted));
         if (!mounted) return;
+        final l10n = context.l10n;
         setState(() {
           _exportingFile = false;
-          _statusMessage =
-              'Copied ${widget.profile.displayName}\'s health file '
-              '(${formatCount(reportCount, 'report')}, ${formatCount(obsCount, 'metric')}) to clipboard.';
+          _statusMessage = l10n.exportCopiedFileStatus(
+            widget.profile.displayName,
+            l10n.profilesReportCount(reportCount),
+            l10n.profilesMetricCount(obsCount),
+          );
         });
       },
       failure: (error) async {
         setState(() {
           _exportingFile = false;
-          _statusMessage = error.message;
+          _statusMessage = error.localizedMessage(context.l10n);
         });
       },
     );
   }
 
+  String _scopeLabel(AppLocalizations l10n, ExportScope scope) =>
+      switch (scope) {
+        ExportScope.latestSummary => l10n.exportScopeLatestSummary,
+        ExportScope.last12Months => l10n.exportScopeLast12Months,
+        ExportScope.allRecords => l10n.exportScopeAllRecords,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final layout = context.layoutTokens;
 
-    final reportLabel = widget.profile.reportCount == 1
-        ? '1 report'
-        : '${widget.profile.reportCount} reports';
+    final reportLabel = l10n.profilesReportCount(widget.profile.reportCount);
 
     return SafeArea(
       top: false,
@@ -169,7 +183,10 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Export & Share', style: theme.textTheme.titleLarge),
+                      Text(
+                        l10n.settingsExportShareTitle,
+                        style: theme.textTheme.titleLarge,
+                      ),
                       const SizedBox(height: 2),
                       Text(
                         '${widget.profile.displayName} · $reportLabel',
@@ -182,13 +199,13 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Done'),
+                  child: Text(l10n.commonDone),
                 ),
               ],
             ),
             const SizedBox(height: 14),
             Text(
-              'What to include',
+              l10n.exportWhatToInclude,
               style: theme.textTheme.bodySmall?.copyWith(
                 fontWeight: FontWeight.w600,
               ),
@@ -200,7 +217,7 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
               children: [
                 for (final scope in ExportScope.values)
                   ChoiceChip(
-                    label: Text(scope.label),
+                    label: Text(_scopeLabel(l10n, scope)),
                     selected: _scope == scope,
                     onSelected: (_) => setState(() => _scope = scope),
                   ),
@@ -209,8 +226,8 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
             const SizedBox(height: 16),
             _ExportOptionCard(
               icon: Icons.qr_code_2_rounded,
-              title: 'Share via Dynamic QR',
-              subtitle: 'Send health records directly to another phone or clinic screen, offline.',
+              title: l10n.exportShareViaQrTitle,
+              subtitle: l10n.exportShareViaQrSubtitle,
               highlighted: true,
               onTap: widget.onShareViaDynamicQr == null
                   ? null
@@ -222,8 +239,8 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
             const SizedBox(height: 10),
             _ExportOptionCard(
               icon: Icons.picture_as_pdf_outlined,
-              title: 'Doctor Summary PDF',
-              subtitle: 'Printable summary & trends for WhatsApp, email, or clinic visits.',
+              title: l10n.exportDoctorPdfTitle,
+              subtitle: l10n.exportDoctorPdfSubtitle,
               onTap: widget.onOpenPdfReport == null
                   ? null
                   : () {
@@ -234,9 +251,10 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
             const SizedBox(height: 10),
             _ExportOptionCard(
               icon: Icons.file_download_outlined,
-              title: 'Health Record File',
-              subtitle:
-                  'Save or copy a portable health record file for ${widget.profile.displayName}.',
+              title: l10n.exportHealthFileTitle,
+              subtitle: l10n.exportHealthFileSubtitle(
+                widget.profile.displayName,
+              ),
               isLoading: _exportingFile,
               onTap: _exportingFile ? null : _exportHealthRecordFile,
             ),
@@ -244,8 +262,8 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
               const SizedBox(height: 10),
               _ExportOptionCard(
                 icon: Icons.lock_reset_outlined,
-                title: 'Encrypted Local Backup',
-                subtitle: 'Back up or restore all profiles with a passphrase.',
+                title: l10n.exportLocalBackupTitle,
+                subtitle: l10n.exportLocalBackupSubtitle,
                 onTap: () {
                   Navigator.of(context).pop();
                   widget.onOpenLocalBackup!();
@@ -264,7 +282,7 @@ class _ExportShareSheetState extends ConsumerState<_ExportShareSheet> {
                       widget.onScanQrToReceive!();
                     },
               icon: const Icon(Icons.qr_code_scanner_rounded, size: 18),
-              label: const Text('Scan QR to Receive Records'),
+              label: Text(l10n.exportScanQrButton),
             ),
             if (_statusMessage != null) ...[
               const SizedBox(height: 12),

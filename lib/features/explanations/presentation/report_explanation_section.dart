@@ -1,5 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/l10n/l10n_explanation_strings.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/features/explanations/domain/template_summary.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
@@ -27,6 +29,7 @@ class _ReportExplanationSectionState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
     final args = (profileId: widget.profileId, reportId: widget.reportId);
@@ -39,7 +42,7 @@ class _ReportExplanationSectionState
             key: const ValueKey('explain_report_button'),
             onPressed: () => setState(() => _requested = true),
             icon: const Icon(Icons.auto_awesome_outlined, size: 20),
-            label: const Text('Explain this report'),
+            label: Text(l10n.explanationsExplainReport),
           )
         else
           Card(
@@ -47,7 +50,7 @@ class _ReportExplanationSectionState
             child: Padding(
               padding: EdgeInsets.all(layout.cardPadding),
               child: ref
-                  .watch(reportSummaryProvider(args))
+                  .watch(reportFactsProvider(args))
                   .when(
                     loading: () => const Center(
                       child: Padding(
@@ -59,30 +62,37 @@ class _ReportExplanationSectionState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Unable to explain this report right now.',
+                          l10n.explanationsUnableToExplain,
                           style: theme.textTheme.bodyMedium,
                         ),
                         const SizedBox(height: 8),
                         FilledButton.tonal(
                           onPressed: () =>
-                              ref.invalidate(reportSummaryProvider(args)),
-                          child: const Text('Retry'),
+                              ref.invalidate(reportFactsProvider(args)),
+                          child: Text(l10n.commonRetry),
                         ),
                       ],
                     ),
-                    data: (summary) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(summary, style: theme.textTheme.bodyMedium),
-                        const SizedBox(height: 12),
-                        Text(
-                          explanationDisclaimer,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
+                    data: (facts) {
+                      final strings = L10nExplanationStrings(l10n);
+                      final summary = templateReportSummary(
+                        facts,
+                        strings: strings,
+                      );
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(summary, style: theme.textTheme.bodyMedium),
+                          const SizedBox(height: 12),
+                          Text(
+                            strings.disclaimer,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      );
+                    },
                   ),
             ),
           ),

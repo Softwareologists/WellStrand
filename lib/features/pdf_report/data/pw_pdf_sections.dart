@@ -1,10 +1,17 @@
 part of 'pw_pdf_report_renderer.dart';
 
 extension _PwPdfReportSections on PwPdfReportRenderer {
-  pw.Widget _buildRunningHeader(pw.Context context, UnifiedReportData data) {
+  pw.Widget _buildRunningHeader(
+    pw.Context context,
+    UnifiedReportData data,
+    PdfReportStrings strings,
+  ) {
     if (context.pageNumber == 1) {
       return pw.SizedBox.shrink();
     }
+    final modeLabel = data.mode == PdfReportMode.latestSnapshot
+        ? strings.modeLatestSnapshot
+        : strings.modeTrendSummary;
     return pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 8),
       padding: const pw.EdgeInsets.only(bottom: 4),
@@ -15,7 +22,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           pw.Text(
-            _safe('PHR | ${data.mode.label.toUpperCase()}'),
+            _safe('${strings.runningHeaderPrefix}${modeLabel.toUpperCase()}'),
             style: const pw.TextStyle(
               fontSize: 8.5,
               fontWeight: pw.FontWeight.bold,
@@ -31,10 +38,21 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  pw.Widget _buildFooter(pw.Context context) => PdfStyle.footer(context);
+  pw.Widget _buildFooter(pw.Context context, PdfReportStrings strings) =>
+      PdfStyle.footer(
+        context,
+        generatedByText: strings.footerGeneratedBy,
+        pageOfTotal: strings.footerPageOfTotal,
+      );
 
-  pw.Widget _buildCoverHeader(UnifiedReportData data) {
-    final metaLine = _patientMetaLine(data);
+  pw.Widget _buildCoverHeader(
+    UnifiedReportData data,
+    PdfReportStrings strings,
+  ) {
+    final metaLine = _patientMetaLine(data, strings);
+    final modeLabel = data.mode == PdfReportMode.latestSnapshot
+        ? strings.modeLatestSnapshot
+        : strings.modeTrendSummary;
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.stretch,
       children: [
@@ -58,7 +76,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                   crossAxisAlignment: pw.CrossAxisAlignment.start,
                   children: [
                     pw.Text(
-                      'PHR HEALTH SUMMARY',
+                      _safe(strings.eyebrow),
                       style: const pw.TextStyle(
                         fontSize: 7.8,
                         fontWeight: pw.FontWeight.bold,
@@ -100,7 +118,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                       border: pw.Border.all(color: _border, width: 0.7),
                     ),
                     child: pw.Text(
-                      _safe(data.mode.label.toUpperCase()),
+                      _safe(modeLabel.toUpperCase()),
                       style: const pw.TextStyle(
                         fontSize: 7.8,
                         fontWeight: pw.FontWeight.bold,
@@ -110,7 +128,9 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                   ),
                   pw.SizedBox(height: 5),
                   pw.Text(
-                    _safe('Period: ${_humanizeDateRange(data.dateRangeLabel)}'),
+                    _safe(
+                      '${strings.periodLabel}: ${_humanizeDateRange(data.dateRangeLabel, locale: strings.locale)}',
+                    ),
                     style: const pw.TextStyle(
                       fontSize: 8.2,
                       fontWeight: pw.FontWeight.bold,
@@ -119,12 +139,14 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                   ),
                   pw.SizedBox(height: 1.5),
                   pw.Text(
-                    _safe('Units: ${data.unitSystemLabel}'),
+                    _safe('${strings.unitsLabel}: ${data.unitSystemLabel}'),
                     style: const pw.TextStyle(fontSize: 8, color: _muted),
                   ),
                   pw.SizedBox(height: 1.5),
                   pw.Text(
-                    _safe('Generated: ${_formatHumanDate(data.generatedAt)}'),
+                    _safe(
+                      '${strings.generatedLabel}: ${_formatHumanDate(data.generatedAt, locale: strings.locale)}',
+                    ),
                     style: const pw.TextStyle(fontSize: 7.8, color: _muted),
                   ),
                 ],
@@ -136,13 +158,18 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  pw.Widget _buildExecutiveSummaryStrip(UnifiedReportData data) {
+  pw.Widget _buildExecutiveSummaryStrip(
+    UnifiedReportData data,
+    PdfReportStrings strings,
+  ) {
     final hasFlagged = data.flaggedMetricCount > 0;
     final isTrend = data.mode == PdfReportMode.trendSummary;
-    final outOfRangeLabel = isTrend ? 'Out of Range (Latest)' : 'Out of Range';
+    final outOfRangeLabel = isTrend
+        ? strings.statOutOfRangeLatest
+        : strings.statOutOfRange;
     final outOfRangeSub =
         isTrend && data.totalFlaggedReadingCount > data.flaggedMetricCount
-        ? '${data.totalFlaggedReadingCount} total readings in period'
+        ? '${data.totalFlaggedReadingCount} ${strings.totalReadingsInPeriodSuffix}'
         : null;
 
     final boxHeight = outOfRangeSub != null ? 50.0 : 44.0;
@@ -151,7 +178,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
       children: [
         pw.Expanded(
           child: _summaryStatBox(
-            label: 'Metrics',
+            label: strings.statMetrics,
             value: '${data.totalMetricCount}',
             height: boxHeight,
           ),
@@ -172,7 +199,9 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
         pw.SizedBox(width: 8),
         pw.Expanded(
           child: _summaryStatBox(
-            label: isTrend ? 'Readings in Period' : 'Latest Readings',
+            label: isTrend
+                ? strings.statReadingsInPeriod
+                : strings.statLatestReadings,
             value: '${data.totalReadingCount}',
             height: boxHeight,
           ),
@@ -180,7 +209,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
         pw.SizedBox(width: 8),
         pw.Expanded(
           child: _summaryStatBox(
-            label: 'Data Sources',
+            label: strings.statDataSources,
             value: '${data.sources.length}',
             height: boxHeight,
           ),
@@ -240,7 +269,10 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  List<pw.Widget> _buildOutOfRangeCallout(UnifiedReportData data) {
+  List<pw.Widget> _buildOutOfRangeCallout(
+    UnifiedReportData data,
+    PdfReportStrings strings,
+  ) {
     final flagged = [
       for (final panel in data.panels)
         for (final metric in panel.metrics)
@@ -257,7 +289,9 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              _safe('[${_statusLabel(metric.latestPoint).toUpperCase()}] '),
+              _safe(
+                '[${_statusLabel(metric.latestPoint, strings).toUpperCase()}] ',
+              ),
               style: const pw.TextStyle(
                 fontSize: 8.3,
                 fontWeight: pw.FontWeight.bold,
@@ -282,7 +316,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                     pw.TextSpan(
                       text: _safe(
                         '  (Ref: ${_humanizeUnits(metric.latestPoint.rangeLabel ?? "-")} | '
-                        '${_formatHumanDate(metric.latestPoint.date)} | '
+                        '${_formatHumanDate(metric.latestPoint.date, locale: strings.locale)} | '
                         '${metric.latestPoint.sourceName})',
                       ),
                       style: const pw.TextStyle(color: _muted),
@@ -297,7 +331,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     }
 
     final header = pw.Text(
-      'OUT OF RANGE (${flagged.length})',
+      _safe('${strings.calloutHeaderPrefix} (${flagged.length})'),
       style: const pw.TextStyle(
         fontSize: 8.2,
         fontWeight: pw.FontWeight.bold,
@@ -358,14 +392,17 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     ];
   }
 
-  pw.Widget _buildSourcesSection(List<PdfReportSourceSummary> sources) {
+  pw.Widget _buildSourcesSection(
+    List<PdfReportSourceSummary> sources,
+    PdfReportStrings strings,
+  ) {
     return pw.Wrap(
       children: [
         pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text(
-              'DATA SOURCES',
+              _safe(strings.sourcesHeader),
               style: const pw.TextStyle(
                 fontSize: 8.2,
                 fontWeight: pw.FontWeight.bold,
@@ -387,10 +424,13 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                   repeat: true,
                   decoration: const pw.BoxDecoration(color: _primaryLight),
                   children: [
-                    _tableHeaderCell('Source'),
-                    _tableHeaderCell('Type'),
-                    _tableHeaderCell('Readings', align: pw.TextAlign.right),
-                    _tableHeaderCell('Date Coverage'),
+                    _tableHeaderCell(strings.colSource),
+                    _tableHeaderCell(strings.colType),
+                    _tableHeaderCell(
+                      strings.colReadings,
+                      align: pw.TextAlign.right,
+                    ),
+                    _tableHeaderCell(strings.colDateCoverage),
                   ],
                 ),
                 for (var i = 0; i < sources.length; i++)
@@ -409,6 +449,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                         _dateSpan(
                           sources[i].earliestDate,
                           sources[i].latestDate,
+                          locale: strings.locale,
                         ),
                       ),
                     ],
@@ -421,7 +462,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  pw.Widget _buildEmptyState(UnifiedReportData data) {
+  pw.Widget _buildEmptyState(UnifiedReportData data, PdfReportStrings strings) {
     return pw.Container(
       padding: const pw.EdgeInsets.all(18),
       decoration: pw.BoxDecoration(
@@ -433,7 +474,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
         crossAxisAlignment: pw.CrossAxisAlignment.start,
         children: [
           pw.Text(
-            'No matching results found',
+            _safe(strings.emptyTitle),
             style: const pw.TextStyle(
               fontSize: 12,
               fontWeight: pw.FontWeight.bold,
@@ -443,7 +484,10 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
           pw.SizedBox(height: 4),
           pw.Text(
             _safe(
-              'No results matched the selected period (${_humanizeDateRange(data.dateRangeLabel)}), sources, or metrics for ${data.profileName}.',
+              strings.emptyBody(
+                _humanizeDateRange(data.dateRangeLabel, locale: strings.locale),
+                data.profileName,
+              ),
             ),
             style: const pw.TextStyle(fontSize: 9, color: _muted),
           ),
@@ -454,6 +498,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
 
   List<pw.Widget> _buildLatestSnapshotSections(
     List<PdfReportPanelGroup> panels,
+    PdfReportStrings strings,
   ) {
     final widgets = <pw.Widget>[];
     for (var i = 0; i < panels.length; i++) {
@@ -466,24 +511,34 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
-                  _buildPanelBanner(panel.panelName, panel.metrics.length),
+                  _buildPanelBanner(
+                    panel.panelName,
+                    panel.metrics.length,
+                    strings,
+                  ),
                   pw.SizedBox(height: 3.5),
-                  _buildSnapshotTable(panel.metrics),
+                  _buildSnapshotTable(panel.metrics, strings),
                 ],
               ),
             ],
           ),
         );
       } else {
-        widgets.add(_buildPanelBanner(panel.panelName, panel.metrics.length));
+        widgets.add(
+          _buildPanelBanner(panel.panelName, panel.metrics.length, strings),
+        );
         widgets.add(pw.SizedBox(height: 3.5));
-        widgets.add(_buildSnapshotTable(panel.metrics));
+        widgets.add(_buildSnapshotTable(panel.metrics, strings));
       }
     }
     return widgets;
   }
 
-  pw.Widget _buildPanelBanner(String panelName, int metricCount) {
+  pw.Widget _buildPanelBanner(
+    String panelName,
+    int metricCount,
+    PdfReportStrings strings,
+  ) {
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: const pw.BoxDecoration(
@@ -502,7 +557,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
             ),
           ),
           pw.Text(
-            metricCount == 1 ? '1 metric' : '$metricCount metrics',
+            _safe(strings.metricCountLabel(metricCount)),
             style: const pw.TextStyle(fontSize: 8.2, color: _muted),
           ),
         ],
@@ -510,7 +565,10 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  pw.Widget _buildSnapshotTable(List<PdfReportMetricSection> metrics) {
+  pw.Widget _buildSnapshotTable(
+    List<PdfReportMetricSection> metrics,
+    PdfReportStrings strings,
+  ) {
     return pw.Table(
       border: pw.TableBorder.all(color: _border, width: 0.5),
       columnWidths: const {
@@ -526,28 +584,29 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
           repeat: true,
           decoration: const pw.BoxDecoration(color: _surfaceAlt),
           children: [
-            _tableHeaderCell('Metric', verticalPadding: 3.5),
-            _tableHeaderCell('Latest Value', verticalPadding: 3.5),
-            _tableHeaderCell('Reference', verticalPadding: 3.5),
-            _tableHeaderCell('Status', verticalPadding: 3.5),
-            _tableHeaderCell('Date', verticalPadding: 3.5),
-            _tableHeaderCell('Source', verticalPadding: 3.5),
+            _tableHeaderCell(strings.colMetric, verticalPadding: 3.5),
+            _tableHeaderCell(strings.colLatestValue, verticalPadding: 3.5),
+            _tableHeaderCell(strings.colReference, verticalPadding: 3.5),
+            _tableHeaderCell(strings.colStatus, verticalPadding: 3.5),
+            _tableHeaderCell(strings.colDate, verticalPadding: 3.5),
+            _tableHeaderCell(strings.colSource, verticalPadding: 3.5),
           ],
         ),
         for (var i = 0; i < metrics.length; i++)
-          _buildSnapshotRow(metrics[i], shaded: i.isOdd),
+          _buildSnapshotRow(metrics[i], strings, shaded: i.isOdd),
       ],
     );
   }
 
   pw.TableRow _buildSnapshotRow(
-    PdfReportMetricSection section, {
+    PdfReportMetricSection section,
+    PdfReportStrings strings, {
     required bool shaded,
   }) {
     final latest = section.latestPoint;
     final abnormal = latest.isAbnormal;
     final subLabel = latest.wasConverted && latest.reportedDisplay != null
-        ? 'Orig: ${latest.reportedDisplay}'
+        ? '${strings.origPrefix} ${latest.reportedDisplay}'
         : null;
 
     return pw.TableRow(
@@ -590,11 +649,11 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
           padding: const pw.EdgeInsets.symmetric(horizontal: 5, vertical: 3.5),
           child: pw.Align(
             alignment: pw.Alignment.centerLeft,
-            child: _statusBadgeOrDash(latest, fontSize: 7.0),
+            child: _statusBadgeOrDash(latest, strings, fontSize: 7.0),
           ),
         ),
         _tableCell(
-          _formatHumanDate(latest.date),
+          _formatHumanDate(latest.date, locale: strings.locale),
           bold: abnormal,
           verticalPadding: 3.5,
         ),
@@ -603,7 +662,10 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  List<pw.Widget> _buildTrendSummarySections(List<PdfReportPanelGroup> panels) {
+  List<pw.Widget> _buildTrendSummarySections(
+    List<PdfReportPanelGroup> panels,
+    PdfReportStrings strings,
+  ) {
     final widgets = <pw.Widget>[];
     for (var i = 0; i < panels.length; i++) {
       final panel = panels[i];
@@ -615,9 +677,13 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.stretch,
                 children: [
-                  _buildPanelBanner(panel.panelName, panel.metrics.length),
+                  _buildPanelBanner(
+                    panel.panelName,
+                    panel.metrics.length,
+                    strings,
+                  ),
                   pw.SizedBox(height: 5),
-                  _buildTrendMetricCard(panel.metrics.first),
+                  _buildTrendMetricCard(panel.metrics.first, strings),
                 ],
               ),
             ],
@@ -626,7 +692,9 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
         widgets.add(pw.SizedBox(height: 6));
         for (var j = 1; j < panel.metrics.length; j++) {
           widgets.add(
-            pw.Wrap(children: [_buildTrendMetricCard(panel.metrics[j])]),
+            pw.Wrap(
+              children: [_buildTrendMetricCard(panel.metrics[j], strings)],
+            ),
           );
           widgets.add(pw.SizedBox(height: 6));
         }
@@ -635,7 +703,10 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     return widgets;
   }
 
-  pw.Widget _buildTrendMetricCard(PdfReportMetricSection section) {
+  pw.Widget _buildTrendMetricCard(
+    PdfReportMetricSection section,
+    PdfReportStrings strings,
+  ) {
     final numericPoints = section.points
         .where((p) => p.numericValue != null)
         .toList();
@@ -691,7 +762,9 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                     border: pw.Border.all(color: _border, width: 0.6),
                   ),
                   child: pw.Text(
-                    _safe('Converted to ${_humanizeUnits(section.unit)}'),
+                    _safe(
+                      '${strings.convertedToPrefix} ${_humanizeUnits(section.unit)}',
+                    ),
                     style: const pw.TextStyle(
                       fontSize: 7,
                       fontWeight: pw.FontWeight.bold,
@@ -700,24 +773,24 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                   ),
                 ),
               ],
-              if (_statusLabel(section.latestPoint).isNotEmpty)
-                _statusBadge(section.latestPoint),
+              if (_statusLabel(section.latestPoint, strings).isNotEmpty)
+                _statusBadge(section.latestPoint, strings),
             ],
           ),
           if (showMultiStats) ...[
             pw.SizedBox(height: 6),
-            _buildTrendStatsRow(section),
+            _buildTrendStatsRow(section, strings),
           ],
           if (!section.isQualitativeOnly && numericPoints.length >= 2) ...[
             pw.SizedBox(height: 7),
-            _buildVectorTrendChart(numericPoints),
+            _buildVectorTrendChart(numericPoints, strings),
           ],
           pw.SizedBox(height: 7),
           if (section.points.length > 8)
             pw.Padding(
               padding: const pw.EdgeInsets.only(bottom: 3),
               child: pw.Text(
-                'Showing latest 8 of ${section.points.length} readings:',
+                _safe(strings.showingLatestReadings(8, section.points.length)),
                 style: const pw.TextStyle(fontSize: 7.5, color: _muted),
               ),
             ),
@@ -734,24 +807,28 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
               pw.TableRow(
                 decoration: const pw.BoxDecoration(color: _surfaceAlt),
                 children: [
-                  _tableHeaderCell('Date', fontSize: 7.5, verticalPadding: 3.5),
                   _tableHeaderCell(
-                    'Value',
+                    strings.colDate,
                     fontSize: 7.5,
                     verticalPadding: 3.5,
                   ),
                   _tableHeaderCell(
-                    'Reference',
+                    strings.colValue,
                     fontSize: 7.5,
                     verticalPadding: 3.5,
                   ),
                   _tableHeaderCell(
-                    'Status',
+                    strings.colReference,
                     fontSize: 7.5,
                     verticalPadding: 3.5,
                   ),
                   _tableHeaderCell(
-                    'Source',
+                    strings.colStatus,
+                    fontSize: 7.5,
+                    verticalPadding: 3.5,
+                  ),
+                  _tableHeaderCell(
+                    strings.colSource,
                     fontSize: 7.5,
                     verticalPadding: 3.5,
                   ),
@@ -764,7 +841,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                       : null,
                   children: [
                     _tableCell(
-                      _formatHumanDate(point.date),
+                      _formatHumanDate(point.date, locale: strings.locale),
                       fontSize: 7.5,
                       bold: point.isAbnormal,
                       verticalPadding: 3.2,
@@ -792,7 +869,7 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                             pw.Text(
                               _safe(
                                 _humanizeUnits(
-                                  'Orig: ${point.reportedDisplay}',
+                                  '${strings.origPrefix} ${point.reportedDisplay}',
                                 ),
                               ),
                               style: const pw.TextStyle(
@@ -816,7 +893,11 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
                       ),
                       child: pw.Align(
                         alignment: pw.Alignment.centerLeft,
-                        child: _statusBadgeOrDash(point, fontSize: 6.8),
+                        child: _statusBadgeOrDash(
+                          point,
+                          strings,
+                          fontSize: 6.8,
+                        ),
                       ),
                     ),
                     _tableCell(
@@ -858,7 +939,10 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
     );
   }
 
-  pw.Widget _buildTrendStatsRow(PdfReportMetricSection section) {
+  pw.Widget _buildTrendStatsRow(
+    PdfReportMetricSection section,
+    PdfReportStrings strings,
+  ) {
     final s = section.stats;
     final unitText = _humanizeUnits(section.unit);
     final unitSuffix = unitText.isNotEmpty
@@ -872,12 +956,12 @@ extension _PwPdfReportSections on PwPdfReportRenderer {
         ? _humanizeUnits('${s.formattedDelta}$unitSuffix')
         : '-';
     final items = <({String label, String value})>[
-      (label: 'Latest', value: latestText),
-      (label: 'Min', value: s.formattedMin ?? '-'),
-      (label: 'Max', value: s.formattedMax ?? '-'),
-      (label: 'Avg', value: s.formattedAverage ?? '-'),
-      (label: 'Vs. Prev', value: deltaText),
-      (label: 'Readings', value: '${s.readingCount}'),
+      (label: strings.statLatest, value: latestText),
+      (label: strings.statMin, value: s.formattedMin ?? '-'),
+      (label: strings.statMax, value: s.formattedMax ?? '-'),
+      (label: strings.statAvg, value: s.formattedAverage ?? '-'),
+      (label: strings.statVsPrev, value: deltaText),
+      (label: strings.colReadings, value: '${s.readingCount}'),
     ];
     return pw.Container(
       padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 5),

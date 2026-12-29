@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/router.dart';
 import 'package:phr/app/theme.dart';
-import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/system_ui.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
@@ -65,9 +65,9 @@ class _PhrAppState extends ConsumerState<PhrApp> with WidgetsBindingObserver {
     final router = ref.watch(routerProvider);
 
     return MaterialApp.router(
-      title: Brand.name,
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      supportedLocales: const [Locale('en')],
+      onGenerateTitle: (context) => context.l10n.appTitle,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       highContrastTheme: AppTheme.highContrastLight(),

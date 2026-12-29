@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
@@ -54,6 +55,7 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -71,8 +73,11 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     final matchSubtitle = !hasMatchedMetric
         ? null
         : observation.canonicalCode!.startsWith('custom:')
-        ? 'Matched to ${observation.canonicalName}'
-        : 'Matched to ${observation.canonicalName} (${observation.canonicalCode})';
+        ? l10n.importMatchedTo(observation.canonicalName!)
+        : l10n.importMatchedToWithCode(
+            observation.canonicalName!,
+            observation.canonicalCode!,
+          );
 
     final offered = observation.matchSuggestions.isNotEmpty
         ? observation.matchSuggestions
@@ -92,8 +97,8 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
             (c) => c.code == picked?.code,
             orElse: () => suggestions.first,
           );
-    final valueText = _formatObservationValue(observation);
-    final rangeText = _formatReferenceRange(observation);
+    final valueText = _formatObservationValue(l10n, observation);
+    final rangeText = _formatReferenceRange(l10n, observation);
     final strikeStyle = markedForDeletion
         ? TextDecoration.lineThrough
         : TextDecoration.none;
@@ -156,15 +161,15 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                 if (markedForDeletion)
                   ClinicalStatusBadge.alert(
                     colors: clinical,
-                    label: 'Will remove',
+                    label: l10n.importWillRemove,
                     icon: Icons.delete_outline_rounded,
                   )
                 else if (needsAttention)
                   ClinicalStatusBadge.review(
                     colors: clinical,
                     label: observationNeedsOnlyMatchChoice(observation)
-                        ? 'Choose match'
-                        : 'Check value',
+                        ? l10n.importChooseMatch
+                        : l10n.importCheckValue,
                   )
                 else if (interpretation != null)
                   ClinicalStatusBadge.fromInterpretation(
@@ -255,17 +260,18 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
             const SizedBox(height: 6),
             LayoutBuilder(
               builder: (context, constraints) {
+                final pageLabel = l10n.importPageNumber(observation.sourcePage);
                 if (markedForDeletion) {
                   final compact =
                       constraints.maxWidth <
-                      _labelledActionsWidth(context, const [
-                        'Undo',
+                      _labelledActionsWidth(context, [
+                        l10n.importUndo,
                       ], includeStandardActions: false);
                   return Row(
                     children: [
                       Expanded(
                         child: Text(
-                          'Page ${observation.sourcePage}',
+                          pageLabel,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -275,26 +281,26 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                       ),
                       compact
                           ? IconButton(
-                              tooltip: 'Undo',
+                              tooltip: l10n.importUndo,
                               onPressed: widget.onUndo,
                               icon: const Icon(Icons.undo_rounded),
                             )
                           : TextButton.icon(
                               onPressed: widget.onUndo,
                               icon: const Icon(Icons.undo_rounded, size: 18),
-                              label: const Text('Undo'),
+                              label: Text(l10n.importUndo),
                             ),
                     ],
                   );
                 }
 
                 final labelledActions = <String>[
-                  if (selectedMatch != null) ...const [
-                    'Accept',
-                    'Keep separate',
+                  if (selectedMatch != null) ...[
+                    l10n.importAccept,
+                    l10n.importKeepSeparate,
                   ] else if (needsAttention)
-                    'Approve',
-                  if (showUndo) 'Undo',
+                    l10n.importApprove,
+                  if (showUndo) l10n.importUndo,
                 ];
                 final compact =
                     constraints.maxWidth <
@@ -306,7 +312,7 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Page ${observation.sourcePage}',
+                        pageLabel,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.bodySmall,
@@ -315,7 +321,7 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                     if (selectedMatch != null) ...[
                       compact
                           ? IconButton(
-                              tooltip: 'Accept',
+                              tooltip: l10n.importAccept,
                               onPressed: () =>
                                   widget.onAcceptMatch(selectedMatch),
                               color: colors.primary,
@@ -325,11 +331,11 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                               onPressed: () =>
                                   widget.onAcceptMatch(selectedMatch),
                               icon: const Icon(Icons.check_rounded, size: 18),
-                              label: const Text('Accept'),
+                              label: Text(l10n.importAccept),
                             ),
                       compact
                           ? IconButton(
-                              tooltip: 'Keep separate',
+                              tooltip: l10n.importKeepSeparate,
                               onPressed: widget.onKeepSeparate,
                               icon: const Icon(Icons.link_off_rounded),
                             )
@@ -339,12 +345,12 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                                 Icons.link_off_rounded,
                                 size: 18,
                               ),
-                              label: const Text('Keep separate'),
+                              label: Text(l10n.importKeepSeparate),
                             ),
                     ] else if (needsAttention)
                       compact
                           ? IconButton(
-                              tooltip: 'Approve',
+                              tooltip: l10n.importApprove,
                               onPressed: canApprove,
                               color: colors.primary,
                               icon: const Icon(Icons.check_rounded),
@@ -352,24 +358,24 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                           : TextButton.icon(
                               onPressed: canApprove,
                               icon: const Icon(Icons.check_rounded, size: 18),
-                              label: const Text('Approve'),
+                              label: Text(l10n.importApprove),
                             ),
                     if (showUndo)
                       compact
                           ? IconButton(
-                              tooltip: 'Undo',
+                              tooltip: l10n.importUndo,
                               onPressed: widget.onUndo,
                               icon: const Icon(Icons.undo_rounded),
                             )
                           : TextButton.icon(
                               onPressed: widget.onUndo,
                               icon: const Icon(Icons.undo_rounded, size: 18),
-                              label: const Text('Undo'),
+                              label: Text(l10n.importUndo),
                             ),
                     const SizedBox(width: 4),
                     compact
                         ? IconButton.outlined(
-                            tooltip: 'Check',
+                            tooltip: l10n.importCheck,
                             onPressed: widget.onCheck,
                             icon: const Icon(Icons.fact_check_outlined),
                           )
@@ -379,10 +385,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
                               Icons.fact_check_outlined,
                               size: 17,
                             ),
-                            label: const Text('Check'),
+                            label: Text(l10n.importCheck),
                           ),
                     IconButton(
-                      tooltip: 'Remove result',
+                      tooltip: l10n.importRemoveResultTooltip,
                       onPressed: widget.onRemove,
                       icon: Icon(Icons.delete_outline, color: colors.error),
                     ),
@@ -437,13 +443,14 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     const checkChrome = 57;
     const removeButtonWidth = 40;
     const gap = 4;
+    final l10n = context.l10n;
     var width = labelWidth(
-      'Page ${observation.sourcePage}',
+      l10n.importPageNumber(observation.sourcePage),
       textTheme.bodySmall,
     );
     if (includeStandardActions) {
       width +=
-          labelWidth('Check', textTheme.labelLarge) +
+          labelWidth(l10n.importCheck, textTheme.labelLarge) +
           checkChrome +
           gap +
           removeButtonWidth;
@@ -461,7 +468,10 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
     return value.toString();
   }
 
-  static String _formatObservationValue(ExtractedObservationDraft obs) {
+  static String _formatObservationValue(
+    AppLocalizations l10n,
+    ExtractedObservationDraft obs,
+  ) {
     if (obs.numericValue != null) {
       final numText = _formatNumber(obs.numericValue!);
       final unit = obs.unit?.trim();
@@ -472,22 +482,27 @@ class _ObservationReviewCardState extends State<ObservationReviewCard> {
       final text = obs.textValue!.trim();
       return (unit != null && unit.isNotEmpty) ? '$text $unit' : text;
     }
-    return 'Missing value';
+    return l10n.importMissingValue;
   }
 
-  static String? _formatReferenceRange(ExtractedObservationDraft obs) {
+  static String? _formatReferenceRange(
+    AppLocalizations l10n,
+    ExtractedObservationDraft obs,
+  ) {
     if (obs.refLow != null && obs.refHigh != null) {
-      return 'Ref: ${_formatNumber(obs.refLow!)} – ${_formatNumber(obs.refHigh!)}';
+      return l10n.recordsRefValue(
+        '${_formatNumber(obs.refLow!)} – ${_formatNumber(obs.refHigh!)}',
+      );
     }
     if (obs.refHigh != null) {
-      return 'Ref: ≤ ${_formatNumber(obs.refHigh!)}';
+      return l10n.recordsRefValue('≤ ${_formatNumber(obs.refHigh!)}');
     }
     if (obs.refLow != null) {
-      return 'Ref: ≥ ${_formatNumber(obs.refLow!)}';
+      return l10n.recordsRefValue('≥ ${_formatNumber(obs.refLow!)}');
     }
     final raw = obs.rawReferenceText?.trim();
     if (raw != null && raw.isNotEmpty) {
-      return 'Ref: $raw';
+      return l10n.recordsRefValue(raw);
     }
     return null;
   }
@@ -519,19 +534,20 @@ class MatchSuggestionLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final style = Theme.of(context).textTheme.bodyMedium;
     String label(int index) => aiPick && index == 0
-        ? '${candidateLabel(candidates[index])} · AI pick'
+        ? l10n.importAiPickSuffix(candidateLabel(candidates[index]))
         : candidateLabel(candidates[index]);
     if (candidates.length == 1) {
-      return Text('Looks like: ${label(0)}', style: style);
+      return Text(l10n.importLooksLikeSingle(label(0)), style: style);
     }
     return SingleChildScrollView(
       key: const ValueKey('match_suggestion_chips'),
       scrollDirection: Axis.horizontal,
       child: Row(
         children: [
-          Text('Looks like:', style: style),
+          Text(l10n.importLooksLikePrefix, style: style),
           for (var i = 0; i < candidates.length; i++) ...[
             const SizedBox(width: 8),
             ChoiceChip(
@@ -563,18 +579,25 @@ class AutomaticMatchLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 4,
       children: [
-        Text('Matched to $name', style: Theme.of(context).textTheme.bodyMedium),
+        Text(
+          l10n.importMatchedTo(name),
+          style: Theme.of(context).textTheme.bodyMedium,
+        ),
         Semantics(
           button: true,
           enabled: onChange != null,
-          label: 'Change match for $testName',
+          label: l10n.importChangeMatchSemantics(testName),
           excludeSemantics: true,
           onTap: onChange,
-          child: TextButton(onPressed: onChange, child: const Text('Change')),
+          child: TextButton(
+            onPressed: onChange,
+            child: Text(l10n.importChange),
+          ),
         ),
       ],
     );

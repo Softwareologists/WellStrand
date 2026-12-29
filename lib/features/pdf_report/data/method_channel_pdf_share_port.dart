@@ -46,11 +46,16 @@ class MethodChannelPdfSharePort implements PdfSharePort {
         PlatformFailure(
           'Native PDF sharing is unavailable on this platform.',
           cause: error,
+          code: AppFailureCode.pdfShareFailed,
         ),
       );
     } on PlatformException catch (error) {
       return Failure(
-        PlatformFailure(error.message ?? 'Failed to share PDF.', cause: error),
+        PlatformFailure(
+          error.message ?? 'Failed to share PDF.',
+          cause: error,
+          code: error.message == null ? AppFailureCode.pdfShareFailed : null,
+        ),
       );
     }
   }

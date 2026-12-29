@@ -107,7 +107,10 @@ class AutoBackupService {
   Future<Result<void>> setPassphrase(String passphrase) async {
     if (passphrase.length < minPassphraseLength) {
       return const Failure(
-        ValidationFailure('The passphrase needs at least 8 characters.'),
+        ValidationFailure(
+          'The passphrase needs at least 8 characters.',
+          code: AppFailureCode.autoBackupPassphraseTooShort,
+        ),
       );
     }
     final stored = await _keyStore.write(passphraseKey, passphrase);
@@ -168,7 +171,13 @@ class AutoBackupService {
           return const Success(null);
       }
     } on Object catch (error) {
-      return _failWrite(StorageFailure('Backup write failed.', cause: error));
+      return _failWrite(
+        StorageFailure(
+          'Backup write failed.',
+          cause: error,
+          code: AppFailureCode.autoBackupWriteFailed,
+        ),
+      );
     }
   }
 
@@ -194,7 +203,12 @@ class AutoBackupService {
     return guardRestore(() async {
       final entry = await _files.current();
       if (entry == null) {
-        return const Failure(ValidationFailure('There is no backup to open.'));
+        return const Failure(
+          ValidationFailure(
+            'There is no backup to open.',
+            code: AppFailureCode.autoBackupNoneToOpen,
+          ),
+        );
       }
       final result = await _backups.restoreEncryptedBackup(
         archiveBytes: await _files.read(entry),
@@ -237,7 +251,10 @@ class AutoBackupService {
   Future<Result<T>> guardRestore<T>(Future<Result<T>> Function() run) async {
     if (_restoring) {
       return const Failure(
-        ValidationFailure('Another restore is already running.'),
+        ValidationFailure(
+          'Another restore is already running.',
+          code: AppFailureCode.autoBackupRestoreInProgress,
+        ),
       );
     }
     _restoring = true;
@@ -250,7 +267,13 @@ class AutoBackupService {
       result = await run();
       return result;
     } on Object catch (error) {
-      return Failure(StorageFailure('Restore failed.', cause: error));
+      return Failure(
+        StorageFailure(
+          'Restore failed.',
+          cause: error,
+          code: AppFailureCode.autoBackupRestoreFailed,
+        ),
+      );
     } finally {
       _restoring = false;
       final pending = _writePendingAfterRestore;

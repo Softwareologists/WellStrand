@@ -5,6 +5,7 @@ import 'package:phr/core/theme/system_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
 import 'package:phr/features/security/presentation/app_lock_controller.dart';
@@ -119,17 +120,18 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
       );
     }
 
+    final l10n = context.l10n;
     final now = ref.read(appLockClockProvider)();
     final isLockedOut = lockState.isLockedOutAt(now);
     _syncLockoutTimer(lockState, now);
     _maybeTriggerBiometrics(lockState, isLockedOut);
 
-    String? displayError = lockState.errorMessage;
+    String? displayError =
+        lockState.error?.localizedMessage(l10n) ?? lockState.errorMessage;
     if (isLockedOut) {
       final remaining = lockState.remainingLockoutAt(now);
       final remainingSeconds = (remaining.inMilliseconds + 999) ~/ 1000;
-      displayError =
-          'Too many failed attempts. Try again in ${remainingSeconds}s.';
+      displayError = l10n.securityTooManyAttempts(remainingSeconds);
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -140,15 +142,15 @@ class _AppLockScreenState extends ConsumerState<AppLockScreen> {
           body: DisplayFeatureSubScreen(
             child: SafeArea(
               child: PinEntryView(
-                header: const PhrIllustration(
+                header: PhrIllustration(
                   kind: PhrIllustrationKind.vaultLock,
                   height: 108,
-                  semanticsLabel: '${Brand.name} vault locked',
+                  semanticsLabel: l10n.securityVaultLockedSemantics(Brand.name),
                 ),
-                title: '${Brand.name} Locked',
+                title: l10n.securityAppLockedTitle(Brand.name),
                 subtitle: isLockedOut
-                    ? 'Unlock temporarily paused'
-                    : 'Enter your 6-digit PIN to view your health records',
+                    ? l10n.securityUnlockPaused
+                    : l10n.securityEnterPinPrompt,
                 enteredLength: _enteredPin.length,
                 errorMessage: displayError,
                 isBusy: _isSubmitting,

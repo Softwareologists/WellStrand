@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
@@ -13,17 +14,18 @@ class LearnedTemplatesScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final vendorsAsync = ref.watch(learnedTemplatesControllerProvider);
     final vendors = vendorsAsync.value ?? const [];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Learned Lab Templates'),
+        title: Text(l10n.parsingTitle),
         actions: [
           if (vendors.isNotEmpty)
             TextButton(
               onPressed: () => _confirmResetAll(context, ref),
-              child: const Text('Reset All'),
+              child: Text(l10n.parsingResetAll),
             ),
         ],
       ),
@@ -32,8 +34,8 @@ class LearnedTemplatesScreen extends ConsumerWidget {
           loading: () => const Center(child: LoadingIndicator()),
           error: (error, _) {
             final message = error is AppFailure
-                ? error.message
-                : 'Failed to load learned templates: $error';
+                ? error.localizedMessage(l10n)
+                : l10n.parsingLoadError('$error');
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
@@ -46,7 +48,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                       onPressed: () => ref
                           .read(learnedTemplatesControllerProvider.notifier)
                           .refresh(),
-                      child: const Text('Retry'),
+                      child: Text(l10n.commonRetry),
                     ),
                   ],
                 ),
@@ -61,21 +63,21 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const PhrIllustration(
+                      PhrIllustration(
                         kind: PhrIllustrationKind.emptyTemplates,
                         height: 132,
-                        semanticsLabel: 'No learned lab templates yet',
+                        semanticsLabel: l10n.parsingEmptySemantics,
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'No learned lab templates yet',
+                        l10n.parsingEmptyTitle,
                         style: Theme.of(context)
                             .textTheme
                             .titleMediumEmphasized,
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Confirming a parsed lab report saves its layout here for instant future parsing.',
+                      Text(
+                        l10n.parsingEmptySubtitle,
                         textAlign: TextAlign.center,
                       ),
                     ],
@@ -95,10 +97,9 @@ class LearnedTemplatesScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final vendor = items[index];
-                final pageCount = vendor.pageTemplates.length;
-                final layoutLabel = pageCount == 1
-                    ? '1 page layout'
-                    : '$pageCount page layouts';
+                final layoutLabel = l10n.parsingPageLayoutCount(
+                  vendor.pageTemplates.length,
+                );
 
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -110,10 +111,13 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       subtitle: Text(
-                        '$layoutLabel • Confirmed ${vendor.confirmedCount}x',
+                        l10n.parsingConfirmedSummary(
+                          layoutLabel,
+                          vendor.confirmedCount,
+                        ),
                       ),
                       trailing: IconButton(
-                        tooltip: 'Reset vendor',
+                        tooltip: l10n.parsingResetVendorTooltip,
                         icon: const Icon(Icons.delete_outline),
                         onPressed: () =>
                             _confirmDeleteVendor(context, ref, vendor),
@@ -126,13 +130,19 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                             title: Text(
                               pt.headerColumns.isNotEmpty
                                   ? pt.headerColumns.join(' | ')
-                                  : '${pt.delimiter.wireValue} (${pt.expectedColumnCount} cols)',
+                                  : l10n.parsingColumnsLabel(
+                                      pt.delimiter.wireValue,
+                                      pt.expectedColumnCount,
+                                    ),
                             ),
                             subtitle: Text(
-                              'Confirmed ${pt.confirmedCount}x • #${_shortHash(pt.pageLayoutHash)}',
+                              l10n.parsingLayoutMeta(
+                                pt.confirmedCount,
+                                _shortHash(pt.pageLayoutHash),
+                              ),
                             ),
                             trailing: IconButton(
-                              tooltip: 'Remove page layout',
+                              tooltip: l10n.parsingRemovePageLayoutTooltip,
                               icon: const Icon(Icons.close),
                               onPressed: () => _confirmDeletePageTemplate(
                                 context,
@@ -165,22 +175,28 @@ class LearnedTemplatesScreen extends ConsumerWidget {
   }) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove Page Layout'),
-        content: Text(
-          'Remove layout #${_shortHash(pageTemplate.pageLayoutHash)} from ${vendor.vendorName}?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.parsingRemovePageLayoutTitle),
+          content: Text(
+            l10n.parsingRemovePageLayoutBody(
+              _shortHash(pageTemplate.pageLayoutHash),
+              vendor.vendorName,
+            ),
           ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Remove'),
-          ),
-        ],
-      ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonRemove),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !context.mounted) return;
 
@@ -194,7 +210,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
     _showResultSnackBar(
       context,
       result,
-      successMessage: 'Removed page layout from ${vendor.vendorName}.',
+      successMessage: context.l10n.parsingRemovedPageLayout(vendor.vendorName),
     );
   }
 
@@ -205,22 +221,23 @@ class LearnedTemplatesScreen extends ConsumerWidget {
   ) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset Vendor Templates'),
-        content: Text(
-          'Remove all learned page layouts for ${vendor.vendorName}? Future reports will use full parsing until re-confirmed.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Reset'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.parsingResetVendorTitle),
+          content: Text(l10n.parsingResetVendorBody(vendor.vendorName)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonReset),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !context.mounted) return;
 
@@ -231,29 +248,30 @@ class LearnedTemplatesScreen extends ConsumerWidget {
     _showResultSnackBar(
       context,
       result,
-      successMessage: 'Removed templates for ${vendor.vendorName}.',
+      successMessage: context.l10n.parsingRemovedVendor(vendor.vendorName),
     );
   }
 
   Future<void> _confirmResetAll(BuildContext context, WidgetRef ref) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Reset All Templates'),
-        content: const Text(
-          'Clear all learned lab layout templates? Future reports will be parsed from scratch until re-confirmed.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Reset All'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.parsingResetAllTitle),
+          content: Text(l10n.parsingResetAllBody),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.parsingResetAll),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !context.mounted) return;
 
@@ -264,7 +282,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
     _showResultSnackBar(
       context,
       result,
-      successMessage: 'Cleared all learned lab templates.',
+      successMessage: context.l10n.parsingClearedAll,
     );
   }
 
@@ -275,7 +293,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
   }) {
     final text = result.when(
       success: (_) => successMessage,
-      failure: (error) => error.message,
+      failure: (error) => error.localizedMessage(context.l10n),
     );
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }

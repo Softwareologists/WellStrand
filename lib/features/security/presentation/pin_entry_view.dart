@@ -1,5 +1,6 @@
 import 'package:flutter/services.dart' show KeyDownEvent, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/theme/motion_tokens.dart';
 import 'package:phr/features/security/domain/app_lock_models.dart';
@@ -140,8 +141,10 @@ class PinEntryView extends StatelessWidget {
                       ),
                       const SizedBox(height: 24),
                       Semantics(
-                        label:
-                            'PIN entry, $enteredLength of $appLockPinLength digits entered',
+                        label: context.l10n.securityPinEntrySemantics(
+                          enteredLength,
+                          appLockPinLength,
+                        ),
                         child: ExcludeSemantics(
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -254,7 +257,7 @@ class _PinKeypad extends StatelessWidget {
             if (showBiometricButton)
               _ActionPadButton(
                 key: const ValueKey('pin_key_biometric'),
-                tooltip: 'Unlock with biometrics',
+                tooltip: context.l10n.securityUnlockBiometricsTooltip,
                 icon: Icons.fingerprint_rounded,
                 onPressed: inputBlocked ? null : onBiometricPressed,
               )
@@ -266,7 +269,7 @@ class _PinKeypad extends StatelessWidget {
             ),
             _ActionPadButton(
               key: const ValueKey('pin_key_backspace'),
-              tooltip: 'Backspace',
+              tooltip: context.l10n.securityBackspaceTooltip,
               icon: Icons.backspace_outlined,
               onPressed: inputBlocked ? null : onBackspacePressed,
             ),

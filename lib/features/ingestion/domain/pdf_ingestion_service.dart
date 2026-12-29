@@ -33,7 +33,10 @@ class PdfIngestionService {
   }) async {
     if (!_hasPdfHeader(pdfBytes)) {
       return const Failure(
-        ValidationFailure('File is empty or does not have a valid PDF header.'),
+        ValidationFailure(
+          'File is empty or does not have a valid PDF header.',
+          code: AppFailureCode.pdfInvalidHeader,
+        ),
       );
     }
 
@@ -43,7 +46,10 @@ class PdfIngestionService {
       success: (pages) {
         if (pages.isEmpty) {
           return const Failure(
-            ParsingFailure('PDF document contains zero pages.'),
+            ParsingFailure(
+              'PDF document contains zero pages.',
+              code: AppFailureCode.pdfZeroPages,
+            ),
           );
         }
         final classified = pages.map((page) {
@@ -75,7 +81,10 @@ class PdfIngestionService {
   }) async {
     if (!_hasPdfHeader(pdfBytes)) {
       return const Failure(
-        ValidationFailure('File is empty or does not have a valid PDF header.'),
+        ValidationFailure(
+          'File is empty or does not have a valid PDF header.',
+          code: AppFailureCode.pdfInvalidHeader,
+        ),
       );
     }
     return _engine.renderPage(
@@ -93,7 +102,10 @@ class PdfIngestionService {
   }) async {
     if (!_hasPdfHeader(pdfBytes)) {
       return const Failure(
-        ValidationFailure('File is empty or does not have a valid PDF header.'),
+        ValidationFailure(
+          'File is empty or does not have a valid PDF header.',
+          code: AppFailureCode.pdfInvalidHeader,
+        ),
       );
     }
 
@@ -143,7 +155,12 @@ class PdfIngestionService {
     }
     final existing = (loaded as Success<ReportWithObservations?>).value;
     if (existing == null) {
-      return Failure(StorageFailure('Report not found: $reportId'));
+      return Failure(
+        StorageFailure(
+          'Report not found: $reportId',
+          code: AppFailureCode.reportNotFound,
+        ),
+      );
     }
 
     final oldSha = existing.report.attachmentSha256;

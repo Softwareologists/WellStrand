@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:path/path.dart' as p;
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/app/theme.dart';
@@ -97,6 +98,8 @@ void main() {
     return PhrProviderScope(
       overrides: [healthSyncServicePortProvider.overrideWithValue(service)],
       child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.light(),
         home: HealthSyncScreen(profileId: 'p-ui-1', onDataSynced: onDataSynced),
       ),

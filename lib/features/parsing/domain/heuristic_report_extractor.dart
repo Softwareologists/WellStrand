@@ -39,7 +39,10 @@ class HeuristicReportExtractor implements ReportExtractor {
   }) async {
     if (document.pages.isEmpty) {
       return const Failure(
-        ParsingFailure('Cannot extract report from empty PDF document.'),
+        ParsingFailure(
+          'Cannot extract report from empty PDF document.',
+          code: AppFailureCode.pdfEmptyDocument,
+        ),
       );
     }
 
@@ -52,7 +55,10 @@ class HeuristicReportExtractor implements ReportExtractor {
 
     if (allPageLines.isEmpty) {
       return const Failure(
-        ParsingFailure('No readable text lines found in PDF document.'),
+        ParsingFailure(
+          'No readable text lines found in PDF document.',
+          code: AppFailureCode.pdfNoReadableLines,
+        ),
       );
     }
 

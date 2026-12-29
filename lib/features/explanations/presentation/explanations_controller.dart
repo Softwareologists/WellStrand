@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phr/core/l10n/explanation_strings.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/lab_test_knowledge.dart';
@@ -19,20 +20,29 @@ final factsDocumentBuilderPortProvider = FutureProvider<FactsDocumentBuilder>(
 
 typedef ReportSummaryArgs = ({String profileId, String reportId});
 
-/// The report explanation, written from the facts without a model.
-final reportSummaryProvider = FutureProvider.autoDispose
-    .family<String, ReportSummaryArgs>((ref, args) async {
+/// Loads the structured facts for a report explanation so presentation can
+/// format them with the active locale.
+final reportFactsProvider = FutureProvider.autoDispose
+    .family<ReportFacts, ReportSummaryArgs>((ref, args) async {
       final builder = await ref.watch(factsDocumentBuilderPortProvider.future);
       final facts = await builder.forReport(
         profileId: args.profileId,
         reportId: args.reportId,
       );
       return switch (facts) {
-        Success<ReportFacts>(value: final value) => templateReportSummary(
-          value,
-        ),
+        Success<ReportFacts>(value: final value) => value,
         Failure<ReportFacts>(error: final error) => throw error,
       };
+    });
+
+/// The report explanation, written from the facts without a model.
+final reportSummaryProvider = FutureProvider.autoDispose
+    .family<String, ReportSummaryArgs>((ref, args) async {
+      final facts = await ref.watch(reportFactsProvider(args).future);
+      return templateReportSummary(
+        facts,
+        strings: const EnglishExplanationStrings(),
+      );
     });
 
 /// Null when the code has no MedlinePlus entry or the asset cannot load.

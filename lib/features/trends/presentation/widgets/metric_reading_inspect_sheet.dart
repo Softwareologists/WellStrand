@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 
@@ -37,6 +38,7 @@ class MetricReadingInspectSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final clinical = context.clinicalColors;
 
@@ -55,7 +57,10 @@ class MetricReadingInspectSheet extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        formatShortDate(date).toUpperCase(),
+                        formatShortDate(
+                          date,
+                          locale: l10n.localeName,
+                        ).toUpperCase(),
                         style: theme.textTheme.labelMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
@@ -98,23 +103,31 @@ class MetricReadingInspectSheet extends StatelessWidget {
               child: Column(
                 children: [
                   _InspectDetailRow(
-                    label: 'As reported',
+                    label: l10n.trendsInspectAsReported,
                     value: wasConverted
-                        ? '$asReportedDisplay (converted)'
+                        ? l10n.trendsInspectAsReportedConverted(
+                            asReportedDisplay,
+                          )
                         : asReportedDisplay,
                   ),
                   const SizedBox(height: 8),
                   _InspectDetailRow(
-                    label: 'Lab\'s range',
+                    label: l10n.trendsInspectLabRange,
                     value: labRangeDisplay,
                   ),
                   const SizedBox(height: 8),
-                  _InspectDetailRow(label: 'Source', value: sourceName),
-                  const SizedBox(height: 8),
-                  _InspectDetailRow(label: 'Report', value: reportTitle),
+                  _InspectDetailRow(
+                    label: l10n.trendsInspectSource,
+                    value: sourceName,
+                  ),
                   const SizedBox(height: 8),
                   _InspectDetailRow(
-                    label: 'Origin',
+                    label: l10n.trendsInspectReport,
+                    value: reportTitle,
+                  ),
+                  const SizedBox(height: 8),
+                  _InspectDetailRow(
+                    label: l10n.trendsInspectOrigin,
                     value: sourceType.displayLabel,
                   ),
                 ],
@@ -126,7 +139,7 @@ class MetricReadingInspectSheet extends StatelessWidget {
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Close'),
+                    child: Text(l10n.commonClose),
                   ),
                 ),
                 if (onOpenReport != null) ...[
@@ -135,7 +148,7 @@ class MetricReadingInspectSheet extends StatelessWidget {
                     child: FilledButton(
                       key: const ValueKey('inspect_open_report_button'),
                       onPressed: onOpenReport,
-                      child: const Text('Open report'),
+                      child: Text(l10n.trendsInspectOpenReport),
                     ),
                   ),
                 ],

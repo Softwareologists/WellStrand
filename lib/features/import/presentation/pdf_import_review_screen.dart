@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/route_wrappers.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/loinc_providers.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen_tag_policy.dart';
@@ -126,26 +127,27 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     try {
       final confirmed = await showDialog<bool>(
         context: context,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('Discard Import?'),
-          content: Text(
-            ref.read(pdfImportControllerProvider).savedMatchCount > 0
-                ? 'Any extracted results and edits will be discarded. The '
-                      'test name matches you chose stay saved.'
-                : 'Any extracted results and edits will be discarded. '
-                      'Nothing has been saved.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Keep Editing'),
+        builder: (dialogContext) {
+          final l10n = dialogContext.l10n;
+          return AlertDialog(
+            title: Text(l10n.importDiscardTitle),
+            content: Text(
+              ref.read(pdfImportControllerProvider).savedMatchCount > 0
+                  ? l10n.importDiscardBodySavedMatches
+                  : l10n.importDiscardBodyNothingSaved,
             ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Discard'),
-            ),
-          ],
-        ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(false),
+                child: Text(l10n.importKeepEditing),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text(l10n.commonDiscard),
+              ),
+            ],
+          );
+        },
       );
       if (confirmed == true && mounted) {
         ref.read(pdfImportControllerProvider.notifier).discard();
@@ -225,15 +227,14 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
 
   Future<void> _finishMatchDecision(Future<bool> saving) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorText = context.l10n.importSaveMatchError;
     final saved = await saving;
     if (saved) {
       if (mounted) unawaited(refreshAfterHealthDataImport(ref));
     } else {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't save the match")),
-        );
+        ..showSnackBar(SnackBar(content: Text(errorText)));
     }
   }
 
@@ -260,8 +261,9 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
         _closeScreen(committed);
       },
       failure: (error) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(error.message)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(error.localizedMessage(context.l10n))),
+        );
       },
     );
   }
@@ -283,7 +285,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
       child: Scaffold(
         appBar: AppBar(
           leading: IconButton(
-            tooltip: 'Cancel import',
+            tooltip: context.l10n.importCancelTooltip,
             icon: const Icon(Icons.close_rounded),
             onPressed: isReviewing
                 ? _confirmDiscard
@@ -295,9 +297,11 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Review Lab Report'),
+              Text(context.l10n.importReviewTitle),
               Text(
-                'For ${widget.targetProfile.displayName}',
+                context.l10n.importReviewForProfile(
+                  widget.targetProfile.displayName,
+                ),
                 style: Theme.of(context).textTheme.bodySmall,
               ),
             ],
@@ -309,7 +313,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 child: TextButton.icon(
                   onPressed: () => _openSourceInspector(),
                   icon: const Icon(Icons.pageview_outlined, size: 18),
-                  label: const Text('Source'),
+                  label: Text(context.l10n.importSourceAction),
                 ),
               ),
           ],
@@ -351,7 +355,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 const LoadingIndicator.contained(),
                 const SizedBox(height: 18),
                 Text(
-                  state.statusMessage ?? 'Preparing PDF...',
+                  state.statusMessage ?? context.l10n.importPreparingPdf,
                   style: theme.textTheme.titleMedium,
                   textAlign: TextAlign.center,
                 ),
@@ -393,20 +397,22 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Unable to Extract Results',
+                  context.l10n.importUnableToExtractTitle,
                   style: theme.textTheme.titleLarge,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  state.errorMessage ?? 'Could not read results from this PDF.',
+                  state.error?.localizedMessage(context.l10n) ??
+                      state.errorMessage ??
+                      context.l10n.importCouldNotReadPdf,
                   style: theme.textTheme.bodyMedium,
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
                   onPressed: _pickAnotherPdf,
-                  child: const Text('Choose Another PDF'),
+                  child: Text(context.l10n.importChooseAnotherPdf),
                 ),
                 if (state.canStartManualEntry) ...[
                   const SizedBox(height: 10),
@@ -414,7 +420,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     onPressed: () => ref
                         .read(pdfImportControllerProvider.notifier)
                         .startManualEntry(),
-                    child: const Text('Enter Results Manually'),
+                    child: Text(context.l10n.importEnterManually),
                   ),
                 ],
                 const SizedBox(height: 6),
@@ -423,7 +429,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     ref.read(pdfImportControllerProvider.notifier).discard();
                     _closeScreen();
                   },
-                  child: const Text('Cancel'),
+                  child: Text(context.l10n.commonCancel),
                 ),
               ],
             ),
@@ -472,14 +478,16 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'Test Results (${state.activeObservationCount})',
+                          context.l10n.importTestResultsHeader(
+                            state.activeObservationCount,
+                          ),
                           style: theme.textTheme.titleMedium,
                         ),
                       ),
                       TextButton.icon(
                         onPressed: () => _addObservation(pageCount),
                         icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('Add Result'),
+                        label: Text(context.l10n.importAddResult),
                       ),
                     ],
                   ),
@@ -502,12 +510,12 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                     child: Column(
                       children: [
                         Text(
-                          'No test results yet',
+                          context.l10n.importNoResultsYetTitle,
                           style: theme.textTheme.titleMedium,
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Tap Add Result above to enter values from your lab report.',
+                          context.l10n.importNoResultsYetSubtitle,
                           style: theme.textTheme.bodySmall,
                           textAlign: TextAlign.center,
                         ),
@@ -569,13 +577,13 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                         vertical: 4,
                       ),
                       title: Text(
-                        'Keep original PDF',
+                        context.l10n.importKeepOriginalPdfTitle,
                         style: theme.textTheme.bodyLarge?.copyWith(
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       subtitle: Text(
-                        'Save a compressed copy of this PDF with the report',
+                        context.l10n.importKeepOriginalPdfSubtitle,
                         style: theme.textTheme.bodySmall,
                       ),
                       value: state.retainPdf,
@@ -615,8 +623,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              'Automated extraction can make mistakes — check every value '
-              'against your original report before saving.',
+              context.l10n.importAccuracyDisclaimer,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: colors.onSurfaceVariant,
               ),
@@ -676,19 +683,26 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Report Details', style: theme.textTheme.titleMedium),
+            Text(
+              context.l10n.importReportDetailsTitle,
+              style: theme.textTheme.titleMedium,
+            ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _titleController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Report Title *'),
+              decoration: InputDecoration(
+                labelText: context.l10n.importReportTitleRequiredLabel,
+              ),
               onChanged: controller.updateReportTitle,
             ),
             const SizedBox(height: 12),
             TextFormField(
               controller: _vendorController,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(labelText: 'Lab / Source Name'),
+              decoration: InputDecoration(
+                labelText: context.l10n.importVendorNameLabel,
+              ),
               onChanged: controller.updateVendorName,
             ),
             const SizedBox(height: 12),
@@ -716,8 +730,11 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                           Expanded(
                             child: Text(
                               draft.reportDate != null
-                                  ? formatShortDate(draft.reportDate!)
-                                  : 'Report Date (Optional)',
+                                  ? formatShortDate(
+                                      draft.reportDate!,
+                                      locale: context.l10n.localeName,
+                                    )
+                                  : context.l10n.importReportDateOptional,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: draft.reportDate != null
@@ -743,7 +760,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 if (draft.reportDate != null) ...[
                   const SizedBox(width: 8),
                   IconButton(
-                    tooltip: 'Clear report date',
+                    tooltip: context.l10n.importClearReportDateTooltip,
                     onPressed: () => controller.updateReportDate(null),
                     icon: const Icon(Icons.close_rounded),
                   ),
@@ -775,7 +792,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
               Expanded(
                 child: OutlinedButton(
                   onPressed: _confirmDiscard,
-                  child: const Text('Cancel'),
+                  child: Text(context.l10n.commonCancel),
                 ),
               ),
               const SizedBox(width: 12),
@@ -783,7 +800,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 flex: 2,
                 child: FilledButton(
                   onPressed: state.canSave ? _saveAndClose : null,
-                  child: const Text('Confirm & Save'),
+                  child: Text(context.l10n.importConfirmAndSave),
                 ),
               ),
             ],

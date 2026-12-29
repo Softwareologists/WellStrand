@@ -2,6 +2,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/app/theme.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
@@ -179,6 +180,8 @@ void main() {
     (tester) async {
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.dark(),
           home: const Scaffold(
             body: Column(
@@ -250,6 +253,8 @@ void main() {
       await tester.pumpWidget(
         PhrProviderScope(
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.dark(),
             home: OverviewScreen(
               activeProfile: _buildProfile(),
@@ -332,6 +337,8 @@ void main() {
       await tester.pumpWidget(
         PhrProviderScope(
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: OverviewScreen(
               activeProfile: _buildProfile(
@@ -396,6 +403,8 @@ void main() {
       for (final theme in [AppTheme.light(), AppTheme.dark()]) {
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: theme,
             home: Scaffold(
               body: Column(

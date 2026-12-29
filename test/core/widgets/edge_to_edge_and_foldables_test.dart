@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/app_shell.dart';
 import 'package:phr/app/theme.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
@@ -334,7 +335,13 @@ void main() {
                     () => _FixedPendingRestore(null),
                   ),
                 ],
-                child: MaterialApp(theme: theme, home: screen),
+                child: MaterialApp(
+                  localizationsDelegates:
+                      AppLocalizations.localizationsDelegates,
+                  supportedLocales: AppLocalizations.supportedLocales,
+                  theme: theme,
+                  home: screen,
+                ),
               ),
             );
             await tester.pump();
@@ -397,6 +404,8 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp.router(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.light(),
               routerConfig: router,
             ),
@@ -459,6 +468,8 @@ void main() {
         ProviderScope(
           overrides: overrides.cast(),
           child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: Scaffold(
               body: Builder(
@@ -677,6 +688,8 @@ void main() {
               ),
             ],
             child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.light(),
               home: MetricTrendDetailScreen(
                 profileId: 'p-1',
@@ -755,6 +768,8 @@ void main() {
         await tester.pumpWidget(
           ProviderScope(
             child: MaterialApp.router(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.light(),
               routerConfig: router,
             ),
@@ -789,6 +804,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: OverviewScreen(
               activeProfile: _sampleProfile,
@@ -810,6 +827,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: TrendsScreen(
               activeProfile: _sampleProfile,
@@ -838,6 +857,8 @@ void main() {
         );
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: RecordsScreen(
               activeProfile: _sampleProfile,
@@ -884,6 +905,8 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             theme: AppTheme.light(),
             home: const Scaffold(
               body: ReadableWidthContainer(
@@ -924,6 +947,8 @@ void main() {
 
           await tester.pumpWidget(
             MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.light(),
               home: Scaffold(
                 body: Row(
@@ -991,6 +1016,8 @@ void main() {
 
       await tester.pumpWidget(
         MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.light(),
           home: OverviewScreen(
             activeProfile: _sampleProfile,
@@ -1043,6 +1070,8 @@ void main() {
               ),
             ],
             child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.light(),
               home: Builder(
                 builder: (context) => TextButton(
@@ -1125,6 +1154,8 @@ void main() {
               ),
             ],
             child: MaterialApp(
+              localizationsDelegates: AppLocalizations.localizationsDelegates,
+              supportedLocales: AppLocalizations.supportedLocales,
               theme: AppTheme.light(),
               home: const AppLockScreen(),
             ),

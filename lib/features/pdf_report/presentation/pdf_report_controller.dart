@@ -2,7 +2,9 @@ import 'package:equatable/equatable.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/unit_preferences_providers.dart';
+import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/pdf_report/domain/pdf_report_models.dart';
 import 'package:phr/features/pdf_report/domain/pdf_report_service.dart';
@@ -240,7 +242,10 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
     );
   }
 
-  Future<void> generate() async {
+  Future<void> generate({
+    PdfReportStrings strings = const PdfReportStrings.english(),
+    AppLocalizations? l10n,
+  }) async {
     final current = state.value;
     final service = ref.read(pdfReportServicePortProvider);
     if (current == null || service == null || current.isGenerating) return;
@@ -254,6 +259,7 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
     final result = await service.generateReport(
       filter: targetFilter,
       preferences: prefs,
+      strings: strings,
     );
     if (_disposed) return;
 
@@ -267,12 +273,20 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
 
     switch (result) {
       case Success<GeneratedPdfReport>(value: final report):
+        final modeLabel = l10n == null
+            ? report.data.mode.label
+            : switch (report.data.mode) {
+                PdfReportMode.latestSnapshot =>
+                  l10n.pdfReportModeLatestSnapshot,
+                PdfReportMode.trendSummary => l10n.pdfReportModeTrendSummary,
+              };
         state = AsyncData(
           latest.copyWith(
             generatedReport: report,
             isGenerating: false,
-            statusMessage:
-                'Generated ${report.pageCount}-page ${report.data.mode.label} PDF.',
+            statusMessage: l10n != null
+                ? l10n.pdfReportGeneratedSuccess(report.pageCount, modeLabel)
+                : 'Generated ${report.pageCount}-page ${report.data.mode.label} PDF.',
             statusIsError: false,
           ),
         );
@@ -280,14 +294,16 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
         state = AsyncData(
           latest.copyWith(
             isGenerating: false,
-            statusMessage: error.message,
+            statusMessage: l10n != null
+                ? error.localizedMessage(l10n)
+                : error.message,
             statusIsError: true,
           ),
         );
     }
   }
 
-  Future<void> savePdf() async {
+  Future<void> savePdf({AppLocalizations? l10n}) async {
     final current = state.value;
     final report = current?.generatedReport;
     final sharePort = ref.read(pdfSharePortProvider);
@@ -314,8 +330,12 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
           latest.copyWith(
             isSharing: false,
             statusMessage: savedPath != null
-                ? 'Saved PDF to $savedPath.'
-                : 'Save cancelled.',
+                ? (l10n != null
+                      ? l10n.pdfReportSavedTo(savedPath)
+                      : 'Saved PDF to $savedPath.')
+                : (l10n != null
+                      ? l10n.pdfReportSaveCancelled
+                      : 'Save cancelled.'),
             statusIsError: false,
           ),
         );
@@ -323,14 +343,16 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
         state = AsyncData(
           latest.copyWith(
             isSharing: false,
-            statusMessage: error.message,
+            statusMessage: l10n != null
+                ? error.localizedMessage(l10n)
+                : error.message,
             statusIsError: true,
           ),
         );
     }
   }
 
-  Future<void> sharePdf() async {
+  Future<void> sharePdf({AppLocalizations? l10n}) async {
     final current = state.value;
     final report = current?.generatedReport;
     final sharePort = ref.read(pdfSharePortProvider);
@@ -359,8 +381,12 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
           latest.copyWith(
             isSharing: false,
             statusMessage: shared
-                ? 'Opened share sheet for ${report.fileName}.'
-                : 'Share cancelled.',
+                ? (l10n != null
+                      ? l10n.pdfReportSharedSheet(report.fileName)
+                      : 'Opened share sheet for ${report.fileName}.')
+                : (l10n != null
+                      ? l10n.pdfReportShareCancelled
+                      : 'Share cancelled.'),
             statusIsError: false,
           ),
         );
@@ -368,7 +394,9 @@ class PdfReportController extends AsyncNotifier<PdfReportUiState> {
         state = AsyncData(
           latest.copyWith(
             isSharing: false,
-            statusMessage: error.message,
+            statusMessage: l10n != null
+                ? error.localizedMessage(l10n)
+                : error.message,
             statusIsError: true,
           ),
         );

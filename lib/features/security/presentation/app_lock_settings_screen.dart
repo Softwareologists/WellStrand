@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
@@ -14,13 +15,24 @@ import 'package:phr/features/security/presentation/pin_entry_view.dart';
 class AppLockSettingsScreen extends ConsumerWidget {
   const AppLockSettingsScreen({super.key});
 
+  String _timeoutLabel(AppLocalizations l10n, AutoLockTimeout option) =>
+      switch (option) {
+        AutoLockTimeout.immediate => l10n.securityTimeoutImmediate,
+        AutoLockTimeout.thirtySeconds => l10n.securityTimeout30s,
+        AutoLockTimeout.oneMinute => l10n.securityTimeout1m,
+        AutoLockTimeout.fiveMinutes => l10n.securityTimeout5m,
+        AutoLockTimeout.fifteenMinutes => l10n.securityTimeout15m,
+        AutoLockTimeout.never => l10n.securityTimeoutNever,
+      };
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
     final lockAsync = ref.watch(appLockControllerProvider);
     final layout = context.layoutTokens;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('App Lock')),
+      appBar: AppBar(title: Text(l10n.settingsAppLockTitle)),
       body: ReadableWidthContainer(
         child: lockAsync.when(
           loading: () => const Center(child: LoadingIndicator()),
@@ -31,13 +43,13 @@ class AppLockSettingsScreen extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Unable to load security settings: $error',
+                    l10n.securityLoadSettingsError('$error'),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
                   FilledButton(
                     onPressed: () => ref.invalidate(appLockControllerProvider),
-                    child: const Text('Retry'),
+                    child: Text(l10n.commonRetry),
                   ),
                 ],
               ),
@@ -60,13 +72,13 @@ class AppLockSettingsScreen extends ConsumerWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Protect Your Health Records',
+                            l10n.securityProtectRecordsTitle,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            'Require a 6-digit PIN or device biometrics when opening ${Brand.name} or returning from the background.',
+                            l10n.securityProtectRecordsBody(Brand.name),
                             style: Theme.of(context).textTheme.bodyMedium,
                           ),
                           const SizedBox(height: 16),
@@ -75,7 +87,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
                             onPressed: () =>
                                 unawaited(_startEnablePinFlow(context, ref)),
                             icon: const Icon(Icons.lock_outline_rounded),
-                            label: const Text('Set Up PIN Lock'),
+                            label: Text(l10n.securitySetupPinLock),
                           ),
                         ],
                       ),
@@ -86,12 +98,8 @@ class AppLockSettingsScreen extends ConsumerWidget {
                     children: [
                       SwitchListTile.adaptive(
                         key: const ValueKey('block_screenshots_switch'),
-                        title: const Text(
-                          'Block screenshots & app switcher preview',
-                        ),
-                        subtitle: const Text(
-                          'Hides health records from screenshots, screen recordings, and Recents',
-                        ),
+                        title: Text(l10n.securityBlockScreenshotsTitle),
+                        subtitle: Text(l10n.securityBlockScreenshotsSubtitle),
                         value: lockState.blockScreenshots,
                         onChanged: (enabled) => unawaited(
                           _toggleBlockScreenshots(context, ref, enabled),
@@ -115,11 +123,11 @@ class AppLockSettingsScreen extends ConsumerWidget {
                   children: [
                     SwitchListTile.adaptive(
                       key: const ValueKey('biometric_unlock_switch'),
-                      title: const Text('Biometric Unlock'),
+                      title: Text(l10n.securityBiometricUnlockTitle),
                       subtitle: Text(
                         lockState.biometricsAvailable
-                            ? 'Unlock with Face ID or fingerprint'
-                            : 'Unavailable on this device',
+                            ? l10n.securityBiometricAvailableSubtitle
+                            : l10n.securityBiometricUnavailableSubtitle,
                       ),
                       value: lockState.biometricsEnabled,
                       onChanged: lockState.biometricsAvailable
@@ -130,12 +138,8 @@ class AppLockSettingsScreen extends ConsumerWidget {
                     ),
                     SwitchListTile.adaptive(
                       key: const ValueKey('block_screenshots_switch'),
-                      title: const Text(
-                        'Block screenshots & app switcher preview',
-                      ),
-                      subtitle: const Text(
-                        'Hides health records from screenshots, screen recordings, and Recents',
-                      ),
+                      title: Text(l10n.securityBlockScreenshotsTitle),
+                      subtitle: Text(l10n.securityBlockScreenshotsSubtitle),
                       value: lockState.blockScreenshots,
                       onChanged: (enabled) => unawaited(
                         _toggleBlockScreenshots(context, ref, enabled),
@@ -144,8 +148,10 @@ class AppLockSettingsScreen extends ConsumerWidget {
                     ListTile(
                       key: const ValueKey('auto_lock_timeout_tile'),
                       leading: const Icon(Icons.timer_outlined),
-                      title: const Text('Auto-Lock'),
-                      subtitle: Text(lockState.autoLockTimeout.label),
+                      title: Text(l10n.securityAutoLockTitle),
+                      subtitle: Text(
+                        _timeoutLabel(l10n, lockState.autoLockTimeout),
+                      ),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => unawaited(
                         _pickAutoLockTimeout(
@@ -163,16 +169,16 @@ class AppLockSettingsScreen extends ConsumerWidget {
                     ListTile(
                       key: const ValueKey('change_pin_tile'),
                       leading: const Icon(Icons.pin_outlined),
-                      title: const Text('Change PIN'),
-                      subtitle: const Text('Update your 6-digit unlock PIN'),
+                      title: Text(l10n.securityChangePinTitle),
+                      subtitle: Text(l10n.securityChangePinSubtitle),
                       trailing: const Icon(Icons.chevron_right_rounded),
                       onTap: () => unawaited(_startRotatePinFlow(context, ref)),
                     ),
                     ListTile(
                       key: const ValueKey('lock_now_tile'),
                       leading: const Icon(Icons.lock_clock_outlined),
-                      title: const Text('Lock Now'),
-                      subtitle: const Text('Immediately require unlock'),
+                      title: Text(l10n.securityLockNowTitle),
+                      subtitle: Text(l10n.securityLockNowSubtitle),
                       onTap: () => ref
                           .read(appLockControllerProvider.notifier)
                           .lockNow(),
@@ -184,7 +190,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
                         color: Theme.of(context).colorScheme.error,
                       ),
                       title: Text(
-                        'Turn Off App Lock',
+                        l10n.securityTurnOffAppLock,
                         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                           color: Theme.of(context).colorScheme.error,
                           fontWeight: FontWeight.w600,
@@ -213,8 +219,9 @@ class AppLockSettingsScreen extends ConsumerWidget {
         .setBiometricsEnabled(enabled);
     if (!context.mounted) return;
     if (result is Failure<void>) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error.message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error.localizedMessage(context.l10n))),
+      );
     }
   }
 
@@ -228,8 +235,9 @@ class AppLockSettingsScreen extends ConsumerWidget {
         .setBlockScreenshots(enabled);
     if (!context.mounted) return;
     if (result is Failure<void>) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error.message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error.localizedMessage(context.l10n))),
+      );
     }
   }
 
@@ -243,6 +251,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
       useSafeArea: true,
       showDragHandle: true,
       builder: (sheetContext) {
+        final l10n = sheetContext.l10n;
         return SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -252,7 +261,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
                 child: Align(
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'Auto-Lock Timeout',
+                    l10n.securityAutoLockTimeoutTitle,
                     style: Theme.of(sheetContext)
                         .textTheme
                         .titleMediumEmphasized,
@@ -262,7 +271,7 @@ class AppLockSettingsScreen extends ConsumerWidget {
               for (final option in AutoLockTimeout.values)
                 ListTile(
                   key: ValueKey('timeout_option_${option.storageValue}'),
-                  title: Text(option.label),
+                  title: Text(_timeoutLabel(l10n, option)),
                   trailing: option == current
                       ? Icon(
                           Icons.check_rounded,
@@ -284,16 +293,18 @@ class AppLockSettingsScreen extends ConsumerWidget {
         .setAutoLockTimeout(selected);
     if (!context.mounted) return;
     if (result is Failure<void>) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(result.error.message)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(result.error.localizedMessage(context.l10n))),
+      );
     }
   }
 
   Future<void> _startEnablePinFlow(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => _PinWorkflowScreen(
-          appBarTitle: 'Set Up PIN Lock',
+          appBarTitle: l10n.securitySetupPinLock,
           mode: _PinWorkflowMode.enable,
           onEnable: (pin) => ref
               .read(appLockControllerProvider.notifier)
@@ -302,15 +313,17 @@ class AppLockSettingsScreen extends ConsumerWidget {
       ),
     );
     if (!context.mounted || completed != true) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('App lock enabled')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.securityAppLockEnabled)),
+    );
   }
 
   Future<void> _startRotatePinFlow(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => _PinWorkflowScreen(
-          appBarTitle: 'Change PIN',
+          appBarTitle: l10n.securityChangePinTitle,
           mode: _PinWorkflowMode.rotate,
           onRotate: (currentPin, newPin) => ref
               .read(appLockControllerProvider.notifier)
@@ -320,14 +333,15 @@ class AppLockSettingsScreen extends ConsumerWidget {
     );
     if (!context.mounted || completed != true) return;
     ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('PIN updated')));
+        .showSnackBar(SnackBar(content: Text(context.l10n.securityPinUpdated)));
   }
 
   Future<void> _startDisablePinFlow(BuildContext context, WidgetRef ref) async {
+    final l10n = context.l10n;
     final completed = await Navigator.of(context).push<bool>(
       MaterialPageRoute<bool>(
         builder: (_) => _PinWorkflowScreen(
-          appBarTitle: 'Turn Off App Lock',
+          appBarTitle: l10n.securityTurnOffAppLock,
           mode: _PinWorkflowMode.disable,
           onDisable: (currentPin) => ref
               .read(appLockControllerProvider.notifier)
@@ -336,8 +350,9 @@ class AppLockSettingsScreen extends ConsumerWidget {
       ),
     );
     if (!context.mounted || completed != true) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('App lock turned off')));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.securityAppLockTurnedOff)),
+    );
   }
 }
 
@@ -371,32 +386,31 @@ class _PinWorkflowScreenState extends State<_PinWorkflowScreen> {
   String? _errorMessage;
   bool _isBusy = false;
 
-  String get _stepTitle {
+  String _stepTitle(AppLocalizations l10n) {
     return switch (widget.mode) {
       _PinWorkflowMode.enable =>
-        _step == 0 ? 'Create a 6-digit PIN' : 'Confirm your PIN',
+        _step == 0 ? l10n.securityCreatePinTitle : l10n.securityConfirmPinTitle,
       _PinWorkflowMode.rotate => switch (_step) {
-        0 => 'Enter Current PIN',
-        1 => 'Enter New PIN',
-        _ => 'Confirm New PIN',
+        0 => l10n.securityEnterCurrentPinTitle,
+        1 => l10n.securityEnterNewPinTitle,
+        _ => l10n.securityConfirmNewPinTitle,
       },
-      _PinWorkflowMode.disable => 'Enter Current PIN',
+      _PinWorkflowMode.disable => l10n.securityEnterCurrentPinTitle,
     };
   }
 
-  String get _stepSubtitle {
+  String _stepSubtitle(AppLocalizations l10n) {
     return switch (widget.mode) {
       _PinWorkflowMode.enable =>
         _step == 0
-            ? 'Choose a 6-digit PIN to lock your health records'
-            : 'Re-enter your 6-digit PIN to confirm',
+            ? l10n.securityCreatePinSubtitle
+            : l10n.securityConfirmPinSubtitle,
       _PinWorkflowMode.rotate => switch (_step) {
-        0 => 'Verify your current 6-digit PIN',
-        1 => 'Choose a new 6-digit PIN',
-        _ => 'Re-enter your new 6-digit PIN to confirm',
+        0 => l10n.securityEnterCurrentPinSubtitle,
+        1 => l10n.securityEnterNewPinSubtitle,
+        _ => l10n.securityConfirmNewPinSubtitle,
       },
-      _PinWorkflowMode.disable =>
-        'Confirm your current PIN to turn off app lock',
+      _PinWorkflowMode.disable => l10n.securityDisablePinSubtitle,
     };
   }
 
@@ -435,7 +449,7 @@ class _PinWorkflowScreenState extends State<_PinWorkflowScreen> {
             _firstNewPin = null;
             _entered = '';
             _step = 0;
-            _errorMessage = 'PINs did not match. Try again.';
+            _errorMessage = context.l10n.securityPinsMismatchError;
           });
           return;
         }
@@ -457,7 +471,7 @@ class _PinWorkflowScreenState extends State<_PinWorkflowScreen> {
           if (pin == _currentPin) {
             setState(() {
               _entered = '';
-              _errorMessage = 'New PIN must be different from current PIN.';
+              _errorMessage = context.l10n.securityNewPinSameError;
             });
             return;
           }
@@ -473,7 +487,7 @@ class _PinWorkflowScreenState extends State<_PinWorkflowScreen> {
             _firstNewPin = null;
             _entered = '';
             _step = 1;
-            _errorMessage = 'New PINs did not match. Try again.';
+            _errorMessage = context.l10n.securityNewPinsMismatchError;
           });
           return;
         }
@@ -501,19 +515,20 @@ class _PinWorkflowScreenState extends State<_PinWorkflowScreen> {
           _currentPin = null;
           _firstNewPin = null;
           _step = resetToStep;
-          _errorMessage = error.message;
+          _errorMessage = error.localizedMessage(context.l10n);
         });
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     return Scaffold(
       appBar: AppBar(title: Text(widget.appBarTitle)),
       body: SafeArea(
         child: PinEntryView(
-          title: _stepTitle,
-          subtitle: _stepSubtitle,
+          title: _stepTitle(l10n),
+          subtitle: _stepSubtitle(l10n),
           enteredLength: _entered.length,
           errorMessage: _errorMessage,
           isBusy: _isBusy,

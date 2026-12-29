@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/theme.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart'
     show RecordSourceType, SourceProvenance;
@@ -25,6 +26,8 @@ void main() {
         late WindowSizeClass result;
         await tester.pumpWidget(
           MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
             home: MediaQuery(
               data: MediaQueryData(size: Size(width, 800)),
               child: Builder(
@@ -55,6 +58,8 @@ void main() {
 
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.light(),
         home: const Scaffold(
           body: ReadableWidthContainer(
@@ -88,6 +93,8 @@ void main() {
         List<DisplayFeature> features = const [],
       }) {
         return MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
           theme: AppTheme.light(),
           home: MediaQuery(
             data: MediaQueryData(size: size, displayFeatures: features),
@@ -169,6 +176,8 @@ void main() {
     String query = 'glucose';
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.light(),
         home: StatefulBuilder(
           builder: (context, setState) {
@@ -255,6 +264,8 @@ void main() {
     int? selected;
     await tester.pumpWidget(
       MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         theme: AppTheme.light(),
         home: Scaffold(
           body: StatefulBuilder(

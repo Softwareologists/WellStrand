@@ -1,4 +1,5 @@
 import 'package:equatable/equatable.dart';
+import 'package:phr/core/l10n/explanation_strings.dart';
 import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/insights/domain/home_readings.dart';
@@ -43,6 +44,7 @@ String _withUnit(String value, String unit) =>
 List<VisitQuestion> buildVisitQuestions(
   VisitFacts facts, {
   required DateTime today,
+  ExplanationStrings strings = const EnglishExplanationStrings(),
 }) {
   final questions = <VisitQuestion>[];
 
@@ -50,21 +52,19 @@ List<VisitQuestion> buildVisitQuestions(
     final changed = c.previous.status != c.latest.status;
     final unchanged = c.previous.valueText == c.latest.valueText && !changed;
     if (unchanged || (!c.latest.status.isOutOfRange && !changed)) continue;
-    final word = switch (c.change.direction) {
-      ChangeDirection.down => 'drop',
-      ChangeDirection.up => 'rise',
-      ChangeDirection.same => 'change',
-    };
+    final word = strings.labChangeDirectionWord(c.change.direction.name);
     questions.add(
       VisitQuestion(
         id: 'labChange:${c.canonicalCode}:${formatFactDate(c.latest.date)}',
         kind: QuestionKind.labChange,
-        text:
-            'My ${_inSentence(c.test)} went from '
-            '${_withUnit(c.previous.valueText, c.previous.unit)} on '
-            '${formatFactDate(c.previous.date)} to '
-            '${_withUnit(c.latest.valueText, c.latest.unit)} on '
-            '${formatFactDate(c.latest.date)}. Is this $word of any concern?',
+        text: strings.labChangeQuestion(
+          test: _inSentence(c.test),
+          previousValue: _withUnit(c.previous.valueText, c.previous.unit),
+          previousDate: formatFactDate(c.previous.date, locale: strings.locale),
+          latestValue: _withUnit(c.latest.valueText, c.latest.unit),
+          latestDate: formatFactDate(c.latest.date, locale: strings.locale),
+          directionWord: word,
+        ),
       ),
     );
   }
@@ -73,8 +73,8 @@ List<VisitQuestion> buildVisitQuestions(
     final age = daysBetween(localDay(u.latest.date), localDay(today));
     if (age <= _retestAfterDays) continue;
     final flag = switch (u.latest.status) {
-      ResultStatus.low => 'low',
-      ResultStatus.high => 'high',
+      ResultStatus.low => strings.flagLow,
+      ResultStatus.high => strings.flagHigh,
       _ => null,
     };
     if (flag == null) continue;
@@ -82,10 +82,11 @@ List<VisitQuestion> buildVisitQuestions(
       VisitQuestion(
         id: 'notRetested:${u.canonicalCode}',
         kind: QuestionKind.notRetested,
-        text:
-            'My ${_inSentence(u.test)} was flagged $flag on '
-            '${formatFactDate(u.latest.date)} and hasn\'t been retested '
-            'since. Is it time to recheck it?',
+        text: strings.notRetestedQuestion(
+          test: _inSentence(u.test),
+          flag: flag,
+          date: formatFactDate(u.latest.date, locale: strings.locale),
+        ),
       ),
     );
   }
@@ -95,14 +96,18 @@ List<VisitQuestion> buildVisitQuestions(
       VisitQuestion(
         id: 'homeMetricChange:${h.metricId}',
         kind: QuestionKind.homeMetricChange,
-        text:
-            'My average ${_inSentence(h.metric)} was '
-            '${_withUnit(h.previousAverage, h.unit)} from '
-            '${formatFactDate(h.previousStart)} to '
-            '${formatFactDate(h.previousEnd)} and '
-            '${_withUnit(h.currentAverage, h.unit)} from '
-            '${formatFactDate(h.currentStart)} to '
-            '${formatFactDate(h.currentEnd)}. Is this change of any concern?',
+        text: strings.homeMetricChangeQuestion(
+          metric: _inSentence(h.metric),
+          previousAverage: _withUnit(h.previousAverage, h.unit),
+          previousStart: formatFactDate(
+            h.previousStart,
+            locale: strings.locale,
+          ),
+          previousEnd: formatFactDate(h.previousEnd, locale: strings.locale),
+          currentAverage: _withUnit(h.currentAverage, h.unit),
+          currentStart: formatFactDate(h.currentStart, locale: strings.locale),
+          currentEnd: formatFactDate(h.currentEnd, locale: strings.locale),
+        ),
       ),
     );
   }
@@ -113,13 +118,13 @@ List<VisitQuestion> buildVisitQuestions(
       VisitQuestion(
         id: 'hba1cDifference:${formatFactDate(a1c.date)}',
         kind: QuestionKind.hba1cDifference,
-        text:
-            'My HbA1c of ${a1c.percent}% on ${formatFactDate(a1c.date)} '
-            'corresponds to an estimated average glucose of '
-            '${a1c.estimatedAverageGlucose} ${a1c.glucoseUnit}, while my '
-            'home readings in the 90 days before averaged '
-            '${a1c.homeAverageGlucose} ${a1c.glucoseUnit}. '
-            'Is this difference of any concern?',
+        text: strings.hba1cDifferenceQuestion(
+          percent: a1c.percent,
+          date: formatFactDate(a1c.date, locale: strings.locale),
+          estimatedAverageGlucose: a1c.estimatedAverageGlucose,
+          homeAverageGlucose: a1c.homeAverageGlucose,
+          glucoseUnit: a1c.glucoseUnit,
+        ),
       ),
     );
   }

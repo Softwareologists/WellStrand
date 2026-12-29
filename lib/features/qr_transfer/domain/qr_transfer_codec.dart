@@ -26,7 +26,10 @@ class QrTransferCodec {
   }) async {
     if (maxChunkBytes <= 0) {
       return const Failure(
-        ValidationFailure('QR chunk size must be positive.'),
+        ValidationFailure(
+          'QR chunk size must be positive.',
+          code: AppFailureCode.qrChunkSizeInvalid,
+        ),
       );
     }
 
@@ -227,7 +230,13 @@ class QrTransferReassembler {
     for (var i = 1; i <= _totalFrames; i++) {
       final chunk = _chunks[i];
       if (chunk == null) {
-        return Failure(ValidationFailure('Missing frame $i during assembly.'));
+        return Failure(
+          ValidationFailure(
+            'Missing frame $i during assembly.',
+            code: AppFailureCode.qrMissingFrame,
+            params: {'frame': i},
+          ),
+        );
       }
       builder.add(chunk);
     }
@@ -261,7 +270,10 @@ class QrTransferReassembler {
     }
     if (decoded is! Map<String, Object?>) {
       return const Failure(
-        ValidationFailure('Decoded transfer payload is not a FHIR Bundle.'),
+        ValidationFailure(
+          'Decoded transfer payload is not a FHIR Bundle.',
+          code: AppFailureCode.qrPayloadNotBundle,
+        ),
       );
     }
 

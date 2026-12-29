@@ -1,0 +1,2402 @@
+{
+  "@@locale": "en",
+  "appTitle": "WellStrand",
+  "@appTitle": {
+    "description": "Application title shown by the operating system."
+  },
+  "commonCancel": "Cancel",
+  "commonClose": "Close",
+  "commonContinue": "Continue",
+  "commonDiscard": "Discard",
+  "commonDone": "Done",
+  "commonDelete": "Delete",
+  "commonEdit": "Edit",
+  "commonNotNow": "Not now",
+  "commonOff": "Off",
+  "commonOn": "On",
+  "commonRemove": "Remove",
+  "commonReset": "Reset",
+  "commonRetry": "Retry",
+  "commonSaveChanges": "Save Changes",
+  "commonSwitch": "Switch",
+  "commonImportPdf": "Import PDF",
+  "statusNormal": "Normal",
+  "statusReview": "Review",
+  "statusVeryHigh": "Very High",
+  "statusHigh": "High",
+  "statusVeryLow": "Very Low",
+  "statusLow": "Low",
+  "statusOutOfRange": "Out of Range",
+  "statusRecorded": "Recorded",
+  "pdfPreviewPreviousPageTooltip": "Previous page",
+  "pdfPreviewNextPageTooltip": "Next page",
+  "pdfPreviewPageOfTotal": "Page {currentPage} of {pageCount}",
+  "@pdfPreviewPageOfTotal": {
+    "placeholders": {
+      "currentPage": {
+        "type": "int"
+      },
+      "pageCount": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfPreviewUnavailable": "Page preview unavailable.",
+  "shellNavOverview": "Overview",
+  "shellNavRecords": "Records",
+  "shellNavTrends": "Trends",
+  "shellNavSettings": "Settings",
+  "shellCollapseNavigationTooltip": "Collapse navigation",
+  "shellExpandNavigationTooltip": "Expand navigation",
+  "shellResumeImportTitle": "Unfinished lab import",
+  "shellResumeImportDefaultReport": "Lab report",
+  "shellResumeImportBody": "You have an unfinished review for \"{reportLabel}\" ({count} {count, plural, =1{result} other{results}}). Would you like to continue reviewing or discard it?",
+  "@shellResumeImportBody": {
+    "placeholders": {
+      "reportLabel": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shellResumeImportBodyForProfile": "You have an unfinished review for \"{reportLabel}\" ({count} {count, plural, =1{result} other{results}}) for {profileName}. Would you like to continue reviewing or discard it?",
+  "@shellResumeImportBodyForProfile": {
+    "placeholders": {
+      "reportLabel": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "profileName": {
+        "type": "String"
+      }
+    }
+  },
+  "shellResumeImportSavedMatchesNote": "Any test name matches you chose stay saved if you discard.",
+  "importSavedTemplateLearned": "Saved {reportTitle} · Lab format remembered",
+  "@importSavedTemplateLearned": {
+    "placeholders": {
+      "reportTitle": {
+        "type": "String"
+      }
+    }
+  },
+  "importSavedWithCount": "Saved {reportTitle} ({count, plural, =1{1 result} other{{count} results}})",
+  "@importSavedWithCount": {
+    "placeholders": {
+      "reportTitle": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importDiscardTitle": "Discard Import?",
+  "importDiscardBodySavedMatches": "Any extracted results and edits will be discarded. The test name matches you chose stay saved.",
+  "importDiscardBodyNothingSaved": "Any extracted results and edits will be discarded. Nothing has been saved.",
+  "importKeepEditing": "Keep Editing",
+  "cloudBackupTargetIcloud": "iCloud",
+  "cloudBackupTargetGoogle": "your Google account",
+  "cloudBackupPromptTitle": "Back up your records to {target}?",
+  "@cloudBackupPromptTitle": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackupSetPassphrase": "Set passphrase",
+  "routeSelectProfileImport": "Select a profile before importing a lab report.",
+  "routeLoadProfilesError": "Unable to load profiles: {error}",
+  "@routeLoadProfilesError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "routeSelectReportPlaceholder": "Select a report to view results",
+  "routeReportDetailTitle": "Report Detail",
+  "routeSelectProfileReportDetail": "Select a profile to view report details.",
+  "routeVisitPrepTitle": "Prepare for a visit",
+  "routeSelectProfileVisitPrep": "Select a profile to prepare a visit.",
+  "routeSelectMetricPlaceholder": "Select a metric to inspect its trend",
+  "routeMetricTrendTitle": "Metric Trend",
+  "routeSelectProfileMetricTrend": "Select a profile to view metric trends.",
+  "routeLoincDialogTitle": "LOINC",
+  "routeHealthSyncTitle": "Health Sync",
+  "routeSelectProfileHealthSync": "Select a profile before syncing health data.",
+  "routeQrTransferTitle": "Dynamic QR Transfer",
+  "routeSelectProfileQr": "Select a profile before sharing via QR.",
+  "routeDoctorSummaryPdfTitle": "Doctor Summary PDF",
+  "routeSelectProfilePdf": "Select a profile before generating a PDF report.",
+  "settingsNotSetUp": "Not set up",
+  "settingsTitle": "Settings",
+  "settingsSectionFamily": "Family",
+  "settingsManageProfilesTitle": "Manage Profiles",
+  "settingsManageProfilesSubtitle": "Add, edit, switch, or remove family profiles",
+  "settingsProfileCount": "{count, plural, =1{1 profile} other{{count} profiles}}",
+  "@settingsProfileCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsSectionAutoBackup": "Automatic Backup",
+  "settingsCloudBackupTitle": "Cloud Backup",
+  "settingsCloudBackupSubtitleIos": "Automatic backup to iCloud",
+  "settingsCloudBackupSubtitleAndroid": "Automatic backup to your Google account",
+  "settingsSectionLabImport": "Lab Import",
+  "settingsLearnedTemplatesTitle": "Learned Lab Formats",
+  "settingsLearnedTemplatesSubtitle": "Saved lab report layouts for faster imports",
+  "settingsKeepOriginalPdfsTitle": "Keep Original PDFs",
+  "settingsKeepOriginalPdfsSubtitle": "Save original PDF files after import",
+  "settingsSectionDisplayUnits": "Display & Units",
+  "settingsPreferredUnitSystemTitle": "Preferred Unit System",
+  "settingsPreferredUnitSystemSubtitle": "US conventional (mg/dL) or international SI (mmol/L)",
+  "settingsUnitConventional": "Conventional",
+  "settingsUnitSi": "SI (Metric)",
+  "settingsResetCustomUnitsTitle": "Reset custom units ({count})",
+  "@settingsResetCustomUnitsTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsResetCustomUnitsSubtitle": "Use preferred unit system for all metrics",
+  "settingsResetCustomUnitsDialogTitle": "Reset custom units?",
+  "settingsResetCustomUnitsDialogBody": "All metrics will return to your preferred unit system.",
+  "settingsSectionSharingData": "Sharing & Data",
+  "settingsExportShareTitle": "Export & Share",
+  "settingsExportShareSubtitle": "Doctor PDF, Dynamic QR, or Health File",
+  "settingsLocalBackupTitle": "Local Backup & Restore",
+  "settingsLocalBackupSubtitle": "Encrypted backup files and FHIR R4 portability",
+  "settingsSectionConnectedHealth": "Connected Health",
+  "settingsHealthSyncTitle": "Health Sync",
+  "settingsHealthSyncSubtitleIos": "Sync vitals and activity with Apple Health",
+  "settingsHealthSyncSubtitleAndroid": "Sync vitals and activity with Health Connect",
+  "settingsSectionSecurity": "Security",
+  "settingsAppLockTitle": "App Lock",
+  "settingsAppLockSubtitle": "PIN and biometric protection for your health records",
+  "settingsSectionAbout": "About",
+  "settingsMatchRulesTitle": "Test name matches",
+  "settingsMatchRulesSubtitle": "Names you joined or kept apart",
+  "settingsLoincTitle": "Lab test terminology",
+  "settingsLoincVersion": "LOINC {version}",
+  "@settingsLoincVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLoincNotBundled": "LOINC data not bundled",
+  "settingsPrivacyPolicyTitle": "Privacy Policy",
+  "settingsPrivacyPolicySubtitle": "How {appName} keeps your records private",
+  "@settingsPrivacyPolicySubtitle": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsLicensesTitle": "Open source licenses",
+  "settingsLicensesSubtitle": "Software {appName} is built with",
+  "@settingsLicensesSubtitle": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsFooterTagline": "Private, local-first health vault",
+  "settingsMatchRulesLoadError": "Failed to load test name matches: {error}",
+  "@settingsMatchRulesLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsMatchRulesEmpty": "No saved matches yet. When you accept or reject a suggested match during import, it appears here.",
+  "settingsMatchRulesJoinedWith": "Joined with {target}",
+  "@settingsMatchRulesJoinedWith": {
+    "placeholders": {
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsMatchRulesAnotherTest": "another test",
+  "settingsMatchRulesKeptSeparate": "Kept separate",
+  "settingsMatchRulesRemoveTitle": "Remove this match?",
+  "settingsMatchRulesRemoveBody": "Past readings with this name go back to their own trend.",
+  "settingsMatchRulesRemoveError": "Couldn't remove the match",
+  "settingsPrivacyPolicyLoadError": "Could not load the privacy policy.",
+  "securityVaultLockedSemantics": "{appName} vault locked",
+  "@securityVaultLockedSemantics": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "securityAppLockedTitle": "{appName} Locked",
+  "@securityAppLockedTitle": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "securityUnlockPaused": "Unlock temporarily paused",
+  "securityEnterPinPrompt": "Enter your 6-digit PIN to view your health records",
+  "securityTooManyAttempts": "Too many failed attempts. Try again in {seconds}s.",
+  "@securityTooManyAttempts": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "securityLoadSettingsError": "Unable to load security settings: {error}",
+  "@securityLoadSettingsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "securityProtectRecordsTitle": "Protect Your Health Records",
+  "securityProtectRecordsBody": "Require a 6-digit PIN or device biometrics when opening {appName} or returning from the background.",
+  "@securityProtectRecordsBody": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "securitySetupPinLock": "Set Up PIN Lock",
+  "securityBlockScreenshotsTitle": "Block screenshots & app switcher preview",
+  "securityBlockScreenshotsSubtitle": "Hides health records from screenshots, screen recordings, and Recents",
+  "securityBiometricUnlockTitle": "Biometric Unlock",
+  "securityBiometricAvailableSubtitle": "Unlock with Face ID or fingerprint",
+  "securityBiometricUnavailableSubtitle": "Unavailable on this device",
+  "securityAutoLockTitle": "Auto-Lock",
+  "securityAutoLockTimeoutTitle": "Auto-Lock Timeout",
+  "securityTimeoutImmediate": "Immediately",
+  "securityTimeout30s": "After 30 seconds",
+  "securityTimeout1m": "After 1 minute",
+  "securityTimeout5m": "After 5 minutes",
+  "securityTimeout15m": "After 15 minutes",
+  "securityTimeoutNever": "Never",
+  "securityChangePinTitle": "Change PIN",
+  "securityChangePinSubtitle": "Update your 6-digit unlock PIN",
+  "securityLockNowTitle": "Lock Now",
+  "securityLockNowSubtitle": "Immediately require unlock",
+  "securityTurnOffAppLock": "Turn Off App Lock",
+  "securityAppLockEnabled": "App lock enabled",
+  "securityPinUpdated": "PIN updated",
+  "securityAppLockTurnedOff": "App lock turned off",
+  "securityCreatePinTitle": "Create a 6-digit PIN",
+  "securityConfirmPinTitle": "Confirm your PIN",
+  "securityEnterCurrentPinTitle": "Enter Current PIN",
+  "securityEnterNewPinTitle": "Enter New PIN",
+  "securityConfirmNewPinTitle": "Confirm New PIN",
+  "securityCreatePinSubtitle": "Choose a 6-digit PIN to lock your health records",
+  "securityConfirmPinSubtitle": "Re-enter your 6-digit PIN to confirm",
+  "securityEnterCurrentPinSubtitle": "Verify your current 6-digit PIN",
+  "securityEnterNewPinSubtitle": "Choose a new 6-digit PIN",
+  "securityConfirmNewPinSubtitle": "Re-enter your new 6-digit PIN to confirm",
+  "securityDisablePinSubtitle": "Confirm your current PIN to turn off app lock",
+  "securityPinsMismatchError": "PINs did not match. Try again.",
+  "securityNewPinSameError": "New PIN must be different from current PIN.",
+  "securityNewPinsMismatchError": "New PINs did not match. Try again.",
+  "securityPinEntrySemantics": "PIN entry, {entered} of {total} digits entered",
+  "@securityPinEntrySemantics": {
+    "placeholders": {
+      "entered": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "securityUnlockBiometricsTooltip": "Unlock with biometrics",
+  "securityBackspaceTooltip": "Backspace",
+  "profilesAddProfile": "Add Profile",
+  "profilesLoadError": "Failed to load profiles: {error}",
+  "@profilesLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesEmpty": "No family profiles yet.",
+  "profilesSwitchedTo": "Switched to {name}.",
+  "@profilesSwitchedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesDeleteTitle": "Delete Profile",
+  "profilesDeleteConfirm": "Permanently delete {name}, {reports}, and {metrics}? This cannot be undone.",
+  "@profilesDeleteConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesReportCount": "{count, plural, =1{1 report} other{{count} reports}}",
+  "@profilesReportCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilesHealthMetricCount": "{count, plural, =1{1 health metric} other{{count} health metrics}}",
+  "@profilesHealthMetricCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilesMetricCount": "{count, plural, =1{1 metric} other{{count} metrics}}",
+  "@profilesMetricCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilesAgeYears": "{count, plural, =1{1 yr} other{{count} yrs}}",
+  "@profilesAgeYears": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profilesDeleted": "Deleted {name}.",
+  "@profilesDeleted": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesActiveBadge": "Active",
+  "profilesSwitchProfileTitle": "Switch Profile",
+  "profilesAddFamilyMember": "Add Family Member",
+  "profilesManageAllProfiles": "Manage All Profiles",
+  "profilesSwitchChevron": "Switch ›",
+  "profilesEditDetails": "Edit Details",
+  "profilesEditProfileTitle": "Edit Profile",
+  "profilesOnboardingSemantics": "{appName} private health vault",
+  "@profilesOnboardingSemantics": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesOnboardingEyebrow": "WELCOME TO {appNameUpper}",
+  "@profilesOnboardingEyebrow": {
+    "placeholders": {
+      "appNameUpper": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesOnboardingTitle": "Create Your Profile",
+  "profilesCreateProfile": "Create Profile",
+  "profilesOnboardingSubtitle": "Keep lab reports and health trends organized for yourself and your family.",
+  "profilesFullNameRequiredLabel": "Full Name *",
+  "profilesFullNameLabel": "Full Name",
+  "profilesFullNameEmptyError": "Please enter a profile name.",
+  "profilesDobLabel": "Date of Birth (Optional)",
+  "profilesDobSelectDate": "Select date",
+  "profilesDobSemantics": "Date of Birth, {date}",
+  "@profilesDobSemantics": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "profilesDobClearTooltip": "Clear date of birth",
+  "profilesGenderLabel": "Sex / Gender (Optional)",
+  "profilesGenderFemale": "Female",
+  "profilesGenderMale": "Male",
+  "profilesGenderOther": "Other",
+  "profilesRelationshipLabel": "Relationship",
+  "profilesRelSelf": "Self",
+  "profilesRelSpouse": "Spouse",
+  "profilesRelParent": "Parent",
+  "profilesRelChild": "Child",
+  "profilesRelOther": "Other",
+  "exportWhatToInclude": "What to include",
+  "exportScopeLatestSummary": "Latest Summary",
+  "exportScopeLast12Months": "Last 12 Months",
+  "exportScopeAllRecords": "All Records",
+  "exportShareViaQrTitle": "Share via Dynamic QR",
+  "exportShareViaQrSubtitle": "Send health records directly to another phone or clinic screen, offline.",
+  "exportDoctorPdfTitle": "Doctor Summary PDF",
+  "exportDoctorPdfSubtitle": "Printable summary & trends for WhatsApp, email, or clinic visits.",
+  "exportHealthFileTitle": "Health Record File",
+  "exportHealthFileSubtitle": "Save or copy a portable health record file for {name}.",
+  "@exportHealthFileSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "exportLocalBackupTitle": "Encrypted Local Backup",
+  "exportLocalBackupSubtitle": "Back up or restore all profiles with a passphrase.",
+  "exportScanQrButton": "Scan QR to Receive Records",
+  "exportSavedFileStatus": "Saved {name}'s health file ({reports}, {metrics}) to {path}.",
+  "@exportSavedFileStatus": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      },
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "exportCopiedFileStatus": "Copied {name}'s health file ({reports}, {metrics}) to clipboard.",
+  "@exportCopiedFileStatus": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "exportCancelled": "Export cancelled.",
+  "recordsActiveFilterClear": "{count} active · Clear",
+  "@recordsActiveFilterClear": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsFilterByDateTitle": "Filter by date",
+  "recordsDateRangeAny": "Any time",
+  "recordsDateRangeLast30Days": "Last 30 days",
+  "recordsDateRangeLast6Months": "Last 6 months",
+  "recordsDateRangeLastYear": "Last year",
+  "recordsDateRangeCustom": "Custom date range...",
+  "recordsSearchHint": "Search tests, aliases (FBS, A1c), labs...",
+  "recordsClearSearchTooltip": "Clear search",
+  "recordsFlaggedOnly": "Flagged only",
+  "recordsAllSources": "All sources",
+  "recordsSourceLabPdf": "Lab PDF",
+  "recordsSourceVendorDevice": "Device / App",
+  "recordsSourceHealthConnect": "Health Connect",
+  "recordsSourceHealthKit": "Apple Health",
+  "recordsSourceFhirImport": "FHIR Import",
+  "recordsSourceManual": "Manual",
+  "recordsLoadError": "Unable to load medical records: {error}",
+  "@recordsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsEmptySemantics": "No medical records yet",
+  "recordsEmptyTitle": "No records yet",
+  "recordsEmptyTitleForProfile": "No records yet for {name}",
+  "@recordsEmptyTitleForProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsEmptyBody": "Import a lab report PDF to organize test results and track changes over time.",
+  "recordsNoMatchesTitle": "No matching records",
+  "recordsNoMatchesBody": "Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.",
+  "recordsClearFilters": "Clear filters",
+  "recordsNormalCount": "{count} Normal",
+  "@recordsNormalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsOutOfRangeCount": "{count} Out of Range",
+  "@recordsOutOfRangeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsMatchedPrefix": "Matched: ",
+  "recordsPdfBadge": "PDF",
+  "recordsOverviewExport": "Export",
+  "recordsOverviewLabReportsLabel": "Lab Reports",
+  "recordsOverviewHealthMetricsLabel": "Health Metrics",
+  "recordsLatestReportTitle": "Latest Report",
+  "recordsSeeAllChevron": "See all ›",
+  "recordsLatestReportEmpty": "No reports yet for {name}. Everything stays private on this device.",
+  "@recordsLatestReportEmpty": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsEmptyStepImportTitle": "Import a lab PDF",
+  "recordsEmptyStepImportSubtitle": "Extracted privately on this device",
+  "recordsEmptyStepReviewTitle": "Review against the source",
+  "recordsEmptyStepReviewSubtitle": "Verify flagged values side by side",
+  "recordsEmptyStepTrackTitle": "Track trends over time",
+  "recordsEmptyStepTrackSubtitle": "Automatic units and reference ranges",
+  "recordsMetricsToWatchTitle": "Metrics to Watch",
+  "recordsTrendsChevron": "Trends ›",
+  "recordsStatusAbnormal": "Abnormal",
+  "recordsStatusBelowRange": "Below range",
+  "recordsStatusAboveRange": "Above range",
+  "recordsReadingCount": "{count, plural, =1{1 reading} other{{count} readings}}",
+  "@recordsReadingCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsSourceCount": "{count, plural, =1{1 source} other{{count} sources}}",
+  "@recordsSourceCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsDeleteReportTitle": "Delete report?",
+  "recordsDeleteReportMenu": "Delete report",
+  "recordsDeleteReportBody": "Permanently delete {title} from {date} and its {results}? This cannot be undone.",
+  "@recordsDeleteReportBody": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "results": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsDeleteReportPlatformSuffix": "{count, plural, =1{{appName} will also remove the copy it saved to {platform}.} other{{appName} will also remove the copies it saved to {platform}.}}",
+  "@recordsDeleteReportPlatformSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "appName": {
+        "type": "String"
+      },
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsResultCount": "{count, plural, =1{1 result} other{{count} results}}",
+  "@recordsResultCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsReportDeleted": "Report deleted.",
+  "recordsReportDeletedWithPlatform": "{count, plural, =1{Report deleted. {appName} will remove its {platform} copy at the next sync.} other{Report deleted. {appName} will remove its {platform} copies at the next sync.}}",
+  "@recordsReportDeletedWithPlatform": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "appName": {
+        "type": "String"
+      },
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsLoadReportError": "Unable to load report: {error}",
+  "@recordsLoadReportError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsReportNotFound": "Report not found",
+  "recordsBack": "Back",
+  "recordsFilterAllCount": "All ({count})",
+  "@recordsFilterAllCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsFilterOutOfRangeCount": "Out of Range ({count})",
+  "@recordsFilterOutOfRangeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsFilterNormalCount": "Normal ({count})",
+  "@recordsFilterNormalCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsFilterNoResults": "No results match the selected filter.",
+  "recordsViewOriginalPdf": "View Original PDF",
+  "recordsOriginalPdfNotKeptTitle": "Original PDF not kept",
+  "recordsOriginalPdfNotKeptSubtitle": "Extracted results remain stored in structured FHIR format.",
+  "recordsOriginalPdfTitle": "Original PDF",
+  "recordsPagePreviewEmpty": "Page preview is empty.",
+  "recordsZoomPercent": "Zoom: {percent}%",
+  "@recordsZoomPercent": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsPanelFlaggedCount": "{count} flagged",
+  "@recordsPanelFlaggedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "recordsLabLabel": "Lab label: {label}",
+  "@recordsLabLabel": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsHideDetailsTooltip": "Hide details",
+  "recordsShowDetailsTooltip": "Show details",
+  "recordsExpectedValue": "Expected: {text}",
+  "@recordsExpectedValue": {
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsReportedValue": "Reported: {value}",
+  "@recordsReportedValue": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsRefValue": "Ref: {range}",
+  "@recordsRefValue": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "recordsMetaLoincCode": "LOINC Code",
+  "recordsMetaNormalized": "Normalized",
+  "recordsMetaReferenceText": "Reference Text",
+  "recordsMetaSource": "Source",
+  "trendsLoadError": "Unable to load trends: {error}",
+  "@trendsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsEmptySemantics": "No health trends yet",
+  "trendsEmptyTitle": "No health trends yet",
+  "trendsEmptyTitleForProfile": "No health trends yet for {name}",
+  "@trendsEmptyTitleForProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsEmptyBody": "Health metrics from imported lab reports and connected apps will appear here over time.",
+  "trendsFilterAll": "All",
+  "trendsFilterOutOfRange": "Out of range",
+  "trendsFilterOutOfRangeCount": "Out of range · {count}",
+  "@trendsFilterOutOfRangeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "trendsNoOutOfRangeTitle": "No out-of-range metrics",
+  "trendsNoOutOfRangeBody": "All latest readings are within normal reference limits.",
+  "trendsShowAllMetrics": "Show all metrics",
+  "trendsQualitativeFlaggedSemantics": "{label}, flagged",
+  "@trendsQualitativeFlaggedSemantics": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsUnitCannotBePlotted": "Unit cannot be plotted",
+  "trendsImportMoreToSeeTrend": "Import more reports to see a trend",
+  "trendsDetailLoadError": "Unable to load metric trend: {error}",
+  "@trendsDetailLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsNoReadingsForMetric": "No readings found for this metric",
+  "trendsMixedUnitsFootnote": "Values reported in other units are converted to {unit}. Reference ranges come from each lab's report.",
+  "@trendsMixedUnitsFootnote": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsRangeNotProvided": "Not provided",
+  "trendsStandaloneReading": "Standalone reading",
+  "trendsLatestHeader": "LATEST · {date}",
+  "@trendsLatestHeader": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsNoChangeSince": "No change since {date}",
+  "@trendsNoChangeSince": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsDeltaSince": "{arrow} {delta} since {date}",
+  "@trendsDeltaSince": {
+    "placeholders": {
+      "arrow": {
+        "type": "String"
+      },
+      "delta": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsRangeLabel": "Range {range}",
+  "@trendsRangeLabel": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsUnconvertibleBanner": "These readings use units that cannot be converted for charting. Review the original values below.",
+  "trendsNoReadingsInPeriod": "No readings in this period",
+  "trendsShowAll": "Show all",
+  "trendsSingleReadingHint": "Only one reading so far. Import another report with {metric} to see a trend.",
+  "@trendsSingleReadingHint": {
+    "placeholders": {
+      "metric": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsNoRefRangeHint": "These reports didn't include a reference range, so readings aren't marked high or low.",
+  "trendsTextResultsNote": "Text results aren't plotted. Values the lab flagged are highlighted.",
+  "trendsReadingsHeader": "Readings",
+  "trendsNewestFirst": "Newest first",
+  "trendsReportedLower": "reported {value}",
+  "@trendsReportedLower": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsNotPlottedHeader": "Not plotted",
+  "trendsInspectAsReported": "As reported",
+  "trendsInspectAsReportedConverted": "{value} (converted)",
+  "@trendsInspectAsReportedConverted": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "trendsInspectLabRange": "Lab's range",
+  "trendsInspectSource": "Source",
+  "trendsInspectReport": "Report",
+  "trendsInspectOrigin": "Origin",
+  "trendsInspectOpenReport": "Open report",
+  "insightsAroundThisTestTitle": "Around this test",
+  "insightsCompareWithTitle": "Compare with",
+  "insightsWeightLabel": "Weight",
+  "insightsHba1cTitle": "HbA1c and home glucose",
+  "insightsHba1cEstimateBody": "Your HbA1c of {percent}% corresponds to an estimated average glucose of {eag}.",
+  "@insightsHba1cEstimateBody": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "eag": {
+        "type": "String"
+      }
+    }
+  },
+  "insightsHba1cHomeAvgBody": "Your home readings over the 90 days before averaged {average}, from readings on {days} days.",
+  "@insightsHba1cHomeAvgBody": {
+    "placeholders": {
+      "average": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      }
+    }
+  },
+  "insightsLabChangeTitle": "Between your last two tests",
+  "insightsDateToDate": "{start} to {end}",
+  "@insightsDateToDate": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "insightsValueToValue": "{previous} to {latest}",
+  "@insightsValueToValue": {
+    "placeholders": {
+      "previous": {
+        "type": "String"
+      },
+      "latest": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingTitle": "Learned Lab Templates",
+  "parsingResetAll": "Reset All",
+  "parsingLoadError": "Failed to load learned templates: {error}",
+  "@parsingLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingEmptySemantics": "No learned lab templates yet",
+  "parsingEmptyTitle": "No learned lab templates yet",
+  "parsingEmptySubtitle": "Confirming a parsed lab report saves its layout here for instant future parsing.",
+  "parsingPageLayoutCount": "{count, plural, =1{1 page layout} other{{count} page layouts}}",
+  "@parsingPageLayoutCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "parsingConfirmedSummary": "{layouts} • Confirmed {count}x",
+  "@parsingConfirmedSummary": {
+    "placeholders": {
+      "layouts": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "parsingResetVendorTooltip": "Reset vendor",
+  "parsingColumnsLabel": "{delimiter} ({count} cols)",
+  "@parsingColumnsLabel": {
+    "placeholders": {
+      "delimiter": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "parsingLayoutMeta": "Confirmed {count}x • #{hash}",
+  "@parsingLayoutMeta": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "hash": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingRemovePageLayoutTooltip": "Remove page layout",
+  "parsingRemovePageLayoutTitle": "Remove Page Layout",
+  "parsingRemovePageLayoutBody": "Remove layout #{hash} from {vendor}?",
+  "@parsingRemovePageLayoutBody": {
+    "placeholders": {
+      "hash": {
+        "type": "String"
+      },
+      "vendor": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingRemovedPageLayout": "Removed page layout from {vendor}.",
+  "@parsingRemovedPageLayout": {
+    "placeholders": {
+      "vendor": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingResetVendorTitle": "Reset Vendor Templates",
+  "parsingResetVendorBody": "Remove all learned page layouts for {vendor}? Future reports will use full parsing until re-confirmed.",
+  "@parsingResetVendorBody": {
+    "placeholders": {
+      "vendor": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingRemovedVendor": "Removed templates for {vendor}.",
+  "@parsingRemovedVendor": {
+    "placeholders": {
+      "vendor": {
+        "type": "String"
+      }
+    }
+  },
+  "parsingResetAllTitle": "Reset All Templates",
+  "parsingResetAllBody": "Clear all learned lab layout templates? Future reports will be parsed from scratch until re-confirmed.",
+  "parsingClearedAll": "Cleared all learned lab templates.",
+  "importReadyToReview": "Lab report ready to review",
+  "importProcessingDefault": "Processing lab report",
+  "importView": "View",
+  "importCheckResultTitle": "Check result",
+  "importFlaggedPosition": "{position} of {total} flagged",
+  "@importFlaggedPosition": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "importFlaggedTotal": "{total} flagged",
+  "@importFlaggedTotal": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "importSaveMatchError": "Couldn't save the match",
+  "importDiscardChangesTitle": "Discard changes?",
+  "importKeepEditingLower": "Keep editing",
+  "importSaveOrDiscardHint": "Save or discard changes to move on",
+  "importPreviousFlaggedTooltip": "Previous flagged",
+  "importNextFlaggedTooltip": "Next flagged",
+  "importAccept": "Accept",
+  "importKeepSeparate": "Keep separate",
+  "importApprove": "Approve",
+  "importSave": "Save",
+  "importTypeNumeric": "Numeric",
+  "importTypeQualitative": "Text / Qualitative",
+  "importTestNameRequiredLabel": "Test Name *",
+  "importTestNameEmptyError": "Please enter a test name.",
+  "importValueRequiredLabel": "Value *",
+  "importRequiredError": "Required",
+  "importInvalidNumberError": "Invalid number",
+  "importUnitLabel": "Unit",
+  "importRefLowLabel": "Ref Low",
+  "importRefHighLabel": "Ref High",
+  "importRefHighRangeError": "Must be >= Ref Low",
+  "importRefTextOptionalLabel": "Reference Text (Optional)",
+  "importResultRequiredLabel": "Result *",
+  "importResultEmptyError": "Please enter a result.",
+  "importExpectedOptionalLabel": "Expected / Reference (Optional)",
+  "importSourcePageLabel": "Source Page",
+  "importPageNumber": "Page {page}",
+  "@importPageNumber": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "importAddTestResultTitle": "Add Test Result",
+  "importEditTestResultTitle": "Edit Test Result",
+  "importAddResult": "Add Result",
+  "importApplyChanges": "Apply Changes",
+  "importMatchedTo": "Matched to {name}",
+  "@importMatchedTo": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importMatchedToWithCode": "Matched to {name} ({code})",
+  "@importMatchedToWithCode": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "importWillRemove": "Will remove",
+  "importChooseMatch": "Choose match",
+  "importCheckValue": "Check value",
+  "importUndo": "Undo",
+  "importCheck": "Check",
+  "importRemoveResultTooltip": "Remove result",
+  "importMissingValue": "Missing value",
+  "importAiPickSuffix": "{label} · AI pick",
+  "@importAiPickSuffix": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "importLooksLikeSingle": "Looks like: {label}",
+  "@importLooksLikeSingle": {
+    "placeholders": {
+      "label": {
+        "type": "String"
+      }
+    }
+  },
+  "importLooksLikePrefix": "Looks like:",
+  "importChangeMatchSemantics": "Change match for {testName}",
+  "@importChangeMatchSemantics": {
+    "placeholders": {
+      "testName": {
+        "type": "String"
+      }
+    }
+  },
+  "importChange": "Change",
+  "importSourcePdfTitle": "Source PDF",
+  "importCancelTooltip": "Cancel import",
+  "importReviewTitle": "Review Lab Report",
+  "importReviewForProfile": "For {name}",
+  "@importReviewForProfile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "importSourceAction": "Source",
+  "importPreparingPdf": "Preparing PDF...",
+  "importUnableToExtractTitle": "Unable to Extract Results",
+  "importCouldNotReadPdf": "Could not read results from this PDF.",
+  "importChooseAnotherPdf": "Choose Another PDF",
+  "importEnterManually": "Enter Results Manually",
+  "importTestResultsHeader": "Test Results ({count})",
+  "@importTestResultsHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importNoResultsYetTitle": "No test results yet",
+  "importNoResultsYetSubtitle": "Tap Add Result above to enter values from your lab report.",
+  "importKeepOriginalPdfTitle": "Keep original PDF",
+  "importKeepOriginalPdfSubtitle": "Save a compressed copy of this PDF with the report",
+  "importAccuracyDisclaimer": "Automated extraction can make mistakes — check every value against your original report before saving.",
+  "importReportDetailsTitle": "Report Details",
+  "importReportTitleRequiredLabel": "Report Title *",
+  "importVendorNameLabel": "Lab / Source Name",
+  "importReportDateOptional": "Report Date (Optional)",
+  "importClearReportDateTooltip": "Clear report date",
+  "importConfirmAndSave": "Confirm & Save",
+  "backupPassphraseTooShort": "Choose a backup passphrase of at least 8 characters.",
+  "backupPassphrasesMismatch": "Backup passphrases do not match.",
+  "backupCreationCancelled": "Backup creation cancelled.",
+  "backupSavedStatus": "Saved backup ({path}): {profiles}, {reports}, {metrics}, {pdfs}.",
+  "@backupSavedStatus": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "profiles": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      },
+      "pdfs": {
+        "type": "String"
+      }
+    }
+  },
+  "backupCreatedStatus": "Created backup ({size}): {profiles}, {reports}, {metrics}.",
+  "@backupCreatedStatus": {
+    "placeholders": {
+      "size": {
+        "type": "String"
+      },
+      "profiles": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "backupPdfCount": "{count, plural, =1{1 PDF} other{{count} PDFs}}",
+  "@backupPdfCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "backupEnterPassphraseFirst": "Enter your backup passphrase first.",
+  "backupPickerUnavailable": "Backup file picker is unavailable on this platform.",
+  "backupReplaceAllTitle": "Replace all existing records?",
+  "backupReplaceAllBody": "Replace All deletes every profile, report, and reading currently on this device and replaces them with the backup file.",
+  "backupReplaceAll": "Replace All",
+  "backupRestoreCancelled": "Restore cancelled.",
+  "backupRestoredStatus": "Restored {fileName}: {profiles}, {reports}, {metrics}, {pdfs}.",
+  "@backupRestoredStatus": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      },
+      "profiles": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      },
+      "pdfs": {
+        "type": "String"
+      }
+    }
+  },
+  "backupFhirExportedStatus": "Exported FHIR R4 file ({path}): {reports}, {metrics}.",
+  "@backupFhirExportedStatus": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "backupFhirExportCancelled": "FHIR export cancelled.",
+  "backupFhirExportUnavailable": "Unable to export FHIR R4 file on this device.",
+  "backupInvalidUtf8Json": "Selected file is not valid UTF-8 JSON.",
+  "backupImportCancelled": "Import cancelled.",
+  "backupFhirImportedStatus": "Imported FHIR records: {profiles}, {reports}, {metrics} ({skipped} existing skipped).",
+  "@backupFhirImportedStatus": {
+    "placeholders": {
+      "profiles": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      },
+      "skipped": {
+        "type": "int"
+      }
+    }
+  },
+  "backupPasteFhirTitle": "Import FHIR R4 JSON",
+  "backupPasteFhirConfirm": "Import",
+  "backupPasteFhirHint": "Paste a FHIR R4 Bundle JSON document",
+  "backupIllustrationSemantics": "Encrypted backup and offline transfer",
+  "backupCreateCardTitle": "Create Encrypted Backup",
+  "backupCreateCardSubtitle": "Save all family profiles, reports, and lab results in a passphrase-protected backup file.",
+  "backupIncludePdfsTitle": "Include original PDFs",
+  "backupIncludePdfsSubtitle": "Keep PDF attachments inside the backup file",
+  "backupPassphraseLabel": "Backup passphrase",
+  "backupPassphraseHelper": "At least 8 characters",
+  "backupShowPassphraseTooltip": "Show passphrase",
+  "backupHidePassphraseTooltip": "Hide passphrase",
+  "backupConfirmPassphraseLabel": "Confirm passphrase",
+  "backupCreateFileButton": "Create Backup File",
+  "backupRestoreCardTitle": "Restore from Backup",
+  "backupRestoreCardSubtitle": "Choose how restored records combine with data already on this device.",
+  "backupModeMerge": "Merge",
+  "backupModeOverwrite": "Overwrite",
+  "backupSelectFileButton": "Select Backup File",
+  "backupFhirCardTitle": "FHIR R4 Health Records",
+  "backupFhirCardSubtitle": "Export or import standard HL7 FHIR R4 bundles for interoperability with clinics and other apps.",
+  "backupExportFhirButton": "Export FHIR",
+  "backupImportFhirButton": "Import FHIR",
+  "cloudBackupEarlierTitle": "Earlier backup",
+  "cloudBackupFromDateTitle": "Backup from {date}",
+  "@cloudBackupFromDateTitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackupPassphraseTooShort": "The passphrase needs at least 8 characters.",
+  "cloudBackupPassphrasesMismatch": "The passphrases do not match.",
+  "cloudBackupPassphraseSaved": "Backup passphrase saved.",
+  "cloudBackupDeleteTitle": "Delete backup?",
+  "cloudBackupDeleteBody": "This deletes the backup file on this phone. Your phone removes its cloud copy at its next backup, and a new file appears at the next change.",
+  "cloudBackupDeleteButton": "Delete backup",
+  "cloudBackupDeleteError": "Unable to delete backup.",
+  "cloudBackupDeleteEarlierTitle": "Delete this backup?",
+  "cloudBackupDeleteEarlierBody": "This can't be undone.",
+  "cloudBackupRestoredEarlier": "Restored {title}.",
+  "@cloudBackupRestoredEarlier": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "cloudBackupWrongPassphrase": "That passphrase doesn't open this backup",
+  "cloudBackupOverviewBody": "Your records are backed up automatically in an encrypted file. Only your backup passphrase opens it. The file leaves out original PDFs and settings, and your phone uploads it with its own backup.",
+  "cloudBackupChangePassphrase": "Change passphrase",
+  "cloudBackupSetPassphraseTitle": "Set a backup passphrase",
+  "cloudBackupUpdateButton": "Update",
+  "cloudBackupSaveButton": "Save",
+  "cloudBackupPhoneBackupNote": "Your phone's own backup must be on for the file to reach the cloud.",
+  "cloudBackupOpenSettingsButton": "Open backup settings",
+  "cloudBackupIcloudInstructions": "Settings › your name › iCloud › iCloud Backup",
+  "cloudBackupAndroidLimitWarning": "Backup is larger than Android's 25 MB limit, so Android won't upload it.",
+  "cloudBackupEarlierSectionTitle": "Earlier backups",
+  "cloudBackupRestoreButton": "Restore",
+  "cloudBackupRestoreEarlierDialogTitle": "Restore your records from an earlier backup?",
+  "cloudBackupThisPassphraseLabel": "This backup's passphrase",
+  "restoreError": "Could not restore the backup. Try again.",
+  "restoreStartFreshError": "Could not start fresh. Try again.",
+  "restoreFromDatePrompt": "Restore your records from {date}?",
+  "@restoreFromDatePrompt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "restoreStartFreshButton": "Start fresh",
+  "healthSyncSyncedWithIssues": "Synced with {count, plural, =1{1 issue} other{{count} issues}}.",
+  "@healthSyncSyncedWithIssues": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncCompleteDuplicates": "Sync complete ({count, plural, =1{1 duplicate} other{{count} duplicates}} skipped).",
+  "@healthSyncCompleteDuplicates": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncComplete": "Sync complete.",
+  "healthSyncNotConfigured": "Health Sync is not configured on this device.",
+  "healthSyncSectionMetrics": "Health Metrics",
+  "healthSyncSectionClinical": "Clinical Records",
+  "healthSyncStatusConnected": "Connected",
+  "healthSyncStatusNotInstalled": "Not installed",
+  "healthSyncStatusUpdateRequired": "Update required",
+  "healthSyncStatusUnavailable": "Unavailable",
+  "healthSyncNotSyncedYet": "Not synced yet",
+  "healthSyncLastSyncedSummary": "Last synced {timestamp} • {imported} imported, {exported} exported{extra}",
+  "@healthSyncLastSyncedSummary": {
+    "placeholders": {
+      "timestamp": {
+        "type": "String"
+      },
+      "imported": {
+        "type": "int"
+      },
+      "exported": {
+        "type": "int"
+      },
+      "extra": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncUpdatedSuffix": ", {count} updated",
+  "@healthSyncUpdatedSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncDeletedSuffix": ", {count} deleted",
+  "@healthSyncDeletedSuffix": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncSyncing": "Syncing…",
+  "healthSyncSyncNow": "Sync Now",
+  "healthSyncGrantPermissions": "Grant Permissions",
+  "healthSyncGuidanceNotInstalled": "{platform} is not installed on this device. Install {platform} from the app store to sync vitals and activity.",
+  "@healthSyncGuidanceNotInstalled": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncGuidanceUpdateRequired": "{platform} needs an update before {appName} can sync health metrics.",
+  "@healthSyncGuidanceUpdateRequired": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      },
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncGuidanceUnsupported": "{platform} is unavailable on this device.",
+  "@healthSyncGuidanceUnsupported": {
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncAllMetricsTitle": "All metrics",
+  "healthSyncAllMetricsImporting": "{enabled} of {total} importing",
+  "@healthSyncAllMetricsImporting": {
+    "placeholders": {
+      "enabled": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncAllMetricsBoth": "{importing} of {totalImport} importing • {exporting} of {totalExport} exporting",
+  "@healthSyncAllMetricsBoth": {
+    "placeholders": {
+      "importing": {
+        "type": "int"
+      },
+      "totalImport": {
+        "type": "int"
+      },
+      "exporting": {
+        "type": "int"
+      },
+      "totalExport": {
+        "type": "int"
+      }
+    }
+  },
+  "healthSyncImportAll": "Import all",
+  "healthSyncExportAll": "Export all",
+  "healthSyncChipFailed": "Failed",
+  "healthSyncChipPermissionNeeded": "Permission needed",
+  "healthSyncAppleReadHint": "No new data from Apple Health. If you expected some, check that reading is allowed in Settings > Health > Data Access & Devices > {appName}.",
+  "@healthSyncAppleReadHint": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncImport": "Import",
+  "healthSyncExport": "Export",
+  "healthSyncImportOnly": "Import only",
+  "healthSyncMenstruationPrivacyNote": "Used only to show the cycle day next to hormone and iron results. Stays on this device.",
+  "healthSyncClinicalHookSubtitle": "Read clinical FHIR observations when supported by your device",
+  "qrReceiveTitle": "Receive via QR",
+  "qrReceiveScannerError": "Scanner error: {error}",
+  "@qrReceiveScannerError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "qrReceiveImportedSummary": "Imported {profiles}, {reports}, {metrics}.",
+  "@qrReceiveImportedSummary": {
+    "placeholders": {
+      "profiles": {
+        "type": "String"
+      },
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "qrReceivePasteTitle": "Paste QR Frame",
+  "qrReceivePasteConfirm": "Ingest",
+  "qrReceivePasteHint": "Paste one or more VAQR1 frame lines",
+  "qrReceiveCameraActive": "Camera scanner active — hold steady over the sender's QR screen",
+  "qrReceiveWaiting": "Waiting for QR transfer frames",
+  "qrReceiveProgress": "{received} of {total, plural, =1{1 frame} other{{total} frames}} received",
+  "@qrReceiveProgress": {
+    "placeholders": {
+      "received": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "qrReceiveNoFrames": "No frames received yet",
+  "qrReceiveFrameReceivedSemantics": "Frame {index} received",
+  "@qrReceiveFrameReceivedSemantics": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "qrReceiveFramePendingSemantics": "Frame {index} pending",
+  "@qrReceiveFramePendingSemantics": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "qrReceivePasteButton": "Paste Frame Text",
+  "qrReceiveActiveProfile": "Active profile",
+  "qrReceiveReadyToImport": "Ready to Import",
+  "qrReceiveProfileLine": "Profile: {names}",
+  "@qrReceiveProfileLine": {
+    "placeholders": {
+      "names": {
+        "type": "String"
+      }
+    }
+  },
+  "qrReceiveBundleCounts": "{reports} · {metrics}",
+  "@qrReceiveBundleCounts": {
+    "placeholders": {
+      "reports": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      }
+    }
+  },
+  "qrReceiveLabMetricCount": "{count, plural, =1{1 lab metric} other{{count} lab metrics}}",
+  "@qrReceiveLabMetricCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "qrReceiveImportRecords": "Import Records",
+  "qrSendSharingOffline": "Sharing {name}'s health records offline",
+  "@qrSendSharingOffline": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "qrSendInstructions": "Point the receiving phone camera at this screen until all frames complete.",
+  "qrSendFrameCounter": "Frame {current} of {total}",
+  "@qrSendFrameCounter": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "qrSendPreviousFrameTooltip": "Previous frame",
+  "qrSendNextFrameTooltip": "Next frame",
+  "qrSendPause": "Pause",
+  "qrSendPlay": "Play",
+  "qrSendSpeedSlow": "Slow",
+  "qrSendSpeedNormal": "Normal",
+  "qrSendSpeedFast": "Fast",
+  "explanationsExplainReport": "Explain this report",
+  "explanationsUnableToExplain": "Unable to explain this report right now.",
+  "explanationsDisclaimer": "{appName} explains your results in plain words. It doesn't give medical advice. Talk to your doctor about what your results mean for you.",
+  "@explanationsDisclaimer": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsWhatMeasuresTitle": "What this test measures",
+  "explanationsYourResultTitle": "Your result",
+  "explanationsWhatResultsMeanTitle": "What results can mean",
+  "explanationsResultLowRange": "Your result is {value}, below the reference range of {range}.",
+  "@explanationsResultLowRange": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultHighRange": "Your result is {value}, above the reference range of {range}.",
+  "@explanationsResultHighRange": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultNormalRange": "Your result is {value}, within the reference range of {range}.",
+  "@explanationsResultNormalRange": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultLow": "Your result is {value}, which is below the lab's reference range.",
+  "@explanationsResultLow": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultHigh": "Your result is {value}, which is above the lab's reference range.",
+  "@explanationsResultHigh": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultAbnormal": "Your result is {value}, which the lab flagged as outside the reference range.",
+  "@explanationsResultAbnormal": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultNormal": "Your result is {value}, which the lab marked as normal.",
+  "@explanationsResultNormal": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsResultUnknown": "Your result is {value}.",
+  "@explanationsResultUnknown": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationsMedlinePlusAttribution": "Source: MedlinePlus, National Library of Medicine",
+  "pdfReportLoadOptionsError": "Unable to load report options: {error}",
+  "@pdfReportLoadOptionsError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportExportingFor": "Exporting for {name}",
+  "@pdfReportExportingFor": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportSubtitle": "Combines lab PDFs, medical devices, and health platform vitals with normalized units and full provenance.",
+  "pdfReportFormatSection": "Report Format",
+  "pdfReportModeLatestSnapshot": "Latest Snapshot",
+  "pdfReportModeTrendSummary": "Trend Summary",
+  "pdfReportDateRangeSection": "Date Range",
+  "pdfReportRangeLast30Days": "Last 30 Days",
+  "pdfReportRangeLast90Days": "Last 90 Days",
+  "pdfReportRangeLast6Months": "Last 6 Months",
+  "pdfReportRangeLast12Months": "Last 12 Months",
+  "pdfReportRangeAllTime": "All Time",
+  "pdfReportRangeCustom": "Custom",
+  "pdfReportRangeCustomFormatted": "Custom ({start} - {end})",
+  "@pdfReportRangeCustomFormatted": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportIncludedSourcesSection": "Included Sources",
+  "pdfReportOutOfRangeOnlyTitle": "Out-of-range metrics only",
+  "pdfReportOutOfRangeOnlySubtitle": "Focus the report on flagged or abnormal findings",
+  "pdfReportMetricsAll": "Metrics (All {count})",
+  "@pdfReportMetricsAll": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportMetricsSelected": "Metrics ({count} selected)",
+  "@pdfReportMetricsSelected": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportSelectAll": "Select all",
+  "pdfReportGenerating": "Generating...",
+  "pdfReportGenerateButton": "Generate PDF",
+  "pdfReportPageCount": "{count, plural, =1{1 page} other{{count} pages}}",
+  "@pdfReportPageCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportSaveButton": "Save PDF",
+  "pdfReportShareButton": "Share PDF",
+  "pdfReportSummaryLine": "{pages} · {size} · {metrics} · {sources}",
+  "@pdfReportSummaryLine": {
+    "placeholders": {
+      "pages": {
+        "type": "String"
+      },
+      "size": {
+        "type": "String"
+      },
+      "metrics": {
+        "type": "String"
+      },
+      "sources": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepCardSubtitle": "What changed and questions for your doctor",
+  "visitPrepLoadError": "Unable to prepare a visit right now.",
+  "visitPrepChangeDateTooltip": "Change visit date",
+  "visitPrepVisitHeader": "Visit {date}",
+  "@visitPrepVisitHeader": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepChangePeriodTooltip": "Change period",
+  "visitPrepToday": "today",
+  "visitPrepReasonSinceLast": " (since your last prepared visit)",
+  "visitPrepReasonFirstVisit": " (the last 6 months)",
+  "visitPrepCovers": "Covers {start} – {end}{reason}",
+  "@visitPrepCovers": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepSavedVisitsTitle": "Saved visits",
+  "visitPrepNewVisitButton": "New visit",
+  "visitPrepSavedVisitTitle": "Visit on {date}",
+  "@visitPrepSavedVisitTitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepSavedVisitSubtitle": "Covering {start} – {end}",
+  "@visitPrepSavedVisitSubtitle": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepWhatChangedTitle": "What changed",
+  "visitPrepBetweenVisitsTitle": "Between visits",
+  "visitPrepDayCount": "{count, plural, =1{1 day} other{{count} days}}",
+  "@visitPrepDayCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepSameEveryDay": "Same every day",
+  "visitPrepQuestionsTitle": "Questions for my doctor",
+  "visitPrepQuestionsHint": "Tap to cross off · long-press to edit",
+  "visitPrepAddQuestionHint": "Add your own question",
+  "visitPrepAddQuestionTooltip": "Add question",
+  "visitPrepIncludedInPdf": "Included in PDF",
+  "visitPrepLeftOutOfPdf": "Left out of PDF",
+  "visitPrepNotesTitle": "My notes",
+  "visitPrepNotesPrivacy": "Notes stay on this device.",
+  "visitPrepNotesHint": "Anything you want to remember to say",
+  "visitPrepExportPdfButton": "Export PDF",
+  "visitPrepShareButton": "Share",
+  "visitPrepDisclaimer": "For personal visit preparation only — not medical advice or diagnosis. Discuss your results with your healthcare provider.",
+  "explanationResultCountSentence": "This report has {count, plural, =1{1 result} other{{count} results}}.",
+  "@explanationResultCountSentence": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationNoneOutsideRange": "None are outside the range.",
+  "explanationOutsideRangeSentence": "{count, plural, =1{1 is} other{{count} are}} outside the range: {items}.",
+  "@explanationOutsideRangeSentence": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationListConjunction": "{head} and {last}",
+  "@explanationListConjunction": {
+    "placeholders": {
+      "head": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationComparedWithSentence": "Compared with {previousDate}, {test} went from {previousValue} to {currentValue}.",
+  "@explanationComparedWithSentence": {
+    "placeholders": {
+      "previousDate": {
+        "type": "String"
+      },
+      "test": {
+        "type": "String"
+      },
+      "previousValue": {
+        "type": "String"
+      },
+      "currentValue": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationDirectionDrop": "drop",
+  "explanationDirectionRise": "rise",
+  "explanationDirectionChange": "change",
+  "explanationQuestionLabChange": "My {test} went from {previousValue} on {previousDate} to {latestValue} on {latestDate}. Is this {directionWord} of any concern?",
+  "@explanationQuestionLabChange": {
+    "placeholders": {
+      "test": {
+        "type": "String"
+      },
+      "previousValue": {
+        "type": "String"
+      },
+      "previousDate": {
+        "type": "String"
+      },
+      "latestValue": {
+        "type": "String"
+      },
+      "latestDate": {
+        "type": "String"
+      },
+      "directionWord": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationFlagLow": "low",
+  "explanationFlagHigh": "high",
+  "explanationQuestionNotRetested": "My {test} was flagged {flag} on {date} and hasn't been retested since. Is it time to recheck it?",
+  "@explanationQuestionNotRetested": {
+    "placeholders": {
+      "test": {
+        "type": "String"
+      },
+      "flag": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationQuestionHomeMetricChange": "My average {metric} was {previousAverage} from {previousStart} to {previousEnd} and {currentAverage} from {currentStart} to {currentEnd}. Is this change of any concern?",
+  "@explanationQuestionHomeMetricChange": {
+    "placeholders": {
+      "metric": {
+        "type": "String"
+      },
+      "previousAverage": {
+        "type": "String"
+      },
+      "previousStart": {
+        "type": "String"
+      },
+      "previousEnd": {
+        "type": "String"
+      },
+      "currentAverage": {
+        "type": "String"
+      },
+      "currentStart": {
+        "type": "String"
+      },
+      "currentEnd": {
+        "type": "String"
+      }
+    }
+  },
+  "explanationQuestionHba1cDifference": "My HbA1c of {percent}% on {date} corresponds to an estimated average glucose of {eag} {glucoseUnit}, while my home readings in the 90 days before averaged {homeAverage} {glucoseUnit}. Is this difference of any concern?",
+  "@explanationQuestionHba1cDifference": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      },
+      "eag": {
+        "type": "String"
+      },
+      "homeAverage": {
+        "type": "String"
+      },
+      "glucoseUnit": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFooterGeneratedBy": "Generated by {appName}. Verify clinical decisions against original lab reports.",
+  "@pdfFooterGeneratedBy": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfFooterPageOfTotal": "Page {page} of {total}",
+  "@pdfFooterPageOfTotal": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportRunningHeader": "PHR | {modeUpper}",
+  "@pdfReportRunningHeader": {
+    "placeholders": {
+      "modeUpper": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportEyebrow": "PHR HEALTH SUMMARY",
+  "pdfReportPeriodLine": "Period: {range}",
+  "@pdfReportPeriodLine": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportUnitsLine": "Units: {units}",
+  "@pdfReportUnitsLine": {
+    "placeholders": {
+      "units": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportGeneratedLine": "Generated: {date}",
+  "@pdfReportGeneratedLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportStatMetrics": "Metrics",
+  "pdfReportStatOutOfRange": "Out of Range",
+  "pdfReportStatOutOfRangeLatest": "Out of Range (Latest)",
+  "pdfReportStatTotalReadingsInPeriod": "{count} total readings in period",
+  "@pdfReportStatTotalReadingsInPeriod": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportStatReadingsInPeriod": "Readings in Period",
+  "pdfReportStatLatestReadings": "Latest Readings",
+  "pdfReportStatDataSources": "Data Sources",
+  "pdfReportCalloutHeader": "OUT OF RANGE ({count})",
+  "@pdfReportCalloutHeader": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportOutOfRangeHeading": "OUT OF RANGE",
+  "pdfReportSourcesHeader": "DATA SOURCES",
+  "pdfReportColSource": "Source",
+  "pdfReportColType": "Type",
+  "pdfReportColReadings": "Readings",
+  "pdfReportColDateCoverage": "Date Coverage",
+  "pdfReportColMetric": "Metric",
+  "pdfReportColLatestValue": "Latest Value",
+  "pdfReportColReference": "Reference",
+  "pdfReportColStatus": "Status",
+  "pdfReportColDate": "Date",
+  "pdfReportColValue": "Value",
+  "pdfReportEmptyTitle": "No matching results found",
+  "pdfReportEmptyBody": "No results matched the selected period ({range}), sources, or metrics for {profileName}.",
+  "@pdfReportEmptyBody": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      },
+      "profileName": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportConvertedTo": "Converted to {unit}",
+  "@pdfReportConvertedTo": {
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportShowingLatestReadings": "Showing latest {shown} of {total} readings:",
+  "@pdfReportShowingLatestReadings": {
+    "placeholders": {
+      "shown": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportOrigPrefix": "Orig: {value}",
+  "@pdfReportOrigPrefix": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportStatLatest": "Latest",
+  "pdfReportStatMin": "Min",
+  "pdfReportStatMax": "Max",
+  "pdfReportStatAvg": "Avg",
+  "pdfReportStatVsPrev": "Vs. Prev",
+  "pdfReportLegendNormalRange": "Normal range",
+  "pdfReportLegendNormal": "Normal",
+  "pdfReportLegendOutOfRange": "Out of range",
+  "pdfReportStatusCritHigh": "Crit High",
+  "pdfReportStatusCritLow": "Crit Low",
+  "pdfReportStatusHigh": "High",
+  "pdfReportStatusLow": "Low",
+  "pdfReportStatusAbnormal": "Abnormal",
+  "pdfReportStatusNormal": "Normal",
+  "pdfReportStatusFlagged": "Flagged",
+  "pdfReportDobLabel": "DOB: {dob}",
+  "@pdfReportDobLabel": {
+    "placeholders": {
+      "dob": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportDobWithAgeLabel": "DOB: {dob} ({age}y)",
+  "@pdfReportDobWithAgeLabel": {
+    "placeholders": {
+      "dob": {
+        "type": "String"
+      },
+      "age": {
+        "type": "int"
+      }
+    }
+  },
+  "pdfReportDocTitle": "{appName} {mode} - {profileName}",
+  "@pdfReportDocTitle": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      },
+      "mode": {
+        "type": "String"
+      },
+      "profileName": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportGeneratedSuccess": "Generated {pages}-page {mode} PDF.",
+  "@pdfReportGeneratedSuccess": {
+    "placeholders": {
+      "pages": {
+        "type": "int"
+      },
+      "mode": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportSavedTo": "Saved PDF to {path}.",
+  "@pdfReportSavedTo": {
+    "placeholders": {
+      "path": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportSaveCancelled": "Save cancelled.",
+  "pdfReportSharedSheet": "Opened share sheet for {fileName}.",
+  "@pdfReportSharedSheet": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfReportShareCancelled": "Share cancelled.",
+  "visitPdfDocTitle": "{appName} visit preparation - {profileName}",
+  "@visitPdfDocTitle": {
+    "placeholders": {
+      "appName": {
+        "type": "String"
+      },
+      "profileName": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPdfEyebrow": "PHR VISIT PREPARATION",
+  "visitPdfVisitDateLine": "Visit date: {date}",
+  "@visitPdfVisitDateLine": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPdfCoveringLine": "Covering: {start} - {end}",
+  "@visitPdfCoveringLine": {
+    "placeholders": {
+      "start": {
+        "type": "String"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPdfColTest": "Test",
+  "visitPdfColPrevious": "Previous",
+  "visitPdfColLatest": "Latest",
+  "visitPdfColAverage": "Average",
+  "visitPdfColMin": "Min",
+  "visitPdfColMax": "Max",
+  "visitPdfColDays": "Days",
+  "visitPdfStatusNoRange": "No range",
+  "visitPdfGapText": "No {metric} readings since {date}",
+  "@visitPdfGapText": {
+    "placeholders": {
+      "metric": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepSavedOutcome": "Visit saved.",
+  "visitPrepSaveError": "Unable to save this visit. Try again.",
+  "visitPrepShareUnavailable": "Saving and sharing PDFs is unavailable on this device.",
+  "visitPrepCreatePdfError": "Unable to create the PDF. Try again.",
+  "visitPrepPdfExportCancelled": "Visit saved. PDF export cancelled.",
+  "visitPrepPdfExported": "Visit saved and PDF exported.",
+  "visitPrepPdfExportFailed": "Visit saved, but the PDF could not be exported: {error}",
+  "@visitPrepPdfExportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepPdfShareFailed": "Visit saved, but the PDF could not be shared: {error}",
+  "@visitPrepPdfShareFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "visitPrepPdfShareSubject": "Visit preparation",
+  "failureAppLockPinLength": "PIN must be {length} digits.",
+  "@failureAppLockPinLength": {
+    "placeholders": {
+      "length": {
+        "type": "int"
+      }
+    }
+  },
+  "failureAppLockPinSameAsCurrent": "New PIN must be different from current PIN.",
+  "failureAppLockNotEnabled": "App lock is not enabled.",
+  "failureAppLockUnavailable": "App lock is unavailable.",
+  "failureAppLockCredentialsNotFound": "PIN credentials could not be found.",
+  "failureAppLockIncorrectPin": "Incorrect PIN.",
+  "failureAppLockTooManyAttempts": "Too many failed attempts. Try again in {seconds}s.",
+  "@failureAppLockTooManyAttempts": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "failureAppLockBiometricsNotEnabled": "Biometric unlock is not enabled.",
+  "failureAppLockBiometricsUnavailable": "Biometric unlock is unavailable on this device.",
+  "failureAppLockBiometricsCancelled": "Biometric unlock cancelled.",
+  "failureAppLockBiometricsFailed": "Biometric authentication failed.",
+  "failureAppLockEnablePinFirst": "Enable PIN lock first.",
+  "failureAutoBackupUnavailable": "Automatic backup is not available.",
+  "failureAutoBackupWriteFailed": "Backup write failed.",
+  "failureAutoBackupNoneToOpen": "There is no backup to open.",
+  "failureAutoBackupRestoreInProgress": "Another restore is already running.",
+  "failureAutoBackupRestoreFailed": "Restore failed.",
+  "failureBackupFileTooSmall": "Backup file is incomplete or too small.",
+  "failureBackupUnsupportedVersion": "Unsupported backup format version: {version}.",
+  "@failureBackupUnsupportedVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "failureBackupUnsupportedEncryption": "Backup uses unsupported encryption parameters.",
+  "failureBackupInvalidKeyParams": "Backup header contains invalid key parameters.",
+  "failureBackupPassphraseEmpty": "Backup passphrase cannot be empty.",
+  "failureBackupPassphraseRequiredToRestore": "Enter the backup passphrase to restore.",
+  "failureBackupWrongPassphraseOrCorrupted": "Incorrect passphrase or corrupted backup file.",
+  "failureBackupUnexpectedStructure": "Backup payload has unexpected structure.",
+  "failureBackupMissingFhirBundle": "Backup payload is missing FHIR Bundle.",
+  "failureBackupMalformedAttachment": "Backup contains malformed attachment entry.",
+  "failureBackupRestoreFailed": "Restoring the backup failed: {error}",
+  "@failureBackupRestoreFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failureFhirExpectedJsonObject": "Expected a JSON object for FHIR Bundle.",
+  "failureProfileNotFound": "Profile not found.",
+  "failureProfileNameRequired": "Profile name is required.",
+  "failureProfileDobInvalidFormat": "Date of birth must be in YYYY-MM-DD format.",
+  "failureProfileDobInvalidDate": "Date of birth is not a valid calendar date.",
+  "failureProfileDobInFuture": "Date of birth cannot be in the future.",
+  "failureReportNotFound": "Report not found.",
+  "failureReportDoesNotExist": "The report does not exist.",
+  "failurePdfNotRetained": "Original PDF was not retained for this report.",
+  "failurePdfViewerUnavailable": "PDF viewer is unavailable in this configuration.",
+  "failurePdfRetentionUnavailable": "PDF retention settings unavailable.",
+  "failureImportActiveProfileRequired": "Active profile is required before saving.",
+  "failureImportReportTitleRequired": "Please enter a report title before saving.",
+  "failureImportAtLeastOneResult": "Add at least one test result before saving.",
+  "failureImportTestNameRequired": "Every test result must have a name.",
+  "failureImportNoPdfForPreview": "No PDF loaded for preview.",
+  "failureImportNoReportReady": "No extracted report is ready to save.",
+  "failurePdfInvalidHeader": "File is empty or does not have a valid PDF header.",
+  "failurePdfZeroPages": "PDF document contains zero pages.",
+  "failurePdfRenderPageFailed": "Failed to render PDF page {page}.",
+  "@failurePdfRenderPageFailed": {
+    "placeholders": {
+      "page": {
+        "type": "int"
+      }
+    }
+  },
+  "failurePdfEmptyDocument": "Cannot extract report from empty PDF document.",
+  "failurePdfNoReadableLines": "No readable text lines found in PDF document.",
+  "failureOcrUnsupportedPlatform": "ML Kit OCR is only supported on Android and iOS.",
+  "failureOcrUnavailableBuild": "This build does not include text recognition.",
+  "failureQrChunkSizeInvalid": "QR chunk size must be positive.",
+  "failureQrMissingFrame": "Missing frame {frame} during assembly.",
+  "@failureQrMissingFrame": {
+    "placeholders": {
+      "frame": {
+        "type": "int"
+      }
+    }
+  },
+  "failureQrPayloadNotBundle": "Decoded transfer payload is not a FHIR Bundle.",
+  "failureHealthPermissionNotGranted": "Permission has not been granted.",
+  "failureHealthCheckpointExpired": "Sync checkpoint kept expiring.",
+  "failureFileSaveFailed": "Failed to save file.",
+  "failureFileOpenFailed": "Failed to open file.",
+  "failureFileUnreadableBytes": "Selected file did not return readable bytes.",
+  "failurePdfShareFailed": "Failed to share PDF.",
+  "failurePdfGenerateFailed": "Failed to generate PDF report: {error}",
+  "@failurePdfGenerateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failureVisitPdfGenerateFailed": "Failed to generate the visit PDF: {error}",
+  "@failureVisitPdfGenerateFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "failureVisitSaveFailed": "Failed to save the visit.",
+  "failureVisitListFailed": "Failed to read saved visits.",
+  "failureVisitLoadLastFailed": "Failed to read the last visit."
+}

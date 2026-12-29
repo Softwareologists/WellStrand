@@ -109,7 +109,11 @@ class PdfrxPdfEngine implements PdfEngine {
       );
       if (image == null) {
         return Failure(
-          ParsingFailure('Failed to render PDF page $pageNumber.'),
+          ParsingFailure(
+            'Failed to render PDF page $pageNumber.',
+            code: AppFailureCode.pdfRenderPageFailed,
+            params: {'page': pageNumber},
+          ),
         );
       }
 
@@ -138,6 +142,8 @@ class PdfrxPdfEngine implements PdfEngine {
         ParsingFailure(
           'Failed to render PDF page $pageNumber: $error',
           cause: error,
+          code: AppFailureCode.pdfRenderPageFailed,
+          params: {'page': pageNumber},
         ),
       );
     } finally {

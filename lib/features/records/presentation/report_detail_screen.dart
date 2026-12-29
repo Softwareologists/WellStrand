@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
@@ -90,54 +91,73 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
     if (!mounted) return;
     if (previewResult is Failure<ReportDeletionPreview>) {
       messenger.showSnackBar(
-        SnackBar(content: Text(previewResult.error.message)),
+        SnackBar(
+          content: Text(previewResult.error.localizedMessage(context.l10n)),
+        ),
       );
       return;
     }
     final preview = (previewResult as Success<ReportDeletionPreview>).value;
-    final results = preview.resultCount == 1
-        ? '1 result'
-        : '${preview.resultCount} results';
-
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete report?'),
-        content: Text(
-          'Permanently delete ${preview.title} from '
-          '${formatShortDate(preview.reportDate)} and its $results? '
-          'This cannot be undone.'
-          '${preview.platformCopies > 0 ? ' ${Brand.name} will also remove ${preview.platformCopies == 1 ? 'the copy' : 'the copies'} it saved to ${preview.platformName}.' : ''}',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(dialogContext).colorScheme.error,
-              foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        final baseBody = l10n.recordsDeleteReportBody(
+          preview.title,
+          formatShortDate(preview.reportDate, locale: l10n.localeName),
+          l10n.recordsResultCount(preview.resultCount),
+        );
+        final body = preview.platformCopies > 0
+            ? '$baseBody ${l10n.recordsDeleteReportPlatformSuffix(preview.platformCopies, Brand.name, preview.platformName)}'
+            : baseBody;
+        return AlertDialog(
+          title: Text(l10n.recordsDeleteReportTitle),
+          content: Text(body),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.commonCancel),
             ),
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonDelete),
+            ),
+          ],
+        );
+      },
     );
     if (confirmed != true || !mounted) return;
 
+    final fallbackErrorLabel = context.l10n.recordsLoadError('');
     setState(() => _deleting = true);
     final deleted = await service.delete(
       profileId: widget.profileId,
       reportId: widget.reportId,
     );
     if (deleted is Failure<ReportDeletionOutcome>) {
+      final errorMessage = mounted
+          ? deleted.error.localizedMessage(context.l10n)
+          : (deleted.error.message.isNotEmpty
+                ? deleted.error.message
+                : fallbackErrorLabel);
       if (mounted) setState(() => _deleting = false);
-      messenger.showSnackBar(SnackBar(content: Text(deleted.error.message)));
+      messenger.showSnackBar(SnackBar(content: Text(errorMessage)));
       return;
     }
     final outcome = (deleted as Success<ReportDeletionOutcome>).value;
+    final deletedMessage = mounted
+        ? (outcome.platformCopiesQueued > 0
+              ? context.l10n.recordsReportDeletedWithPlatform(
+                  outcome.platformCopiesQueued,
+                  Brand.name,
+                  preview.platformName,
+                )
+              : context.l10n.recordsReportDeleted)
+        : null;
     try {
       await widget.onReportDeleted?.call();
     } finally {
@@ -149,17 +169,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           navigator.pop();
         }
       }
-      messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            outcome.platformCopiesQueued > 0
-                ? 'Report deleted. ${Brand.name} will remove its '
-                      '${preview.platformName} '
-                      '${outcome.platformCopiesQueued == 1 ? 'copy' : 'copies'} at the next sync.'
-                : 'Report deleted.',
-          ),
-        ),
-      );
+      if (deletedMessage != null) {
+        messenger.showSnackBar(SnackBar(content: Text(deletedMessage)));
+      }
     }
   }
 
@@ -181,6 +193,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -206,7 +219,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Report Detail'),
+              Text(l10n.routeReportDetailTitle),
               if (widget.profileDisplayName != null)
                 Text(
                   widget.profileDisplayName!,
@@ -222,7 +235,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                   PopupMenuItem<void>(
                     key: const ValueKey('report_detail_delete'),
                     onTap: _confirmAndDelete,
-                    child: const Text('Delete report'),
+                    child: Text(l10n.recordsDeleteReportMenu),
                   ),
                 ],
               ),
@@ -234,8 +247,8 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                 loading: () => const Center(child: LoadingIndicator()),
                 error: (error, _) {
                   final message = error is AppFailure
-                      ? error.message
-                      : 'Unable to load report: $error';
+                      ? error.localizedMessage(l10n)
+                      : l10n.recordsLoadReportError('$error');
                   return SafeArea(
                     top: false,
                     child: Center(
@@ -249,7 +262,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                             FilledButton(
                               onPressed: () =>
                                   ref.invalidate(reportDetailProvider(args)),
-                              child: const Text('Retry'),
+                              child: Text(l10n.commonRetry),
                             ),
                           ],
                         ),
@@ -274,7 +287,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'Report not found',
+                                l10n.recordsReportNotFound,
                                 style: theme.textTheme.titleMedium,
                               ),
                               const SizedBox(height: 12),
@@ -282,7 +295,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                                 onPressed: widget.onClose != null
                                     ? widget.onClose!
                                     : () => Navigator.of(context).maybePop(),
-                                child: const Text('Back'),
+                                child: Text(l10n.recordsBack),
                               ),
                             ],
                           ),
@@ -332,8 +345,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                                 child: Row(
                                   children: [
                                     _DetailFilterChip(
-                                      label:
-                                          'All (${detail.observations.length})',
+                                      label: l10n.recordsFilterAllCount(
+                                        detail.observations.length,
+                                      ),
                                       selected:
                                           _filter == ReportDetailFilter.all,
                                       onSelected: () => setState(
@@ -342,8 +356,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                     _DetailFilterChip(
-                                      label:
-                                          'Out of Range (${detail.abnormalCount})',
+                                      label: l10n.recordsFilterOutOfRangeCount(
+                                        detail.abnormalCount,
+                                      ),
                                       selected:
                                           _filter ==
                                           ReportDetailFilter.outOfRange,
@@ -354,7 +369,9 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                                     ),
                                     const SizedBox(width: 8),
                                     _DetailFilterChip(
-                                      label: 'Normal (${detail.normalCount})',
+                                      label: l10n.recordsFilterNormalCount(
+                                        detail.normalCount,
+                                      ),
                                       selected:
                                           _filter == ReportDetailFilter.normal,
                                       onSelected: () => setState(
@@ -385,7 +402,7 @@ class _ReportDetailScreenState extends ConsumerState<ReportDetailScreen> {
                               child: Padding(
                                 padding: const EdgeInsets.all(20),
                                 child: Text(
-                                  'No results match the selected filter.',
+                                  l10n.recordsFilterNoResults,
                                   style: theme.textTheme.bodyMedium?.copyWith(
                                     color: colors.onSurfaceVariant,
                                   ),
@@ -460,7 +477,7 @@ class _ReportSummaryHeaderCard extends StatelessWidget {
             Text(report.title, style: theme.textTheme.titleLarge),
             const SizedBox(height: 4),
             Text(
-              '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime)}',
+              '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime, locale: context.l10n.localeName)}',
               style: theme.textTheme.bodySmall?.copyWith(
                 fontFeatures: const [FontFeature.tabularFigures()],
               ),
@@ -484,6 +501,7 @@ class _AttachmentBanner extends StatelessWidget {
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
 
+    final l10n = context.l10n;
     if (detail.hasRetainedPdf) {
       final meta = detail.attachmentMeta;
       final sizeLabel = meta != null
@@ -496,7 +514,7 @@ class _AttachmentBanner extends StatelessWidget {
           children: [
             const Icon(Icons.picture_as_pdf_outlined, size: 20),
             const SizedBox(width: 10),
-            const Expanded(child: Text('View Original PDF')),
+            Expanded(child: Text(l10n.recordsViewOriginalPdf)),
             if (sizeLabel != null)
               Text(
                 sizeLabel,
@@ -531,12 +549,12 @@ class _AttachmentBanner extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Original PDF not kept',
+                  l10n.recordsOriginalPdfNotKeptTitle,
                   style: theme.textTheme.labelLarge,
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Extracted results remain stored in structured FHIR format.',
+                  l10n.recordsOriginalPdfNotKeptSubtitle,
                   style: theme.textTheme.bodySmall,
                 ),
               ],

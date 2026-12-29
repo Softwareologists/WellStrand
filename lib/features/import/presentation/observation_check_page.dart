@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/route_wrappers.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
@@ -106,14 +107,13 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
 
   Future<void> _finishMatchDecision(Future<bool> saving) async {
     final messenger = ScaffoldMessenger.of(context);
+    final errorText = context.l10n.importSaveMatchError;
     final saved = await saving;
     if (!mounted) return;
     if (!saved) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't save the match")),
-        );
+        ..showSnackBar(SnackBar(content: Text(errorText)));
       return;
     }
     unawaited(refreshAfterHealthDataImport(ref));
@@ -156,19 +156,22 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
     _confirmingClose = true;
     final discard = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Discard changes?'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.importDiscardChangesTitle),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(l10n.importKeepEditingLower),
+            ),
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(l10n.commonDiscard),
+            ),
+          ],
+        );
+      },
     );
     _confirmingClose = false;
     if (discard == true && mounted) Navigator.of(context).pop();
@@ -181,6 +184,7 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
     final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -217,8 +221,8 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
     final counter = total == 0
         ? null
         : position != null
-        ? '$position of $total flagged'
-        : '$total flagged';
+        ? l10n.importFlaggedPosition(position, total)
+        : l10n.importFlaggedTotal(total);
     final previousId = previousFlaggedId(all, _currentId);
     final nextId = nextFlaggedId(all, _currentId);
     final horizontalFold = horizontalDisplayFeatureOf(context);
@@ -270,14 +274,14 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
         ],
         if (_dirty)
           Text(
-            'Save or discard changes to move on',
+            l10n.importSaveOrDiscardHint,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodySmall,
           ),
         Row(
           children: [
             IconButton(
-              tooltip: 'Previous flagged',
+              tooltip: l10n.importPreviousFlaggedTooltip,
               onPressed: _dirty || previousId == null
                   ? null
                   : () => _showEntry(previousId),
@@ -295,25 +299,25 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
                           ? null
                           : () => _acceptMatch(selectedMatch),
                       icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Accept'),
+                      label: Text(l10n.importAccept),
                     ),
                     TextButton.icon(
                       onPressed: _dirty ? null : _keepSeparate,
                       icon: const Icon(Icons.link_off_rounded, size: 18),
-                      label: const Text('Keep separate'),
+                      label: Text(l10n.importKeepSeparate),
                     ),
                   ] else if (needsAttention)
                     TextButton.icon(
                       onPressed: _dirty || !obs.hasValue ? null : _approve,
                       icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Approve'),
+                      label: Text(l10n.importApprove),
                     ),
-                  FilledButton(onPressed: _save, child: const Text('Save')),
+                  FilledButton(onPressed: _save, child: Text(l10n.importSave)),
                 ],
               ),
             ),
             IconButton(
-              tooltip: 'Next flagged',
+              tooltip: l10n.importNextFlaggedTooltip,
               onPressed: _dirty || nextId == null
                   ? null
                   : () => _showEntry(nextId),
@@ -382,14 +386,14 @@ class _ObservationCheckPageState extends ConsumerState<_ObservationCheckPage> {
         key: const ValueKey('observation_check_page'),
         appBar: AppBar(
           leading: IconButton(
-            tooltip: 'Close',
+            tooltip: l10n.commonClose,
             icon: const Icon(Icons.close_rounded),
             onPressed: _requestClose,
           ),
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Check result'),
+              Text(l10n.importCheckResultTitle),
               if (counter != null)
                 Text(counter, style: theme.textTheme.bodySmall),
             ],

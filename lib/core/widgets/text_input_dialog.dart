@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:phr/core/l10n/l10n.dart';
 
 class TextInputDialog extends StatefulWidget {
   const TextInputDialog({
@@ -74,7 +75,7 @@ class _TextInputDialogState extends State<TextInputDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancel'),
+          child: Text(context.l10n.commonCancel),
         ),
         FilledButton(
           key: widget.confirmButtonKey,

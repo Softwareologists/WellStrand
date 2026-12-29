@@ -1,6 +1,8 @@
 import 'dart:math';
 
 import 'package:phr/core/brand.dart';
+import 'package:phr/core/l10n/explanation_strings.dart';
+import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
@@ -64,7 +66,8 @@ class VisitPrepService {
   List<VisitQuestion> templateQuestions(
     VisitFacts facts, {
     required DateTime today,
-  }) => buildVisitQuestions(facts, today: today);
+    ExplanationStrings strings = const EnglishExplanationStrings(),
+  }) => buildVisitQuestions(facts, today: today, strings: strings);
 
   /// Template questions for a new period, keeping what the user did with the
   /// ones that stay: the ticked state always, and the text when the user
@@ -106,6 +109,7 @@ class VisitPrepService {
     required VisitPrep visit,
     required VisitFacts facts,
     required DateTime now,
+    VisitPdfStrings strings = const VisitPdfStrings.english(),
   }) => renderer.render(
     VisitPdfData(
       profileName: profileName,
@@ -121,6 +125,7 @@ class VisitPrepService {
       ],
       notes: visit.notes.trim(),
     ),
+    strings: strings,
   );
 }
 

@@ -37,7 +37,13 @@ class DriftVisitPrepRepository implements VisitPrepRepository {
           );
       return const Success(null);
     } catch (error) {
-      return Failure(StorageFailure('Failed to save the visit.', cause: error));
+      return Failure(
+        StorageFailure(
+          'Failed to save the visit.',
+          cause: error,
+          code: AppFailureCode.visitSaveFailed,
+        ),
+      );
     }
   }
 
@@ -55,7 +61,11 @@ class DriftVisitPrepRepository implements VisitPrepRepository {
       return Success([for (final row in rows) _toVisit(row)]);
     } catch (error) {
       return Failure(
-        StorageFailure('Failed to read saved visits.', cause: error),
+        StorageFailure(
+          'Failed to read saved visits.',
+          cause: error,
+          code: AppFailureCode.visitListFailed,
+        ),
       );
     }
   }
@@ -82,7 +92,11 @@ class DriftVisitPrepRepository implements VisitPrepRepository {
       return Success(row == null ? null : _toVisit(row));
     } catch (error) {
       return Failure(
-        StorageFailure('Failed to read the last visit.', cause: error),
+        StorageFailure(
+          'Failed to read the last visit.',
+          cause: error,
+          code: AppFailureCode.visitLoadLastFailed,
+        ),
       );
     }
   }

@@ -112,7 +112,12 @@ class DriftProfileRepository implements ProfileRepository {
             ),
           );
       if (updatedRows == 0) {
-        return Failure(StorageFailure('Profile not found: ${patient.id}'));
+        return Failure(
+          StorageFailure(
+            'Profile not found: ${patient.id}',
+            code: AppFailureCode.profileNotFound,
+          ),
+        );
       }
       return const Success(null);
     } catch (error) {

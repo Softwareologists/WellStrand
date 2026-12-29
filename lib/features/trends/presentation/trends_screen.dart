@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/errors/app_failure.dart';
+import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/brand_graphics.dart';
@@ -30,6 +31,7 @@ class TrendsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final clinical = context.clinicalColors;
@@ -40,8 +42,7 @@ class TrendsScreen extends StatelessWidget {
         ? null
         : (overviewData != null && overviewData.totalMetricCount > 0
               ? '${activeProfile!.displayName} · '
-                    '${overviewData.totalMetricCount} '
-                    '${overviewData.totalMetricCount == 1 ? 'metric' : 'metrics'}'
+                    '${l10n.profilesMetricCount(overviewData.totalMetricCount)}'
               : activeProfile!.displayName);
 
     return Scaffold(
@@ -49,7 +50,11 @@ class TrendsScreen extends StatelessWidget {
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('Trends', maxLines: 1, overflow: TextOverflow.ellipsis),
+            Text(
+              l10n.shellNavTrends,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
             if (subtitleText != null)
               Text(
                 subtitleText,
@@ -64,8 +69,8 @@ class TrendsScreen extends StatelessWidget {
         loading: () => const Center(child: LoadingIndicator()),
         error: (error, _) {
           final message = error is AppFailure
-              ? error.message
-              : 'Unable to load trends: $error';
+              ? error.localizedMessage(l10n)
+              : l10n.trendsLoadError('$error');
           return SafeArea(
             top: false,
             child: Center(
@@ -78,7 +83,7 @@ class TrendsScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     FilledButton(
                       onPressed: onRefresh,
-                      child: const Text('Retry'),
+                      child: Text(l10n.commonRetry),
                     ),
                   ],
                 ),
@@ -96,22 +101,24 @@ class TrendsScreen extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const PhrIllustration(
+                      PhrIllustration(
                         kind: PhrIllustrationKind.emptyTrends,
                         height: 132,
-                        semanticsLabel: 'No health trends yet',
+                        semanticsLabel: l10n.trendsEmptySemantics,
                       ),
                       const SizedBox(height: 12),
                       Text(
                         activeProfile == null
-                            ? 'No health trends yet'
-                            : 'No health trends yet for ${activeProfile!.displayName}',
+                            ? l10n.trendsEmptyTitle
+                            : l10n.trendsEmptyTitleForProfile(
+                                activeProfile!.displayName,
+                              ),
                         style: theme.textTheme.titleMedium,
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Health metrics from imported lab reports and connected apps will appear here over time.',
+                        l10n.trendsEmptyBody,
                         style: theme.textTheme.bodySmall,
                         textAlign: TextAlign.center,
                       ),
@@ -210,7 +217,7 @@ class TrendsScreen extends StatelessWidget {
                         children: [
                           ChoiceChip(
                             key: const ValueKey('trends_filter_all'),
-                            label: const Text('All'),
+                            label: Text(l10n.trendsFilterAll),
                             selected: filter == TrendFilterMode.all,
                             onSelected: (_) =>
                                 onFilterChanged(TrendFilterMode.all),
@@ -219,8 +226,10 @@ class TrendsScreen extends StatelessWidget {
                             key: const ValueKey('trends_filter_out_of_range'),
                             label: Text(
                               overview.flaggedMetricCount > 0
-                                  ? 'Out of range · ${overview.flaggedMetricCount}'
-                                  : 'Out of range',
+                                  ? l10n.trendsFilterOutOfRangeCount(
+                                      overview.flaggedMetricCount,
+                                    )
+                                  : l10n.trendsFilterOutOfRange,
                             ),
                             selected: filter == TrendFilterMode.outOfRange,
                             onSelected: (_) =>
@@ -248,12 +257,12 @@ class TrendsScreen extends StatelessWidget {
                             child: Column(
                               children: [
                                 Text(
-                                  'No out-of-range metrics',
+                                  l10n.trendsNoOutOfRangeTitle,
                                   style: theme.textTheme.titleMedium,
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'All latest readings are within normal reference limits.',
+                                  l10n.trendsNoOutOfRangeBody,
                                   style: theme.textTheme.bodySmall,
                                   textAlign: TextAlign.center,
                                 ),
@@ -261,7 +270,7 @@ class TrendsScreen extends StatelessWidget {
                                 OutlinedButton(
                                   onPressed: () =>
                                       onFilterChanged(TrendFilterMode.all),
-                                  child: const Text('Show all metrics'),
+                                  child: Text(l10n.trendsShowAllMetrics),
                                 ),
                               ],
                             ),
@@ -308,11 +317,10 @@ class _TrendMetricCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     final layout = context.layoutTokens;
-    final readingsLabel = metric.readingCount == 1
-        ? '1 reading'
-        : '${metric.readingCount} readings';
+    final readingsLabel = l10n.recordsReadingCount(metric.readingCount);
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -366,7 +374,7 @@ class _TrendMetricCard extends StatelessWidget {
                             interpretation: metric.latestInterpretation,
                           ),
                         Text(
-                          '$readingsLabel · ${formatMonthYear(metric.latestDate)}',
+                          '$readingsLabel · ${formatMonthYear(metric.latestDate, locale: l10n.localeName)}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
@@ -386,6 +394,7 @@ class _TrendMetricCard extends StatelessWidget {
   }
 
   Widget _buildTrailingVisual(BuildContext context, AppLayoutTokens layout) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
     if (metric.kind == TrendMetricKind.qualitative) {
       return Row(
@@ -395,7 +404,9 @@ class _TrendMetricCard extends StatelessWidget {
             if (i > 0) const SizedBox(width: 5),
             Semantics(
               label: metric.qualitativeChips[i].isFlagged
-                  ? '${metric.qualitativeChips[i].label}, flagged'
+                  ? l10n.trendsQualitativeFlaggedSemantics(
+                      metric.qualitativeChips[i].label,
+                    )
                   : metric.qualitativeChips[i].label,
               child: Tooltip(
                 message: metric.qualitativeChips[i].label,
@@ -431,8 +442,8 @@ class _TrendMetricCard extends StatelessWidget {
         width: 96,
         child: Text(
           metric.kind == TrendMetricKind.unconvertibleOnly
-              ? 'Unit cannot be plotted'
-              : 'Import more reports to see a trend',
+              ? l10n.trendsUnitCannotBePlotted
+              : l10n.trendsImportMoreToSeeTrend,
           textAlign: TextAlign.right,
           style: theme.textTheme.bodySmall?.copyWith(fontSize: 11.5),
         ),
