@@ -58,7 +58,7 @@ def main() -> None:
     parser.add_argument("--out-json", type=Path, default=Path("data/eval_runs/narrative_nlg_metrics.json"))
     parser.add_argument("--compare", action="append", default=[], help="Extra NAME=PATH predictions to compare")
     parser.add_argument("--samples", type=int, default=25)
-    parser.add_argument("--model-name", type=str, default="nlg-pyrealb")
+    parser.add_argument("--model-name", type=str, default="nlg-microrealizer")
     args = parser.parse_args()
 
     generate_predictions(args.facts, args.out_preds)

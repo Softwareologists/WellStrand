@@ -9,6 +9,7 @@ import re
 from typing import Any, Literal
 
 TriageTier = Literal["critical", "actionable", "non_actionable_side", "normal", "unknown"]
+CriticalSide = Literal["high", "low"]
 
 _NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
 _RANGE_RE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*[-–to]+\s*([-+]?\d+(?:\.\d+)?)\s*$", re.IGNORECASE)
@@ -43,6 +44,46 @@ CRITICAL_NAME_FALLBACKS: dict[str, tuple[float | None, float | None]] = {
     "potassium": (2.8, 6.0),
     "sodium": (120.0, 160.0),
     "tsh": (None, 50.0),
+}
+
+# Maps metric family -> {normalized_unit_string: (multiplier, offset)} to canonical unit.
+_UNIT_CONVERTERS_BY_CODE: dict[str, dict[str, float]] = {
+    "2345-7": {"mg/dl": 1.0, "mmol/l": 18.0182},
+    "718-7": {"g/dl": 1.0, "g/l": 0.1},
+    "6690-2": {
+        "10*3/ul": 1.0, "10^3/ul": 1.0, "10*9/l": 1.0, "10^9/l": 1.0,
+        "k/ul": 1.0, "/ul": 0.001, "cells/ul": 0.001,
+    },
+    "777-3": {
+        "10*3/ul": 1.0, "10^3/ul": 1.0, "10*9/l": 1.0, "10^9/l": 1.0,
+        "k/ul": 1.0, "/ul": 0.001, "cells/ul": 0.001,
+    },
+    "33914-3": {"ml/min": 1.0, "ml/min/1.73m2": 1.0},
+    "98979-8": {"ml/min": 1.0, "ml/min/1.73m2": 1.0},
+    "62238-1": {"ml/min": 1.0, "ml/min/1.73m2": 1.0},
+    "2160-0": {"mg/dl": 1.0, "umol/l": 1.0 / 88.4},
+    "1975-2": {"mg/dl": 1.0, "umol/l": 1.0 / 17.1},
+    "2823-3": {"mmol/l": 1.0, "meq/l": 1.0},
+    "2951-2": {"mmol/l": 1.0, "meq/l": 1.0},
+    "3016-3": {"miu/l": 1.0, "uiu/ml": 1.0},
+    "2085-9": {"mg/dl": 1.0, "mmol/l": 38.67},
+}
+
+_NAME_TO_CONV_CODE: dict[str, str] = {
+    "fasting glucose": "2345-7",
+    "hemoglobin": "718-7",
+    "white blood cell count": "6690-2",
+    "wbc": "6690-2",
+    "platelet count": "777-3",
+    "platelets": "777-3",
+    "egfr": "33914-3",
+    "creatinine": "2160-0",
+    "total bilirubin": "1975-2",
+    "potassium": "2823-3",
+    "sodium": "2951-2",
+    "tsh": "3016-3",
+    "hdl cholesterol": "2085-9",
+    "hdl": "2085-9",
 }
 
 HIGH_ONLY_CONCERN_CODES: set[str] = {
@@ -95,6 +136,15 @@ LOW_ONLY_CONCERN_NAMES: set[str] = {
     "hdl",
 }
 
+_HIGH_ONLY_NAME_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(n) for n in sorted(HIGH_ONLY_CONCERN_NAMES, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+_LOW_ONLY_NAME_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(n) for n in sorted(LOW_ONLY_CONCERN_NAMES, key=len, reverse=True)) + r")\b",
+    re.IGNORECASE,
+)
+
 # U-shaped cardiology risk threshold: HDL > 100 mg/dL flagged high is kept actionable;
 # moderately elevated HDL <= 100 mg/dL is favorable / non-actionable.
 EXTREME_HIGH_HDL_MG_DL = 100.0
@@ -136,20 +186,47 @@ def _parse_float(raw: Any) -> float | None:
         return None
 
 
+def _normalize_unit(raw: str) -> str:
+    return raw.strip().lower().replace(" ", "").replace("µ", "u").replace("²", "2").replace("μ", "u")
+
+
+def _to_canonical_value(
+    code: str,
+    name_lower: str,
+    value: float,
+    unit_lower: str,
+) -> tuple[float, bool]:
+    """Convert value to canonical conventional unit when supported; return (val, compatible)."""
+    conv_code = code if code in _UNIT_CONVERTERS_BY_CODE else _NAME_TO_CONV_CODE.get(name_lower, "")
+    unit_norm = _normalize_unit(unit_lower)
+    if not conv_code:
+        return value, False
+    if not unit_norm:
+        return value, True
+    factor = _UNIT_CONVERTERS_BY_CODE[conv_code].get(unit_norm)
+    if factor is None:
+        return value, False
+    return value * factor, True
+
+
 def _is_high_only(code: str, name_lower: str) -> bool:
-    if code in HIGH_ONLY_CONCERN_CODES:
-        return True
-    return any(k == name_lower or k in name_lower for k in HIGH_ONLY_CONCERN_NAMES)
+    if code:
+        return code in HIGH_ONLY_CONCERN_CODES
+    return name_lower in HIGH_ONLY_CONCERN_NAMES or bool(_HIGH_ONLY_NAME_RE.search(name_lower))
 
 
 def _is_low_only(code: str, name_lower: str) -> bool:
-    if code in LOW_ONLY_CONCERN_CODES:
-        return True
-    return any(k == name_lower or k in name_lower for k in LOW_ONLY_CONCERN_NAMES)
+    if code:
+        return code in LOW_ONLY_CONCERN_CODES
+    if "non-hdl" in name_lower or "non hdl" in name_lower:
+        return False
+    return name_lower in LOW_ONLY_CONCERN_NAMES or bool(_LOW_ONLY_NAME_RE.search(name_lower))
 
 
 def _is_hdl(code: str, name_lower: str) -> bool:
-    return code == "2085-9" or "hdl" in name_lower and "non-hdl" not in name_lower
+    if code:
+        return code == "2085-9"
+    return "hdl" in name_lower and "non-hdl" not in name_lower and "non hdl" not in name_lower
 
 
 def is_value_in_range(value: Any, range_text: str) -> bool | None:
@@ -162,60 +239,64 @@ def is_value_in_range(value: Any, range_text: str) -> bool | None:
     return float(m.group(1)) <= v <= float(m.group(2))
 
 
-def classify_result_triage(item: dict[str, Any]) -> TriageTier:
-    """Classifies one result fact into a deterministic clinical triage tier."""
+def classify_result_triage_detail(item: dict[str, Any]) -> tuple[TriageTier, CriticalSide | None]:
+    """Classify one result fact into (tier, critical_side).
+
+    `critical_side` is "high" or "low" when a critical flag or bound fired, else None.
+    """
     status = str(item.get("status", "unknown")).strip().lower()
-    if status in {"criticallow", "criticalhigh", "critical_low", "critical_high", "critical"}:
-        return "critical"
+    if status in {"criticalhigh", "critical_high"}:
+        return ("critical", "high")
+    if status in {"criticallow", "critical_low"}:
+        return ("critical", "low")
+    if status == "critical":
+        return ("critical", None)
 
     code = str(item.get("canonicalCode", "")).strip()
     name_lower = str(item.get("test", "")).strip().lower()
     unit_lower = str(item.get("unit", "")).strip().lower()
-    value = _parse_float(item.get("value"))
+    raw_value = _parse_float(item.get("value"))
 
-    if value is not None:
+    if raw_value is not None:
         bounds = CRITICAL_THRESHOLDS.get(code)
         if bounds is None and not code:
             bounds = CRITICAL_NAME_FALLBACKS.get(name_lower)
         if bounds is not None:
             crit_low, crit_high = bounds
-            # Guard against SI unit mismatches (e.g. mmol/L glucose vs mg/dL threshold).
-            unit_compatible = True
-            if code == "2345-7" or name_lower == "fasting glucose":
-                unit_compatible = "mg/dl" in unit_lower or not unit_lower
-            elif code == "718-7" or name_lower == "hemoglobin":
-                unit_compatible = "g/dl" in unit_lower or not unit_lower
-            elif code == "2160-0" or name_lower == "creatinine":
-                unit_compatible = "mg/dl" in unit_lower or not unit_lower
-            elif code == "1975-2" or name_lower == "total bilirubin":
-                unit_compatible = "mg/dl" in unit_lower or not unit_lower
+            canon_val, unit_compatible = _to_canonical_value(code, name_lower, raw_value, unit_lower)
             if unit_compatible:
-                if crit_low is not None and value <= crit_low:
-                    return "critical"
-                if crit_high is not None and value >= crit_high:
-                    return "critical"
+                if crit_low is not None and canon_val <= crit_low:
+                    return ("critical", "low")
+                if crit_high is not None and canon_val >= crit_high:
+                    return ("critical", "high")
 
     if status == "normal":
-        return "normal"
+        return ("normal", None)
     if status == "unknown" or not status:
-        return "unknown"
+        return ("unknown", None)
     if status == "abnormal":
-        return "actionable"
+        return ("actionable", None)
 
     if status == "low":
         if _is_high_only(code, name_lower):
-            return "non_actionable_side"
-        return "actionable"
+            return ("non_actionable_side", None)
+        return ("actionable", None)
 
     if status == "high":
         if _is_low_only(code, name_lower):
-            if _is_hdl(code, name_lower) and value is not None and ("mg/dl" in unit_lower or not unit_lower):
-                if value > EXTREME_HIGH_HDL_MG_DL:
-                    return "actionable"
-            return "non_actionable_side"
-        return "actionable"
+            if _is_hdl(code, name_lower) and raw_value is not None:
+                canon_hdl, compat = _to_canonical_value(code, name_lower, raw_value, unit_lower)
+                if compat and canon_hdl > EXTREME_HIGH_HDL_MG_DL:
+                    return ("actionable", None)
+            return ("non_actionable_side", None)
+        return ("actionable", None)
 
-    return "unknown"
+    return ("unknown", None)
+
+
+def classify_result_triage(item: dict[str, Any]) -> TriageTier:
+    """Classifies one result fact into a deterministic clinical triage tier."""
+    return classify_result_triage_detail(item)[0]
 
 
 def has_panel_reference(panel: str, tests: list[str], output_lower: str) -> bool:

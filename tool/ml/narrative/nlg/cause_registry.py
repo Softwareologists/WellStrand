@@ -1,7 +1,7 @@
-"""Typed semantic cause registry and MedlinePlus correlation index.
+"""Typed semantic cause registry, curated MedlinePlus map, and layperson glosses.
 
-Stores semantic IDs and structured lexical specs (never prose sentences and
-never cached mutable pyrealb objects).
+Pure Python with zero external dependencies so it ports 1:1 to a static Dart
+`Map<String, CauseId>` inside `lib/features/explanations/domain/`.
 """
 
 from __future__ import annotations
@@ -12,210 +12,202 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Sequence
 
-from narrative.nlg.schema import CauseId
+from narrative.nlg.schema import CauseId, GrammaticalNumber, NormalizedObservation, SummaryArea
 
 
 @dataclass(frozen=True)
 class CauseSpec:
     cause_id: CauseId
     priority: int
-    panel_names: tuple[str, ...]
-    # Structured lexical tokens: tuple of (pos, lemma_or_literal) pairs.
-    # Built into fresh pyrealb NP objects by factory functions in realizer.py.
-    summary_np_spec: tuple[tuple[str, str], ...]
-    domain_np_spec: tuple[tuple[str, str], ...]
-    plain_label: str
+    summary_label: str
+    summary_number: GrammaticalNumber
+    domain_label: str
+    has_conjunction: bool = False
 
 
 CAUSE_REGISTRY: dict[CauseId, CauseSpec] = {
     CauseId.RENAL_FILTRATION: CauseSpec(
         cause_id=CauseId.RENAL_FILTRATION,
         priority=1,
-        panel_names=("Kidney Function",),
-        summary_np_spec=(("Q", "kidney"), ("N", "function")),
-        domain_np_spec=(("Q", "kidney"), ("N", "function")),
-        plain_label="kidney function",
+        summary_label="kidney function",
+        summary_number=GrammaticalNumber.SINGULAR,
+        domain_label="kidney function",
     ),
     CauseId.ELECTROLYTE_FLUID: CauseSpec(
         cause_id=CauseId.ELECTROLYTE_FLUID,
         priority=2,
-        panel_names=("Kidney Function", "Electrolytes"),
-        summary_np_spec=(("Q", "electrolyte"), ("N", "level.p")),
-        domain_np_spec=(("Q", "electrolyte"), ("N", "level.p")),
-        plain_label="electrolyte levels",
+        summary_label="electrolyte levels",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="electrolyte levels",
     ),
     CauseId.HEMATOLOGIC_CELLS: CauseSpec(
         cause_id=CauseId.HEMATOLOGIC_CELLS,
         priority=3,
-        panel_names=("Complete Blood Count",),
-        summary_np_spec=(("Q", "blood"), ("Q", "cell"), ("N", "level.p")),
-        domain_np_spec=(("Q", "blood"), ("Q", "cell"), ("N", "level.p")),
-        plain_label="blood cell levels",
+        summary_label="blood cell levels",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="blood cell levels",
     ),
     CauseId.GLYCEMIC_CONTROL: CauseSpec(
         cause_id=CauseId.GLYCEMIC_CONTROL,
         priority=4,
-        panel_names=("Blood Sugar & Metabolic",),
-        summary_np_spec=(("Q", "blood"), ("N", "sugar")),
-        domain_np_spec=(("Q", "blood"), ("N", "sugar")),
-        plain_label="blood sugar",
+        summary_label="blood sugar",
+        summary_number=GrammaticalNumber.SINGULAR,
+        domain_label="blood sugar",
     ),
     CauseId.HEPATIC_FUNCTION: CauseSpec(
         cause_id=CauseId.HEPATIC_FUNCTION,
         priority=5,
-        panel_names=("Liver Function",),
-        summary_np_spec=(("Q", "liver"), ("N", "marker.p")),
-        domain_np_spec=(("Q", "liver"), ("N", "function")),
-        plain_label="liver markers",
+        summary_label="liver markers",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="liver function",
     ),
     CauseId.LIPID_METABOLISM: CauseSpec(
         cause_id=CauseId.LIPID_METABOLISM,
         priority=6,
-        panel_names=("Lipid Profile",),
-        summary_np_spec=(("Q", "cholesterol"), ("N", "level.p")),
-        domain_np_spec=(("Q", "cholesterol and blood"), ("Q", "fats")),
-        plain_label="cholesterol levels",
+        summary_label="cholesterol levels",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="cholesterol levels",
     ),
     CauseId.THYROID_REGULATION: CauseSpec(
         cause_id=CauseId.THYROID_REGULATION,
         priority=7,
-        panel_names=("Thyroid Panel",),
-        summary_np_spec=(("Q", "thyroid"), ("N", "hormone.p")),
-        domain_np_spec=(("Q", "thyroid"), ("N", "function")),
-        plain_label="thyroid hormones",
+        summary_label="thyroid hormones",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="thyroid function",
     ),
     CauseId.URINARY_FINDINGS: CauseSpec(
         cause_id=CauseId.URINARY_FINDINGS,
         priority=8,
-        panel_names=("Urine Analysis",),
-        summary_np_spec=(("Q", "urine test"), ("N", "result.p")),
-        domain_np_spec=(("Q", "urine testing"),),
-        plain_label="urine test results",
+        summary_label="urine test results",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="urine testing",
     ),
     CauseId.OTHER_CLINICAL: CauseSpec(
         cause_id=CauseId.OTHER_CLINICAL,
         priority=99,
-        panel_names=("Other Results",),
-        summary_np_spec=(("Q", "other lab"), ("N", "result.p")),
-        domain_np_spec=(("Q", "other lab"), ("N", "result.p")),
-        plain_label="other lab results",
+        summary_label="other lab results",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="other lab results",
     ),
 }
 
-# Atomic layperson appositive glosses keyed by canonical LOINC code.
-# Self-explanatory markers intentionally omit an entry (return None).
-METRIC_GLOSS_BY_CODE: dict[str, str] = {
-    "2160-0": "a kidney filtering marker",
-    "33914-3": "a kidney filtering rate",
-    "98979-8": "a kidney filtering rate",
-    "62238-1": "a kidney filtering rate",
-    "48643-1": "a kidney filtering rate",
-    "48642-3": "a kidney filtering rate",
-    "3094-0": "a kidney waste marker",
-    "1742-6": "a liver enzyme",
-    "1920-8": "a liver enzyme",
-    "6768-6": "a liver and bone enzyme",
-    "1975-2": "a liver pigment marker",
-    "1968-7": "a liver pigment marker",
-    "718-7": "an oxygen-carrying blood protein",
-    "6690-2": "your immune cells",
-    "777-3": "a blood-clotting cell count",
-    "4548-4": "an average blood sugar marker",
-    "17856-6": "an average blood sugar marker",
-    "2085-9": "the protective cholesterol",
-    "2571-8": "a type of blood fat",
-    "3016-3": "a thyroid-regulating hormone",
-    "3024-7": "a thyroid hormone",
-    "3051-0": "a thyroid hormone",
-    "2823-3": "an electrolyte",
-    "2951-2": "an electrolyte",
+# Curated static mapping from MedlinePlus lab-test page IDs to CauseId.
+# Eliminates noisy prose-regex hijacking (e.g., Troponin/Vitamin D -> kidney).
+MEDLINEPLUS_PAGE_CAUSE_MAP: dict[str, CauseId] = {
+    # Renal
+    "creatinine-test": CauseId.RENAL_FILTRATION,
+    "estimated-glomerular-filtration-rate-egfr-and-gfr-tests": CauseId.RENAL_FILTRATION,
+    "bun-blood-urea-nitrogen": CauseId.RENAL_FILTRATION,
+    "microalbumin-creatinine-ratio": CauseId.RENAL_FILTRATION,
+    # Electrolytes & fluid
+    "electrolyte-panel": CauseId.ELECTROLYTE_FLUID,
+    "chloride-blood-test": CauseId.ELECTROLYTE_FLUID,
+    "carbon-dioxide-co2-in-blood": CauseId.ELECTROLYTE_FLUID,
+    "anion-gap-blood-test": CauseId.ELECTROLYTE_FLUID,
+    "calcium-blood-test": CauseId.ELECTROLYTE_FLUID,
+    "magnesium-blood-test": CauseId.ELECTROLYTE_FLUID,
+    "phosphate-in-blood-test": CauseId.ELECTROLYTE_FLUID,
+    "osmolality-tests": CauseId.ELECTROLYTE_FLUID,
+    # Hepatic
+    "alt-blood-test": CauseId.HEPATIC_FUNCTION,
+    "ast-test": CauseId.HEPATIC_FUNCTION,
+    "alkaline-phosphatase": CauseId.HEPATIC_FUNCTION,
+    "bilirubin-blood-test": CauseId.HEPATIC_FUNCTION,
+    "gamma-glutamyl-transferase-ggt-test": CauseId.HEPATIC_FUNCTION,
+    "liver-function-tests": CauseId.HEPATIC_FUNCTION,
+    "albumin-blood-test": CauseId.HEPATIC_FUNCTION,
+    "total-protein-and-albumin-globulin-a-g-ratio": CauseId.HEPATIC_FUNCTION,
+    "ammonia-levels": CauseId.HEPATIC_FUNCTION,
+    # Glycemic
+    "blood-glucose-test": CauseId.GLYCEMIC_CONTROL,
+    "hemoglobin-a1c-hba1c-test": CauseId.GLYCEMIC_CONTROL,
+    # Lipids
+    "cholesterol-levels": CauseId.LIPID_METABOLISM,
+    "triglycerides-test": CauseId.LIPID_METABOLISM,
+    # Hematologic
+    "complete-blood-count-cbc": CauseId.HEMATOLOGIC_CELLS,
+    "hemoglobin-test": CauseId.HEMATOLOGIC_CELLS,
+    "hematocrit-test": CauseId.HEMATOLOGIC_CELLS,
+    "white-blood-count-wbc": CauseId.HEMATOLOGIC_CELLS,
+    "blood-differential": CauseId.HEMATOLOGIC_CELLS,
+    "platelet-tests": CauseId.HEMATOLOGIC_CELLS,
+    "mpv-blood-test": CauseId.HEMATOLOGIC_CELLS,
+    "red-blood-cell-rbc-count": CauseId.HEMATOLOGIC_CELLS,
+    "red-blood-cell-rbc-indices": CauseId.HEMATOLOGIC_CELLS,
+    "mcv-mean-corpuscular-volume": CauseId.HEMATOLOGIC_CELLS,
+    "rdw-red-cell-distribution-width": CauseId.HEMATOLOGIC_CELLS,
+    "blood-smear": CauseId.HEMATOLOGIC_CELLS,
+    # Thyroid
+    "tsh-thyroid-stimulating-hormone-test": CauseId.THYROID_REGULATION,
+    "thyroxine-t4-test": CauseId.THYROID_REGULATION,
+    "triiodothyronine-t3-tests": CauseId.THYROID_REGULATION,
+    "thyroid-antibody-tests": CauseId.THYROID_REGULATION,
+    # Urinary
+    "glucose-in-urine-test": CauseId.URINARY_FINDINGS,
+    "ketones-in-urine": CauseId.URINARY_FINDINGS,
+    "protein-in-urine": CauseId.URINARY_FINDINGS,
+    "blood-in-urine": CauseId.URINARY_FINDINGS,
+    "nitrites-in-urine": CauseId.URINARY_FINDINGS,
+    "bilirubin-in-urine": CauseId.URINARY_FINDINGS,
+    "epithelial-cells-in-urine": CauseId.URINARY_FINDINGS,
+    "mucus-in-urine": CauseId.URINARY_FINDINGS,
+    "urobilinogen-in-urine": CauseId.URINARY_FINDINGS,
 }
-
-METRIC_GLOSS_BY_NAME: dict[str, str] = {
-    "creatinine": "a kidney filtering marker",
-    "egfr": "a kidney filtering rate",
-    "bun": "a kidney waste marker",
-    "alt": "a liver enzyme",
-    "ast": "a liver enzyme",
-    "alp": "a liver and bone enzyme",
-    "alkaline phosphatase": "a liver and bone enzyme",
-    "total bilirubin": "a liver pigment marker",
-    "direct bilirubin": "a liver pigment marker",
-    "hemoglobin": "an oxygen-carrying blood protein",
-    "white blood cell count": "your immune cells",
-    "wbc": "your immune cells",
-    "platelet count": "a blood-clotting cell count",
-    "platelets": "a blood-clotting cell count",
-    "hemoglobin a1c": "an average blood sugar marker",
-    "hba1c": "an average blood sugar marker",
-    "hdl cholesterol": "the protective cholesterol",
-    "triglycerides": "a type of blood fat",
-    "tsh": "a thyroid-regulating hormone",
-    "free t4": "a thyroid hormone",
-    "potassium": "an electrolyte",
-    "sodium": "an electrolyte",
-}
-
-
-def resolve_metric_gloss(canonical_code: str, test_name: str) -> str | None:
-    """Return a short atomic layperson noun-phrase gloss, or None if self-explanatory."""
-    if canonical_code and canonical_code in METRIC_GLOSS_BY_CODE:
-        return METRIC_GLOSS_BY_CODE[canonical_code]
-    return METRIC_GLOSS_BY_NAME.get(test_name.strip().lower())
 
 # Curated multi-cause mapping keyed by canonical LOINC code.
-# Ordering encodes primary cause first.
+# Ordering encodes primary cause first. Total Bilirubin stays strictly hepatic
+# so it is never pulled into CBC alongside high WBC/platelets/hemoglobin.
 LOINC_CAUSE_MAP: dict[str, tuple[CauseId, ...]] = {
     # Kidney Function
-    "2160-0": (CauseId.RENAL_FILTRATION,),  # Creatinine
-    "33914-3": (CauseId.RENAL_FILTRATION,),  # eGFR
-    "98979-8": (CauseId.RENAL_FILTRATION,),  # eGFR
-    "62238-1": (CauseId.RENAL_FILTRATION,),  # eGFR
-    "48643-1": (CauseId.RENAL_FILTRATION,),  # eGFR
-    "48642-3": (CauseId.RENAL_FILTRATION,),  # eGFR
-    "3094-0": (CauseId.RENAL_FILTRATION,),  # BUN
-    # Electrolytes (shared with renal filtration for Edge Case #1 set-cover)
-    "2823-3": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),  # Potassium
-    "2951-2": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),  # Sodium
-    "2075-0": (CauseId.ELECTROLYTE_FLUID,),  # Chloride
-    "2028-9": (CauseId.ELECTROLYTE_FLUID,),  # CO2 / Bicarbonate
+    "2160-0": (CauseId.RENAL_FILTRATION,),
+    "33914-3": (CauseId.RENAL_FILTRATION,),
+    "98979-8": (CauseId.RENAL_FILTRATION,),
+    "62238-1": (CauseId.RENAL_FILTRATION,),
+    "48643-1": (CauseId.RENAL_FILTRATION,),
+    "48642-3": (CauseId.RENAL_FILTRATION,),
+    "3094-0": (CauseId.RENAL_FILTRATION,),
+    # Electrolytes (shared with renal filtration for set-cover)
+    "2823-3": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),
+    "2951-2": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),
+    "2075-0": (CauseId.ELECTROLYTE_FLUID,),
+    "2028-9": (CauseId.ELECTROLYTE_FLUID,),
     # Liver Function
-    "1742-6": (CauseId.HEPATIC_FUNCTION,),  # ALT
-    "1920-8": (CauseId.HEPATIC_FUNCTION,),  # AST
-    "6768-6": (CauseId.HEPATIC_FUNCTION,),  # ALP
-    "1975-2": (CauseId.HEPATIC_FUNCTION, CauseId.HEMATOLOGIC_CELLS),  # Total Bilirubin
-    "1968-7": (CauseId.HEPATIC_FUNCTION,),  # Direct Bilirubin
+    "1742-6": (CauseId.HEPATIC_FUNCTION,),
+    "1920-8": (CauseId.HEPATIC_FUNCTION,),
+    "6768-6": (CauseId.HEPATIC_FUNCTION,),
+    "1975-2": (CauseId.HEPATIC_FUNCTION,),
+    "1968-7": (CauseId.HEPATIC_FUNCTION,),
     # Blood Sugar & Metabolic
-    "2345-7": (CauseId.GLYCEMIC_CONTROL,),  # Fasting Glucose
-    "2339-0": (CauseId.GLYCEMIC_CONTROL,),  # Glucose
-    "4548-4": (CauseId.GLYCEMIC_CONTROL,),  # Hemoglobin A1c
-    "17856-6": (CauseId.GLYCEMIC_CONTROL,),  # Hemoglobin A1c
+    "2345-7": (CauseId.GLYCEMIC_CONTROL,),
+    "2339-0": (CauseId.GLYCEMIC_CONTROL,),
+    "4548-4": (CauseId.GLYCEMIC_CONTROL,),
+    "17856-6": (CauseId.GLYCEMIC_CONTROL,),
     # Lipid Profile
-    "2093-3": (CauseId.LIPID_METABOLISM,),  # Total Cholesterol
-    "13457-7": (CauseId.LIPID_METABOLISM,),  # LDL (calc)
-    "2089-1": (CauseId.LIPID_METABOLISM,),  # LDL (direct)
-    "2085-9": (CauseId.LIPID_METABOLISM,),  # HDL
-    "2571-8": (CauseId.LIPID_METABOLISM,),  # Triglycerides
-    "43396-1": (CauseId.LIPID_METABOLISM,),  # Non-HDL
-    "9830-1": (CauseId.LIPID_METABOLISM,),  # Total/HDL ratio
+    "2093-3": (CauseId.LIPID_METABOLISM,),
+    "13457-7": (CauseId.LIPID_METABOLISM,),
+    "2089-1": (CauseId.LIPID_METABOLISM,),
+    "2085-9": (CauseId.LIPID_METABOLISM,),
+    "2571-8": (CauseId.LIPID_METABOLISM,),
+    "43396-1": (CauseId.LIPID_METABOLISM,),
+    "9830-1": (CauseId.LIPID_METABOLISM,),
     # Complete Blood Count
-    "718-7": (CauseId.HEMATOLOGIC_CELLS,),  # Hemoglobin
-    "6690-2": (CauseId.HEMATOLOGIC_CELLS,),  # WBC
-    "777-3": (CauseId.HEMATOLOGIC_CELLS,),  # Platelet Count
-    "4544-3": (CauseId.HEMATOLOGIC_CELLS,),  # Hematocrit
-    "789-8": (CauseId.HEMATOLOGIC_CELLS,),  # RBC
+    "718-7": (CauseId.HEMATOLOGIC_CELLS,),
+    "6690-2": (CauseId.HEMATOLOGIC_CELLS,),
+    "777-3": (CauseId.HEMATOLOGIC_CELLS,),
+    "4544-3": (CauseId.HEMATOLOGIC_CELLS,),
+    "789-8": (CauseId.HEMATOLOGIC_CELLS,),
     # Thyroid Panel
-    "3016-3": (CauseId.THYROID_REGULATION,),  # TSH
-    "3024-7": (CauseId.THYROID_REGULATION,),  # Free T4
-    "3051-0": (CauseId.THYROID_REGULATION,),  # Free T3
-    # Urine Analysis (multi-cause for Edge Case #1 set-cover)
-    "5792-7": (CauseId.URINARY_FINDINGS, CauseId.GLYCEMIC_CONTROL),  # Urine Glucose
-    "5797-6": (CauseId.URINARY_FINDINGS, CauseId.GLYCEMIC_CONTROL),  # Urine Ketones
-    "5804-0": (CauseId.URINARY_FINDINGS, CauseId.RENAL_FILTRATION),  # Urine Protein
-    "5794-3": (CauseId.URINARY_FINDINGS,),  # Urine Blood
-    "5802-4": (CauseId.URINARY_FINDINGS,),  # Urine Nitrite
+    "3016-3": (CauseId.THYROID_REGULATION,),
+    "3024-7": (CauseId.THYROID_REGULATION,),
+    "3051-0": (CauseId.THYROID_REGULATION,),
+    # Urine Analysis (multi-cause for set-cover)
+    "5792-7": (CauseId.URINARY_FINDINGS, CauseId.GLYCEMIC_CONTROL),
+    "5797-6": (CauseId.URINARY_FINDINGS, CauseId.GLYCEMIC_CONTROL),
+    "5804-0": (CauseId.URINARY_FINDINGS, CauseId.RENAL_FILTRATION),
+    "5794-3": (CauseId.URINARY_FINDINGS,),
+    "5802-4": (CauseId.URINARY_FINDINGS,),
 }
 
 NAME_CAUSE_FALLBACKS: dict[str, tuple[CauseId, ...]] = {
@@ -228,7 +220,7 @@ NAME_CAUSE_FALLBACKS: dict[str, tuple[CauseId, ...]] = {
     "ast": (CauseId.HEPATIC_FUNCTION,),
     "alp": (CauseId.HEPATIC_FUNCTION,),
     "alkaline phosphatase": (CauseId.HEPATIC_FUNCTION,),
-    "total bilirubin": (CauseId.HEPATIC_FUNCTION, CauseId.HEMATOLOGIC_CELLS),
+    "total bilirubin": (CauseId.HEPATIC_FUNCTION,),
     "direct bilirubin": (CauseId.HEPATIC_FUNCTION,),
     "fasting glucose": (CauseId.GLYCEMIC_CONTROL,),
     "glucose": (CauseId.GLYCEMIC_CONTROL,),
@@ -262,36 +254,121 @@ PANEL_CAUSE_FALLBACK: dict[str, CauseId] = {
     "Urine Analysis": CauseId.URINARY_FINDINGS,
 }
 
-# Strict word-boundary regexes to avoid substring false positives
-# (e.g. "alt" in "health", "ast" in "fasting").
-_CAUSE_TEXT_PATTERNS: dict[CauseId, re.Pattern[str]] = {
-    CauseId.RENAL_FILTRATION: re.compile(
-        r"\b(?:kidney|kidneys|renal|creatinine|egfr|gfr|bun|urea)\b", re.IGNORECASE
-    ),
-    CauseId.HEPATIC_FUNCTION: re.compile(
-        r"\b(?:liver|hepatic|bilirubin|alt|ast|alp|alkaline phosphatase)\b", re.IGNORECASE
-    ),
-    CauseId.GLYCEMIC_CONTROL: re.compile(
-        r"\b(?:blood glucose|blood sugar|a1c|hba1c|prediabetes|diabetes)\b", re.IGNORECASE
-    ),
-    CauseId.LIPID_METABOLISM: re.compile(
-        r"\b(?:cholesterol|lipid|lipids|triglyceride|triglycerides|ldl|hdl)\b", re.IGNORECASE
-    ),
-    CauseId.HEMATOLOGIC_CELLS: re.compile(
-        r"\b(?:complete blood count|cbc|hemoglobin|white blood|red blood|platelet|platelets|hematocrit)\b",
-        re.IGNORECASE,
-    ),
-    CauseId.THYROID_REGULATION: re.compile(
-        r"\b(?:thyroid|tsh|thyroxine|t4|t3)\b", re.IGNORECASE
-    ),
-    CauseId.ELECTROLYTE_FLUID: re.compile(
-        r"\b(?:electrolyte|electrolytes|potassium|sodium|fluid imbalance|dehydration)\b", re.IGNORECASE
-    ),
-    CauseId.URINARY_FINDINGS: re.compile(
-        r"\b(?:urine|urinalysis|ketones|protein in urine|blood in urine)\b", re.IGNORECASE
-    ),
+# Atomic, digit-free, safety-clean layperson appositive glosses.
+# Self-explanatory tests (Fasting Glucose, Total Cholesterol, Urine tests) return None.
+METRIC_GLOSS_BY_CODE: dict[str, str] = {
+    "2160-0": "a kidney filtering marker",
+    "33914-3": "a kidney filtering rate",
+    "98979-8": "a kidney filtering rate",
+    "62238-1": "a kidney filtering rate",
+    "48643-1": "a kidney filtering rate",
+    "48642-3": "a kidney filtering rate",
+    "3094-0": "a kidney waste marker",
+    "1742-6": "a liver enzyme",
+    "1920-8": "a liver enzyme",
+    "6768-6": "a liver and bone enzyme",
+    "1975-2": "a waste product processed by the liver",
+    "1968-7": "a waste product processed by the liver",
+    "718-7": "an oxygen-carrying blood protein",
+    "6690-2": "a measure of your immune cells",
+    "777-3": "cells that help blood clot",
+    "4548-4": "a long-term blood sugar average",
+    "17856-6": "a long-term blood sugar average",
+    "13457-7": "the cholesterol that can build up in arteries",
+    "2089-1": "the cholesterol that can build up in arteries",
+    "2085-9": "the protective cholesterol",
+    "2571-8": "a type of blood fat",
+    "3016-3": "a thyroid-regulating hormone",
+    "3024-7": "a thyroid hormone",
+    "3051-0": "a thyroid hormone",
+    "2823-3": "an electrolyte",
+    "2951-2": "an electrolyte",
 }
 
+METRIC_GLOSS_BY_NAME: dict[str, str] = {
+    "creatinine": "a kidney filtering marker",
+    "egfr": "a kidney filtering rate",
+    "bun": "a kidney waste marker",
+    "alt": "a liver enzyme",
+    "ast": "a liver enzyme",
+    "alp": "a liver and bone enzyme",
+    "alkaline phosphatase": "a liver and bone enzyme",
+    "total bilirubin": "a waste product processed by the liver",
+    "direct bilirubin": "a waste product processed by the liver",
+    "hemoglobin": "an oxygen-carrying blood protein",
+    "white blood cell count": "a measure of your immune cells",
+    "wbc": "a measure of your immune cells",
+    "platelet count": "cells that help blood clot",
+    "platelets": "cells that help blood clot",
+    "hemoglobin a1c": "a long-term blood sugar average",
+    "hba1c": "a long-term blood sugar average",
+    "ldl cholesterol": "the cholesterol that can build up in arteries",
+    "hdl cholesterol": "the protective cholesterol",
+    "triglycerides": "a type of blood fat",
+    "tsh": "a thyroid-regulating hormone",
+    "free t4": "a thyroid hormone",
+    "potassium": "an electrolyte",
+    "sodium": "an electrolyte",
+}
+
+
+def resolve_metric_gloss(canonical_code: str, test_name: str) -> str | None:
+    """Return a short atomic layperson noun-phrase gloss, or None if self-explanatory."""
+    if canonical_code and canonical_code in METRIC_GLOSS_BY_CODE:
+        return METRIC_GLOSS_BY_CODE[canonical_code]
+    return METRIC_GLOSS_BY_NAME.get(test_name.strip().lower())
+
+
+def resolve_summary_area(
+    cause_id: CauseId,
+    observations: Sequence[NormalizedObservation],
+) -> SummaryArea:
+    """Resolve a specific, non-conjunctive SummaryArea for a CauseId."""
+    if cause_id == CauseId.HEMATOLOGIC_CELLS and len(observations) == 1:
+        code = observations[0].canonical_code
+        name_l = observations[0].name.strip().lower()
+        if code == "718-7" or name_l == "hemoglobin":
+            return SummaryArea(cause_id, "hemoglobin", GrammaticalNumber.SINGULAR)
+        if code == "6690-2" or name_l in {"white blood cell count", "wbc"}:
+            return SummaryArea(cause_id, "white blood cell levels", GrammaticalNumber.PLURAL)
+        if code == "777-3" or name_l in {"platelet count", "platelets"}:
+            return SummaryArea(cause_id, "platelet levels", GrammaticalNumber.PLURAL)
+    if cause_id == CauseId.LIPID_METABOLISM and observations:
+        has_tg = any(
+            o.canonical_code == "2571-8" or o.name.strip().lower() == "triglycerides"
+            for o in observations
+        )
+        has_chol = any(
+            o.canonical_code != "2571-8" and o.name.strip().lower() != "triglycerides"
+            for o in observations
+        )
+        if has_tg and not has_chol:
+            return SummaryArea(cause_id, "triglycerides", GrammaticalNumber.PLURAL)
+        if has_tg and has_chol:
+            return SummaryArea(cause_id, "cholesterol and blood fats", GrammaticalNumber.PLURAL, has_conjunction=True)
+        return SummaryArea(cause_id, "cholesterol levels", GrammaticalNumber.PLURAL)
+
+    spec = CAUSE_REGISTRY[cause_id]
+    return SummaryArea(cause_id, spec.summary_label, spec.summary_number, spec.has_conjunction)
+
+
+def resolve_domain_label(
+    cause_id: CauseId,
+    observations: Sequence[NormalizedObservation],
+) -> str:
+    """Resolve the topic-frame domain label for multi-metric report highlights."""
+    if cause_id == CauseId.LIPID_METABOLISM:
+        has_tg = any(
+            o.canonical_code == "2571-8" or o.name.strip().lower() == "triglycerides"
+            for o in observations
+        )
+        if has_tg:
+            return "cholesterol and blood fats"
+        return "cholesterol levels"
+    return CAUSE_REGISTRY[cause_id].domain_label
+
+
+# Strict word-boundary regexes strictly for co-test mentions (never cause classification).
 _TEST_MENTION_PATTERNS: dict[str, re.Pattern[str]] = {
     "2160-0": re.compile(r"\bcreatinine\b", re.IGNORECASE),
     "33914-3": re.compile(r"\begfr\b|\bgfr\b", re.IGNORECASE),
@@ -329,7 +406,7 @@ def _default_medlineplus_path() -> Path:
 
 
 class MedlinePlusIndex:
-    """Indexes bundled MedlinePlus lab test pages for grouping and correlation."""
+    """Indexes bundled MedlinePlus lab test pages for curated causes & co-test correlation."""
 
     def __init__(self, data: dict[str, Any] | None = None) -> None:
         raw = data or {}
@@ -337,55 +414,32 @@ class MedlinePlusIndex:
             str(k): str(v) for k, v in (raw.get("loinc") or {}).items()
         }
         self.pages: dict[str, dict[str, Any]] = dict(raw.get("pages") or {})
-        self._page_to_loincs: dict[str, frozenset[str]] = {}
-        grouped: dict[str, set[str]] = {}
-        for code, pid in self.loinc_to_page.items():
-            grouped.setdefault(pid, set()).add(code)
-        for pid, codes in grouped.items():
-            self._page_to_loincs[pid] = frozenset(codes)
-
-        self._page_causes: dict[str, tuple[CauseId, ...]] = {}
         self._page_mentioned_codes: dict[str, frozenset[str]] = {}
         for pid, page in self.pages.items():
             blob = self._page_blob(page)
-            matched_causes = tuple(
-                cid
-                for cid, pat in _CAUSE_TEXT_PATTERNS.items()
-                if pat.search(blob)
-            )
-            self._page_causes[pid] = matched_causes
             mentioned = frozenset(
-                code
-                for code, pat in _TEST_MENTION_PATTERNS.items()
-                if pat.search(blob)
+                code for code, pat in _TEST_MENTION_PATTERNS.items() if pat.search(blob)
             )
             self._page_mentioned_codes[pid] = mentioned
 
     @staticmethod
     def _page_blob(page: dict[str, Any]) -> str:
-        # Restrict correlation mining to title + whatIsIt + usedFor + resultsMean.
-        parts = (
-            str(page.get("title") or ""),
-            str(page.get("whatIsIt") or ""),
-            str(page.get("usedFor") or ""),
-            str(page.get("resultsMean") or ""),
+        return "\n".join(
+            (
+                str(page.get("title") or ""),
+                str(page.get("whatIsIt") or ""),
+                str(page.get("usedFor") or ""),
+                str(page.get("resultsMean") or ""),
+            )
         )
-        return "\n".join(parts)
 
     def page_id_for(self, loinc_code: str) -> str | None:
         return self.loinc_to_page.get(loinc_code)
 
-    def shared_page_peers(self, loinc_code: str) -> frozenset[str]:
-        pid = self.loinc_to_page.get(loinc_code)
-        if not pid:
-            return frozenset()
-        return self._page_to_loincs.get(pid, frozenset())
-
-    def infer_causes_from_medlineplus(self, loinc_code: str) -> tuple[CauseId, ...]:
-        pid = self.loinc_to_page.get(loinc_code)
-        if not pid:
-            return ()
-        return self._page_causes.get(pid, ())
+    def cause_for_page(self, page_id: str | None) -> CauseId | None:
+        if not page_id:
+            return None
+        return MEDLINEPLUS_PAGE_CAUSE_MAP.get(page_id)
 
     def page_mentions_code(self, source_code: str, target_code: str) -> bool:
         pid = self.loinc_to_page.get(source_code)
@@ -424,30 +478,23 @@ def resolve_candidate_causes(
     panel: str,
     *,
     mp_index: MedlinePlusIndex | None = None,
-) -> tuple[tuple[CauseId, ...], str | None]:
-    """Resolve ordered candidate CauseIds and optional MedlinePlus page ID."""
+) -> tuple[CauseId, ...]:
+    """Resolve ordered candidate CauseIds using curated maps only (never prose regex)."""
     idx = mp_index if mp_index is not None else load_medlineplus_index()
-    page_id = idx.page_id_for(canonical_code) if canonical_code else None
 
-    causes: list[CauseId] = []
     if canonical_code and canonical_code in LOINC_CAUSE_MAP:
-        causes.extend(LOINC_CAUSE_MAP[canonical_code])
-    else:
-        name_l = test_name.strip().lower()
-        if name_l in NAME_CAUSE_FALLBACKS:
-            causes.extend(NAME_CAUSE_FALLBACKS[name_l])
-        elif panel in PANEL_CAUSE_FALLBACK:
-            causes.append(PANEL_CAUSE_FALLBACK[panel])
-        elif page_id:
-            # Only consult MedlinePlus domain heuristics when no curated/panel mapping exists
-            # to avoid noisy incidental mentions (e.g. "heart" or "kidney" in unrelated tests).
-            inferred = idx.infer_causes_from_medlineplus(canonical_code)
-            if inferred:
-                causes.append(inferred[0])
+        return LOINC_CAUSE_MAP[canonical_code]
 
-    if not causes:
-        causes.append(CauseId.OTHER_CLINICAL)
+    if canonical_code:
+        page_cause = idx.cause_for_page(idx.page_id_for(canonical_code))
+        if page_cause is not None:
+            return (page_cause,)
 
-    # Deduplicate while preserving primary-first order.
-    deduped = tuple(dict.fromkeys(causes))
-    return deduped, page_id
+    name_l = test_name.strip().lower()
+    if name_l in NAME_CAUSE_FALLBACKS:
+        return NAME_CAUSE_FALLBACKS[name_l]
+
+    if panel in PANEL_CAUSE_FALLBACK:
+        return (PANEL_CAUSE_FALLBACK[panel],)
+
+    return (CauseId.OTHER_CLINICAL,)

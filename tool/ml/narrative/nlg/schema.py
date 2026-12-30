@@ -1,8 +1,12 @@
-"""Typed semantic schema for the 4-stage Reiter & Dale NLG pipeline."""
+"""Lean, Dart-portable typed semantic schema for the 4-stage NLG pipeline.
+
+Every field is actively consumed across Stages 1–4 to mirror WellStrand's
+pure-Dart `lib/features/explanations/domain/` models 1:1.
+"""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import Enum
 from typing import Any
 
@@ -42,21 +46,13 @@ class CauseId(str, Enum):
     OTHER_CLINICAL = "other_clinical"
 
 
-class CausalityDirection(str, Enum):
-    OBSERVATION_TO_DOMAIN = "observation_to_domain"
-    DOMAIN_TO_OBSERVATION = "domain_to_observation"
-    TEMPORAL_SHIFT = "temporal_shift"
+class GrammaticalNumber(str, Enum):
+    SINGULAR = "singular"
+    PLURAL = "plural"
 
 
-class Certainty(str, Enum):
-    HIGH = "high"
-    MODERATE = "moderate"
-    TENTATIVE = "tentative"
-
-
-class SentenceLengthBudget(str, Enum):
-    SHORT = "short"
-    MEDIUM = "medium"
+class LengthBudget(str, Enum):
+    STANDARD = "standard"
     COMPACT = "compact"
 
 
@@ -67,7 +63,7 @@ class Audience(str, Enum):
 
 @dataclass(frozen=True)
 class NormalizedObservation:
-    """Stage 1 atomic record representing a single lab or metric observation."""
+    """Stage 1 atomic observation record."""
 
     name: str
     canonical_code: str
@@ -80,14 +76,13 @@ class NormalizedObservation:
     candidate_causes: tuple[CauseId, ...]
     primary_cause: CauseId
     previous_value: str | None = None
-    previous_date: str | None = None
+    previous_unit: str = ""
+    previous_was_out_of_range: bool = False
     change_direction: ChangeDirection = ChangeDirection.SAME
-    change_amount: str = ""
     is_qualitative: bool = False
     improved_to_normal: bool = False
-    medlineplus_page_id: str | None = None
-    context: tuple[str, ...] = ()
     date: str = ""
+    context: tuple[str, ...] = ()
     source_kind: str = "report"
 
 
@@ -95,11 +90,10 @@ class NormalizedObservation:
 class ReportContentPlan:
     """Stage 2 content plan for report_summary with normals collapsed."""
 
-    report: str
-    date: str
     total_count: int
     normal_count: int
-    all_normal_flag: bool
+    unknown_count: int
+    has_prior_results: bool
     critical_observations: tuple[NormalizedObservation, ...]
     outside_observations: tuple[NormalizedObservation, ...]
     non_actionable_observations: tuple[NormalizedObservation, ...]
@@ -111,12 +105,8 @@ class ReportContentPlan:
 class VisitContentPlan:
     """Stage 2 content plan for visit_prep with normal changes collapsed."""
 
-    period_start: str
-    period_end: str
     critical_changes: tuple[NormalizedObservation, ...]
     outside_changes: tuple[NormalizedObservation, ...]
-    normal_changes_count: int
-    improved_changes: tuple[NormalizedObservation, ...]
     unretested: tuple[NormalizedObservation, ...]
     in_range_trends: tuple[dict[str, Any], ...] = ()
     home_metric_changes: tuple[dict[str, Any], ...] = ()
@@ -134,10 +124,9 @@ class ObservationCluster:
     high_bucket: tuple[NormalizedObservation, ...] = ()
     low_bucket: tuple[NormalizedObservation, ...] = ()
     abnormal_bucket: tuple[NormalizedObservation, ...] = ()
-    certainty: Certainty = Certainty.MODERATE
-    covered_panels: frozenset[str] = field(default_factory=frozenset)
     medlineplus_correlated: bool = False
     source_kind: str = "report"
+    budget: LengthBudget = LengthBudget.STANDARD
 
     @property
     def all_observations(self) -> tuple[NormalizedObservation, ...]:
@@ -145,31 +134,45 @@ class ObservationCluster:
 
 
 @dataclass(frozen=True)
-class ReportMicroPlan:
-    """Stage 3 microplan for report_summary."""
+class SummaryArea:
+    """Typed summary area label with explicit grammatical number & conjunction flag."""
 
-    report: str
-    date: str
+    cause_id: CauseId
+    label: str
+    number: GrammaticalNumber
+    has_conjunction: bool = False
+
+
+@dataclass(frozen=True)
+class ReportMicroPlan:
+    """Stage 3 microplan for report_summary (all budgeting decided before Stage 4)."""
+
     total_count: int
     normal_count: int
-    all_normal_flag: bool
+    unknown_count: int
+    has_prior_results: bool
+    critical_areas: tuple[SummaryArea, ...]
+    critical_direction: Direction | None
+    outside_areas: tuple[SummaryArea, ...]
+    has_extra_outside_areas: bool
+    qualitative_only_abnormal: bool
     clusters: tuple[ObservationCluster, ...]
     overflow_clusters: tuple[ObservationCluster, ...] = ()
+    non_actionable_note_items: tuple[NormalizedObservation, ...] = ()
     improved_to_normal: tuple[NormalizedObservation, ...] = ()
     around_groups: tuple[tuple[str, tuple[dict[str, Any], ...]], ...] = ()
+    seed: int = 0
 
 
 @dataclass(frozen=True)
 class VisitMicroPlan:
     """Stage 3 microplan for visit_prep (strictly <= 4 question slots)."""
 
-    period_start: str
-    period_end: str
+    critical_areas: tuple[SummaryArea, ...]
+    shift_areas: tuple[SummaryArea, ...]
+    unretested_areas: tuple[SummaryArea, ...]
+    has_extra_areas: bool
     question_clusters: tuple[ObservationCluster, ...]
     merged_overflow_clusters: tuple[ObservationCluster, ...] = ()
     extra_slots: tuple[tuple[str, Any], ...] = ()
-    has_critical: bool = False
-    has_actionable: bool = False
-    has_unretested: bool = False
-    all_actionable_causes: tuple[CauseId, ...] = ()
-    critical_causes: tuple[CauseId, ...] = ()
+    seed: int = 0
