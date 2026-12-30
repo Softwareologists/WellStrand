@@ -60,6 +60,11 @@ class SentenceLengthBudget(str, Enum):
     COMPACT = "compact"
 
 
+class Audience(str, Enum):
+    LAYPERSON = "layperson"
+    CLINICIAN_QUESTION = "clinician_question"
+
+
 @dataclass(frozen=True)
 class NormalizedObservation:
     """Stage 1 atomic record representing a single lab or metric observation."""

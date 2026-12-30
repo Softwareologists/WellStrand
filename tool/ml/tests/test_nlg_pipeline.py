@@ -1,18 +1,23 @@
-"""Behavioral tests for the 4-stage Reiter & Dale pyrealb NLG pipeline."""
+"""Behavioral tests for the audience-aware Reiter & Dale pyrealb NLG pipeline."""
 
 from __future__ import annotations
-
-from pathlib import Path
 
 from pyrealb import Q, S, loadEn
 
 from narrative.nlg import generate_narrative, generate_report_narrative, generate_visit_narrative
 from narrative.nlg.cause_registry import (
     CAUSE_REGISTRY,
+    METRIC_GLOSS_BY_CODE,
+    METRIC_GLOSS_BY_NAME,
     MedlinePlusIndex,
     load_medlineplus_index,
 )
-from narrative.nlg.connectors import CONNECTOR_BUILDERS, select_connector
+from narrative.nlg.connectors import (
+    CONNECTOR_BUILDERS,
+    QUESTION_STEM_BUILDERS,
+    select_connector,
+    select_question_stem,
+)
 from narrative.nlg.microplanner import cluster_by_severity_and_cause, plan_visit_clusters
 from narrative.nlg.normalizer import (
     determine_report_content,
@@ -21,6 +26,7 @@ from narrative.nlg.normalizer import (
 )
 from narrative.nlg.realizer import _build_np_from_spec
 from narrative.nlg.schema import (
+    Audience,
     CausalityDirection,
     CauseId,
     Certainty,
@@ -41,6 +47,7 @@ def _obs(
     *,
     range_text: str = "",
     previous: dict | None = None,
+    change: dict | None = None,
 ) -> dict:
     item: dict = {
         "test": name,
@@ -55,6 +62,8 @@ def _obs(
         item["range"] = range_text
     if previous is not None:
         item["previous"] = previous
+    if change is not None:
+        item["change"] = change
     return item
 
 
@@ -121,7 +130,6 @@ def test_stage2_collapses_normal_observations() -> None:
 
 
 def test_stage3_greedy_set_cover_prevents_multi_cause_duplication() -> None:
-    # Urine Glucose + Fasting Glucose + HbA1c -> all claimed into GLYCEMIC_CONTROL
     glyc_obs = [
         normalize_observation(_obs("Urine Glucose", "5792-7", "Trace", "", "abnormal", "Urine Analysis")),
         normalize_observation(_obs("Fasting Glucose", "2345-7", "132", "mg/dL", "high", "Blood Sugar & Metabolic")),
@@ -136,7 +144,6 @@ def test_stage3_greedy_set_cover_prevents_multi_cause_duplication() -> None:
         "Hemoglobin A1c",
     }
 
-    # Potassium + Creatinine + eGFR -> Potassium claimed into RENAL_FILTRATION, no duplicate
     renal_obs = [
         normalize_observation(_obs("Potassium", "2823-3", "5.5", "mmol/L", "high", "Kidney Function")),
         normalize_observation(_obs("Creatinine", "2160-0", "1.7", "mg/dL", "high", "Kidney Function")),
@@ -147,7 +154,6 @@ def test_stage3_greedy_set_cover_prevents_multi_cause_duplication() -> None:
     assert renal_clusters[0].cause_id == CauseId.RENAL_FILTRATION
     assert len(renal_clusters[0].all_observations) == 3
 
-    # Standalone abnormal Potassium falls back to its primary ELECTROLYTE_FLUID cause
     solo_k = [normalize_observation(_obs("Potassium", "2823-3", "5.5", "mmol/L", "high", "Electrolytes"))]
     solo_clusters = cluster_by_severity_and_cause(solo_k, severity=Severity.OUTSIDE)
     assert len(solo_clusters) == 1
@@ -191,6 +197,10 @@ def test_stage3_opposite_direction_bucketing_in_single_sentence() -> None:
     out = generate_report_narrative(facts)
     assert verify_narrative("report_summary", facts, out).ok, out
     assert "above range while" in out and "below range" in out
+    # Front-framed topic connectors rotate across multi-metric clusters
+    highlights = [ln for ln in out.splitlines() if ln.startswith("- ")]
+    openers = {ln.split(",", 1)[0] for ln in highlights}
+    assert len(openers) == 3
 
 
 def test_medlineplus_index_correlations_and_word_boundaries() -> None:
@@ -201,7 +211,6 @@ def test_medlineplus_index_correlations_and_word_boundaries() -> None:
     assert idx.are_correlated("2823-3", "2951-2")
     assert idx.are_correlated("2160-0", "33914-3")
 
-    # Word-boundary guard: "health" contains "alt" and "fasting" contains "ast".
     fake_idx = MedlinePlusIndex(
         {
             "loinc": {"9999-1": "fake-page"},
@@ -215,45 +224,157 @@ def test_medlineplus_index_correlations_and_word_boundaries() -> None:
             },
         }
     )
-    assert not fake_idx.page_mentions_code("9999-1", "1742-6")  # ALT
-    assert not fake_idx.page_mentions_code("9999-1", "1920-8")  # AST
+    assert not fake_idx.page_mentions_code("9999-1", "1742-6")
+    assert not fake_idx.page_mentions_code("9999-1", "1920-8")
     assert CauseId.HEPATIC_FUNCTION not in fake_idx.infer_causes_from_medlineplus("9999-1")
 
 
-def test_connectors_constrained_rotation_and_safety() -> None:
+def test_registry_glosses_connectors_and_stems_are_safe_and_complete() -> None:
     loadEn()
-    # Every connector builder must pass verifier safety checks on every CauseId NP.
+    # Every CauseSpec and front-framed layperson connector must be lexicon-clean and safety-clean.
     for builder in CONNECTOR_BUILDERS:
         for cid in CauseId:
+            if cid in builder.excluded_causes:
+                continue
             spec = CAUSE_REGISTRY[cid].domain_np_spec
-            phrase = S(Q("Markers are high,"), builder.build(lambda s=spec: _build_np_from_spec(s))).realize()
+            phrase = S(builder.build(lambda s=spec: _build_np_from_spec(s)).a(","), Q("markers are high")).realize()
             assert "[[" not in phrase, f"Missing lexicon entry in {builder.id} / {cid}: {phrase}"
             issues = _check_safety(phrase)
             assert not issues, f"Safety violation in {builder.id} / {cid}: {phrase} -> {issues}"
+        sum_phrase = S(_build_np_from_spec(CAUSE_REGISTRY[CauseId.URINARY_FINDINGS].summary_np_spec), Q("are outside range")).realize()
+        assert "[[" not in sum_phrase
 
-    # Rotation across 3 consecutive clusters produces 3 distinct builders.
-    ids = [
+    for cid in CauseId:
+        sum_phrase = S(_build_np_from_spec(CAUSE_REGISTRY[cid].summary_np_spec), Q("are outside range")).realize()
+        assert "[[" not in sum_phrase, f"Missing lexicon entry in summary NP {cid}: {sum_phrase}"
+        assert not _check_safety(sum_phrase), f"Safety violation in summary NP {cid}: {sum_phrase}"
+
+    for gloss in set(METRIC_GLOSS_BY_CODE.values()) | set(METRIC_GLOSS_BY_NAME.values()):
+        assert not _check_safety(gloss), f"Safety violation in metric gloss: {gloss}"
+
+    for stem in QUESTION_STEM_BUILDERS:
+        for tail in (stem.singular_tail, stem.plural_tail):
+            assert not _check_safety(tail), f"Safety violation in question stem {stem.id}: {tail}"
+
+    # Rotation across 3 consecutive multi-metric clusters gives 3 distinct topic frames.
+    frame_ids = [
         select_connector(
-            CausalityDirection.OBSERVATION_TO_DOMAIN,
+            CausalityDirection.DOMAIN_TO_OBSERVATION,
             Certainty.HIGH,
             SentenceLengthBudget.MEDIUM,
             i,
+            audience=Audience.LAYPERSON,
+            cause_id=CauseId.RENAL_FILTRATION,
         ).id
         for i in range(3)
     ]
-    assert len(set(ids)) == 3
+    assert len(set(frame_ids)) == 3
 
-    tent_ids = [
-        select_connector(
-            CausalityDirection.OBSERVATION_TO_DOMAIN,
-            Certainty.TENTATIVE,
-            SentenceLengthBudget.SHORT,
-            i,
-        ).id
+    # Rotation across 3 consecutive outside-range visit questions gives 3 distinct stems.
+    stem_ids = [
+        select_question_stem(Severity.OUTSIDE, is_unretested=False, is_plural=False, cluster_index=i)[0].id
         for i in range(3)
     ]
-    assert len(set(tent_ids)) == 3
-    assert set(ids).isdisjoint(tent_ids)
+    assert len(set(stem_ids)) == 3
+
+
+def test_audience_separation_layperson_reports_vs_doctor_questions() -> None:
+    report_facts = {
+        "report": "Annual Check",
+        "date": "12 Nov 2026",
+        "resultCount": 4,
+        "results": [
+            _obs(
+                "ALT",
+                "1742-6",
+                "64",
+                "U/L",
+                "high",
+                "Liver Function",
+                range_text="7–55",
+                previous={"value": "41", "date": "14 Jun 2026"},
+                change={"direction": "up", "amount": "23"},
+            ),
+            _obs("Hemoglobin", "718-7", "10.7", "g/dL", "low", "Complete Blood Count", range_text="12–17.5"),
+            _obs("eGFR", "33914-3", "42", "mL/min/1.73m2", "low", "Kidney Function", range_text="60–150"),
+            _obs("Urine Glucose", "5792-7", "Trace", "", "abnormal", "Urine Analysis", previous={"value": "Negative", "date": "14 Jun 2026"}),
+        ],
+        "aroundThisTest": [
+            {"label": "Average daily steps", "value": "5,341", "window": "7 days before"},
+            {"label": "Average sleep", "value": "7.3 hrs", "window": "7 days before"},
+        ],
+    }
+    rep_out = generate_report_narrative(report_facts)
+    assert verify_narrative("report_summary", report_facts, rep_out).ok, rep_out
+    assert "blood count" not in rep_out.lower()
+    assert "involving " not in rep_out.lower()
+    assert "linked to " not in rep_out.lower()
+    assert "consistent with " not in rep_out.lower()
+    assert "Around draw" not in rep_out
+    assert "a liver enzyme, rose from 41 to 64 U/L" in rep_out
+    assert "an oxygen-carrying blood protein" in rep_out
+    assert "Over the 7 days before the draw, daily steps averaged 5,341 and sleep averaged 7.3 hrs." in rep_out
+    assert "- eGFR, a kidney filtering rate, is below range at 42 mL/min/1.73m2" in rep_out
+    assert "EGFR" not in rep_out
+    assert "urine test results" in rep_out.lower()
+
+    visit_facts = {
+        "period": {"start": "1 Jan 2026", "end": "12 Nov 2026"},
+        "changes": [
+            {
+                "test": "Creatinine",
+                "canonicalCode": "2160-0",
+                "panel": "Kidney Function",
+                "previous": {"value": "1.0", "unit": "mg/dL", "date": "1 Jan 2026", "status": "normal"},
+                "latest": {"value": "1.8", "unit": "mg/dL", "date": "12 Nov 2026", "status": "high"},
+                "status": "high",
+                "change": {"direction": "up", "amount": "0.8"},
+            },
+            {
+                "test": "White Blood Cell Count",
+                "canonicalCode": "6690-2",
+                "panel": "Complete Blood Count",
+                "previous": {"value": "8.0", "unit": "10*3/uL", "date": "1 Jan 2026", "status": "normal"},
+                "latest": {"value": "14", "unit": "10*3/uL", "date": "12 Nov 2026", "status": "high"},
+                "status": "high",
+                "change": {"direction": "up", "amount": "6"},
+            },
+            {
+                "test": "LDL Cholesterol",
+                "canonicalCode": "13457-7",
+                "panel": "Lipid Profile",
+                "previous": {"value": "92", "unit": "mg/dL", "date": "1 Jan 2026", "status": "normal"},
+                "latest": {"value": "139", "unit": "mg/dL", "date": "12 Nov 2026", "status": "high"},
+                "status": "high",
+                "change": {"direction": "up", "amount": "47"},
+            },
+        ],
+        "homeMetricChanges": [
+            {
+                "metric": "Daily steps",
+                "unit": "steps",
+                "previousAverage": "4691",
+                "previousPeriod": "earlier",
+                "currentAverage": "3641",
+                "currentPeriod": "recent",
+            }
+        ],
+    }
+    vis_out = generate_visit_narrative(visit_facts)
+    assert verify_narrative("visit_prep", visit_facts, vis_out).ok, vis_out
+    q_block = vis_out.split("QUESTIONS:\n", 1)[1]
+    assert "blood count" not in vis_out.lower()
+    assert "in kidney" not in q_block.lower()
+    assert "affecting " not in q_block.lower()
+    assert "related to " not in q_block.lower()
+    assert "in cholesterol" not in q_block.lower()
+    assert "My creatinine rose from 1.0 to 1.8 mg/dL" in q_block
+    assert "My white blood cell count rose from 8.0 to 14 10*3/uL" in q_block
+    assert "My average daily steps dropped from 4691 steps to 3641 steps" in q_block
+    # Consecutive shift questions use distinct stems
+    shift_qs = [ln for ln in q_block.splitlines() if "rose from" in ln]
+    endings = {ln.split("—", 1)[1].strip() for ln in shift_qs}
+    assert len(endings) == len(shift_qs)
 
 
 def test_plural_agreement_and_zero_phrase_mutation() -> None:
@@ -286,22 +407,9 @@ def test_plural_agreement_and_zero_phrase_mutation() -> None:
     assert "are above range" in s2
     assert "ALT (72 U/L, ref 7–55) and AST (68 U/L, ref 8–48) are above range" in s3
     assert "[[" not in s1 + s2 + s3
-    # Deterministic on repeated call (no mutated shared state)
     assert generate_report_narrative(facts_single) == s1
     assert generate_report_narrative(facts_plural) == s2
     assert generate_report_narrative(facts_multi) == s3
-
-    # Mixed-case acronym preservation ("eGFR" not "EGFR") and plural domain NP ("Urine findings are").
-    egfr_out = generate_report_narrative(
-        {
-            "report": "Renal",
-            "date": "12 Nov 2026",
-            "resultCount": 1,
-            "results": [_obs("eGFR", "33914-3", "42", "mL/min/1.73m2", "low", "Kidney Function")],
-        }
-    )
-    assert "- eGFR (42 mL/min/1.73m2) is below range" in egfr_out
-    assert "EGFR" not in egfr_out
 
     urine_out = generate_report_narrative(
         {
@@ -311,17 +419,16 @@ def test_plural_agreement_and_zero_phrase_mutation() -> None:
             "results": [_obs("Urine Protein", "5804-0", "Positive", "", "abnormal", "Urine Analysis")],
         }
     )
-    assert "Urine findings are outside range" in urine_out
+    assert "Urine test results are outside range" in urine_out
     assert "[[" not in urine_out
 
-    # Plural unretested metric uses "were" + "them?", and singular visit summary has clean grammar.
     vis_plural = {
         "period": {"start": "1 Jan 2026", "end": "12 Nov 2026"},
         "changes": [],
         "unretested": [_obs("Triglycerides", "2571-8", "210", "mg/dL", "high", "Lipid Profile")],
     }
     vis_out = generate_visit_narrative(vis_plural)
-    assert "were flagged outside range — should we recheck them?" in vis_out
+    assert "were high at 210 mg/dL on 12 Nov 2026 — should we recheck them?" in vis_out
     assert "and need review" not in vis_out
 
 
@@ -386,6 +493,7 @@ def test_visit_prep_six_actionable_panels_stays_within_four_questions() -> None:
     out = generate_visit_narrative(facts)
     res = verify_narrative("visit_prep", facts, out)
     assert res.ok, f"{res.issues}\n{out}"
+    assert "(" not in out.split("Should we also review", 1)[1]
 
 
 def test_end_to_end_all_synthetic_scenarios_pass_verifier() -> None:
@@ -400,6 +508,7 @@ def test_end_to_end_all_synthetic_scenarios_pass_verifier() -> None:
     for row in rows:
         out = generate_narrative(row.task, row.facts)
         assert "[[" not in out, f"pyrealb lexicon error in {row.example_id}:\n{out}"
+        assert "blood count" not in out.lower(), f"Opaque label leaked in {row.example_id}:\n{out}"
         res = verify_narrative(row.task, row.facts, out)
         if not res.ok:
             failures.append(f"{row.example_id} ({row.task}/{row.scenario}): {res.issues}\n{out}")
