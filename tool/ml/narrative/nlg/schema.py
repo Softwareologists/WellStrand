@@ -70,6 +70,12 @@ class LengthBudget(str, Enum):
     COMPACT = "compact"
 
 
+class HomeMetricPolarity(str, Enum):
+    ADVERSE = "adverse"
+    BENIGN_IMPROVEMENT = "benign_improvement"
+    NEUTRAL = "neutral"
+
+
 @dataclass(frozen=True)
 class AroundContextItem:
     label: str
@@ -89,6 +95,29 @@ class AroundContextItem:
 
 
 @dataclass(frozen=True)
+class TrendPoint:
+    value: str
+    unit: str = ""
+    date: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"value": self.value}
+        if self.unit:
+            out["unit"] = self.unit
+        if self.date:
+            out["date"] = self.date
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TrendPoint:
+        return cls(
+            value=str(data.get("value", "")) if data.get("value") is not None else "",
+            unit=str(data.get("unit", "")),
+            date=str(data.get("date", "")),
+        )
+
+
+@dataclass(frozen=True)
 class InRangeTrend:
     test: str
     direction: str = ""
@@ -96,14 +125,14 @@ class InRangeTrend:
     range_text: str = ""
     panel: str = "Other Results"
     canonical_code: str = ""
-    points: tuple[dict[str, Any], ...] = ()
+    points: tuple[TrendPoint, ...] = ()
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
             "test": self.test,
             "direction": self.direction,
             "panel": self.panel,
-            "points": [dict(p) for p in self.points],
+            "points": [p.to_dict() for p in self.points],
         }
         if self.canonical_code:
             out["canonicalCode"] = self.canonical_code
@@ -122,7 +151,7 @@ class InRangeTrend:
             range_text=str(data.get("range", "")),
             panel=str(data.get("panel", "Other Results")),
             canonical_code=str(data.get("canonicalCode", "")),
-            points=tuple(dict(p) for p in data.get("points", ()) if isinstance(p, dict)),
+            points=tuple(TrendPoint.from_dict(p) for p in data.get("points", ()) if isinstance(p, dict)),
         )
 
 
@@ -134,6 +163,8 @@ class HomeMetricChange:
     current_average: str = ""
     current_period: str = ""
     unit: str = ""
+    polarity: HomeMetricPolarity = HomeMetricPolarity.NEUTRAL
+    is_clinically_salient: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -291,7 +322,8 @@ class ReportContentPlan:
     outside_observations: tuple[NormalizedObservation, ...]
     non_actionable_observations: tuple[NormalizedObservation, ...]
     improved_to_normal: tuple[NormalizedObservation, ...]
-    around_context: tuple[dict[str, Any], ...] = ()
+    around_context: tuple[AroundContextItem, ...] = ()
+    notable_in_range_shifts: tuple[NormalizedObservation, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -301,11 +333,11 @@ class VisitContentPlan:
     critical_changes: tuple[NormalizedObservation, ...]
     outside_changes: tuple[NormalizedObservation, ...]
     unretested: tuple[NormalizedObservation, ...]
-    in_range_trends: tuple[dict[str, Any], ...] = ()
-    home_metric_changes: tuple[dict[str, Any], ...] = ()
-    hba1c: dict[str, Any] | None = None
-    between_visits: tuple[dict[str, Any], ...] = ()
-    gaps: tuple[dict[str, Any], ...] = ()
+    in_range_trends: tuple[InRangeTrend, ...] = ()
+    home_metric_changes: tuple[HomeMetricChange, ...] = ()
+    hba1c: Hba1cDiscordance | None = None
+    between_visits: tuple[BetweenVisitMetric, ...] = ()
+    gaps: tuple[TrackingGap, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -353,7 +385,8 @@ class ReportMicroPlan:
     overflow_clusters: tuple[ObservationCluster, ...] = ()
     non_actionable_note_items: tuple[NormalizedObservation, ...] = ()
     improved_to_normal: tuple[NormalizedObservation, ...] = ()
-    around_groups: tuple[tuple[str, tuple[dict[str, Any], ...]], ...] = ()
+    notable_in_range_shifts: tuple[NormalizedObservation, ...] = ()
+    around_groups: tuple[tuple[str, tuple[AroundContextItem, ...]], ...] = ()
     seed: int = 0
 
 

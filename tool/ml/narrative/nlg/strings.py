@@ -11,12 +11,19 @@ import re
 from typing import Any, Protocol, Sequence
 
 from narrative.nlg.schema import (
+    AroundContextItem,
+    BetweenVisitMetric,
     ChangeDirection,
     Direction,
     GrammaticalNumber,
+    Hba1cDiscordance,
+    HomeMetricChange,
+    HomeMetricPolarity,
+    InRangeTrend,
     NormalizedObservation,
     Severity,
     SummaryArea,
+    TrackingGap,
 )
 
 _PLAIN_CAPITALIZED_WORD_RE = re.compile(r"^[A-Z][a-z]+$")
@@ -206,6 +213,11 @@ class NarrativeStrings(Protocol):
         has_extra_areas: bool,
     ) -> str: ...
     def report_improved_summary(self, improved_count: int, total_count: int) -> str: ...
+    def report_notable_shift_summary(
+        self,
+        total_count: int,
+        shifts: Sequence[NormalizedObservation],
+    ) -> str: ...
     def report_all_normal_summary(self, total_count: int, *, has_prior: bool) -> str: ...
     def report_no_flags_bullet(self) -> str: ...
     def report_non_actionable_bullet(self, obs: NormalizedObservation) -> str: ...
@@ -221,7 +233,12 @@ class NarrativeStrings(Protocol):
         improved: Sequence[NormalizedObservation],
         lay_phrase_for_solo: tuple[str, GrammaticalNumber] | None,
     ) -> str: ...
-    def report_around_bullet(self, window: str, items: Sequence[dict[str, Any]]) -> str: ...
+    def report_notable_shift_bullet(
+        self,
+        shifts: Sequence[NormalizedObservation],
+        lay_phrase_for_solo: tuple[str, GrammaticalNumber] | None,
+    ) -> str: ...
+    def report_around_bullet(self, window: str, items: Sequence[AroundContextItem]) -> str: ...
 
     # Visit prep methods
     def visit_critical_summary(self, crit_areas: Sequence[SummaryArea], has_others: bool) -> str: ...
@@ -234,8 +251,8 @@ class NarrativeStrings(Protocol):
     def visit_shifts_only_summary(self, shift_areas: Sequence[SummaryArea], has_extra: bool) -> str: ...
     def visit_unretested_only_summary(self, unret_areas: Sequence[SummaryArea], has_extra: bool) -> str: ...
     def visit_hba1c_only_summary(self) -> str: ...
-    def visit_trends_only_summary(self, trends: Sequence[dict[str, Any]]) -> str: ...
-    def visit_homes_only_summary(self, homes: Sequence[dict[str, Any]]) -> str: ...
+    def visit_trends_only_summary(self, trends: Sequence[InRangeTrend]) -> str: ...
+    def visit_homes_only_summary(self, homes: Sequence[HomeMetricChange]) -> str: ...
     def visit_quiet_summary(self) -> str: ...
     def visit_single_shift_question(
         self,
@@ -265,11 +282,11 @@ class NarrativeStrings(Protocol):
         all_shifts: bool,
         has_critical: bool,
     ) -> str: ...
-    def visit_hba1c_question(self, hba1c: dict[str, Any]) -> str: ...
-    def visit_trends_question(self, trends: Sequence[dict[str, Any]]) -> str: ...
-    def visit_homes_question(self, homes: Sequence[dict[str, Any]], *, has_actionable: bool) -> str: ...
-    def visit_between_visits_question(self, items: Sequence[dict[str, Any]]) -> str: ...
-    def visit_gap_question(self, gap: dict[str, Any]) -> str: ...
+    def visit_hba1c_question(self, hba1c: Hba1cDiscordance) -> str: ...
+    def visit_trends_question(self, trends: Sequence[InRangeTrend]) -> str: ...
+    def visit_homes_question(self, homes: Sequence[HomeMetricChange], *, has_actionable: bool) -> str: ...
+    def visit_between_visits_question(self, items: Sequence[BetweenVisitMetric]) -> str: ...
+    def visit_gap_question(self, gap: TrackingGap) -> str: ...
     def visit_routine_question(self) -> str: ...
 
 
@@ -362,6 +379,21 @@ class EnglishNarrativeStrings:
         if improved_count == 1:
             return f"A previously flagged marker returned to normal; all {total_count} results are in range."
         return f"Previously flagged markers returned to normal; all {total_count} results are in range."
+
+    def report_notable_shift_summary(
+        self,
+        total_count: int,
+        shifts: Sequence[NormalizedObservation],
+    ) -> str:
+        prefix = "Your result remained within range" if total_count == 1 else f"All {total_count} results remained within range"
+        if len(shifts) == 1:
+            o = shifts[0]
+            edge = "lower" if o.change_direction == ChangeDirection.DOWN else "upper"
+            return f"{prefix}, though {in_sentence_metric_name(o.name)} shifted close to the {edge} limit."
+        names = [in_sentence_metric_name(o.name) for o in shifts[:2]]
+        if len(shifts) > 2:
+            return f"{prefix}, though {', '.join(names)} and other results shifted close to a range limit."
+        return f"{prefix}, though {self.list_items(names)} shifted close to a range limit."
 
     def report_all_normal_summary(self, total_count: int, *, has_prior: bool) -> str:
         if total_count == 1:
@@ -511,9 +543,31 @@ class EnglishNarrativeStrings:
             parts.append(f"{len(improved) - 3} more")
         return f"{capitalize_first(self.list_items(parts))} returned to normal."
 
-    def _short_around_item(self, item: dict[str, Any]) -> str:
-        label = str(item.get("label", "")).strip()
-        value = str(item.get("value", "")).strip()
+    def report_notable_shift_bullet(
+        self,
+        shifts: Sequence[NormalizedObservation],
+        lay_phrase_for_solo: tuple[str, GrammaticalNumber] | None,
+    ) -> str:
+        if len(shifts) == 1:
+            o = shifts[0]
+            subject = capitalize_first(lay_phrase_for_solo[0]) if lay_phrase_for_solo else sentence_start_metric_name(o.name)
+            rng = f" ({format_range_lay(o.range_text)})" if o.range_text else ""
+            if o.previous_value is not None:
+                return f"{subject} stayed in range, shifting {self._prev_pair_text(o)}{rng}."
+            return f"{subject} stayed in range at {format_value_unit(o.value, o.unit)}{rng}."
+        parts = [
+            f"{in_sentence_metric_name(o.name)} ({format_numeric_token(o.previous_value)} to {format_value_unit(o.value, o.unit)})"
+            if o.previous_value is not None
+            else f"{in_sentence_metric_name(o.name)} ({format_value_unit(o.value, o.unit)})"
+            for o in shifts[:2]
+        ]
+        if len(shifts) > 2:
+            return f"In-range shifts near limits: {', '.join(parts)}, and others."
+        return f"In-range shifts near limits: {self.list_items(parts)}."
+
+    def _short_around_item(self, item: AroundContextItem) -> str:
+        label = item.label.strip()
+        value = item.value.strip()
         if not label or not value:
             return ""
         ll = label.lower()
@@ -536,13 +590,13 @@ class EnglishNarrativeStrings:
             return f"cycle day {day_val}"
         return f"{ll} {value}"
 
-    def report_around_bullet(self, window: str, items: Sequence[dict[str, Any]]) -> str:
+    def report_around_bullet(self, window: str, items: Sequence[AroundContextItem]) -> str:
         grouped: dict[str, list[str]] = {}
         for it in items[:5]:
             tok = self._short_around_item(it)
             if not tok:
                 continue
-            win = (window or str(it.get("window", ""))).strip().lower()
+            win = (window or it.window).strip().lower()
             tag = _WINDOW_SHORT_TAG.get(win, win)
             grouped.setdefault(tag, []).append(tok)
         if not grouped:
@@ -594,12 +648,12 @@ class EnglishNarrativeStrings:
     def visit_hba1c_only_summary(self) -> str:
         return "Your HbA1c and home glucose averages differ — review at this visit."
 
-    def visit_trends_only_summary(self, trends: Sequence[dict[str, Any]]) -> str:
-        names = [in_sentence_metric_name(str(t.get("test", "a marker"))) for t in trends[:2]]
+    def visit_trends_only_summary(self, trends: Sequence[InRangeTrend]) -> str:
+        names = [in_sentence_metric_name(t.test or "a marker") for t in trends[:2]]
         return f"Your results stayed in range, though {self.list_items(names)} drifted — worth watching."
 
-    def visit_homes_only_summary(self, homes: Sequence[dict[str, Any]]) -> str:
-        names = [self._friendly_home_metric(str(h.get("metric", ""))) for h in homes[:2]]
+    def visit_homes_only_summary(self, homes: Sequence[HomeMetricChange]) -> str:
+        names = [self._friendly_home_metric(h.metric) for h in homes[:2]]
         return f"Your labs stayed in range, while {self.list_items(names)} shifted — worth discussing."
 
     def visit_quiet_summary(self) -> str:
@@ -761,47 +815,47 @@ class EnglishNarrativeStrings:
             return f"Should we also review {joined}?"
         return text
 
-    def visit_hba1c_question(self, hba1c: dict[str, Any]) -> str:
-        pct = str(hba1c.get("hba1cPercent", "")).strip()
-        eag = str(hba1c.get("estimatedAverageGlucose", "")).strip()
-        home = str(hba1c.get("homeAverageGlucose", "")).strip()
-        unit = humanize_unit(str(hba1c.get("glucoseUnit", "mg/dL")))
+    def visit_hba1c_question(self, hba1c: Hba1cDiscordance) -> str:
+        pct = hba1c.hba1c_percent.strip()
+        eag = hba1c.estimated_average_glucose.strip()
+        home = hba1c.home_average_glucose.strip()
+        unit = humanize_unit(hba1c.glucose_unit or "mg/dL")
         eag_part = f" (est. avg {eag} {unit})" if eag else ""
         return f"My HbA1c is {pct}%{eag_part} vs 90-day home glucose {home} {unit} — why might they differ?"
 
-    def visit_trends_question(self, trends: Sequence[dict[str, Any]]) -> str:
-        def _t_span(t: dict[str, Any]) -> str:
-            pts = list(t.get("points") or ())
-            unit = humanize_unit(str(t.get("unit", "")))
-            if len(pts) >= 2 and pts[0].get("value") is not None and pts[-1].get("value") is not None:
-                return f"from {format_numeric_token(str(pts[0]['value']))} to {format_value_unit(str(pts[-1]['value']), unit)}"
+    def visit_trends_question(self, trends: Sequence[InRangeTrend]) -> str:
+        def _t_span(t: InRangeTrend) -> str:
+            pts = t.points
+            unit = humanize_unit(t.unit)
+            if len(pts) >= 2 and pts[0].value and pts[-1].value:
+                return f"from {format_numeric_token(pts[0].value)} to {format_value_unit(pts[-1].value, unit)}"
             return ""
 
         if len(trends) == 1:
             t = trends[0]
-            nm = in_sentence_metric_name(str(t.get("test", "")))
-            d = str(t.get("direction", "")).strip()
+            nm = in_sentence_metric_name(t.test)
+            d = t.direction.strip()
             sp = _t_span(t)
             return f"My {nm} drifted {d} {sp} in range — worth watching?".replace("  ", " ")
 
-        dirs = {str(t.get("direction", "")).strip() for t in trends}
+        dirs = {t.direction.strip() for t in trends}
         if len(dirs) == 1:
             d = next(iter(dirs))
             parts = []
             for t in trends[:2]:
-                nm = in_sentence_metric_name(str(t.get("test", "")))
-                pts = list(t.get("points") or ())
-                unit = humanize_unit(str(t.get("unit", "")))
-                if len(pts) >= 2 and pts[0].get("value") is not None and pts[-1].get("value") is not None:
-                    parts.append(f"{nm} ({format_numeric_token(str(pts[0]['value']))} to {format_value_unit(str(pts[-1]['value']), unit)})")
+                nm = in_sentence_metric_name(t.test)
+                pts = t.points
+                unit = humanize_unit(t.unit)
+                if len(pts) >= 2 and pts[0].value and pts[-1].value:
+                    parts.append(f"{nm} ({format_numeric_token(pts[0].value)} to {format_value_unit(pts[-1].value, unit)})")
                 else:
                     parts.append(nm)
             return f"My {self.list_items(parts)} drifted {d} in range — worth watching?"
 
         parts = []
         for t in trends[:2]:
-            nm = in_sentence_metric_name(str(t.get("test", "")))
-            d = str(t.get("direction", "")).strip()
+            nm = in_sentence_metric_name(t.test)
+            d = t.direction.strip()
             sp = _t_span(t)
             parts.append(f"{nm} {d} {sp}".strip())
         return f"Within range, my {self.list_items(parts)} — worth watching?"
@@ -832,30 +886,33 @@ class EnglishNarrativeStrings:
         u = "" if ("step" in raw_metric.lower() and unit.strip().lower() == "steps") else unit
         return f"{format_numeric_token(prev_avg)} to {format_value_unit(curr_avg, u)}"
 
-    def visit_homes_question(self, homes: Sequence[dict[str, Any]], *, has_actionable: bool) -> str:
+    def visit_homes_question(self, homes: Sequence[HomeMetricChange], *, has_actionable: bool) -> str:
         if len(homes) == 1:
             h = homes[0]
-            raw_m = str(h.get("metric", ""))
+            raw_m = h.metric
             m = self._friendly_home_metric(raw_m)
-            verb = self._home_verb(str(h.get("previousAverage", "")), str(h.get("currentAverage", "")))
-            span = self._home_val_span(raw_m, str(h.get("previousAverage", "")), str(h.get("currentAverage", "")), str(h.get("unit", "")))
-            is_healthy_up = verb == "rose" and any(k in raw_m.lower() for k in ("step", "sleep", "exercise"))
-            tail = "— does that look good?" if (is_healthy_up and not has_actionable) else "— worth discussing?"
+            verb = self._home_verb(h.previous_average, h.current_average)
+            span = self._home_val_span(raw_m, h.previous_average, h.current_average, h.unit)
+            tail = (
+                "— does that look good?"
+                if (h.polarity == HomeMetricPolarity.BENIGN_IMPROVEMENT and not has_actionable)
+                else "— worth discussing?"
+            )
             return f"My {m} {verb} from {span} {tail}"
 
         parts = []
         for h in homes[:2]:
-            raw_m = str(h.get("metric", ""))
+            raw_m = h.metric
             m = self._friendly_home_metric(raw_m)
-            verb = self._home_verb(str(h.get("previousAverage", "")), str(h.get("currentAverage", "")))
-            span = self._home_val_span(raw_m, str(h.get("previousAverage", "")), str(h.get("currentAverage", "")), str(h.get("unit", "")))
+            verb = self._home_verb(h.previous_average, h.current_average)
+            span = self._home_val_span(raw_m, h.previous_average, h.current_average, h.unit)
             parts.append(f"{m} {verb} ({span})")
         return f"My {self.list_items(parts)} — worth discussing?"
 
-    def visit_between_visits_question(self, items: Sequence[dict[str, Any]]) -> str:
+    def visit_between_visits_question(self, items: Sequence[BetweenVisitMetric]) -> str:
         parts = []
         for it in items[:2]:
-            raw_m = str(it.get("metric", "")).strip()
+            raw_m = it.metric.strip()
             ml = raw_m.lower()
             if "exercise" in ml:
                 m = "daily exercise"
@@ -865,17 +922,17 @@ class EnglishNarrativeStrings:
                 m = "daily steps"
             else:
                 m = in_sentence_metric_name(raw_m)
-            raw_u = str(it.get("unit", ""))
+            raw_u = it.unit
             u = "" if ("step" in ml and raw_u.strip().lower() == "steps") else raw_u
-            avg = format_value_unit(str(it.get("average", "")), u)
+            avg = format_value_unit(it.average, u)
             parts.append(f"{m} averaged {avg}")
         return f"Between visits, {self.list_items(parts)} — does that look on track?"
 
-    def visit_gap_question(self, gap: dict[str, Any]) -> str:
-        raw_m = str(gap.get("metric", ""))
+    def visit_gap_question(self, gap: TrackingGap) -> str:
+        raw_m = gap.metric
         m = in_sentence_metric_name(raw_m)
         pron = self.pronoun_obj(metric_number(raw_m))
-        last = str(gap.get("lastReading", "")).strip()
+        last = gap.last_reading.strip()
         if last:
             return f"I haven't logged {m} since {last} — should I track {pron} again?"
         return f"I haven't logged {m} recently — should I track {pron} again?"

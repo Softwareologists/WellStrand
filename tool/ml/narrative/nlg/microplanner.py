@@ -19,6 +19,7 @@ from narrative.nlg.cause_registry import (
     resolve_summary_area,
 )
 from narrative.nlg.schema import (
+    AroundContextItem,
     CauseId,
     Direction,
     LengthBudget,
@@ -271,9 +272,14 @@ def plan_report_clusters(
         improved = content_plan.improved_to_normal
         used_slots += 1
 
+    notable_shifts: tuple[NormalizedObservation, ...] = ()
+    if content_plan.notable_in_range_shifts and used_slots < MAX_REPORT_HIGHLIGHTS:
+        notable_shifts = content_plan.notable_in_range_shifts
+        used_slots += 1
+
     # B2 RST salience gating: suppress aroundThisTest satellites on critical or multi-cluster reports.
     # Otherwise aggregate into 1 crisp context bullet.
-    around_groups: tuple[tuple[str, tuple[dict[str, Any], ...]], ...] = ()
+    around_groups: tuple[tuple[str, tuple[AroundContextItem, ...]], ...] = ()
     if (
         content_plan.around_context
         and not critical_clusters
@@ -298,9 +304,24 @@ def plan_report_clusters(
         overflow_clusters=overflow,
         non_actionable_note_items=non_act_notes,
         improved_to_normal=improved,
+        notable_in_range_shifts=notable_shifts,
         around_groups=around_groups,
         seed=seed,
     )
+
+
+def _extra_slot_seed(kind: str, payload: Any) -> str:
+    if kind == "hba1c":
+        return f"hba1c:{payload.hba1c_percent}:{payload.date}"
+    if kind == "trends":
+        return "trends:" + ",".join(t.canonical_code or t.test for t in payload)
+    if kind == "homes":
+        return "homes:" + ",".join(f"{h.metric}:{h.current_average}" for h in payload)
+    if kind == "between_visits":
+        return "between_visits:" + ",".join(f"{b.metric}:{b.average}" for b in payload)
+    if kind == "gap":
+        return f"gap:{payload.metric}:{payload.last_reading}"
+    return kind
 
 
 def plan_visit_clusters(
@@ -420,7 +441,7 @@ def plan_visit_clusters(
         for o in c.all_observations
     ]
     if not seed_parts:
-        seed_parts = [f"{k}:{str(v)[:20]}" for k, v in extra_slots]
+        seed_parts = [_extra_slot_seed(k, v) for k, v in extra_slots]
     seed = _stable_seed(seed_parts)
 
     return VisitMicroPlan(

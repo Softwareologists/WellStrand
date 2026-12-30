@@ -214,6 +214,8 @@ def realize_report_structured(
         summary = strings.report_normal_with_unknown_summary(plan.normal_count, plan.unknown_count)
     elif plan.improved_to_normal:
         summary = strings.report_improved_summary(len(plan.improved_to_normal), plan.total_count)
+    elif plan.notable_in_range_shifts:
+        summary = strings.report_notable_shift_summary(plan.total_count, plan.notable_in_range_shifts)
     else:
         summary = strings.report_all_normal_summary(plan.total_count, has_prior=plan.has_prior_results)
 
@@ -237,6 +239,14 @@ def realize_report_structured(
             else None
         )
         highlights.append(strings.report_improved_bullet(plan.improved_to_normal, solo_phrase))
+
+    if plan.notable_in_range_shifts:
+        solo_shift_phrase = (
+            resolve_lay_metric_phrase(plan.notable_in_range_shifts[0].canonical_code, plan.notable_in_range_shifts[0].name)
+            if len(plan.notable_in_range_shifts) == 1
+            else None
+        )
+        highlights.append(strings.report_notable_shift_bullet(plan.notable_in_range_shifts, solo_shift_phrase))
 
     if not highlights:
         highlights.append(strings.report_no_flags_bullet())
@@ -476,15 +486,15 @@ def realize_visit_structured(
     for kind, payload in plan.extra_slots:
         if kind == "hba1c":
             text = strings.visit_hba1c_question(payload)
-            qid = f"hba1cDifference:{payload.get('date', '')}"
+            qid = f"hba1cDifference:{payload.date}"
             qkind = "hba1cDifference"
         elif kind == "trends":
             text = strings.visit_trends_question(payload)
-            qid = "inRangeTrends:" + ",".join(sorted(str(t.get("test", "")).lower() for t in payload))
+            qid = "inRangeTrends:" + ",".join(sorted(t.test.lower() for t in payload))
             qkind = "inRangeTrend"
         elif kind == "homes":
             text = strings.visit_homes_question(payload, has_actionable=has_actionable)
-            qid = "homeMetricChange:" + ",".join(sorted(str(h.get("metric", "")).lower() for h in payload))
+            qid = "homeMetricChange:" + ",".join(sorted(h.metric.lower() for h in payload))
             qkind = "homeMetricChange"
         elif kind == "between_visits":
             text = strings.visit_between_visits_question(payload)
@@ -492,7 +502,7 @@ def realize_visit_structured(
             qkind = "betweenVisits"
         elif kind == "gap":
             text = strings.visit_gap_question(payload)
-            qid = f"gap:{str(payload.get('metric', '')).lower()}"
+            qid = f"gap:{payload.metric.lower()}"
             qkind = "gap"
         else:
             text = strings.visit_routine_question()
