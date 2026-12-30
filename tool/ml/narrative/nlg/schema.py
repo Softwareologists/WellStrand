@@ -1,7 +1,7 @@
 """Lean, Dart-portable typed semantic schema for the 4-stage NLG pipeline.
 
-Every field is actively consumed across Stages 1–4 to mirror WellStrand's
-pure-Dart `lib/features/explanations/domain/` models 1:1.
+Includes structured output models (`ReportNarrative`, `VisitNarrative`,
+`VisitQuestionItem`) mirroring WellStrand's Flutter/Dart domain contracts.
 """
 
 from __future__ import annotations
@@ -56,11 +56,6 @@ class LengthBudget(str, Enum):
     COMPACT = "compact"
 
 
-class Audience(str, Enum):
-    LAYPERSON = "layperson"
-    CLINICIAN_QUESTION = "clinician_question"
-
-
 @dataclass(frozen=True)
 class NormalizedObservation:
     """Stage 1 atomic observation record."""
@@ -82,7 +77,6 @@ class NormalizedObservation:
     is_qualitative: bool = False
     improved_to_normal: bool = False
     date: str = ""
-    context: tuple[str, ...] = ()
     source_kind: str = "report"
 
 
@@ -135,7 +129,7 @@ class ObservationCluster:
 
 @dataclass(frozen=True)
 class SummaryArea:
-    """Typed summary area label with explicit grammatical number & conjunction flag."""
+    """Typed summary area key & localized label metadata."""
 
     cause_id: CauseId
     label: str
@@ -145,7 +139,7 @@ class SummaryArea:
 
 @dataclass(frozen=True)
 class ReportMicroPlan:
-    """Stage 3 microplan for report_summary (all budgeting decided before Stage 4)."""
+    """Stage 3 microplan for report_summary."""
 
     total_count: int
     normal_count: int
@@ -169,6 +163,7 @@ class VisitMicroPlan:
     """Stage 3 microplan for visit_prep (strictly <= 4 question slots)."""
 
     critical_areas: tuple[SummaryArea, ...]
+    has_additional_critical_others: bool
     shift_areas: tuple[SummaryArea, ...]
     unretested_areas: tuple[SummaryArea, ...]
     has_extra_areas: bool
@@ -176,3 +171,38 @@ class VisitMicroPlan:
     merged_overflow_clusters: tuple[ObservationCluster, ...] = ()
     extra_slots: tuple[tuple[str, Any], ...] = ()
     seed: int = 0
+
+
+@dataclass(frozen=True)
+class ReportNarrative:
+    """Structured report summary output matching Flutter `ReportExplanationSection`."""
+
+    summary: str
+    highlights: tuple[str, ...]
+
+    def to_wire_text(self) -> str:
+        lines = ["SUMMARY:", self.summary, "HIGHLIGHTS:"]
+        lines.extend(f"- {h}" for h in self.highlights)
+        return "\n".join(lines)
+
+
+@dataclass(frozen=True)
+class VisitQuestionItem:
+    """Structured visit question with stable deterministic ID and kind."""
+
+    id: str
+    kind: str
+    text: str
+
+
+@dataclass(frozen=True)
+class VisitNarrative:
+    """Structured visit prep output matching Flutter `VisitPrep`."""
+
+    summary: str
+    questions: tuple[VisitQuestionItem, ...]
+
+    def to_wire_text(self) -> str:
+        lines = ["SUMMARY:", self.summary, "QUESTIONS:"]
+        lines.extend(f"- {q.text}" for q in self.questions)
+        return "\n".join(lines)

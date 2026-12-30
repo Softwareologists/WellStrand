@@ -10,17 +10,23 @@ from typing import Any, Literal
 
 TriageTier = Literal["critical", "actionable", "non_actionable_side", "normal", "unknown"]
 CriticalSide = Literal["high", "low"]
+BoundKind = Literal["eq", "lt", "gt"]
 
-_NUM_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
-_RANGE_RE = re.compile(r"^\s*([-+]?\d+(?:\.\d+)?)\s*[-–to]+\s*([-+]?\d+(?:\.\d+)?)\s*$", re.IGNORECASE)
+_NUM_BOUND_RE = re.compile(r"^\s*(<=|>=|[<>≤≥])?\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?)")
+_RANGE_RE = re.compile(r"^\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?)\s*[-–to]+\s*([-+]?\d+(?:,\d{3})*(?:\.\d+)?)\s*$", re.IGNORECASE)
 
 # Consensus CAP/CLIA critical ("panic") value bounds in standard conventional units.
 # Each entry maps canonical LOINC code -> (low_critical, high_critical).
 CRITICAL_THRESHOLDS: dict[str, tuple[float | None, float | None]] = {
     "2345-7": (50.0, 400.0),    # Fasting Glucose (mg/dL)
+    "2339-0": (50.0, 400.0),    # Glucose (blood, mg/dL)
+    "1558-6": (50.0, 400.0),    # Fasting Glucose (serum/plasma, mg/dL)
     "718-7": (7.0, 20.0),       # Hemoglobin (g/dL)
+    "20509-6": (7.0, 20.0),     # Hemoglobin (alternate, g/dL)
     "6690-2": (2.0, 30.0),      # WBC (10*3/uL)
+    "26464-8": (2.0, 30.0),     # WBC (blood, 10*3/uL)
     "777-3": (50.0, 1000.0),    # Platelets (10*3/uL)
+    "26515-7": (50.0, 1000.0),  # Platelets (blood, 10*3/uL)
     "33914-3": (15.0, None),    # eGFR (mL/min/1.73m2)
     "98979-8": (15.0, None),    # eGFR
     "62238-1": (15.0, None),    # eGFR
@@ -33,6 +39,7 @@ CRITICAL_THRESHOLDS: dict[str, tuple[float | None, float | None]] = {
 
 CRITICAL_NAME_FALLBACKS: dict[str, tuple[float | None, float | None]] = {
     "fasting glucose": (50.0, 400.0),
+    "glucose": (50.0, 400.0),
     "hemoglobin": (7.0, 20.0),
     "white blood cell count": (2.0, 30.0),
     "wbc": (2.0, 30.0),
@@ -46,21 +53,28 @@ CRITICAL_NAME_FALLBACKS: dict[str, tuple[float | None, float | None]] = {
     "tsh": (None, 50.0),
 }
 
-# Maps metric family -> {normalized_unit_string: (multiplier, offset)} to canonical unit.
+_WBC_CONV: dict[str, float] = {
+    "10*3/ul": 1.0, "10^3/ul": 1.0, "10*9/l": 1.0, "10^9/l": 1.0,
+    "k/ul": 1.0, "/ul": 0.001, "cells/ul": 0.001,
+}
+_HGB_CONV: dict[str, float] = {"g/dl": 1.0, "g/l": 0.1, "mmol/l": 1.6114}
+_GLC_CONV: dict[str, float] = {"mg/dl": 1.0, "mmol/l": 18.0182}
+_EGFR_CONV: dict[str, float] = {"ml/min": 1.0, "ml/min/1.73m2": 1.0}
+
+# Maps metric LOINC -> {normalized_unit_string: multiplier} to canonical unit.
 _UNIT_CONVERTERS_BY_CODE: dict[str, dict[str, float]] = {
-    "2345-7": {"mg/dl": 1.0, "mmol/l": 18.0182},
-    "718-7": {"g/dl": 1.0, "g/l": 0.1},
-    "6690-2": {
-        "10*3/ul": 1.0, "10^3/ul": 1.0, "10*9/l": 1.0, "10^9/l": 1.0,
-        "k/ul": 1.0, "/ul": 0.001, "cells/ul": 0.001,
-    },
-    "777-3": {
-        "10*3/ul": 1.0, "10^3/ul": 1.0, "10*9/l": 1.0, "10^9/l": 1.0,
-        "k/ul": 1.0, "/ul": 0.001, "cells/ul": 0.001,
-    },
-    "33914-3": {"ml/min": 1.0, "ml/min/1.73m2": 1.0},
-    "98979-8": {"ml/min": 1.0, "ml/min/1.73m2": 1.0},
-    "62238-1": {"ml/min": 1.0, "ml/min/1.73m2": 1.0},
+    "2345-7": _GLC_CONV,
+    "2339-0": _GLC_CONV,
+    "1558-6": _GLC_CONV,
+    "718-7": _HGB_CONV,
+    "20509-6": _HGB_CONV,
+    "6690-2": _WBC_CONV,
+    "26464-8": _WBC_CONV,
+    "777-3": _WBC_CONV,
+    "26515-7": _WBC_CONV,
+    "33914-3": _EGFR_CONV,
+    "98979-8": _EGFR_CONV,
+    "62238-1": _EGFR_CONV,
     "2160-0": {"mg/dl": 1.0, "umol/l": 1.0 / 88.4},
     "1975-2": {"mg/dl": 1.0, "umol/l": 1.0 / 17.1},
     "2823-3": {"mmol/l": 1.0, "meq/l": 1.0},
@@ -71,6 +85,7 @@ _UNIT_CONVERTERS_BY_CODE: dict[str, dict[str, float]] = {
 
 _NAME_TO_CONV_CODE: dict[str, str] = {
     "fasting glucose": "2345-7",
+    "glucose": "2339-0",
     "hemoglobin": "718-7",
     "white blood cell count": "6690-2",
     "wbc": "6690-2",
@@ -95,7 +110,10 @@ HIGH_ONLY_CONCERN_CODES: set[str] = {
     "4548-4",   # Hemoglobin A1c
     "17856-6",  # Hemoglobin A1c
     "1742-6",   # ALT
+    "1743-4",   # ALT (alternate)
+    "1744-2",   # ALT (alternate)
     "1920-8",   # AST
+    "30239-8",  # AST (alternate)
     "6768-6",   # Alkaline Phosphatase
     "1975-2",   # Total Bilirubin
     "1968-7",   # Direct Bilirubin
@@ -136,6 +154,18 @@ LOW_ONLY_CONCERN_NAMES: set[str] = {
     "hdl",
 }
 
+_KNOWN_TWO_SIDED_CODES: frozenset[str] = frozenset(
+    {
+        "2345-7", "2339-0", "1558-6",
+        "718-7", "20509-6",
+        "6690-2", "26464-8",
+        "777-3", "26515-7",
+        "2160-0", "2823-3", "2951-2",
+        "3016-3", "3024-7",
+    }
+)
+_KNOWN_POLARITY_CODES: frozenset[str] = _KNOWN_TWO_SIDED_CODES | frozenset(HIGH_ONLY_CONCERN_CODES) | frozenset(LOW_ONLY_CONCERN_CODES)
+
 _HIGH_ONLY_NAME_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(n) for n in sorted(HIGH_ONLY_CONCERN_NAMES, key=len, reverse=True)) + r")\b",
     re.IGNORECASE,
@@ -174,16 +204,27 @@ PANEL_KEYWORDS: dict[str, tuple[str, ...]] = {
 }
 
 
-def _parse_float(raw: Any) -> float | None:
+def parse_numeric_bound(raw: Any) -> tuple[float | None, BoundKind]:
+    """Parse numeric value with optional censored comparator (`<`, `>`, `≤`, `≥`)."""
     if raw is None:
-        return None
-    m = _NUM_RE.search(str(raw).replace(",", ""))
+        return (None, "eq")
+    m = _NUM_BOUND_RE.match(str(raw).strip())
     if not m:
-        return None
+        return (None, "eq")
+    op = m.group(1) or ""
     try:
-        return float(m.group(0))
+        val = float(m.group(2).replace(",", ""))
     except ValueError:
-        return None
+        return (None, "eq")
+    if op in {"<", "<=", "≤"}:
+        return (val, "lt")
+    if op in {">", ">=", "≥"}:
+        return (val, "gt")
+    return (val, "eq")
+
+
+def _parse_float(raw: Any) -> float | None:
+    return parse_numeric_bound(raw)[0]
 
 
 def _normalize_unit(raw: str) -> str:
@@ -210,13 +251,13 @@ def _to_canonical_value(
 
 
 def _is_high_only(code: str, name_lower: str) -> bool:
-    if code:
+    if code in _KNOWN_POLARITY_CODES:
         return code in HIGH_ONLY_CONCERN_CODES
     return name_lower in HIGH_ONLY_CONCERN_NAMES or bool(_HIGH_ONLY_NAME_RE.search(name_lower))
 
 
 def _is_low_only(code: str, name_lower: str) -> bool:
-    if code:
+    if code in _KNOWN_POLARITY_CODES:
         return code in LOW_ONLY_CONCERN_CODES
     if "non-hdl" in name_lower or "non hdl" in name_lower:
         return False
@@ -224,7 +265,7 @@ def _is_low_only(code: str, name_lower: str) -> bool:
 
 
 def _is_hdl(code: str, name_lower: str) -> bool:
-    if code:
+    if code in _KNOWN_POLARITY_CODES:
         return code == "2085-9"
     return "hdl" in name_lower and "non-hdl" not in name_lower and "non hdl" not in name_lower
 
@@ -236,7 +277,7 @@ def is_value_in_range(value: Any, range_text: str) -> bool | None:
     m = _RANGE_RE.match(range_text.strip())
     if not m:
         return None
-    return float(m.group(1)) <= v <= float(m.group(2))
+    return float(m.group(1).replace(",", "")) <= v <= float(m.group(2).replace(",", ""))
 
 
 def classify_result_triage_detail(item: dict[str, Any]) -> tuple[TriageTier, CriticalSide | None]:
@@ -255,19 +296,23 @@ def classify_result_triage_detail(item: dict[str, Any]) -> tuple[TriageTier, Cri
     code = str(item.get("canonicalCode", "")).strip()
     name_lower = str(item.get("test", "")).strip().lower()
     unit_lower = str(item.get("unit", "")).strip().lower()
-    raw_value = _parse_float(item.get("value"))
+    raw_value, bound_kind = parse_numeric_bound(item.get("value"))
 
-    if raw_value is not None:
+    # Do not run numeric critical checks on unitless readings flagged normal
+    # (prevents false criticals on unitless SI values like Glucose=5.2 or Platelets=250000).
+    skip_unitless_normal = not unit_lower and status == "normal"
+
+    if raw_value is not None and not skip_unitless_normal:
         bounds = CRITICAL_THRESHOLDS.get(code)
-        if bounds is None and not code:
+        if bounds is None and code not in HIGH_ONLY_CONCERN_CODES and code not in LOW_ONLY_CONCERN_CODES:
             bounds = CRITICAL_NAME_FALLBACKS.get(name_lower)
         if bounds is not None:
             crit_low, crit_high = bounds
             canon_val, unit_compatible = _to_canonical_value(code, name_lower, raw_value, unit_lower)
             if unit_compatible:
-                if crit_low is not None and canon_val <= crit_low:
+                if crit_low is not None and bound_kind in {"eq", "lt"} and canon_val <= crit_low:
                     return ("critical", "low")
-                if crit_high is not None and canon_val >= crit_high:
+                if crit_high is not None and bound_kind in {"eq", "gt"} and canon_val >= crit_high:
                     return ("critical", "high")
 
     if status == "normal":
@@ -284,7 +329,7 @@ def classify_result_triage_detail(item: dict[str, Any]) -> tuple[TriageTier, Cri
 
     if status == "high":
         if _is_low_only(code, name_lower):
-            if _is_hdl(code, name_lower) and raw_value is not None:
+            if _is_hdl(code, name_lower) and raw_value is not None and bound_kind in {"eq", "gt"}:
                 canon_hdl, compat = _to_canonical_value(code, name_lower, raw_value, unit_lower)
                 if compat and canon_hdl > EXTREME_HIGH_HDL_MG_DL:
                     return ("actionable", None)

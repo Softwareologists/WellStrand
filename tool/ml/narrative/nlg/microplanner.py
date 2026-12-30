@@ -1,7 +1,7 @@
-"""Stage 3: Microplanning — strict (severity, cause) grouping, dedup & budgeting.
+"""Stage 3: Microplanning — strict (severity, cause) grouping, aggregation & RST gating.
 
-All content selection, slot allocation, summary-area deduplication, and
-LengthBudget decisions happen here so Stage 4 is a pure, stateless realizer.
+Adopts B1 (syntactic aggregation), B2 (RST nucleus-satellite gating on
+`betweenVisits` and `aroundThisTest`), and B3 (UI-adjacent Gricean LengthBudget).
 """
 
 from __future__ import annotations
@@ -44,24 +44,11 @@ def _count_mp_correlated_pairs(
     obs_list: Sequence[NormalizedObservation],
     mp_index: MedlinePlusIndex,
 ) -> int:
-    count = 0
-    for a, b in combinations(obs_list, 2):
-        if mp_index.are_correlated(a.canonical_code, b.canonical_code):
-            count += 1
-    return count
-
-
-def _choose_budget(obs_list: Sequence[NormalizedObservation], *, is_visit: bool) -> LengthBudget:
-    n = len(obs_list)
-    has_high = any(o.direction == Direction.HIGH for o in obs_list)
-    has_low = any(o.direction == Direction.LOW for o in obs_list)
-    has_abn = any(o.direction not in {Direction.HIGH, Direction.LOW} for o in obs_list)
-    buckets = int(has_high) + int(has_low) + int(has_abn)
-    if is_visit and (n >= 3 or (buckets >= 2 and n >= 3)):
-        return LengthBudget.COMPACT
-    if not is_visit and n >= 4:
-        return LengthBudget.COMPACT
-    return LengthBudget.STANDARD
+    return sum(
+        1
+        for a, b in combinations(obs_list, 2)
+        if mp_index.are_correlated(a.canonical_code, b.canonical_code)
+    )
 
 
 def _build_cluster(
@@ -71,7 +58,7 @@ def _build_cluster(
     *,
     mp_index: MedlinePlusIndex,
     source_kind: str,
-    is_visit: bool = False,
+    budget: LengthBudget = LengthBudget.STANDARD,
 ) -> ObservationCluster:
     high_bucket = tuple(sorted((o for o in claimed if o.direction == Direction.HIGH), key=lambda o: o.name.lower()))
     low_bucket = tuple(sorted((o for o in claimed if o.direction == Direction.LOW), key=lambda o: o.name.lower()))
@@ -82,7 +69,6 @@ def _build_cluster(
         )
     )
     mp_corr = _count_mp_correlated_pairs(claimed, mp_index) > 0
-    budget = _choose_budget(claimed, is_visit=is_visit)
     return ObservationCluster(
         severity=severity,
         cause_id=cause_id,
@@ -101,13 +87,12 @@ def cluster_by_severity_and_cause(
     severity: Severity,
     source_kind: str = "report",
     mp_index: MedlinePlusIndex | None = None,
-    is_visit: bool = False,
 ) -> tuple[ObservationCluster, ...]:
     """Greedy set-cover clustering within a single severity tier.
 
     Guarantees each observation is claimed at most once (Edge Case #1), keeps
     severities strictly isolated (Edge Case #2), and keeps unrelated
-    `OTHER_CLINICAL` analytes as singletons (never merged together).
+    `OTHER_CLINICAL` analytes as singletons.
     """
     if not observations:
         return ()
@@ -149,12 +134,11 @@ def cluster_by_severity_and_cause(
 
         assert best_cause is not None
         clusters.append(
-            _build_cluster(severity, best_cause, best_claimed, mp_index=idx, source_kind=source_kind, is_visit=is_visit)
+            _build_cluster(severity, best_cause, best_claimed, mp_index=idx, source_kind=source_kind)
         )
         claimed_ids = {id(o) for o in best_claimed}
         uncovered = [o for o in uncovered if id(o) not in claimed_ids]
 
-    # Emit each unmapped analyte as its own singleton unless sharing the exact same MedlinePlus page.
     other_by_page: dict[str, list[NormalizedObservation]] = defaultdict(list)
     standalone_others: list[NormalizedObservation] = []
     for obs in other_obs:
@@ -165,11 +149,11 @@ def cluster_by_severity_and_cause(
             standalone_others.append(obs)
     for group in other_by_page.values():
         clusters.append(
-            _build_cluster(severity, CauseId.OTHER_CLINICAL, group, mp_index=idx, source_kind=source_kind, is_visit=is_visit)
+            _build_cluster(severity, CauseId.OTHER_CLINICAL, group, mp_index=idx, source_kind=source_kind)
         )
     for obs in sorted(standalone_others, key=lambda o: o.name.lower()):
         clusters.append(
-            _build_cluster(severity, CauseId.OTHER_CLINICAL, [obs], mp_index=idx, source_kind=source_kind, is_visit=is_visit)
+            _build_cluster(severity, CauseId.OTHER_CLINICAL, [obs], mp_index=idx, source_kind=source_kind)
         )
 
     clusters.sort(
@@ -184,7 +168,6 @@ def cluster_by_severity_and_cause(
 
 
 def _aggregate_summary_areas(clusters: Sequence[ObservationCluster]) -> tuple[SummaryArea, ...]:
-    """Deduplicate summary areas by CauseId before selecting labels (prevents duplicates)."""
     grouped: dict[CauseId, list[NormalizedObservation]] = {}
     order: list[CauseId] = []
     for c in clusters:
@@ -195,24 +178,17 @@ def _aggregate_summary_areas(clusters: Sequence[ObservationCluster]) -> tuple[Su
     return tuple(resolve_summary_area(cid, grouped[cid]) for cid in order)
 
 
-def _group_around_context(
-    around_context: Sequence[dict[str, Any]],
-    *,
-    slots_left: int,
-) -> tuple[tuple[str, tuple[dict[str, Any], ...]], ...]:
-    if slots_left <= 0 or not around_context:
-        return ()
-    grouped: dict[str, list[dict[str, Any]]] = defaultdict(list)
-    for item in around_context:
-        win = str(item.get("window", "")).strip()
-        grouped[win].append(item)
-    raw_groups = [(win, tuple(items)) for win, items in grouped.items()]
-    if len(raw_groups) <= slots_left:
-        return tuple(raw_groups)
-    kept = list(raw_groups[: slots_left - 1])
-    merged_items = tuple(it for _, items in raw_groups[slots_left - 1 :] for it in items)
-    kept.append(("", merged_items))
-    return tuple(kept)
+def _with_budget(cluster: ObservationCluster, budget: LengthBudget) -> ObservationCluster:
+    return ObservationCluster(
+        severity=cluster.severity,
+        cause_id=cluster.cause_id,
+        high_bucket=cluster.high_bucket,
+        low_bucket=cluster.low_bucket,
+        abnormal_bucket=cluster.abnormal_bucket,
+        medlineplus_correlated=cluster.medlineplus_correlated,
+        source_kind=cluster.source_kind,
+        budget=budget,
+    )
 
 
 def plan_report_clusters(
@@ -220,7 +196,7 @@ def plan_report_clusters(
     *,
     mp_index: MedlinePlusIndex | None = None,
 ) -> ReportMicroPlan:
-    """Build report_summary microplan with Stage 3 owning all slot & length budgeting."""
+    """Build report_summary microplan with B1-B3 brevity & RST salience gating."""
     idx = mp_index if mp_index is not None else load_medlineplus_index()
 
     critical_clusters = cluster_by_severity_and_cause(
@@ -238,16 +214,37 @@ def plan_report_clusters(
 
     crit_areas = _aggregate_summary_areas(critical_clusters)
     out_areas_all = _aggregate_summary_areas(outside_clusters)
-    has_extra_out = len(out_areas_all) > 4
-    out_areas = out_areas_all[:4] if not has_extra_out else out_areas_all[:3]
+    # Dedup outside_areas against critical_areas ONLY when exact (cause_id, label) matches
+    # (so critical WBC + outside Hemoglobin keeps "with another flagged area below").
+    crit_keys = {(a.cause_id, a.label) for a in crit_areas}
+    out_areas_distinct = tuple(a for a in out_areas_all if (a.cause_id, a.label) not in crit_keys)
+    has_extra_out = len(out_areas_distinct) > 4
+    out_areas = out_areas_distinct[:4] if not has_extra_out else out_areas_distinct[:3]
 
-    crit_dirs = {o.direction for c in critical_clusters for o in c.all_observations if o.direction in {Direction.HIGH, Direction.LOW}}
-    crit_direction = next(iter(crit_dirs)) if len(crit_dirs) == 1 else None
+    # Only report critically high/low when ALL critical observations share that exact direction.
+    all_crit_obs = [o for c in critical_clusters for o in c.all_observations]
+    if all_crit_obs and all(o.direction == Direction.HIGH for o in all_crit_obs):
+        crit_direction: Direction | None = Direction.HIGH
+    elif all_crit_obs and all(o.direction == Direction.LOW for o in all_crit_obs):
+        crit_direction = Direction.LOW
+    else:
+        crit_direction = None
 
     all_abn_obs = [o for c in (*critical_clusters, *outside_clusters) for o in c.all_observations]
     qual_only = bool(all_abn_obs) and all(o.is_qualitative for o in all_abn_obs)
 
-    all_clusters = list(critical_clusters) + list(outside_clusters)
+    # B3 Gricean budget: single-cluster reports keep full ref ranges; busy reports compact non-criticals.
+    total_cluster_count = len(critical_clusters) + len(outside_clusters)
+    budgeted_crit = tuple(_with_budget(c, LengthBudget.STANDARD) for c in critical_clusters)
+    budgeted_out = tuple(
+        _with_budget(
+            c,
+            LengthBudget.COMPACT if (total_cluster_count >= 2 or len(c.all_observations) >= 2) else LengthBudget.STANDARD,
+        )
+        for c in outside_clusters
+    )
+
+    all_clusters = [*budgeted_crit, *budgeted_out]
     overflow: tuple[ObservationCluster, ...] = ()
     if len(all_clusters) > MAX_REPORT_HIGHLIGHTS:
         keep_count = MAX_REPORT_HIGHLIGHTS - 1
@@ -266,11 +263,16 @@ def plan_report_clusters(
         improved = content_plan.improved_to_normal
         used_slots += 1
 
-    slots_left = min(2, MAX_REPORT_HIGHLIGHTS - used_slots)
-    # Keep slot 1 for "No abnormal markers were flagged." when report is all normal and around exists.
-    if not all_clusters and not overflow and not non_act_notes and not improved and content_plan.around_context:
-        slots_left = min(slots_left, MAX_REPORT_HIGHLIGHTS - 1)
-    around_groups = _group_around_context(content_plan.around_context, slots_left=slots_left)
+    # B2 RST salience gating: suppress aroundThisTest satellites on critical or multi-cluster reports.
+    # Otherwise aggregate into 1 crisp context bullet.
+    around_groups: tuple[tuple[str, tuple[dict[str, Any], ...]], ...] = ()
+    if (
+        content_plan.around_context
+        and not critical_clusters
+        and total_cluster_count <= 1
+        and used_slots < MAX_REPORT_HIGHLIGHTS
+    ):
+        around_groups = (("", content_plan.around_context),)
 
     seed = _stable_seed([f"{o.canonical_code or o.name}:{o.value}:{o.severity.value}" for o in all_abn_obs] or [str(content_plan.total_count)])
 
@@ -298,7 +300,7 @@ def plan_visit_clusters(
     *,
     mp_index: MedlinePlusIndex | None = None,
 ) -> VisitMicroPlan:
-    """Build visit_prep microplan with strictly <= 4 questions and full extra-slot fill."""
+    """Build visit_prep microplan with B1 aggregation, B2 RST gating & exact summary coverage."""
     idx = mp_index if mp_index is not None else load_medlineplus_index()
 
     crit_clusters = cluster_by_severity_and_cause(
@@ -306,38 +308,61 @@ def plan_visit_clusters(
         severity=Severity.CRITICAL,
         source_kind="visit_change",
         mp_index=idx,
-        is_visit=True,
     )
     out_clusters = cluster_by_severity_and_cause(
         content_plan.outside_changes,
         severity=Severity.OUTSIDE,
         source_kind="visit_change",
         mp_index=idx,
-        is_visit=True,
     )
     unret_crit = [u for u in content_plan.unretested if u.severity == Severity.CRITICAL]
     unret_out = [u for u in content_plan.unretested if u.severity == Severity.OUTSIDE]
     unret_crit_clusters = cluster_by_severity_and_cause(
-        unret_crit, severity=Severity.CRITICAL, source_kind="visit_unretested", mp_index=idx, is_visit=True
+        unret_crit, severity=Severity.CRITICAL, source_kind="visit_unretested", mp_index=idx
     )
-    unret_out_clusters = cluster_by_severity_and_cause(
-        unret_out, severity=Severity.OUTSIDE, source_kind="visit_unretested", mp_index=idx, is_visit=True
+    unret_out_clusters_raw = cluster_by_severity_and_cause(
+        unret_out, severity=Severity.OUTSIDE, source_kind="visit_unretested", mp_index=idx
     )
 
     crit_all = (*crit_clusters, *unret_crit_clusters)
-    shift_all = (*out_clusters,)
-    unret_all = (*unret_out_clusters,)
-
     crit_areas = _aggregate_summary_areas(crit_all)
-    shift_areas_all = _aggregate_summary_areas(shift_all)
-    unret_areas_all = _aggregate_summary_areas(unret_all)
-    # Remove any CauseId from unretested_areas already covered by shift_areas or crit_areas.
-    covered_cids = {a.cause_id for a in crit_areas} | {a.cause_id for a in shift_areas_all}
-    unret_areas_dedup = tuple(a for a in unret_areas_all if a.cause_id not in covered_cids)
-    shift_areas_dedup = tuple(a for a in shift_areas_all if a.cause_id not in {c.cause_id for c in crit_areas})
+    shift_areas_all = _aggregate_summary_areas(out_clusters)
+    unret_areas_all = _aggregate_summary_areas(unret_out_clusters_raw)
+
+    # Dedup strictly by (cause_id, label) so distinct sibling analytes stay visible in SUMMARY.
+    crit_keys = {(a.cause_id, a.label) for a in crit_areas}
+    shift_areas_dedup = tuple(a for a in shift_areas_all if (a.cause_id, a.label) not in crit_keys)
+    higher_keys = crit_keys | {(a.cause_id, a.label) for a in shift_areas_dedup}
+    unret_areas_dedup = tuple(a for a in unret_areas_all if (a.cause_id, a.label) not in higher_keys)
+
+    has_additional_critical_others = bool(crit_areas) and bool(shift_areas_dedup or unret_areas_dedup)
     has_extra_areas = len(shift_areas_dedup) + len(unret_areas_dedup) > 4
 
-    actionable_clusters = [*crit_clusters, *unret_crit_clusters, *out_clusters, *unret_out_clusters]
+    # B1 aggregation: merge >=2 non-critical unretested items across causes into 1 recheck question
+    # so routine follow-ups stay compact and leave room for shifts/HbA1c.
+    if len(unret_out) >= 2:
+        unret_out_clusters: tuple[ObservationCluster, ...] = (
+            _build_cluster(
+                Severity.OUTSIDE,
+                unret_out[0].primary_cause if len({u.primary_cause for u in unret_out}) == 1 else CauseId.OTHER_CLINICAL,
+                unret_out,
+                mp_index=idx,
+                source_kind="visit_unretested",
+                budget=LengthBudget.COMPACT if len(unret_out) >= 3 else LengthBudget.STANDARD,
+            ),
+        )
+    else:
+        unret_out_clusters = unret_out_clusters_raw
+
+    raw_actionable = [*crit_clusters, *unret_crit_clusters, *out_clusters, *unret_out_clusters]
+    actionable_clusters = [
+        _with_budget(
+            c,
+            LengthBudget.COMPACT if len(c.all_observations) >= 3 else c.budget,
+        )
+        for c in raw_actionable
+    ]
+
     merged_overflow: tuple[ObservationCluster, ...] = ()
     if len(actionable_clusters) > MAX_VISIT_QUESTIONS:
         keep_count = MAX_VISIT_QUESTIONS - 1
@@ -351,27 +376,30 @@ def plan_visit_clusters(
         extra_slots.append(("hba1c", content_plan.hba1c))
         used_slots += 1
 
-    # Loop over ALL in-range trends and home metric changes while slots remain.
-    for trend in content_plan.in_range_trends:
-        if used_slots >= MAX_VISIT_QUESTIONS:
-            break
-        extra_slots.append(("trend", trend))
+    # B1 aggregation: collapse multiple in-range trends into 1 concise slot.
+    if content_plan.in_range_trends and used_slots < MAX_VISIT_QUESTIONS:
+        extra_slots.append(("trends", content_plan.in_range_trends[:2]))
         used_slots += 1
 
-    for home in content_plan.home_metric_changes:
-        if used_slots >= MAX_VISIT_QUESTIONS:
-            break
-        extra_slots.append(("home", home))
+    # B1 aggregation: collapse multiple home metric changes into 1 concise slot.
+    if content_plan.home_metric_changes and used_slots < MAX_VISIT_QUESTIONS:
+        extra_slots.append(("homes", content_plan.home_metric_changes[:2]))
         used_slots += 1
 
-    for gap in content_plan.gaps:
-        if used_slots >= MAX_VISIT_QUESTIONS:
-            break
-        extra_slots.append(("gap", gap))
+    # B2 RST gating: suppress gaps on critical visits.
+    if not crit_all and content_plan.gaps and used_slots < MAX_VISIT_QUESTIONS:
+        extra_slots.append(("gap", content_plan.gaps[0]))
         used_slots += 1
 
-    if used_slots < MAX_VISIT_QUESTIONS and content_plan.between_visits:
-        # Summarize up to 2 between-visit metrics without crowding out labs or trends.
+    # B2 RST gating: emit betweenVisits ONLY on quiet / low-load visits with no home changes or actionable labs.
+    if (
+        not crit_all
+        and not actionable_clusters
+        and not merged_overflow
+        and not content_plan.home_metric_changes
+        and content_plan.between_visits
+        and used_slots < MAX_VISIT_QUESTIONS
+    ):
         extra_slots.append(("between_visits", content_plan.between_visits[:2]))
         used_slots += 1
 
@@ -389,6 +417,7 @@ def plan_visit_clusters(
 
     return VisitMicroPlan(
         critical_areas=crit_areas,
+        has_additional_critical_others=has_additional_critical_others,
         shift_areas=shift_areas_dedup,
         unretested_areas=unret_areas_dedup,
         has_extra_areas=has_extra_areas,

@@ -1,6 +1,6 @@
 """Stages 1 & 2: Observation normalization and content determination.
 
-Pure Python with zero legacy planner/ML dependencies, mirroring Dart's
+Pure Python with zero legacy planner/ML dependencies, mirroring WellStrand's
 `ReportFacts` / `VisitFacts` domain contracts.
 """
 
@@ -10,7 +10,7 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-from narrative.clinical_rules import classify_result_triage_detail
+from narrative.clinical_rules import classify_result_triage_detail, parse_numeric_bound
 from narrative.nlg.cause_registry import (
     MedlinePlusIndex,
     load_medlineplus_index,
@@ -25,15 +25,15 @@ from narrative.nlg.schema import (
     VisitContentPlan,
 )
 
-_NUM_VALUE_RE = re.compile(r"^\s*[-+]?\d+(?:,\d{3})*(?:\.\d+)?\s*$")
-_NUM_EXTRACT_RE = re.compile(r"[-+]?\d+(?:\.\d+)?")
-# Supports ASCII and Dart MetricDisplayFormatter Unicode ranges (with optional trailing unit).
+# Allows censored lab numbers like ">15", "<0.01", "≤99".
+_NUM_VALUE_RE = re.compile(r"^\s*(?:<=|>=|[<>≤≥])?\s*[-+]?\d+(?:,\d{3})*(?:\.\d+)?\s*$")
+_NUM_TOKEN_PART = r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?"
 _RANGE_PAIR_RE = re.compile(
-    r"^\s*([-+]?\d+(?:\.\d+)?)\s*(?:[-–]|to)\s*([-+]?\d+(?:\.\d+)?)(?:\s+.*)?$",
+    rf"^\s*({_NUM_TOKEN_PART})\s*(?:[-–]|to)\s*({_NUM_TOKEN_PART})(?:\s+.*)?$",
     re.IGNORECASE,
 )
-_RANGE_UPPER_RE = re.compile(r"^\s*(?:<|<=|≤)\s*([-+]?\d+(?:\.\d+)?)(?:\s+.*)?$")
-_RANGE_LOWER_RE = re.compile(r"^\s*(?:>|>=|≥)\s*([-+]?\d+(?:\.\d+)?)(?:\s+.*)?$")
+_RANGE_UPPER_RE = re.compile(rf"^\s*(?:<|<=|≤)\s*({_NUM_TOKEN_PART})(?:\s+.*)?$")
+_RANGE_LOWER_RE = re.compile(rf"^\s*(?:>|>=|≥)\s*({_NUM_TOKEN_PART})(?:\s+.*)?$")
 _RETEST_AFTER_DAYS = 90
 _MONTH_MAP = {
     "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
@@ -48,15 +48,7 @@ def _norm_unit(raw: str) -> str:
 
 
 def _parse_float(raw: Any) -> float | None:
-    if raw is None:
-        return None
-    m = _NUM_EXTRACT_RE.search(str(raw).replace(",", ""))
-    if not m:
-        return None
-    try:
-        return float(m.group(0))
-    except ValueError:
-        return None
+    return parse_numeric_bound(raw)[0]
 
 
 def _parse_fact_date(raw: str) -> date | None:
@@ -82,6 +74,38 @@ def _parse_fact_date(raw: str) -> date | None:
     return None
 
 
+def _compare_value_to_range(value_str: str, range_text: str) -> str | None:
+    """Return 'high', 'low', or None by comparing numeric value against range_text."""
+    v, bound_kind = parse_numeric_bound(value_str)
+    rng = range_text.strip()
+    if v is None or not rng:
+        return None
+    m = _RANGE_PAIR_RE.match(rng)
+    if m:
+        low = float(m.group(1).replace(",", ""))
+        high = float(m.group(2).replace(",", ""))
+        if bound_kind in {"eq", "gt"} and v > high:
+            return "high"
+        if bound_kind in {"eq", "lt"} and v < low:
+            return "low"
+        return None
+    m_up = _RANGE_UPPER_RE.match(rng)
+    if m_up:
+        limit = float(m_up.group(1).replace(",", ""))
+        inclusive = rng.lstrip().startswith(("≤", "<="))
+        if bound_kind in {"eq", "gt"} and (v > limit if inclusive else v >= limit):
+            return "high"
+        return None
+    m_lo = _RANGE_LOWER_RE.match(rng)
+    if m_lo:
+        limit = float(m_lo.group(1).replace(",", ""))
+        inclusive = rng.lstrip().startswith(("≥", ">="))
+        if bound_kind in {"eq", "lt"} and (v < limit if inclusive else v <= limit):
+            return "low"
+        return None
+    return None
+
+
 def _is_previous_out_of_range(
     prev: dict[str, Any] | None,
     range_text: str,
@@ -95,29 +119,11 @@ def _is_previous_out_of_range(
         return True
     if prev_status == "normal":
         return False
-
     prev_unit = str(prev.get("unit", "")).strip()
     if prev_unit and current_unit and _norm_unit(prev_unit) != _norm_unit(current_unit):
         return False
-
-    p_val = _parse_float(prev.get("value"))
-    rng = range_text.strip()
-    if p_val is None or not rng:
-        return False
-
-    m = _RANGE_PAIR_RE.match(rng)
-    if m:
-        low, high = float(m.group(1)), float(m.group(2))
-        return p_val < low or p_val > high
-    m_up = _RANGE_UPPER_RE.match(rng)
-    if m_up:
-        limit = float(m_up.group(1))
-        return p_val > limit if rng.lstrip().startswith("≤") or rng.lstrip().startswith("<=") else p_val >= limit
-    m_lo = _RANGE_LOWER_RE.match(rng)
-    if m_lo:
-        limit = float(m_lo.group(1))
-        return p_val < limit if rng.lstrip().startswith("≥") or rng.lstrip().startswith(">=") else p_val <= limit
-    return False
+    side = _compare_value_to_range(str(prev.get("value", "")), range_text)
+    return side is not None
 
 
 def _triage_to_severity(tier: str) -> Severity:
@@ -135,6 +141,10 @@ def _triage_to_severity(tier: str) -> Severity:
 def _status_to_direction(
     status: str,
     severity: Severity,
+    *,
+    value: str,
+    range_text: str,
+    is_qualitative: bool,
     critical_side: str | None = None,
 ) -> Direction:
     if severity == Severity.CRITICAL and critical_side in {"high", "low"}:
@@ -146,6 +156,13 @@ def _status_to_direction(
         return Direction.LOW
     if s == "normal":
         return Direction.NORMAL
+    # Infer polarity from range for unmapped `status="critical"` numeric labs (e.g. Calcium 14.5).
+    if severity == Severity.CRITICAL and not is_qualitative and range_text:
+        inferred = _compare_value_to_range(value, range_text)
+        if inferred == "high":
+            return Direction.HIGH
+        if inferred == "low":
+            return Direction.LOW
     if severity in {Severity.CRITICAL, Severity.OUTSIDE}:
         return Direction.ABNORMAL
     return Direction.NORMAL
@@ -168,7 +185,8 @@ def _resolve_change_direction(
 ) -> ChangeDirection:
     if improved_to_normal:
         return ChangeDirection.IMPROVED_TO_NORMAL
-    if previous_value is not None and (not previous_unit or not unit or _norm_unit(previous_unit) == _norm_unit(unit)):
+    same_unit = not previous_unit or not unit or _norm_unit(previous_unit) == _norm_unit(unit)
+    if previous_value is not None and same_unit:
         if isinstance(raw_change, dict):
             d = str(raw_change.get("direction", "")).strip().lower()
             if d == "up":
@@ -183,7 +201,12 @@ def _resolve_change_direction(
                     return ChangeDirection.UP
                 if cv < pv:
                     return ChangeDirection.DOWN
-    if is_qualitative and previous_value is not None and previous_value.lower() != value.lower() and severity in {Severity.CRITICAL, Severity.OUTSIDE}:
+    if (
+        is_qualitative
+        and previous_value is not None
+        and previous_value.lower() != value.lower()
+        and severity in {Severity.CRITICAL, Severity.OUTSIDE}
+    ):
         return ChangeDirection.NEW_ABNORMAL
     return ChangeDirection.SAME
 
@@ -206,14 +229,20 @@ def normalize_observation(
 
     tier, critical_side = classify_result_triage_detail(item)
     severity = _triage_to_severity(tier)
-    direction = _status_to_direction(status, severity, critical_side=critical_side)
     is_qual = _is_qualitative_value(value)
+    direction = _status_to_direction(
+        status,
+        severity,
+        value=value,
+        range_text=range_text,
+        is_qualitative=is_qual,
+        critical_side=critical_side,
+    )
 
     prev = item.get("previous") if isinstance(item.get("previous"), dict) else None
     prev_val = str(prev["value"]).strip() if prev is not None and prev.get("value") is not None else None
     prev_unit = str(prev.get("unit", "")).strip() if prev is not None else ""
     if prev is not None and not prev_unit and unit and prev_val is not None:
-        # Assume matching unit only when caller omitted previous.unit (report_summary schema).
         prev_unit = unit
 
     prev_oor = _is_previous_out_of_range(prev, range_text, unit)
@@ -250,7 +279,6 @@ def normalize_observation(
         is_qualitative=is_qual,
         improved_to_normal=improved,
         date=date_str,
-        context=tuple(str(c) for c in item.get("context", ())),
         source_kind=source_kind,
     )
 
@@ -281,7 +309,6 @@ def normalize_visit_change(
         "date": latest.get("date", ""),
         "previous": prev_dict,
         "change": item.get("change"),
-        "context": item.get("context", ()),
     }
     return normalize_observation(probe, source_kind="visit_change", mp_index=mp_index)
 
@@ -321,7 +348,6 @@ def determine_report_content(
         else:
             unknown_count += 1
 
-    # Keep up to 5 aroundThisTest context items (avoids silently dropping Cycle day).
     around = tuple(dict(line) for line in list(facts.get("aroundThisTest", ()))[:5])
 
     return ReportContentPlan(
@@ -335,6 +361,23 @@ def determine_report_content(
         improved_to_normal=tuple(improved),
         around_context=around,
     )
+
+
+def _metric_dedup_key(raw_name: str) -> str:
+    n = raw_name.strip().lower()
+    if "step" in n:
+        return "steps"
+    if "sleep" in n:
+        return "sleep"
+    if "weight" in n:
+        return "weight"
+    if "resting heart" in n or n == "heart rate":
+        return "rhr"
+    if "exercise" in n:
+        return "exercise"
+    if "blood pressure" in n or "systolic" in n:
+        return "bp"
+    return n
 
 
 def determine_visit_content(
@@ -353,9 +396,11 @@ def determine_visit_content(
 
     for raw in raw_changes:
         obs = normalize_visit_change(raw, mp_index=idx)
-        key = obs.canonical_code or obs.name.lower()
-        if key:
-            change_keys.add(key)
+        # Register both canonical_code AND normalized name so code vs no-code entries dedup.
+        if obs.canonical_code:
+            change_keys.add(f"c:{obs.canonical_code}")
+        if obs.name:
+            change_keys.add(f"n:{obs.name.lower()}")
         if obs.severity == Severity.CRITICAL:
             critical.append(obs)
         elif obs.severity == Severity.OUTSIDE:
@@ -367,28 +412,42 @@ def determine_visit_content(
         obs_u = normalize_observation(raw_u, source_kind="visit_unretested", mp_index=idx)
         if obs_u.severity not in {Severity.CRITICAL, Severity.OUTSIDE}:
             continue
-        key_u = obs_u.canonical_code or obs_u.name.lower()
-        # Dart VisitFacts.forVisit can include changed out-of-range tests in unretested.
-        if key_u in change_keys or key_u in seen_unret:
+        code_k = f"c:{obs_u.canonical_code}" if obs_u.canonical_code else ""
+        name_k = f"n:{obs_u.name.lower()}" if obs_u.name else ""
+        if (code_k and code_k in change_keys) or (name_k and name_k in change_keys):
             continue
-        if today is not None and obs_u.date:
+        if (code_k and code_k in seen_unret) or (name_k and name_k in seen_unret):
+            continue
+        # Never suppress CRITICAL unretested labs via the 90-day routine retest window!
+        if obs_u.severity != Severity.CRITICAL and today is not None and obs_u.date:
             parsed_d = _parse_fact_date(obs_u.date)
             if parsed_d is not None and (today - parsed_d).days <= _RETEST_AFTER_DAYS:
                 continue
-        seen_unret.add(key_u)
+        if code_k:
+            seen_unret.add(code_k)
+        if name_k:
+            seen_unret.add(name_k)
         unretested.append(obs_u)
 
     raw_hba1c = facts.get("hba1c") if isinstance(facts.get("hba1c"), dict) else None
-    # Match Dart question_templates.dart: gate HbA1c question on exceedsMargin.
     hba1c = dict(raw_hba1c) if raw_hba1c is not None and raw_hba1c.get("exceedsMargin", True) is not False else None
+
+    home_changes = tuple(dict(h) for h in list(facts.get("homeMetricChanges", ()))[:3])
+    home_metric_keys = {_metric_dedup_key(str(h.get("metric", ""))) for h in home_changes}
+    # Deduplicate betweenVisits against homeMetricChanges to prevent contradictions.
+    between_filtered = tuple(
+        dict(b)
+        for b in list(facts.get("betweenVisits", ()))
+        if _metric_dedup_key(str(b.get("metric", ""))) not in home_metric_keys
+    )[:4]
 
     return VisitContentPlan(
         critical_changes=tuple(critical),
         outside_changes=tuple(outside),
         unretested=tuple(unretested),
         in_range_trends=tuple(dict(t) for t in list(facts.get("inRangeTrends", ()))[:3]),
-        home_metric_changes=tuple(dict(h) for h in list(facts.get("homeMetricChanges", ()))[:3]),
+        home_metric_changes=home_changes,
         hba1c=hba1c,
-        between_visits=tuple(dict(b) for b in list(facts.get("betweenVisits", ()))[:4]),
+        between_visits=between_filtered,
         gaps=tuple(dict(g) for g in list(facts.get("notRecordedRecently", ()))[:2]),
     )
