@@ -204,6 +204,8 @@ class NarrativeStrings(Protocol):
         areas: Sequence[SummaryArea],
         direction: Direction | None,
         extra_outside_count: int,
+        *,
+        has_extra_critical: bool = False,
     ) -> str: ...
     def report_outside_summary(
         self,
@@ -227,6 +229,8 @@ class NarrativeStrings(Protocol):
         lay_phrase: tuple[str, GrammaticalNumber] | None,
         *,
         compact: bool,
+        include_ref: bool | None = None,
+        include_lay_gloss: bool | None = None,
     ) -> str: ...
     def report_improved_bullet(
         self,
@@ -241,7 +245,13 @@ class NarrativeStrings(Protocol):
     def report_around_bullet(self, window: str, items: Sequence[AroundContextItem]) -> str: ...
 
     # Visit prep methods
-    def visit_critical_summary(self, crit_areas: Sequence[SummaryArea], has_others: bool) -> str: ...
+    def visit_critical_summary(
+        self,
+        crit_areas: Sequence[SummaryArea],
+        has_others: bool,
+        *,
+        has_extra_critical: bool = False,
+    ) -> str: ...
     def visit_shifts_and_unretested_summary(
         self,
         shift_areas: Sequence[SummaryArea],
@@ -301,7 +311,7 @@ class EnglishNarrativeStrings:
         return ", ".join(items[:-1]) + f" {conjunction} {items[-1]}"
 
     def _area_labels(self, areas: Sequence[SummaryArea]) -> list[str]:
-        return ["lipid levels" if a.has_conjunction else a.label for a in areas]
+        return [a.label for a in areas]
 
     def be_present(self, number: GrammaticalNumber) -> str:
         return "are" if number == GrammaticalNumber.PLURAL else "is"
@@ -339,9 +349,16 @@ class EnglishNarrativeStrings:
         areas: Sequence[SummaryArea],
         direction: Direction | None,
         extra_outside_count: int,
+        *,
+        has_extra_critical: bool = False,
     ) -> str:
-        area_text = self.list_items(self._area_labels(areas))
-        verb = self.be_present(GrammaticalNumber.PLURAL if len(areas) > 1 else areas[0].number)
+        labels = self._area_labels(areas)
+        if has_extra_critical:
+            area_text = ", ".join(labels) + " and other areas"
+            verb = self.be_present(GrammaticalNumber.PLURAL)
+        else:
+            area_text = self.list_items(labels)
+            verb = self.be_present(GrammaticalNumber.PLURAL if len(areas) > 1 else areas[0].number)
         if direction == Direction.LOW:
             crit_phrase = "critically low"
         elif direction == Direction.HIGH:
@@ -452,6 +469,8 @@ class EnglishNarrativeStrings:
         lay_phrase: tuple[str, GrammaticalNumber] | None,
         *,
         compact: bool,
+        include_ref: bool | None = None,
+        include_lay_gloss: bool | None = None,
     ) -> str:
         if obs.is_qualitative:
             if obs.severity == Severity.CRITICAL:
@@ -461,7 +480,10 @@ class EnglishNarrativeStrings:
                 return f"{name} {self.be_present(num)} critically flagged {obs.value.lower()}{prev_p}."
             return self._qualitative_urine_report(obs)
 
-        if lay_phrase and not compact:
+        use_gloss = (not compact) if include_lay_gloss is None else include_lay_gloss
+        use_ref = (not compact) if include_ref is None else include_ref
+
+        if lay_phrase and use_gloss:
             raw_subj, num = lay_phrase
             subject = capitalize_first(raw_subj)
         else:
@@ -469,7 +491,7 @@ class EnglishNarrativeStrings:
             num = metric_number(obs.name)
 
         val = format_value_unit(obs.value, obs.unit)
-        rng = f" ({format_range_lay(obs.range_text)})" if (not compact and obs.range_text) else ""
+        rng = f" ({format_range_lay(obs.range_text)})" if (use_ref and obs.range_text) else ""
 
         same_unit = (
             obs.previous_value is not None
@@ -609,8 +631,18 @@ class EnglishNarrativeStrings:
 
     # --- Visit Prep ---
 
-    def visit_critical_summary(self, crit_areas: Sequence[SummaryArea], has_others: bool) -> str:
-        area_text = self.list_items(self._area_labels(crit_areas))
+    def visit_critical_summary(
+        self,
+        crit_areas: Sequence[SummaryArea],
+        has_others: bool,
+        *,
+        has_extra_critical: bool = False,
+    ) -> str:
+        labels = self._area_labels(crit_areas)
+        if has_extra_critical:
+            area_text = ", ".join(labels) + " and other critical areas"
+        else:
+            area_text = self.list_items(labels)
         tail = ", plus other flagged areas." if has_others else "."
         return f"Urgent review needed for {area_text}{tail}"
 
@@ -621,7 +653,7 @@ class EnglishNarrativeStrings:
         has_extra: bool,
     ) -> str:
         if has_extra:
-            labels = self._area_labels([*shift_areas, *unret_areas][:3])
+            labels = self._area_labels([*shift_areas, *unret_areas])
             return f"{capitalize_first(', '.join(labels))} and other areas need review at this visit."
         s_text = capitalize_first(self.list_items(self._area_labels(shift_areas)))
         u_text = self.list_items(self._area_labels(unret_areas))
@@ -632,12 +664,12 @@ class EnglishNarrativeStrings:
     def visit_shifts_only_summary(self, shift_areas: Sequence[SummaryArea], has_extra: bool) -> str:
         labels = self._area_labels(shift_areas)
         if has_extra:
-            return f"{capitalize_first(', '.join(labels[:3]))} and other areas shifted outside range — review at this visit."
+            return f"{capitalize_first(', '.join(labels))} and other areas shifted outside range — review at this visit."
         return f"{capitalize_first(self.list_items(labels))} shifted outside range — review at this visit."
 
     def visit_unretested_only_summary(self, unret_areas: Sequence[SummaryArea], has_extra: bool) -> str:
         if has_extra:
-            labels = self._area_labels(unret_areas[:3])
+            labels = self._area_labels(unret_areas)
             return f"Earlier {', '.join(labels)} and other areas were flagged and haven't been rechecked."
         u_text = self.list_items(self._area_labels(unret_areas))
         u_num = GrammaticalNumber.PLURAL if len(unret_areas) > 1 else unret_areas[0].number

@@ -341,6 +341,35 @@ class VisitContentPlan:
 
 
 @dataclass(frozen=True)
+class AroundContextGroup:
+    """Stage 3 window-grouped around-draw context items."""
+
+    window: str
+    items: tuple[AroundContextItem, ...]
+
+
+class VisitExtraSlotKind(str, Enum):
+    HBA1C = "hba1c"
+    TRENDS = "trends"
+    HOMES = "homes"
+    BETWEEN_VISITS = "between_visits"
+    GAP = "gap"
+    ROUTINE = "routine"
+
+
+@dataclass(frozen=True)
+class VisitExtraSlot:
+    """Typed non-lab visit question slot for 1:1 Dart portability."""
+
+    kind: VisitExtraSlotKind
+    hba1c: Hba1cDiscordance | None = None
+    trends: tuple[InRangeTrend, ...] = ()
+    homes: tuple[HomeMetricChange, ...] = ()
+    between_visits: tuple[BetweenVisitMetric, ...] = ()
+    gap: TrackingGap | None = None
+
+
+@dataclass(frozen=True)
 class ObservationCluster:
     """Stage 3 grouped cluster keyed strictly by (severity, cause_id)."""
 
@@ -352,10 +381,26 @@ class ObservationCluster:
     medlineplus_correlated: bool = False
     source_kind: str = "report"
     budget: LengthBudget = LengthBudget.STANDARD
+    include_reference_range: bool = True
+    include_lay_gloss: bool = True
+    include_values: bool = True
 
     @property
     def all_observations(self) -> tuple[NormalizedObservation, ...]:
         return self.high_bucket + self.low_bucket + self.abnormal_bucket
+
+
+@dataclass(frozen=True)
+class OverflowPlan:
+    """Typed overflow bucket keeping severity and shift vs. unretested isolated."""
+
+    severity: Severity
+    shift_observations: tuple[NormalizedObservation, ...] = ()
+    unretested_observations: tuple[NormalizedObservation, ...] = ()
+
+    @property
+    def all_observations(self) -> tuple[NormalizedObservation, ...]:
+        return self.shift_observations + self.unretested_observations
 
 
 @dataclass(frozen=True)
@@ -365,7 +410,6 @@ class SummaryArea:
     cause_id: CauseId
     label: str
     number: GrammaticalNumber
-    has_conjunction: bool = False
 
 
 @dataclass(frozen=True)
@@ -382,11 +426,12 @@ class ReportMicroPlan:
     has_extra_outside_areas: bool
     qualitative_only_abnormal: bool
     clusters: tuple[ObservationCluster, ...]
-    overflow_clusters: tuple[ObservationCluster, ...] = ()
+    overflow_plans: tuple[OverflowPlan, ...] = ()
     non_actionable_note_items: tuple[NormalizedObservation, ...] = ()
     improved_to_normal: tuple[NormalizedObservation, ...] = ()
     notable_in_range_shifts: tuple[NormalizedObservation, ...] = ()
-    around_groups: tuple[tuple[str, tuple[AroundContextItem, ...]], ...] = ()
+    around_groups: tuple[AroundContextGroup, ...] = ()
+    has_extra_critical_areas: bool = False
     seed: int = 0
 
 
@@ -400,8 +445,9 @@ class VisitMicroPlan:
     unretested_areas: tuple[SummaryArea, ...]
     has_extra_areas: bool
     question_clusters: tuple[ObservationCluster, ...]
-    merged_overflow_clusters: tuple[ObservationCluster, ...] = ()
-    extra_slots: tuple[tuple[str, Any], ...] = ()
+    merged_overflow_plans: tuple[OverflowPlan, ...] = ()
+    extra_slots: tuple[VisitExtraSlot, ...] = ()
+    has_extra_critical_areas: bool = False
     seed: int = 0
 
 

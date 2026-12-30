@@ -10,6 +10,7 @@ from typing import Any, Sequence
 
 from narrative.nlg.cause_registry import resolve_domain_label, resolve_lay_metric_phrase
 from narrative.nlg.schema import (
+    AroundContextItem,
     CauseId,
     ChangeDirection,
     Direction,
@@ -17,9 +18,11 @@ from narrative.nlg.schema import (
     LengthBudget,
     NormalizedObservation,
     ObservationCluster,
+    OverflowPlan,
     ReportMicroPlan,
     ReportNarrative,
     Severity,
+    VisitExtraSlotKind,
     VisitMicroPlan,
     VisitNarrative,
     VisitQuestionItem,
@@ -108,12 +111,34 @@ def _realize_report_cluster(
 ) -> str:
     obs_all = cluster.all_observations
     compact = cluster.budget == LengthBudget.COMPACT
+    include_ref = cluster.include_reference_range
+    include_gloss = cluster.include_lay_gloss
     if len(obs_all) == 1:
         o = obs_all[0]
         lay_phrase = resolve_lay_metric_phrase(o.canonical_code, o.name)
-        text = strings.report_single_observation(o, lay_phrase, compact=compact)
-        if _word_count(text) > MAX_REPORT_BULLET_WORDS and not compact:
-            text = strings.report_single_observation(o, lay_phrase, compact=True)
+        text = strings.report_single_observation(
+            o,
+            lay_phrase,
+            compact=compact,
+            include_ref=include_ref,
+            include_lay_gloss=include_gloss,
+        )
+        if _word_count(text) > MAX_REPORT_BULLET_WORDS and include_ref:
+            text = strings.report_single_observation(
+                o,
+                lay_phrase,
+                compact=True,
+                include_ref=False,
+                include_lay_gloss=include_gloss,
+            )
+        if _word_count(text) > MAX_REPORT_BULLET_WORDS and include_gloss:
+            text = strings.report_single_observation(
+                o,
+                lay_phrase,
+                compact=True,
+                include_ref=False,
+                include_lay_gloss=False,
+            )
         return text
 
     is_urine = cluster.cause_id == CauseId.URINARY_FINDINGS
@@ -129,15 +154,15 @@ def _realize_report_cluster(
     if cluster.abnormal_bucket:
         buckets.append(("abnormal", cluster.abnormal_bucket))
 
-    def _render(include_ref: bool, include_prev: bool) -> str:
+    def _render(inc_ref: bool, inc_prev: bool) -> str:
         clauses = [
             _bucket_clause_report(
                 b_obs,
                 severity=cluster.severity,
                 direction_word=dw,
                 is_urine_frame=is_urine,
-                include_ref=include_ref,
-                include_prev=include_prev,
+                include_ref=inc_ref,
+                include_prev=inc_prev,
                 strings=strings,
             )
             for dw, b_obs in buckets
@@ -152,9 +177,9 @@ def _realize_report_cluster(
         return f"{lead}{sep}{body}."
 
     attempts = (
-        [(False, True), (False, False)]
-        if compact
-        else [(True, True), (True, False), (False, True), (False, False)]
+        [(True, True), (False, True), (True, False), (False, False)]
+        if include_ref
+        else [(False, True), (False, False)]
     )
     for inc_ref, inc_prev in attempts:
         line = _render(inc_ref, inc_prev)
@@ -163,25 +188,77 @@ def _realize_report_cluster(
     return _render(False, False)
 
 
+def _compact_overflow_obs_token(
+    obs: NormalizedObservation,
+    *,
+    include_dir: bool,
+    include_val: bool,
+) -> str:
+    name = in_sentence_metric_name(obs.name)
+    dir_prefix = ""
+    if include_dir and not obs.is_qualitative:
+        if obs.direction == Direction.HIGH:
+            dir_prefix = "high "
+        elif obs.direction == Direction.LOW:
+            dir_prefix = "low "
+    if not include_val:
+        return f"{dir_prefix}{name}"
+    if obs.is_qualitative:
+        return f"{name} ({obs.value.lower()})"
+    return f"{dir_prefix}{name} ({format_value_unit(obs.value, obs.unit)})"
+
+
 def _realize_report_overflow_bullet(
-    clusters: Sequence[ObservationCluster],
+    overflow: OverflowPlan,
     *,
     strings: NarrativeStrings,
 ) -> str:
-    has_crit = any(c.severity == Severity.CRITICAL for c in clusters)
-    prefix = "Also critically flagged" if has_crit else "Also outside range"
-    parts: list[str] = []
-    for c in clusters:
-        label = resolve_domain_label(c.cause_id, c.all_observations)
-        obs_txts = [
-            f"{in_sentence_metric_name(o.name)} ({format_value_unit(o.value, o.unit)})"
-            for o in c.all_observations
+    prefix = "Also critically flagged" if overflow.severity == Severity.CRITICAL else "Also outside range"
+    obs_all = overflow.all_observations
+    for inc_dir, inc_val in (
+        (True, True),
+        (True, False),
+        (False, False),
+    ):
+        tokens = [
+            _compact_overflow_obs_token(o, include_dir=inc_dir, include_val=inc_val)
+            for o in obs_all
         ]
-        parts.append(f"{label}: {', '.join(obs_txts)}")
-    line = f"{prefix} — {'; '.join(parts)}."
-    if _word_count(line) > MAX_REPORT_BULLET_WORDS:
-        names = [in_sentence_metric_name(o.name) for c in clusters for o in c.all_observations]
-        line = f"{prefix}: {strings.list_items(names)}."
+        line = f"{prefix}: {strings.list_items(tokens)}."
+        if _word_count(line) <= MAX_REPORT_BULLET_WORDS:
+            return line
+    return line
+
+
+def _realize_visit_overflow_question(
+    overflow: OverflowPlan,
+    *,
+    strings: NarrativeStrings,
+) -> str:
+    prefix = "Also urgently review" if overflow.severity == Severity.CRITICAL else "Also review"
+    shifts = overflow.shift_observations
+    unret = overflow.unretested_observations
+    for inc_dir, inc_val in (
+        (True, True),
+        (True, False),
+        (False, False),
+    ):
+        parts: list[str] = []
+        if shifts:
+            shift_tokens = [
+                _compact_overflow_obs_token(o, include_dir=inc_dir, include_val=inc_val)
+                for o in shifts
+            ]
+            parts.append(strings.list_items(shift_tokens))
+        if unret:
+            unret_tokens = [
+                _compact_overflow_obs_token(o, include_dir=inc_dir, include_val=inc_val)
+                for o in unret
+            ]
+            parts.append(f"earlier {strings.list_items(unret_tokens)}")
+        line = f"{prefix} {'; '.join(parts)}?"
+        if _word_count(line) <= MAX_VISIT_QUESTION_WORDS:
+            return line
     return line
 
 
@@ -199,7 +276,12 @@ def realize_report_structured(
 
     if plan.critical_areas:
         extra_out = len(plan.outside_areas) + (1 if plan.has_extra_outside_areas else 0)
-        summary = strings.report_critical_summary(plan.critical_areas, plan.critical_direction, extra_out)
+        summary = strings.report_critical_summary(
+            plan.critical_areas,
+            plan.critical_direction,
+            extra_out,
+            has_extra_critical=plan.has_extra_critical_areas,
+        )
     elif plan.outside_areas:
         summary = strings.report_outside_summary(
             plan.outside_areas,
@@ -226,8 +308,8 @@ def realize_report_structured(
         if len(cluster.all_observations) > 1:
             multi_idx += 1
 
-    if plan.overflow_clusters:
-        highlights.append(_realize_report_overflow_bullet(plan.overflow_clusters, strings=strings))
+    for overflow in plan.overflow_plans:
+        highlights.append(_realize_report_overflow_bullet(overflow, strings=strings))
 
     for obs in plan.non_actionable_note_items:
         highlights.append(strings.report_non_actionable_bullet(obs))
@@ -251,8 +333,13 @@ def realize_report_structured(
     if not highlights:
         highlights.append(strings.report_no_flags_bullet())
 
-    for win, items in plan.around_groups:
-        line = strings.report_around_bullet(win, items)
+    if plan.around_groups:
+        flat_items = tuple(
+            AroundContextItem(label=it.label, value=it.value, window=grp.window or it.window)
+            for grp in plan.around_groups
+            for it in grp.items
+        )
+        line = strings.report_around_bullet("", flat_items)
         if line:
             highlights.append(line)
 
@@ -311,7 +398,7 @@ def _realize_visit_cluster(
     strings: NarrativeStrings,
 ) -> str:
     obs_all = cluster.all_observations
-    compact = cluster.budget == LengthBudget.COMPACT
+    compact = cluster.budget == LengthBudget.COMPACT or not cluster.include_values
 
     if cluster.source_kind == "visit_unretested":
         if len(obs_all) == 1:
@@ -418,20 +505,24 @@ def realize_visit_structured(
 ) -> VisitNarrative:
     """Realize a Stage 3 VisitMicroPlan into a structured VisitNarrative."""
     if plan.critical_areas:
-        summary = strings.visit_critical_summary(plan.critical_areas, plan.has_additional_critical_others)
+        summary = strings.visit_critical_summary(
+            plan.critical_areas,
+            plan.has_additional_critical_others,
+            has_extra_critical=plan.has_extra_critical_areas,
+        )
     elif plan.shift_areas and plan.unretested_areas:
         summary = strings.visit_shifts_and_unretested_summary(plan.shift_areas, plan.unretested_areas, plan.has_extra_areas)
     elif plan.shift_areas:
         summary = strings.visit_shifts_only_summary(plan.shift_areas, plan.has_extra_areas)
     elif plan.unretested_areas:
         summary = strings.visit_unretested_only_summary(plan.unretested_areas, plan.has_extra_areas)
-    elif any(k == "hba1c" for k, _ in plan.extra_slots):
+    elif any(s.kind == VisitExtraSlotKind.HBA1C for s in plan.extra_slots):
         summary = strings.visit_hba1c_only_summary()
-    elif any(k == "trends" for k, _ in plan.extra_slots):
-        trends = next(v for k, v in plan.extra_slots if k == "trends")
+    elif any(s.kind == VisitExtraSlotKind.TRENDS for s in plan.extra_slots):
+        trends = next(s.trends for s in plan.extra_slots if s.kind == VisitExtraSlotKind.TRENDS)
         summary = strings.visit_trends_only_summary(trends)
-    elif any(k == "homes" for k, _ in plan.extra_slots):
-        homes = next(v for k, v in plan.extra_slots if k == "homes")
+    elif any(s.kind == VisitExtraSlotKind.HOMES for s in plan.extra_slots):
+        homes = next(s.homes for s in plan.extra_slots if s.kind == VisitExtraSlotKind.HOMES)
         summary = strings.visit_homes_only_summary(homes)
     else:
         summary = strings.visit_quiet_summary()
@@ -456,53 +547,44 @@ def realize_visit_structured(
             )
         )
 
-    if plan.merged_overflow_clusters:
-        names: list[str] = []
-        all_shifts = True
-        has_crit = False
-        codes: list[str] = []
-        for c in plan.merged_overflow_clusters:
-            if c.source_kind != "visit_change":
-                all_shifts = False
-            if c.severity == Severity.CRITICAL:
-                has_crit = True
-            for o in c.all_observations:
-                if o.is_qualitative:
-                    all_shifts = False
-                nm = in_sentence_metric_name(o.name)
-                if nm not in names:
-                    names.append(nm)
-                codes.append(o.canonical_code or o.name.lower())
-        text = strings.visit_merged_overflow_question(names, all_shifts=all_shifts, has_critical=has_crit)
+    for overflow in plan.merged_overflow_plans:
+        codes = sorted(o.canonical_code or o.name.lower() for o in overflow.all_observations)
+        if overflow.shift_observations and not overflow.unretested_observations:
+            qkind = "labChange"
+        elif overflow.unretested_observations and not overflow.shift_observations:
+            qkind = "notRetested"
+        else:
+            qkind = "mixedOverflow"
+        text = _realize_visit_overflow_question(overflow, strings=strings)
         questions.append(
             VisitQuestionItem(
-                id=f"overflow:{','.join(sorted(codes))}",
-                kind="labChange" if all_shifts else "notRetested",
+                id=f"overflow:{overflow.severity.value}:{','.join(codes)}",
+                kind=qkind,
                 text=text if text.endswith("?") else text.rstrip(".") + "?",
             )
         )
 
     has_actionable = bool(plan.critical_areas or plan.shift_areas or plan.unretested_areas)
-    for kind, payload in plan.extra_slots:
-        if kind == "hba1c":
-            text = strings.visit_hba1c_question(payload)
-            qid = f"hba1cDifference:{payload.date}"
+    for slot in plan.extra_slots:
+        if slot.kind == VisitExtraSlotKind.HBA1C and slot.hba1c is not None:
+            text = strings.visit_hba1c_question(slot.hba1c)
+            qid = f"hba1cDifference:{slot.hba1c.date}"
             qkind = "hba1cDifference"
-        elif kind == "trends":
-            text = strings.visit_trends_question(payload)
-            qid = "inRangeTrends:" + ",".join(sorted(t.test.lower() for t in payload))
+        elif slot.kind == VisitExtraSlotKind.TRENDS:
+            text = strings.visit_trends_question(slot.trends)
+            qid = "inRangeTrends:" + ",".join(sorted(t.test.lower() for t in slot.trends))
             qkind = "inRangeTrend"
-        elif kind == "homes":
-            text = strings.visit_homes_question(payload, has_actionable=has_actionable)
-            qid = "homeMetricChange:" + ",".join(sorted(h.metric.lower() for h in payload))
+        elif slot.kind == VisitExtraSlotKind.HOMES:
+            text = strings.visit_homes_question(slot.homes, has_actionable=has_actionable)
+            qid = "homeMetricChange:" + ",".join(sorted(h.metric.lower() for h in slot.homes))
             qkind = "homeMetricChange"
-        elif kind == "between_visits":
-            text = strings.visit_between_visits_question(payload)
+        elif slot.kind == VisitExtraSlotKind.BETWEEN_VISITS:
+            text = strings.visit_between_visits_question(slot.between_visits)
             qid = "betweenVisits"
             qkind = "betweenVisits"
-        elif kind == "gap":
-            text = strings.visit_gap_question(payload)
-            qid = f"gap:{payload.metric.lower()}"
+        elif slot.kind == VisitExtraSlotKind.GAP and slot.gap is not None:
+            text = strings.visit_gap_question(slot.gap)
+            qid = f"gap:{slot.gap.metric.lower()}"
             qkind = "gap"
         else:
             text = strings.visit_routine_question()
