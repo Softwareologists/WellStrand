@@ -10,6 +10,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
+from narrative.clinical_rules import HIGH_ONLY_CONCERN_CODES, LOW_ONLY_CONCERN_CODES
 from narrative.facts_schema import (
     AroundContextLine,
     Hba1cFact,
@@ -132,16 +133,25 @@ def _sample_normal_value(rng: random.Random, m: CatalogMetric) -> float:
     return rng.uniform(lo, hi)
 
 
+_HBA1C_CODES = {"4548-4", "17856-6"}
+
+
 def _sample_abnormal_value(rng: random.Random, m: CatalogMetric, side: str | None = None) -> tuple[float, str]:
     low = float(m.default_ref_low or 0.0)
     high = float(m.default_ref_high or 100.0)
     span = high - low
     if side is None:
-        side = "high" if low <= 0.0 else rng.choice(("low", "high"))
+        if m.loinc_code in LOW_ONLY_CONCERN_CODES or "egfr" in m.canonical_name.lower() or "hdl" in m.canonical_name.lower():
+            side = "low"
+        elif m.loinc_code in HIGH_ONLY_CONCERN_CODES or low <= 0.0:
+            side = "high"
+        else:
+            side = rng.choice(("low", "high"))
     if side == "low" and low > 0.0:
-        val = max(float(m.plausible_min or 0.1), low - rng.uniform(0.08, 0.40) * span)
+        min_floor = 1.0 if _decimals_for(low, high) == 0 else 0.1
+        val = max(float(m.plausible_min or min_floor), min_floor, low - rng.uniform(0.08, 0.40) * span)
         if val >= low:
-            val = max(0.1, low * 0.85)
+            val = max(min_floor, low * 0.85)
         return (val, "low")
     val = min(float(m.plausible_max or high * 2.0), high + rng.uniform(0.08, 0.45) * span)
     if val <= high:
@@ -364,13 +374,14 @@ def _make_visit_change(
     latest_date: date,
     *,
     force_abnormal: bool = False,
+    allow_abnormal: bool = True,
     with_context: bool = False,
 ) -> VisitTestChangeFact:
     low, high = float(m.default_ref_low or 0.0), float(m.default_ref_high or 100.0)
     dec = _decimals_for(low, high)
     prev_val = _sample_normal_value(rng, m)
     prev_status = "normal"
-    if force_abnormal or rng.random() < 0.55:
+    if force_abnormal or (allow_abnormal and rng.random() < 0.55):
         latest_val, latest_status = _sample_abnormal_value(rng, m)
     else:
         latest_val, latest_status = _sample_normal_value(rng, m), "normal"
@@ -513,7 +524,7 @@ def _generate_visit(
     elif scenario == "in_range_drift":
         sampled = rng.sample(metrics, k=min(len(metrics), 3))
         trends = [_make_in_range_trend(rng, m, latest_draw) for m in sampled[: rng.randint(1, 2)]]
-        changes = [_make_visit_change(rng, sampled[-1], prev_draw, latest_draw, force_abnormal=False)]
+        changes = [_make_visit_change(rng, sampled[-1], prev_draw, latest_draw, force_abnormal=False, allow_abnormal=False)]
     elif scenario == "unretested_abnormal":
         sampled = rng.sample(metrics, k=min(len(metrics), 4))
         old_date = period_end - timedelta(days=rng.randint(110, 260))
@@ -540,11 +551,16 @@ def _generate_visit(
         between = _make_between_visits(rng, 3)
     elif scenario == "hba1c_mismatch":
         hba1c = _make_hba1c_fact(rng, latest_draw)
-        sampled = rng.sample(metrics, k=2)
+        non_a1c = [m for m in metrics if m.loinc_code not in _HBA1C_CODES]
+        sampled = rng.sample(non_a1c, k=2)
         changes = [_make_visit_change(rng, m, prev_draw, latest_draw, force_abnormal=(i == 0)) for i, m in enumerate(sampled)]
         between = _make_between_visits(rng, 2)
     elif scenario == "mixed_comprehensive":
-        sampled = rng.sample(metrics, k=min(len(metrics), 6))
+        include_a1c = rng.random() < 0.5
+        if include_a1c:
+            hba1c = _make_hba1c_fact(rng, latest_draw)
+        pool = [m for m in metrics if m.loinc_code not in _HBA1C_CODES] if include_a1c else metrics
+        sampled = rng.sample(pool, k=min(len(pool), 6))
         changes = [_make_visit_change(rng, m, prev_draw, latest_draw, force_abnormal=(i < 2), with_context=(i == 0)) for i, m in enumerate(sampled[:4])]
         trends = [_make_in_range_trend(rng, sampled[4], latest_draw)]
         low, high = float(sampled[5].default_ref_low or 0.0), float(sampled[5].default_ref_high or 100.0)
@@ -562,8 +578,6 @@ def _generate_visit(
             )
         ]
         home_changes = [_make_home_metric_change(rng, period_start, period_end)]
-        if rng.random() < 0.5:
-            hba1c = _make_hba1c_fact(rng, latest_draw)
         if rng.random() < 0.4:
             q_code, q_name, q_panel, neg_val, pos_val = rng.choice(_QUALITATIVE_TESTS)
             qual_changes = [
@@ -581,7 +595,7 @@ def _generate_visit(
         gaps = [{"metric": gap_metric, "lastReading": _fmt_date(period_end - timedelta(days=rng.randint(40, 120)))}]
     else:
         sampled = rng.sample(metrics, k=2)
-        changes = [_make_visit_change(rng, m, prev_draw, latest_draw, force_abnormal=False) for m in sampled]
+        changes = [_make_visit_change(rng, m, prev_draw, latest_draw, force_abnormal=False, allow_abnormal=False) for m in sampled]
         between = _make_between_visits(rng, 2)
 
     return VisitFacts(

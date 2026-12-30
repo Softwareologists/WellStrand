@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import time
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -27,7 +28,7 @@ class ModelPreset:
     batch_size: int = 4
     grad_accum: int = 4
     lr: float = 2e-4
-    max_source_len: int = 512
+    max_source_len: int = 1024
     max_target_len: int = 256
 
 
@@ -81,8 +82,20 @@ CAUSAL_SYSTEM_HEADER = (
 )
 
 
+_SEQ2SEQ_NL_TOKEN = "<nl>"
+_SEQ2SEQ_NL_RE = re.compile(r"\s*<nl>\s*")
+
+
+def encode_seq2seq_target(text: str) -> str:
+    return text.strip().replace("\n", f" {_SEQ2SEQ_NL_TOKEN} ")
+
+
+def decode_seq2seq_output(text: str) -> str:
+    return _SEQ2SEQ_NL_RE.sub("\n", text.strip()).strip()
+
+
 def format_seq2seq_pair(prompt: str, target: str) -> tuple[str, str]:
-    return (prompt.strip(), target.strip())
+    return (prompt.strip(), encode_seq2seq_target(target))
 
 
 def format_causal_prompt(preset: ModelPreset, prompt: str) -> str:
@@ -162,12 +175,12 @@ def train(
     use_lora = preset.use_lora_default and not full_ft
 
     if preset.arch == "seq2seq":
-        model = AutoModelForSeq2SeqLM.from_pretrained(preset.hf_id, torch_dtype=dtype)
+        model = AutoModelForSeq2SeqLM.from_pretrained(preset.hf_id, dtype=dtype)
         model.config.use_cache = False
         if hasattr(model, "gradient_checkpointing_enable"):
             model.gradient_checkpointing_enable()
     else:
-        model = AutoModelForCausalLM.from_pretrained(preset.hf_id, torch_dtype=dtype)
+        model = AutoModelForCausalLM.from_pretrained(preset.hf_id, dtype=dtype)
         model.config.use_cache = False
         if hasattr(model, "gradient_checkpointing_enable"):
             model.gradient_checkpointing_enable()
