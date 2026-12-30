@@ -14,6 +14,7 @@ from typing import Any, Sequence
 from narrative.nlg.cause_registry import (
     CAUSE_REGISTRY,
     MedlinePlusIndex,
+    is_urine_glycemic_observation,
     load_medlineplus_index,
     resolve_summary_area,
 )
@@ -124,6 +125,13 @@ def cluster_by_severity_and_cause(
 
         for cid in candidate_ids:
             claimed = [obs for obs in uncovered if cid in obs.candidate_causes]
+            if cid == CauseId.GLYCEMIC_CONTROL and any(
+                not is_urine_glycemic_observation(o) and o.direction == Direction.LOW
+                for o in claimed
+            ):
+                claimed = [o for o in claimed if not is_urine_glycemic_observation(o)]
+            if not claimed:
+                continue
             mp_pairs = _count_mp_correlated_pairs(claimed, idx)
             primary_matches = sum(1 for obs in claimed if obs.primary_cause == cid)
             score = (len(claimed), mp_pairs, primary_matches, -CAUSE_REGISTRY[cid].priority)

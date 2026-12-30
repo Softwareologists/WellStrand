@@ -8,13 +8,12 @@ from __future__ import annotations
 
 import gzip
 import json
-import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Sequence
 
-from narrative.nlg.schema import CauseId, GrammaticalNumber, NormalizedObservation, SummaryArea
+from narrative.nlg.schema import CauseId, Direction, GrammaticalNumber, NormalizedObservation, SummaryArea
 
 
 @dataclass(frozen=True)
@@ -27,6 +26,13 @@ class CauseSpec:
 
 
 CAUSE_REGISTRY: dict[CauseId, CauseSpec] = {
+    CauseId.CARDIAC_MARKERS: CauseSpec(
+        cause_id=CauseId.CARDIAC_MARKERS,
+        priority=0,
+        summary_label="heart markers",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="heart markers",
+    ),
     CauseId.RENAL_FILTRATION: CauseSpec(
         cause_id=CauseId.RENAL_FILTRATION,
         priority=1,
@@ -82,6 +88,48 @@ CAUSE_REGISTRY: dict[CauseId, CauseSpec] = {
         summary_label="urine test results",
         summary_number=GrammaticalNumber.PLURAL,
         domain_label="urine testing",
+    ),
+    CauseId.COAGULATION: CauseSpec(
+        cause_id=CauseId.COAGULATION,
+        priority=9,
+        summary_label="clotting markers",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="blood clotting",
+    ),
+    CauseId.INFLAMMATION_MARKERS: CauseSpec(
+        cause_id=CauseId.INFLAMMATION_MARKERS,
+        priority=10,
+        summary_label="inflammation markers",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="inflammation markers",
+    ),
+    CauseId.IRON_STUDIES: CauseSpec(
+        cause_id=CauseId.IRON_STUDIES,
+        priority=11,
+        summary_label="iron levels",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="iron levels",
+    ),
+    CauseId.VITAMINS_NUTRIENTS: CauseSpec(
+        cause_id=CauseId.VITAMINS_NUTRIENTS,
+        priority=12,
+        summary_label="vitamin levels",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="vitamin levels",
+    ),
+    CauseId.PANCREATIC_ENZYMES: CauseSpec(
+        cause_id=CauseId.PANCREATIC_ENZYMES,
+        priority=13,
+        summary_label="pancreas enzymes",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="pancreas enzymes",
+    ),
+    CauseId.METABOLIC_MARKERS: CauseSpec(
+        cause_id=CauseId.METABOLIC_MARKERS,
+        priority=14,
+        summary_label="metabolic markers",
+        summary_number=GrammaticalNumber.PLURAL,
+        domain_label="metabolic markers",
     ),
     CauseId.OTHER_CLINICAL: CauseSpec(
         cause_id=CauseId.OTHER_CLINICAL,
@@ -144,12 +192,32 @@ MEDLINEPLUS_PAGE_CAUSE_MAP: dict[str, CauseId] = {
     "epithelial-cells-in-urine": CauseId.URINARY_FINDINGS,
     "mucus-in-urine": CauseId.URINARY_FINDINGS,
     "urobilinogen-in-urine": CauseId.URINARY_FINDINGS,
+    "c-reactive-protein-crp-test": CauseId.INFLAMMATION_MARKERS,
+    "erythrocyte-sedimentation-rate-esr": CauseId.INFLAMMATION_MARKERS,
+    "prothrombin-time-test-and-inr-ptinr": CauseId.COAGULATION,
+    "ferritin-blood-test": CauseId.IRON_STUDIES,
+    "iron-tests": CauseId.IRON_STUDIES,
+    "vitamin-d-test": CauseId.VITAMINS_NUTRIENTS,
+    "vitamin-b-test": CauseId.VITAMINS_NUTRIENTS,
+    "troponin-test": CauseId.CARDIAC_MARKERS,
+    "natriuretic-peptide-tests-bnp-nt-probnp": CauseId.CARDIAC_MARKERS,
+    "uric-acid-test": CauseId.METABOLIC_MARKERS,
+    "lactate-test": CauseId.METABOLIC_MARKERS,
+    "lipase-tests": CauseId.PANCREATIC_ENZYMES,
+}
+
+# Explicit aliases for eval LOINCs absent from the bundled MedlinePlus asset.
+LOINC_PAGE_ALIASES: dict[str, str] = {
+    "5794-3": "blood-in-urine",
+    "5804-0": "protein-in-urine",
+    "98979-8": "estimated-glomerular-filtration-rate-egfr-and-gfr-tests",
 }
 
 # Curated multi-cause mapping keyed by canonical LOINC code.
 # Total Bilirubin stays strictly hepatic so it never merges into CBC.
 LOINC_CAUSE_MAP: dict[str, tuple[CauseId, ...]] = {
     "2160-0": (CauseId.RENAL_FILTRATION,),
+    "38483-4": (CauseId.RENAL_FILTRATION,),
     "33914-3": (CauseId.RENAL_FILTRATION,),
     "98979-8": (CauseId.RENAL_FILTRATION,),
     "62238-1": (CauseId.RENAL_FILTRATION,),
@@ -157,9 +225,13 @@ LOINC_CAUSE_MAP: dict[str, tuple[CauseId, ...]] = {
     "48642-3": (CauseId.RENAL_FILTRATION,),
     "3094-0": (CauseId.RENAL_FILTRATION,),
     "2823-3": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),
+    "6298-4": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),
     "2951-2": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),
+    "2947-0": (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION),
     "2075-0": (CauseId.ELECTROLYTE_FLUID,),
     "2028-9": (CauseId.ELECTROLYTE_FLUID,),
+    "17861-6": (CauseId.ELECTROLYTE_FLUID,),
+    "19123-9": (CauseId.ELECTROLYTE_FLUID,),
     "1742-6": (CauseId.HEPATIC_FUNCTION,),
     "1743-4": (CauseId.HEPATIC_FUNCTION,),
     "1744-2": (CauseId.HEPATIC_FUNCTION,),
@@ -171,6 +243,7 @@ LOINC_CAUSE_MAP: dict[str, tuple[CauseId, ...]] = {
     "2345-7": (CauseId.GLYCEMIC_CONTROL,),
     "2339-0": (CauseId.GLYCEMIC_CONTROL,),
     "1558-6": (CauseId.GLYCEMIC_CONTROL,),
+    "41653-7": (CauseId.GLYCEMIC_CONTROL,),
     "4548-4": (CauseId.GLYCEMIC_CONTROL,),
     "17856-6": (CauseId.GLYCEMIC_CONTROL,),
     "2093-3": (CauseId.LIPID_METABOLISM,),
@@ -196,7 +269,31 @@ LOINC_CAUSE_MAP: dict[str, tuple[CauseId, ...]] = {
     "5804-0": (CauseId.URINARY_FINDINGS, CauseId.RENAL_FILTRATION),
     "5794-3": (CauseId.URINARY_FINDINGS,),
     "5802-4": (CauseId.URINARY_FINDINGS,),
+    "6301-6": (CauseId.COAGULATION,),
+    "34714-6": (CauseId.COAGULATION,),
+    "1988-5": (CauseId.INFLAMMATION_MARKERS,),
+    "30522-7": (CauseId.INFLAMMATION_MARKERS,),
+    "4537-7": (CauseId.INFLAMMATION_MARKERS,),
+    "2276-4": (CauseId.IRON_STUDIES,),
+    "2498-4": (CauseId.IRON_STUDIES,),
+    "1989-3": (CauseId.VITAMINS_NUTRIENTS,),
+    "2132-9": (CauseId.VITAMINS_NUTRIENTS,),
+    "10839-9": (CauseId.CARDIAC_MARKERS,),
+    "30934-4": (CauseId.CARDIAC_MARKERS,),
+    "3040-3": (CauseId.PANCREATIC_ENZYMES,),
+    "3084-1": (CauseId.METABOLIC_MARKERS,),
+    "2524-7": (CauseId.METABOLIC_MARKERS,),
+    "32693-4": (CauseId.METABOLIC_MARKERS,),
 }
+
+_SECONDARY_CAUSE_ALLOWED_DIRECTIONS: dict[tuple[str, CauseId], frozenset[Direction]] = {
+    ("5792-7", CauseId.GLYCEMIC_CONTROL): frozenset({Direction.HIGH, Direction.ABNORMAL}),
+    ("5797-6", CauseId.GLYCEMIC_CONTROL): frozenset({Direction.HIGH, Direction.ABNORMAL}),
+    ("5804-0", CauseId.RENAL_FILTRATION): frozenset({Direction.HIGH, Direction.ABNORMAL}),
+}
+
+_URINE_GLYCEMIC_CODES: frozenset[str] = frozenset({"5792-7", "5797-6"})
+_URINE_GLYCEMIC_NAMES: frozenset[str] = frozenset({"urine glucose", "urine ketones"})
 
 NAME_CAUSE_FALLBACKS: dict[str, tuple[CauseId, ...]] = {
     "creatinine": (CauseId.RENAL_FILTRATION,),
@@ -370,44 +467,12 @@ def resolve_domain_label(
     return CAUSE_REGISTRY[cause_id].domain_label
 
 
-_TEST_MENTION_PATTERNS: dict[str, re.Pattern[str]] = {
-    "2160-0": re.compile(r"\bcreatinine\b", re.IGNORECASE),
-    "33914-3": re.compile(r"\begfr\b|\bgfr\b", re.IGNORECASE),
-    "98979-8": re.compile(r"\begfr\b|\bgfr\b", re.IGNORECASE),
-    "62238-1": re.compile(r"\begfr\b|\bgfr\b", re.IGNORECASE),
-    "3094-0": re.compile(r"\bbun\b|\bblood urea nitrogen\b", re.IGNORECASE),
-    "2823-3": re.compile(r"\bpotassium\b", re.IGNORECASE),
-    "2951-2": re.compile(r"\bsodium\b", re.IGNORECASE),
-    "1742-6": re.compile(r"\balt\b|\balanine aminotransferase\b", re.IGNORECASE),
-    "1920-8": re.compile(r"\bast\b|\baspartate aminotransferase\b", re.IGNORECASE),
-    "6768-6": re.compile(r"\balkaline phosphatase\b|\balp\b", re.IGNORECASE),
-    "1975-2": re.compile(r"\bbilirubin\b", re.IGNORECASE),
-    "2345-7": re.compile(r"\bblood glucose\b|\bfasting glucose\b|\bblood sugar\b", re.IGNORECASE),
-    "4548-4": re.compile(r"\ba1c\b|\bhba1c\b|\bhemoglobin a1c\b", re.IGNORECASE),
-    "17856-6": re.compile(r"\ba1c\b|\bhba1c\b|\bhemoglobin a1c\b", re.IGNORECASE),
-    "2093-3": re.compile(r"\btotal cholesterol\b|\bcholesterol\b", re.IGNORECASE),
-    "13457-7": re.compile(r"\bldl\b", re.IGNORECASE),
-    "2089-1": re.compile(r"\bldl\b", re.IGNORECASE),
-    "2085-9": re.compile(r"\bhdl\b", re.IGNORECASE),
-    "2571-8": re.compile(r"\btriglycerides?\b", re.IGNORECASE),
-    "718-7": re.compile(r"\bhemoglobin\b", re.IGNORECASE),
-    "6690-2": re.compile(r"\bwhite blood\b|\bwbc\b", re.IGNORECASE),
-    "777-3": re.compile(r"\bplatelets?\b", re.IGNORECASE),
-    "3016-3": re.compile(r"\btsh\b", re.IGNORECASE),
-    "3024-7": re.compile(r"\bfree t4\b|\bthyroxine\b|\bt4\b", re.IGNORECASE),
-    "5792-7": re.compile(r"\bglucose in urine\b|\burine glucose\b", re.IGNORECASE),
-    "5797-6": re.compile(r"\bketones?\b", re.IGNORECASE),
-    "5804-0": re.compile(r"\bprotein in urine\b|\burine protein\b", re.IGNORECASE),
-    "5794-3": re.compile(r"\bblood in urine\b|\burine blood\b", re.IGNORECASE),
-}
-
-
 def _default_medlineplus_path() -> Path:
     return Path(__file__).resolve().parents[4] / "assets" / "medlineplus" / "lab_tests.json.gz"
 
 
 class MedlinePlusIndex:
-    """Indexes bundled MedlinePlus lab test pages for curated causes & co-test correlation."""
+    """Indexes bundled MedlinePlus lab test pages for curated causes & same-system correlation."""
 
     def __init__(self, data: dict[str, Any] | None = None) -> None:
         raw = data or {}
@@ -415,49 +480,31 @@ class MedlinePlusIndex:
             str(k): str(v) for k, v in (raw.get("loinc") or {}).items()
         }
         self.pages: dict[str, dict[str, Any]] = dict(raw.get("pages") or {})
-        self._page_mentioned_codes: dict[str, frozenset[str]] = {}
-        for pid, page in self.pages.items():
-            blob = self._page_blob(page)
-            mentioned = frozenset(
-                code for code, pat in _TEST_MENTION_PATTERNS.items() if pat.search(blob)
-            )
-            self._page_mentioned_codes[pid] = mentioned
-
-    @staticmethod
-    def _page_blob(page: dict[str, Any]) -> str:
-        return "\n".join(
-            (
-                str(page.get("title") or ""),
-                str(page.get("whatIsIt") or ""),
-                str(page.get("usedFor") or ""),
-                str(page.get("resultsMean") or ""),
-            )
-        )
 
     def page_id_for(self, loinc_code: str) -> str | None:
-        return self.loinc_to_page.get(loinc_code)
+        return self.loinc_to_page.get(loinc_code) or LOINC_PAGE_ALIASES.get(loinc_code)
 
     def cause_for_page(self, page_id: str | None) -> CauseId | None:
         if not page_id:
             return None
         return MEDLINEPLUS_PAGE_CAUSE_MAP.get(page_id)
 
-    def page_mentions_code(self, source_code: str, target_code: str) -> bool:
-        pid = self.loinc_to_page.get(source_code)
-        if not pid:
-            return False
-        return target_code in self._page_mentioned_codes.get(pid, frozenset())
+    def _curated_primary_cause(self, loinc_code: str) -> CauseId | None:
+        if loinc_code in LOINC_CAUSE_MAP:
+            return LOINC_CAUSE_MAP[loinc_code][0]
+        return self.cause_for_page(self.page_id_for(loinc_code))
 
     def are_correlated(self, code_a: str, code_b: str) -> bool:
+        """Curated symmetric same-system correlation check (no prose regex)."""
         if not code_a or not code_b or code_a == code_b:
             return False
-        pid_a = self.loinc_to_page.get(code_a)
-        pid_b = self.loinc_to_page.get(code_b)
-        if pid_a and pid_b and pid_a == pid_b:
-            return True
-        if self.page_mentions_code(code_a, code_b) or self.page_mentions_code(code_b, code_a):
-            return True
-        return False
+        cause_a = self._curated_primary_cause(code_a)
+        cause_b = self._curated_primary_cause(code_b)
+        if cause_a is not None and cause_b is not None:
+            return cause_a == cause_b and cause_a != CauseId.OTHER_CLINICAL
+        pid_a = self.page_id_for(code_a)
+        pid_b = self.page_id_for(code_b)
+        return bool(pid_a and pid_b and pid_a == pid_b)
 
 
 @lru_cache(maxsize=2)
@@ -473,18 +520,55 @@ def load_medlineplus_index(path_str: str | None = None) -> MedlinePlusIndex:
         return MedlinePlusIndex({})
 
 
+def is_secondary_cause_compatible(
+    canonical_code: str,
+    secondary_cause: CauseId,
+    direction: Direction | None,
+    *,
+    test_name: str = "",
+) -> bool:
+    """Return True if a secondary cause is compatible with the observation's polarity."""
+    if direction is None:
+        return True
+    allowed = _SECONDARY_CAUSE_ALLOWED_DIRECTIONS.get((canonical_code, secondary_cause))
+    if allowed is not None:
+        return direction in allowed
+    name_l = test_name.strip().lower()
+    if secondary_cause == CauseId.GLYCEMIC_CONTROL and name_l in _URINE_GLYCEMIC_NAMES:
+        return direction in {Direction.HIGH, Direction.ABNORMAL}
+    if secondary_cause == CauseId.RENAL_FILTRATION and name_l == "urine protein":
+        return direction in {Direction.HIGH, Direction.ABNORMAL}
+    return True
+
+
+def is_urine_glycemic_observation(obs: NormalizedObservation) -> bool:
+    return obs.canonical_code in _URINE_GLYCEMIC_CODES or obs.name.strip().lower() in _URINE_GLYCEMIC_NAMES
+
+
 def resolve_candidate_causes(
     canonical_code: str,
     test_name: str,
     panel: str,
     *,
+    direction: Direction | None = None,
     mp_index: MedlinePlusIndex | None = None,
 ) -> tuple[CauseId, ...]:
     """Resolve ordered candidate CauseIds using curated maps only (never prose regex)."""
     idx = mp_index if mp_index is not None else load_medlineplus_index()
 
+    def _gate(causes: tuple[CauseId, ...]) -> tuple[CauseId, ...]:
+        if direction is None or len(causes) <= 1:
+            return causes
+        primary = causes[0]
+        filtered = tuple(
+            cid
+            for cid in causes[1:]
+            if is_secondary_cause_compatible(canonical_code, cid, direction, test_name=test_name)
+        )
+        return (primary, *filtered)
+
     if canonical_code and canonical_code in LOINC_CAUSE_MAP:
-        return LOINC_CAUSE_MAP[canonical_code]
+        return _gate(LOINC_CAUSE_MAP[canonical_code])
 
     if canonical_code:
         page_cause = idx.cause_for_page(idx.page_id_for(canonical_code))
@@ -493,7 +577,7 @@ def resolve_candidate_causes(
 
     name_l = test_name.strip().lower()
     if name_l in NAME_CAUSE_FALLBACKS:
-        return NAME_CAUSE_FALLBACKS[name_l]
+        return _gate(NAME_CAUSE_FALLBACKS[name_l])
 
     if panel in PANEL_CAUSE_FALLBACK:
         return (PANEL_CAUSE_FALLBACK[panel],)

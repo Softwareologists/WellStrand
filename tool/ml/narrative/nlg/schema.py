@@ -35,6 +35,7 @@ class ChangeDirection(str, Enum):
 
 
 class CauseId(str, Enum):
+    CARDIAC_MARKERS = "cardiac_markers"
     RENAL_FILTRATION = "renal_filtration"
     HEPATIC_FUNCTION = "hepatic_function"
     GLYCEMIC_CONTROL = "glycemic_control"
@@ -43,7 +44,20 @@ class CauseId(str, Enum):
     THYROID_REGULATION = "thyroid_regulation"
     ELECTROLYTE_FLUID = "electrolyte_fluid"
     URINARY_FINDINGS = "urinary_findings"
+    COAGULATION = "coagulation"
+    INFLAMMATION_MARKERS = "inflammation_markers"
+    IRON_STUDIES = "iron_studies"
+    VITAMINS_NUTRIENTS = "vitamins_nutrients"
+    PANCREATIC_ENZYMES = "pancreatic_enzymes"
+    METABOLIC_MARKERS = "metabolic_markers"
     OTHER_CLINICAL = "other_clinical"
+
+
+class NonActionableReason(str, Enum):
+    NONE = "none"
+    PROTECTIVE_HIGH_HDL = "protective_high_hdl"
+    LOW_CREATININE = "low_creatinine"
+    NON_ACTIONABLE_SIDE = "non_actionable_side"
 
 
 class GrammaticalNumber(str, Enum):
@@ -54,6 +68,186 @@ class GrammaticalNumber(str, Enum):
 class LengthBudget(str, Enum):
     STANDARD = "standard"
     COMPACT = "compact"
+
+
+@dataclass(frozen=True)
+class AroundContextItem:
+    label: str
+    value: str
+    window: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"label": self.label, "value": self.value, "window": self.window}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> AroundContextItem:
+        return cls(
+            label=str(data.get("label", "")),
+            value=str(data.get("value", "")),
+            window=str(data.get("window", "")),
+        )
+
+
+@dataclass(frozen=True)
+class InRangeTrend:
+    test: str
+    direction: str = ""
+    unit: str = ""
+    range_text: str = ""
+    panel: str = "Other Results"
+    canonical_code: str = ""
+    points: tuple[dict[str, Any], ...] = ()
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "test": self.test,
+            "direction": self.direction,
+            "panel": self.panel,
+            "points": [dict(p) for p in self.points],
+        }
+        if self.canonical_code:
+            out["canonicalCode"] = self.canonical_code
+        if self.unit:
+            out["unit"] = self.unit
+        if self.range_text:
+            out["range"] = self.range_text
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> InRangeTrend:
+        return cls(
+            test=str(data.get("test", "")),
+            direction=str(data.get("direction", "")),
+            unit=str(data.get("unit", "")),
+            range_text=str(data.get("range", "")),
+            panel=str(data.get("panel", "Other Results")),
+            canonical_code=str(data.get("canonicalCode", "")),
+            points=tuple(dict(p) for p in data.get("points", ()) if isinstance(p, dict)),
+        )
+
+
+@dataclass(frozen=True)
+class HomeMetricChange:
+    metric: str
+    previous_average: str = ""
+    previous_period: str = ""
+    current_average: str = ""
+    current_period: str = ""
+    unit: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "metric": self.metric,
+            "previousAverage": self.previous_average,
+            "previousPeriod": self.previous_period,
+            "currentAverage": self.current_average,
+            "currentPeriod": self.current_period,
+        }
+        if self.unit:
+            out["unit"] = self.unit
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> HomeMetricChange:
+        return cls(
+            metric=str(data.get("metric", "")),
+            previous_average=str(data.get("previousAverage", "")),
+            previous_period=str(data.get("previousPeriod", "")),
+            current_average=str(data.get("currentAverage", "")),
+            current_period=str(data.get("currentPeriod", "")),
+            unit=str(data.get("unit", "")),
+        )
+
+
+@dataclass(frozen=True)
+class Hba1cDiscordance:
+    hba1c_percent: str = ""
+    date: str = ""
+    estimated_average_glucose: str = ""
+    home_average_glucose: str = ""
+    glucose_unit: str = ""
+    home_readings_window: str = ""
+    exceeds_margin: bool = True
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {
+            "hba1cPercent": self.hba1c_percent,
+            "date": self.date,
+            "estimatedAverageGlucose": self.estimated_average_glucose,
+            "homeAverageGlucose": self.home_average_glucose,
+            "glucoseUnit": self.glucose_unit,
+            "homeReadingsWindow": self.home_readings_window,
+            "exceedsMargin": self.exceeds_margin,
+        }
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Hba1cDiscordance:
+        return cls(
+            hba1c_percent=str(data.get("hba1cPercent", "")),
+            date=str(data.get("date", "")),
+            estimated_average_glucose=str(data.get("estimatedAverageGlucose", "")),
+            home_average_glucose=str(data.get("homeAverageGlucose", "")),
+            glucose_unit=str(data.get("glucoseUnit", "")),
+            home_readings_window=str(data.get("homeReadingsWindow", "")),
+            exceeds_margin=data.get("exceedsMargin", True) is not False,
+        )
+
+
+@dataclass(frozen=True)
+class BetweenVisitMetric:
+    metric: str
+    average: str = ""
+    unit: str = ""
+    days: int | None = None
+    min_value: str = ""
+    max_value: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        out: dict[str, Any] = {"metric": self.metric, "average": self.average}
+        if self.unit:
+            out["unit"] = self.unit
+        if self.days is not None:
+            out["days"] = self.days
+        if self.min_value:
+            out["min"] = self.min_value
+        if self.max_value:
+            out["max"] = self.max_value
+        return out
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> BetweenVisitMetric:
+        days_raw = data.get("days")
+        days: int | None = None
+        if days_raw is not None and str(days_raw).strip():
+            try:
+                days = int(days_raw)
+            except (ValueError, TypeError):
+                days = None
+        return cls(
+            metric=str(data.get("metric", "")),
+            average=str(data.get("average", "")),
+            unit=str(data.get("unit", "")),
+            days=days,
+            min_value=str(data.get("min", "")),
+            max_value=str(data.get("max", "")),
+        )
+
+
+@dataclass(frozen=True)
+class TrackingGap:
+    metric: str
+    last_reading: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"metric": self.metric, "lastReading": self.last_reading}
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TrackingGap:
+        return cls(
+            metric=str(data.get("metric", "")),
+            last_reading=str(data.get("lastReading", "")),
+        )
 
 
 @dataclass(frozen=True)
@@ -78,6 +272,11 @@ class NormalizedObservation:
     improved_to_normal: bool = False
     date: str = ""
     source_kind: str = "report"
+    non_actionable_reason: NonActionableReason = NonActionableReason.NONE
+    numeric_value: float | None = None
+    value_bound_kind: str = "exact"
+    canonical_value: float | None = None
+    unit_compatible: bool = False
 
 
 @dataclass(frozen=True)

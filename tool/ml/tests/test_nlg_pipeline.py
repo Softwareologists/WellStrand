@@ -113,11 +113,11 @@ def test_unmapped_critical_polarity_and_partial_improvement_verbs() -> None:
     assert "critically high" in rep_ca and "critically low" not in rep_ca
 
     # Unmapped status="critical" WITHOUT range says "critically outside range" (never "low"!)
-    ca_no_rng = _obs("Calcium", "17861-6", "14.5", "mg/dL", "critical", "Other Results")
-    rep_ca_nr = generate_report_narrative({"report": "BMP", "date": "12 Nov 2026", "resultCount": 1, "results": [ca_no_rng]})
-    assert "critically outside range" in rep_ca_nr and "critically low" not in rep_ca_nr
-    vis_ca_nr = generate_visit_narrative({"period": {"start": "1 Jan 2026", "end": "12 Nov 2026"}, "changes": [{"test": "Calcium", "canonicalCode": "17861-6", "panel": "Other Results", "previous": {"value": "10.0", "unit": "mg/dL", "date": "1 Jan 2026", "status": "normal"}, "latest": {"value": "14.5", "unit": "mg/dL", "date": "12 Nov 2026", "status": "critical"}, "status": "critical"}]})
-    assert "critically outside range" in vis_ca_nr and "critically low" not in vis_ca_nr
+    trop_no_rng = _obs("Troponin I", "10839-9", "5.2", "ng/mL", "critical", "Other Results")
+    rep_trop_nr = generate_report_narrative({"report": "Cardiac", "date": "12 Nov 2026", "resultCount": 1, "results": [trop_no_rng]})
+    assert "critically outside range" in rep_trop_nr and "critically low" not in rep_trop_nr
+    vis_trop_nr = generate_visit_narrative({"period": {"start": "1 Jan 2026", "end": "12 Nov 2026"}, "changes": [{"test": "Troponin I", "canonicalCode": "10839-9", "panel": "Other Results", "previous": {"value": "0.01", "unit": "ng/mL", "date": "1 Jan 2026", "status": "normal"}, "latest": {"value": "5.2", "unit": "ng/mL", "date": "12 Nov 2026", "status": "critical"}, "status": "critical"}]})
+    assert "critically outside range" in vis_trop_nr and "critically low" not in vis_trop_nr
 
     # Partially improved still-critical labs must NEVER say "rose critically low" or "dropped critically high"
     hgb = _obs("Hemoglobin", "718-7", "6.5", "g/dL", "low", "Complete Blood Count", range_text="12–17.5", previous={"value": "5.5", "date": "1 Nov 2026", "status": "low"}, change={"direction": "up", "amount": "1.0"})
@@ -263,7 +263,7 @@ def test_grammar_agreement_non_hdl_dart_formats_and_structured_outputs() -> None
 
 def test_medlineplus_curated_map_and_other_singletons() -> None:
     idx = load_medlineplus_index()
-    for code, name in [("10839-9", "Troponin I"), ("1989-3", "Vitamin D"), ("11268-0", "Strep A"), ("2857-1", "PSA")]:
+    for code, name in [("11268-0", "Strep A"), ("2857-1", "PSA")]:
         assert resolve_candidate_causes(code, name, "Other Results", mp_index=idx) == (CauseId.OTHER_CLINICAL,)
     assert all(isinstance(v, CauseId) for v in MEDLINEPLUS_PAGE_CAUSE_MAP.values())
     bili_cbc = [

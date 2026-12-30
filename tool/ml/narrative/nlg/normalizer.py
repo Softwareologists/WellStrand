@@ -10,7 +10,16 @@ import re
 from datetime import date, datetime
 from typing import Any
 
-from narrative.clinical_rules import classify_result_triage_detail, parse_numeric_bound
+from narrative.clinical_rules import (
+    BoundKind,
+    classify_result_triage_detail,
+    compare_value_to_range,
+    is_hdl,
+    is_value_in_range,
+    normalize_unit,
+    parse_numeric_bound,
+    to_canonical_value,
+)
 from narrative.nlg.cause_registry import (
     MedlinePlusIndex,
     load_medlineplus_index,
@@ -19,6 +28,7 @@ from narrative.nlg.cause_registry import (
 from narrative.nlg.schema import (
     ChangeDirection,
     Direction,
+    NonActionableReason,
     NormalizedObservation,
     ReportContentPlan,
     Severity,
@@ -27,13 +37,6 @@ from narrative.nlg.schema import (
 
 # Allows censored lab numbers like ">15", "<0.01", "≤99".
 _NUM_VALUE_RE = re.compile(r"^\s*(?:<=|>=|[<>≤≥])?\s*[-+]?\d+(?:,\d{3})*(?:\.\d+)?\s*$")
-_NUM_TOKEN_PART = r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?"
-_RANGE_PAIR_RE = re.compile(
-    rf"^\s*({_NUM_TOKEN_PART})\s*(?:[-–]|to)\s*({_NUM_TOKEN_PART})(?:\s+.*)?$",
-    re.IGNORECASE,
-)
-_RANGE_UPPER_RE = re.compile(rf"^\s*(?:<|<=|≤)\s*({_NUM_TOKEN_PART})(?:\s+.*)?$")
-_RANGE_LOWER_RE = re.compile(rf"^\s*(?:>|>=|≥)\s*({_NUM_TOKEN_PART})(?:\s+.*)?$")
 _RETEST_AFTER_DAYS = 90
 _MONTH_MAP = {
     "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
@@ -41,14 +44,6 @@ _MONTH_MAP = {
     "jul": 7, "july": 7, "aug": 8, "august": 8, "sep": 9, "sept": 9, "september": 9,
     "oct": 10, "october": 10, "nov": 11, "november": 11, "dec": 12, "december": 12,
 }
-
-
-def _norm_unit(raw: str) -> str:
-    return raw.strip().lower().replace(" ", "").replace("µ", "u").replace("μ", "u").replace("²", "2")
-
-
-def _parse_float(raw: Any) -> float | None:
-    return parse_numeric_bound(raw)[0]
 
 
 def _parse_fact_date(raw: str) -> date | None:
@@ -74,35 +69,28 @@ def _parse_fact_date(raw: str) -> date | None:
     return None
 
 
-def _compare_value_to_range(value_str: str, range_text: str) -> str | None:
-    """Return 'high', 'low', or None by comparing numeric value against range_text."""
-    v, bound_kind = parse_numeric_bound(value_str)
-    rng = range_text.strip()
-    if v is None or not rng:
-        return None
-    m = _RANGE_PAIR_RE.match(rng)
-    if m:
-        low = float(m.group(1).replace(",", ""))
-        high = float(m.group(2).replace(",", ""))
-        if bound_kind in {"eq", "gt"} and v > high:
-            return "high"
-        if bound_kind in {"eq", "lt"} and v < low:
-            return "low"
-        return None
-    m_up = _RANGE_UPPER_RE.match(rng)
-    if m_up:
-        limit = float(m_up.group(1).replace(",", ""))
-        inclusive = rng.lstrip().startswith(("≤", "<="))
-        if bound_kind in {"eq", "gt"} and (v > limit if inclusive else v >= limit):
-            return "high"
-        return None
-    m_lo = _RANGE_LOWER_RE.match(rng)
-    if m_lo:
-        limit = float(m_lo.group(1).replace(",", ""))
-        inclusive = rng.lstrip().startswith(("≥", ">="))
-        if bound_kind in {"eq", "lt"} and (v < limit if inclusive else v <= limit):
-            return "low"
-        return None
+def _bound_interval(val: float, kind: BoundKind) -> tuple[float, bool, float, bool]:
+    """Map a parsed bound to (lo, lo_inc, hi, hi_inc) over [-inf, +inf]."""
+    inf = float("inf")
+    if kind == "lt":
+        return (-inf, False, val, False)
+    if kind == "lte":
+        return (-inf, False, val, True)
+    if kind == "gt":
+        return (val, False, inf, False)
+    if kind == "gte":
+        return (val, True, inf, False)
+    return (val, True, val, True)
+
+
+def _compare_bounds(pv: float, p_kind: BoundKind, cv: float, c_kind: BoundKind) -> int | None:
+    """Return 1 if curr > prev guaranteed, -1 if curr < prev guaranteed, else None."""
+    p_lo, p_lo_inc, p_hi, p_hi_inc = _bound_interval(pv, p_kind)
+    c_lo, c_lo_inc, c_hi, c_hi_inc = _bound_interval(cv, c_kind)
+    if c_lo > p_hi or (c_lo == p_hi and (not c_lo_inc or not p_hi_inc)):
+        return 1
+    if c_hi < p_lo or (c_hi == p_lo and (not c_hi_inc or not p_lo_inc)):
+        return -1
     return None
 
 
@@ -110,20 +98,33 @@ def _is_previous_out_of_range(
     prev: dict[str, Any] | None,
     range_text: str,
     current_unit: str,
+    *,
+    previous_unit: str | None = None,
+    test_name: str = "",
+    canonical_code: str = "",
 ) -> bool:
-    """Determine if a prior reading was out of range without cross-unit comparison bugs."""
+    """Determine if a prior reading was clinically actionable out-of-range."""
     if not isinstance(prev, dict):
         return False
-    prev_status = str(prev.get("status", "")).strip().lower()
-    if prev_status in {"low", "high", "abnormal", "criticallow", "criticalhigh", "critical_low", "critical_high", "critical"}:
-        return True
-    if prev_status == "normal":
-        return False
-    prev_unit = str(prev.get("unit", "")).strip()
-    if prev_unit and current_unit and _norm_unit(prev_unit) != _norm_unit(current_unit):
-        return False
-    side = _compare_value_to_range(str(prev.get("value", "")), range_text)
-    return side is not None
+    prev_status = str(prev.get("status", "unknown")).strip().lower()
+    raw_prev_unit = str(prev.get("unit", "")).strip() if previous_unit is None else previous_unit
+    effective_unit = raw_prev_unit
+    same_unit = (
+        normalize_unit(raw_prev_unit) == normalize_unit(current_unit)
+        if (raw_prev_unit or current_unit)
+        else True
+    )
+    prev_range = str(prev.get("range", "")).strip() or (range_text if same_unit else "")
+    prev_probe: dict[str, Any] = {
+        "test": test_name,
+        "canonicalCode": canonical_code,
+        "value": prev.get("value", ""),
+        "unit": effective_unit,
+        "range": prev_range,
+        "status": prev_status or "unknown",
+    }
+    prev_tier, _ = classify_result_triage_detail(prev_probe)
+    return prev_tier in {"critical", "actionable"}
 
 
 def _triage_to_severity(tier: str) -> Severity:
@@ -136,6 +137,27 @@ def _triage_to_severity(tier: str) -> Severity:
     if tier == "normal":
         return Severity.NORMAL
     return Severity.UNKNOWN
+
+
+def _resolve_non_actionable_reason(
+    severity: Severity,
+    canonical_code: str,
+    name_lower: str,
+    direction: Direction,
+    status: str,
+) -> NonActionableReason:
+    if severity != Severity.NON_ACTIONABLE:
+        return NonActionableReason.NONE
+    s = status.strip().lower()
+    if is_hdl(canonical_code, name_lower) and (direction == Direction.HIGH or s == "high"):
+        return NonActionableReason.PROTECTIVE_HIGH_HDL
+    is_creat = (
+        canonical_code in {"2160-0", "38483-4"}
+        or ("creatinine" in name_lower and "ratio" not in name_lower and "urine" not in name_lower)
+    )
+    if is_creat and (direction == Direction.LOW or s == "low"):
+        return NonActionableReason.LOW_CREATININE
+    return NonActionableReason.NON_ACTIONABLE_SIDE
 
 
 def _status_to_direction(
@@ -156,13 +178,15 @@ def _status_to_direction(
         return Direction.LOW
     if s == "normal":
         return Direction.NORMAL
-    # Infer polarity from range for unmapped `status="critical"` numeric labs (e.g. Calcium 14.5).
-    if severity == Severity.CRITICAL and not is_qualitative and range_text:
-        inferred = _compare_value_to_range(value, range_text)
+    # Infer polarity from range when status is unknown/empty or unmapped critical.
+    if not is_qualitative and range_text and (severity == Severity.CRITICAL or s in {"", "unknown"}):
+        inferred = compare_value_to_range(value, range_text)
         if inferred == "high":
             return Direction.HIGH
         if inferred == "low":
             return Direction.LOW
+        if s in {"", "unknown"} and is_value_in_range(value, range_text) is True:
+            return Direction.NORMAL
     if severity in {Severity.CRITICAL, Severity.OUTSIDE}:
         return Direction.ABNORMAL
     return Direction.NORMAL
@@ -185,22 +209,28 @@ def _resolve_change_direction(
 ) -> ChangeDirection:
     if improved_to_normal:
         return ChangeDirection.IMPROVED_TO_NORMAL
-    same_unit = not previous_unit or not unit or _norm_unit(previous_unit) == _norm_unit(unit)
+    same_unit = (
+        normalize_unit(previous_unit) == normalize_unit(unit)
+        if (previous_unit or unit)
+        else True
+    )
     if previous_value is not None and same_unit:
+        if not is_qualitative:
+            pv, p_kind = parse_numeric_bound(previous_value)
+            cv, c_kind = parse_numeric_bound(value)
+            if pv is not None and cv is not None:
+                cmp = _compare_bounds(pv, p_kind, cv, c_kind)
+                if cmp == 1:
+                    return ChangeDirection.UP
+                if cmp == -1:
+                    return ChangeDirection.DOWN
+                return ChangeDirection.SAME
         if isinstance(raw_change, dict):
             d = str(raw_change.get("direction", "")).strip().lower()
             if d == "up":
                 return ChangeDirection.UP
             if d == "down":
                 return ChangeDirection.DOWN
-        if not is_qualitative:
-            pv = _parse_float(previous_value)
-            cv = _parse_float(value)
-            if pv is not None and cv is not None:
-                if cv > pv:
-                    return ChangeDirection.UP
-                if cv < pv:
-                    return ChangeDirection.DOWN
     if (
         is_qualitative
         and previous_value is not None
@@ -226,6 +256,7 @@ def normalize_observation(
     range_text = str(item.get("range", "")).strip()
     status = str(item.get("status", "unknown")).strip().lower()
     date_str = str(item.get("date", "")).strip()
+    name_lower = name.lower()
 
     tier, critical_side = classify_result_triage_detail(item)
     severity = _triage_to_severity(tier)
@@ -238,14 +269,39 @@ def normalize_observation(
         is_qualitative=is_qual,
         critical_side=critical_side,
     )
+    non_actionable_reason = _resolve_non_actionable_reason(
+        severity, canonical_code, name_lower, direction, status
+    )
+
+    numeric_value: float | None = None
+    value_bound_kind: BoundKind = "exact"
+    canonical_value: float | None = None
+    unit_compatible = False
+    if not is_qual:
+        numeric_value, value_bound_kind = parse_numeric_bound(value)
+        if numeric_value is not None:
+            canon_val, unit_compatible = to_canonical_value(
+                canonical_code, name_lower, numeric_value, unit.lower()
+            )
+            if unit_compatible:
+                canonical_value = canon_val
 
     prev = item.get("previous") if isinstance(item.get("previous"), dict) else None
     prev_val = str(prev["value"]).strip() if prev is not None and prev.get("value") is not None else None
     prev_unit = str(prev.get("unit", "")).strip() if prev is not None else ""
+    # Report facts omit previous.unit when both draws share the current result's unit;
+    # keep unit-bearing previous readings distinct from a unitless current value.
     if prev is not None and not prev_unit and unit and prev_val is not None:
         prev_unit = unit
 
-    prev_oor = _is_previous_out_of_range(prev, range_text, unit)
+    prev_oor = _is_previous_out_of_range(
+        prev,
+        range_text,
+        unit,
+        previous_unit=prev_unit,
+        test_name=name,
+        canonical_code=canonical_code,
+    )
     improved = severity == Severity.NORMAL and prev_oor
     chg_dir = _resolve_change_direction(
         item.get("change") if isinstance(item.get("change"), dict) else None,
@@ -259,7 +315,11 @@ def normalize_observation(
     )
 
     candidate_causes = resolve_candidate_causes(
-        canonical_code, name, panel, mp_index=mp_index
+        canonical_code,
+        name,
+        panel,
+        direction=direction,
+        mp_index=mp_index,
     )
     return NormalizedObservation(
         name=name,
@@ -280,6 +340,11 @@ def normalize_observation(
         improved_to_normal=improved,
         date=date_str,
         source_kind=source_kind,
+        non_actionable_reason=non_actionable_reason,
+        numeric_value=numeric_value,
+        value_bound_kind=value_bound_kind,
+        canonical_value=canonical_value,
+        unit_compatible=unit_compatible,
     )
 
 

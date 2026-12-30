@@ -381,6 +381,7 @@ def _actionable_panels(task: TaskType, facts: dict[str, Any]) -> dict[str, list[
                 "canonicalCode": c.get("canonicalCode", ""),
                 "value": latest.get("value"),
                 "unit": latest.get("unit", ""),
+                "range": latest.get("range", c.get("range", "")),
                 "status": latest.get("status", c.get("status", "unknown")),
             }
             if classify_result_triage(probe) in {"critical", "actionable"}:
