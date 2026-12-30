@@ -18,8 +18,6 @@ from narrative.nlg.normalizer import (
     normalize_observation,
 )
 from narrative.nlg.realizer import (
-    _realize_report_overflow_bullet,
-    _realize_visit_overflow_question,
     realize_report_structured,
     realize_visit_structured,
 )
@@ -30,6 +28,7 @@ from narrative.nlg.schema import (
     OverflowPlan,
     Severity,
     SummaryArea,
+    SummaryAreaKey,
     VisitExtraSlot,
     VisitExtraSlotKind,
 )
@@ -233,8 +232,8 @@ def test_same_cause_distinct_unretested_analyte_stays_in_summary() -> None:
         ],
     }
     vp = plan_visit_clusters(determine_visit_content(vis))
-    assert any(a.label == "blood sugar" for a in vp.shift_areas)
-    assert any(a.label == "HbA1c" for a in vp.unretested_areas)
+    assert any(a.key == SummaryAreaKey.GLYCEMIC_CONTROL for a in vp.shift_areas)
+    assert any(a.key == SummaryAreaKey.HBA1C for a in vp.unretested_areas)
     out = realize_visit_structured(vp)
     assert "HbA1c" in out.summary
     assert verify_narrative("visit_prep", vis, out.to_wire_text()).ok
@@ -448,12 +447,12 @@ def test_overflow_compaction_never_drops_unit_without_value() -> None:
             normalize_observation(_obs("Creatinine", "2160-0", "1.6", "mg/dL", "high", "Kidney Function", obs_date="1 Oct 2025")),
         ),
     )
-    vis_q = _realize_visit_overflow_question(ov, strings=ENGLISH_STRINGS)
+    vis_q = ENGLISH_STRINGS.visit_overflow_question(ov)
     for num in ("14.2", "158", "1.9", "235", "1.6"):
         assert num not in vis_q, vis_q
     assert "high white blood cell count" in vis_q
 
-    rep_b = _realize_report_overflow_bullet(
+    rep_b = ENGLISH_STRINGS.report_overflow_bullet(
         OverflowPlan(
             severity=Severity.OUTSIDE,
             shift_observations=ov.shift_observations
@@ -463,7 +462,6 @@ def test_overflow_compaction_never_drops_unit_without_value() -> None:
                 normalize_observation(_obs("ALT", "1742-6", "72", "U/L", "high", "Liver Function")),
             ),
         ),
-        strings=ENGLISH_STRINGS,
     )
     for num in ("14.2", "158", "1.9", "235", "1.6", "0.52", "72"):
         assert num not in rep_b, rep_b
@@ -483,11 +481,11 @@ def test_multi_item_unretested_collision_disambiguates_summary() -> None:
         ],
     }
     vp = plan_visit_clusters(determine_visit_content(vis))
-    shift_labels = {a.label for a in vp.shift_areas}
-    unret_labels = {a.label for a in vp.unretested_areas}
-    assert shift_labels.isdisjoint(unret_labels)
+    shift_keys = {(a.cause_id, a.key, a.analyte_names) for a in vp.shift_areas}
+    unret_keys = {(a.cause_id, a.key, a.analyte_names) for a in vp.unretested_areas}
+    assert shift_keys.isdisjoint(unret_keys)
     out = realize_visit_structured(vp)
-    assert out.summary.lower().count("liver markers") == 1
+    assert out.summary.lower().count("liver tests") == 1
     assert "AST and total bilirubin" in out.summary
     assert verify_narrative("visit_prep", vis, out.to_wire_text()).ok
 

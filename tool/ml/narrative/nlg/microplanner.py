@@ -24,7 +24,6 @@ from narrative.nlg.schema import (
     AroundContextItem,
     CauseId,
     Direction,
-    GrammaticalNumber,
     HomeMetricChange,
     LengthBudget,
     NormalizedObservation,
@@ -34,6 +33,7 @@ from narrative.nlg.schema import (
     ReportMicroPlan,
     Severity,
     SummaryArea,
+    SummaryAreaKey,
     VisitContentPlan,
     VisitExtraSlot,
     VisitExtraSlotKind,
@@ -52,25 +52,6 @@ MAX_SALIENT_NONLAB_SLOTS = 2
 
 _HBA1C_CODES = frozenset({"4548-4", "17856-6"})
 _BLOOD_GLUCOSE_CODES = frozenset({"2345-7", "2339-0", "1558-6", "41653-7"})
-_PLURAL_METRIC_TOKENS = frozenset(
-    {
-        "triglycerides",
-        "platelets",
-        "urine ketones",
-        "ketones",
-        "white blood cells",
-        "red blood cells",
-        "neutrophils",
-        "lymphocytes",
-        "monocytes",
-        "eosinophils",
-        "basophils",
-        "reticulocytes",
-        "lipids",
-        "electrolytes",
-        "bilirubins",
-    }
-)
 
 
 def _stable_seed(parts: Sequence[str]) -> int:
@@ -264,42 +245,50 @@ def _obs_identity(obs: NormalizedObservation) -> str:
     return f"c:{obs.canonical_code}" if obs.canonical_code else f"n:{obs.name.strip().lower()}"
 
 
-def _in_sentence_label(name: str) -> str:
-    words = name.strip().split()
-    return " ".join(w.lower() if (w.isalpha() and w[0].isupper() and w[1:].islower()) else w for w in words)
-
-
-def _metric_number_for_label(name: str) -> GrammaticalNumber:
-    return GrammaticalNumber.PLURAL if name.strip().lower() in _PLURAL_METRIC_TOKENS else GrammaticalNumber.SINGULAR
+def _summary_area_identity(
+    area: SummaryArea,
+) -> tuple[CauseId, SummaryAreaKey, tuple[str, ...], bool]:
+    return (
+        area.cause_id,
+        area.key,
+        tuple(n.strip().lower() for n in area.analyte_names),
+        area.is_other_prefix,
+    )
 
 
 def _resolve_distinct_unretested_area(
     cause_id: CauseId,
     obs_list: Sequence[NormalizedObservation],
-    used_keys: set[tuple[CauseId, str]],
+    used_keys: set[tuple[CauseId, SummaryAreaKey, tuple[str, ...], bool]],
 ) -> SummaryArea:
-    """Produce a specific analyte label when an unretested item shares cause/label with a higher tier."""
+    """Produce a typed analyte SummaryArea when an unretested item collides with a higher tier."""
     candidate: SummaryArea | None = None
     if cause_id == CauseId.GLYCEMIC_CONTROL:
         if all(_is_hba1c_obs(o) for o in obs_list):
-            candidate = SummaryArea(cause_id, "HbA1c", GrammaticalNumber.SINGULAR)
+            candidate = SummaryArea(cause_id, SummaryAreaKey.HBA1C)
         elif all(_is_blood_glucose_obs(o) for o in obs_list):
-            candidate = SummaryArea(cause_id, "blood glucose", GrammaticalNumber.SINGULAR)
+            candidate = SummaryArea(cause_id, SummaryAreaKey.BLOOD_GLUCOSE)
     if candidate is None:
-        if len(obs_list) == 1:
-            nm = obs_list[0].name.strip()
-            if _is_hba1c_obs(obs_list[0]):
-                candidate = SummaryArea(cause_id, "HbA1c", GrammaticalNumber.SINGULAR)
-            else:
-                candidate = SummaryArea(cause_id, _in_sentence_label(nm), _metric_number_for_label(nm))
-        elif len(obs_list) == 2:
-            names = sorted(_in_sentence_label(o.name.strip()) for o in obs_list)
-            candidate = SummaryArea(cause_id, f"{names[0]} and {names[1]}", GrammaticalNumber.PLURAL)
+        if len(obs_list) == 1 and _is_hba1c_obs(obs_list[0]):
+            candidate = SummaryArea(cause_id, SummaryAreaKey.HBA1C)
+        elif len(obs_list) in {1, 2}:
+            names = tuple(sorted((o.name.strip() for o in obs_list), key=str.lower))
+            candidate = SummaryArea(cause_id, SummaryAreaKey.CUSTOM_ANALYTES, analyte_names=names)
         else:
             base = resolve_summary_area(cause_id, obs_list)
-            candidate = SummaryArea(cause_id, f"other {base.label}", base.number)
-    if (candidate.cause_id, candidate.label) in used_keys:
-        return SummaryArea(cause_id, f"other {candidate.label}", candidate.number)
+            candidate = SummaryArea(
+                cause_id,
+                base.key,
+                analyte_names=base.analyte_names,
+                is_other_prefix=True,
+            )
+    if _summary_area_identity(candidate) in used_keys:
+        return SummaryArea(
+            cause_id,
+            candidate.key,
+            analyte_names=candidate.analyte_names,
+            is_other_prefix=True,
+        )
     return candidate
 
 
@@ -492,9 +481,9 @@ def plan_report_clusters(
     crit_areas = crit_areas_all[:MAX_SUMMARY_CRITICAL_AREAS]
 
     out_areas_all = _aggregate_summary_areas(outside_clusters)
-    # Dedup outside_areas against all critical_areas ONLY when exact (cause_id, label) matches.
-    crit_keys = {(a.cause_id, a.label) for a in crit_areas_all}
-    out_areas_distinct = tuple(a for a in out_areas_all if (a.cause_id, a.label) not in crit_keys)
+    # Dedup outside_areas against all critical_areas ONLY when exact typed identity matches.
+    crit_keys = {_summary_area_identity(a) for a in crit_areas_all}
+    out_areas_distinct = tuple(a for a in out_areas_all if _summary_area_identity(a) not in crit_keys)
     has_extra_out = len(out_areas_distinct) > MAX_SUMMARY_NONCRIT_AREAS
     out_areas = (
         out_areas_distinct[:MAX_SUMMARY_TRUNCATED_AREAS]
@@ -646,17 +635,17 @@ def plan_visit_clusters(
     crit_areas = crit_areas_all[:MAX_SUMMARY_CRITICAL_AREAS]
 
     shift_areas_all = _aggregate_summary_areas(out_clusters)
-    crit_keys = {(a.cause_id, a.label) for a in crit_areas_all}
-    shift_areas_dedup = tuple(a for a in shift_areas_all if (a.cause_id, a.label) not in crit_keys)
+    crit_keys = {_summary_area_identity(a) for a in crit_areas_all}
+    shift_areas_dedup = tuple(a for a in shift_areas_all if _summary_area_identity(a) not in crit_keys)
 
-    # Deduplicate unretested summary areas by observation identity (not coarse (cause_id, label))
+    # Deduplicate unretested summary areas by observation identity (not coarse area key)
     # so distinct analytes in the same cause (e.g., HbA1c alongside shifted Fasting Glucose) stay visible.
     higher_obs_ids = {
         _obs_identity(o)
         for c in (*crit_all, *out_clusters)
         for o in c.all_observations
     }
-    higher_area_keys = crit_keys | {(a.cause_id, a.label) for a in shift_areas_dedup}
+    higher_area_keys = crit_keys | {_summary_area_identity(a) for a in shift_areas_dedup}
     unret_grouped: dict[CauseId, list[NormalizedObservation]] = {}
     unret_order: list[CauseId] = []
     for c in unret_out_clusters_raw:
@@ -671,9 +660,9 @@ def plan_visit_clusters(
     for cid in unret_order:
         obs_list = unret_grouped[cid]
         area = resolve_summary_area(cid, obs_list)
-        if (area.cause_id, area.label) in higher_area_keys:
+        if _summary_area_identity(area) in higher_area_keys:
             area = _resolve_distinct_unretested_area(cid, obs_list, higher_area_keys)
-        higher_area_keys.add((area.cause_id, area.label))
+        higher_area_keys.add(_summary_area_identity(area))
         unret_areas_list.append(area)
     unret_areas_dedup = tuple(unret_areas_list)
 

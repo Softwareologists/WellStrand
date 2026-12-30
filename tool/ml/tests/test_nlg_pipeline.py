@@ -23,7 +23,7 @@ from narrative.nlg.cause_registry import (
 )
 from narrative.nlg.microplanner import cluster_by_severity_and_cause
 from narrative.nlg.normalizer import determine_visit_content, normalize_observation
-from narrative.nlg.schema import AroundContextItem, CauseId, ReportNarrative, Severity, TrackingGap, VisitNarrative
+from narrative.nlg.schema import AroundContextGroup, AroundContextItem, CauseId, ReportNarrative, Severity, TrackingGap, VisitNarrative
 from narrative.nlg.strings import ENGLISH_STRINGS, format_range_lay, format_value_unit, humanize_unit
 from narrative.synth_facts import REPORT_SCENARIOS, VISIT_SCENARIOS, generate_dataset
 from narrative.verifier import _check_safety, verify_narrative
@@ -188,21 +188,30 @@ def test_critical_unretested_bypass_and_multi_and_overflow_urgency() -> None:
 
 def test_grammar_agreement_non_hdl_dart_formats_and_structured_outputs() -> None:
     # Dart Unicode range formats with trailing units
-    assert format_range_lay("≤ 99 mg/dL") == "normal <99"
-    assert format_range_lay("≥ 60 mL/min/1.73m2") == "normal >60"
+    assert format_range_lay("≤ 99 mg/dL") == "normal 99 or below"
+    assert format_range_lay("≥ 60 mL/min/1.73m2") == "normal 60 or above"
     assert format_range_lay("70 - 99 mg/dL") == "normal 70–99"
     assert format_range_lay("70 to 99 mg/dL") == "normal 70–99"
 
     # Dart aroundThisTest labels & windows
-    around = ENGLISH_STRINGS.report_around_bullet(
-        "",
+    around = ENGLISH_STRINGS.report_around_groups(
         [
-            AroundContextItem(label="Sleep duration", value="7.2 hrs", window="average over the 7 days before"),
-            AroundContextItem(label="Steps", value="8,400", window="average over the 7 days before"),
-            AroundContextItem(label="Cycle day", value="day 14", window="since the latest period start"),
-        ],
+            AroundContextGroup(
+                window="average over the 7 days before",
+                items=(
+                    AroundContextItem(label="Sleep duration", value="7.2 hrs", window="average over the 7 days before"),
+                    AroundContextItem(label="Steps", value="8,400", window="average over the 7 days before"),
+                ),
+            ),
+            AroundContextGroup(
+                window="since the latest period start",
+                items=(
+                    AroundContextItem(label="Cycle day", value="day 14", window="since the latest period start"),
+                ),
+            ),
+        ]
     )
-    assert "sleep 7.2 hrs, steps 8,400 (prior 7d)" in around
+    assert "sleep 7.2 hrs, steps 8,400 (prior 7 days)" in around
     assert "cycle day 14 (draw day)" in around
     assert "In the since" not in around
 
@@ -216,13 +225,13 @@ def test_grammar_agreement_non_hdl_dart_formats_and_structured_outputs() -> None
     )
     assert "favorable" not in non_hdl_note.lower()
 
-    # Unretested Urine Nitrite uses plural verb + pronoun ("were" / "them")
+    # Unretested Urine Nitrite uses plain qualitative phrasing + plural pronoun ("them")
     nitrite_q = ENGLISH_STRINGS.visit_single_unretested_question(
         normalize_observation(_obs("Urine Nitrite", "5802-4", "Positive", "", "abnormal", "Urine Analysis")),
         frame_index=0,
         compact=False,
     )
-    assert "Nitrites in my urine were flagged positive — should we recheck them?" == nitrite_q
+    assert "Nitrites in my urine tested positive — should we recheck them?" == nitrite_q
 
     # Plural gap metric uses "them"
     gap_q = ENGLISH_STRINGS.visit_gap_question(TrackingGap(metric="Daily steps", last_reading="15 Jan 2025"))

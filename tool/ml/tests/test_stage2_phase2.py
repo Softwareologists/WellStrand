@@ -223,7 +223,7 @@ def test_home_metric_polarity_suppression_and_salience() -> None:
     assert plan_hyper.home_metric_changes[0].polarity == HomeMetricPolarity.NEUTRAL
     out_hyper = generate_visit_narrative(vis_hypersomnia)
     assert "does that look good" not in out_hyper.lower()
-    assert "worth discussing?" in out_hyper
+    assert "should we talk about that?" in out_hyper
     assert verify_narrative("visit_prep", vis_hypersomnia, out_hyper).ok
 
     # "sys/dia" BP pairs check both systolic & diastolic thresholds and deltas.

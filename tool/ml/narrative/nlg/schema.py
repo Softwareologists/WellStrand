@@ -53,6 +53,34 @@ class CauseId(str, Enum):
     OTHER_CLINICAL = "other_clinical"
 
 
+class SummaryAreaKey(str, Enum):
+    CARDIAC_MARKERS = "cardiac_markers"
+    RENAL_FILTRATION = "renal_filtration"
+    HEPATIC_FUNCTION = "hepatic_function"
+    GLYCEMIC_CONTROL = "glycemic_control"
+    LIPID_METABOLISM = "lipid_metabolism"
+    HEMATOLOGIC_CELLS = "hematologic_cells"
+    THYROID_REGULATION = "thyroid_regulation"
+    ELECTROLYTE_FLUID = "electrolyte_fluid"
+    URINARY_FINDINGS = "urinary_findings"
+    COAGULATION = "coagulation"
+    INFLAMMATION_MARKERS = "inflammation_markers"
+    IRON_STUDIES = "iron_studies"
+    VITAMINS_NUTRIENTS = "vitamins_nutrients"
+    PANCREATIC_ENZYMES = "pancreatic_enzymes"
+    METABOLIC_MARKERS = "metabolic_markers"
+    OTHER_CLINICAL = "other_clinical"
+    HEMOGLOBIN = "hemoglobin"
+    WHITE_BLOOD_CELLS = "white_blood_cells"
+    PLATELETS = "platelets"
+    TRIGLYCERIDES = "triglycerides"
+    LIPID_LEVELS = "lipid_levels"
+    CHOLESTEROL = "cholesterol"
+    HBA1C = "hba1c"
+    BLOOD_GLUCOSE = "blood_glucose"
+    CUSTOM_ANALYTES = "custom_analytes"
+
+
 class NonActionableReason(str, Enum):
     NONE = "none"
     PROTECTIVE_HIGH_HDL = "protective_high_hdl"
@@ -405,11 +433,12 @@ class OverflowPlan:
 
 @dataclass(frozen=True)
 class SummaryArea:
-    """Typed summary area key & localized label metadata."""
+    """Typed summary area key resolved to localized label & number in Stage 4."""
 
     cause_id: CauseId
-    label: str
-    number: GrammaticalNumber
+    key: SummaryAreaKey
+    analyte_names: tuple[str, ...] = ()
+    is_other_prefix: bool = False
 
 
 @dataclass(frozen=True)

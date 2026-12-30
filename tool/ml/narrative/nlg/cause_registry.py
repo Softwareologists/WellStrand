@@ -13,131 +13,39 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Sequence
 
-from narrative.nlg.schema import CauseId, Direction, GrammaticalNumber, NormalizedObservation, SummaryArea
+from narrative.nlg.schema import (
+    CauseId,
+    Direction,
+    GrammaticalNumber,
+    NormalizedObservation,
+    SummaryArea,
+    SummaryAreaKey,
+)
 
 
 @dataclass(frozen=True)
 class CauseSpec:
     cause_id: CauseId
     priority: int
-    summary_label: str
-    summary_number: GrammaticalNumber
-    domain_label: str
 
 
 CAUSE_REGISTRY: dict[CauseId, CauseSpec] = {
-    CauseId.CARDIAC_MARKERS: CauseSpec(
-        cause_id=CauseId.CARDIAC_MARKERS,
-        priority=0,
-        summary_label="heart markers",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="heart markers",
-    ),
-    CauseId.RENAL_FILTRATION: CauseSpec(
-        cause_id=CauseId.RENAL_FILTRATION,
-        priority=1,
-        summary_label="kidney function",
-        summary_number=GrammaticalNumber.SINGULAR,
-        domain_label="kidney function",
-    ),
-    CauseId.ELECTROLYTE_FLUID: CauseSpec(
-        cause_id=CauseId.ELECTROLYTE_FLUID,
-        priority=2,
-        summary_label="electrolyte levels",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="electrolyte levels",
-    ),
-    CauseId.HEMATOLOGIC_CELLS: CauseSpec(
-        cause_id=CauseId.HEMATOLOGIC_CELLS,
-        priority=3,
-        summary_label="blood cell levels",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="blood cell levels",
-    ),
-    CauseId.GLYCEMIC_CONTROL: CauseSpec(
-        cause_id=CauseId.GLYCEMIC_CONTROL,
-        priority=4,
-        summary_label="blood sugar",
-        summary_number=GrammaticalNumber.SINGULAR,
-        domain_label="blood sugar",
-    ),
-    CauseId.HEPATIC_FUNCTION: CauseSpec(
-        cause_id=CauseId.HEPATIC_FUNCTION,
-        priority=5,
-        summary_label="liver markers",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="liver function",
-    ),
-    CauseId.LIPID_METABOLISM: CauseSpec(
-        cause_id=CauseId.LIPID_METABOLISM,
-        priority=6,
-        summary_label="cholesterol levels",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="cholesterol levels",
-    ),
-    CauseId.THYROID_REGULATION: CauseSpec(
-        cause_id=CauseId.THYROID_REGULATION,
-        priority=7,
-        summary_label="thyroid hormones",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="thyroid function",
-    ),
-    CauseId.URINARY_FINDINGS: CauseSpec(
-        cause_id=CauseId.URINARY_FINDINGS,
-        priority=8,
-        summary_label="urine test results",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="urine testing",
-    ),
-    CauseId.COAGULATION: CauseSpec(
-        cause_id=CauseId.COAGULATION,
-        priority=9,
-        summary_label="clotting markers",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="blood clotting",
-    ),
-    CauseId.INFLAMMATION_MARKERS: CauseSpec(
-        cause_id=CauseId.INFLAMMATION_MARKERS,
-        priority=10,
-        summary_label="inflammation markers",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="inflammation markers",
-    ),
-    CauseId.IRON_STUDIES: CauseSpec(
-        cause_id=CauseId.IRON_STUDIES,
-        priority=11,
-        summary_label="iron levels",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="iron levels",
-    ),
-    CauseId.VITAMINS_NUTRIENTS: CauseSpec(
-        cause_id=CauseId.VITAMINS_NUTRIENTS,
-        priority=12,
-        summary_label="vitamin levels",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="vitamin levels",
-    ),
-    CauseId.PANCREATIC_ENZYMES: CauseSpec(
-        cause_id=CauseId.PANCREATIC_ENZYMES,
-        priority=13,
-        summary_label="pancreas enzymes",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="pancreas enzymes",
-    ),
-    CauseId.METABOLIC_MARKERS: CauseSpec(
-        cause_id=CauseId.METABOLIC_MARKERS,
-        priority=14,
-        summary_label="metabolic markers",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="metabolic markers",
-    ),
-    CauseId.OTHER_CLINICAL: CauseSpec(
-        cause_id=CauseId.OTHER_CLINICAL,
-        priority=99,
-        summary_label="other lab results",
-        summary_number=GrammaticalNumber.PLURAL,
-        domain_label="other lab results",
-    ),
+    CauseId.CARDIAC_MARKERS: CauseSpec(cause_id=CauseId.CARDIAC_MARKERS, priority=0),
+    CauseId.RENAL_FILTRATION: CauseSpec(cause_id=CauseId.RENAL_FILTRATION, priority=1),
+    CauseId.ELECTROLYTE_FLUID: CauseSpec(cause_id=CauseId.ELECTROLYTE_FLUID, priority=2),
+    CauseId.HEMATOLOGIC_CELLS: CauseSpec(cause_id=CauseId.HEMATOLOGIC_CELLS, priority=3),
+    CauseId.GLYCEMIC_CONTROL: CauseSpec(cause_id=CauseId.GLYCEMIC_CONTROL, priority=4),
+    CauseId.HEPATIC_FUNCTION: CauseSpec(cause_id=CauseId.HEPATIC_FUNCTION, priority=5),
+    CauseId.LIPID_METABOLISM: CauseSpec(cause_id=CauseId.LIPID_METABOLISM, priority=6),
+    CauseId.THYROID_REGULATION: CauseSpec(cause_id=CauseId.THYROID_REGULATION, priority=7),
+    CauseId.URINARY_FINDINGS: CauseSpec(cause_id=CauseId.URINARY_FINDINGS, priority=8),
+    CauseId.COAGULATION: CauseSpec(cause_id=CauseId.COAGULATION, priority=9),
+    CauseId.INFLAMMATION_MARKERS: CauseSpec(cause_id=CauseId.INFLAMMATION_MARKERS, priority=10),
+    CauseId.IRON_STUDIES: CauseSpec(cause_id=CauseId.IRON_STUDIES, priority=11),
+    CauseId.VITAMINS_NUTRIENTS: CauseSpec(cause_id=CauseId.VITAMINS_NUTRIENTS, priority=12),
+    CauseId.PANCREATIC_ENZYMES: CauseSpec(cause_id=CauseId.PANCREATIC_ENZYMES, priority=13),
+    CauseId.METABOLIC_MARKERS: CauseSpec(cause_id=CauseId.METABOLIC_MARKERS, priority=14),
+    CauseId.OTHER_CLINICAL: CauseSpec(cause_id=CauseId.OTHER_CLINICAL, priority=99),
 }
 
 # Curated static mapping from MedlinePlus lab-test page IDs to CauseId.
@@ -420,16 +328,16 @@ def resolve_summary_area(
     cause_id: CauseId,
     observations: Sequence[NormalizedObservation],
 ) -> SummaryArea:
-    """Resolve a specific SummaryArea for a CauseId."""
+    """Resolve a localization-free typed SummaryArea for a CauseId."""
     if cause_id == CauseId.HEMATOLOGIC_CELLS and len(observations) == 1:
         code = observations[0].canonical_code
         name_l = observations[0].name.strip().lower()
         if code in {"718-7", "20509-6"} or name_l == "hemoglobin":
-            return SummaryArea(cause_id, "hemoglobin", _S)
+            return SummaryArea(cause_id, SummaryAreaKey.HEMOGLOBIN)
         if code in {"6690-2", "26464-8"} or name_l in {"white blood cell count", "wbc"}:
-            return SummaryArea(cause_id, "white blood cells", _P)
+            return SummaryArea(cause_id, SummaryAreaKey.WHITE_BLOOD_CELLS)
         if code in {"777-3", "26515-7"} or name_l in {"platelet count", "platelets"}:
-            return SummaryArea(cause_id, "platelets", _P)
+            return SummaryArea(cause_id, SummaryAreaKey.PLATELETS)
     if cause_id == CauseId.LIPID_METABOLISM and observations:
         has_tg = any(
             o.canonical_code == "2571-8" or o.name.strip().lower() == "triglycerides"
@@ -440,31 +348,12 @@ def resolve_summary_area(
             for o in observations
         )
         if has_tg and not has_chol:
-            return SummaryArea(cause_id, "triglycerides", _P)
+            return SummaryArea(cause_id, SummaryAreaKey.TRIGLYCERIDES)
         if has_tg and has_chol:
-            return SummaryArea(cause_id, "lipid levels", _P)
-        return SummaryArea(cause_id, "cholesterol levels", _P)
+            return SummaryArea(cause_id, SummaryAreaKey.LIPID_LEVELS)
+        return SummaryArea(cause_id, SummaryAreaKey.CHOLESTEROL)
 
-    spec = CAUSE_REGISTRY[cause_id]
-    return SummaryArea(cause_id, spec.summary_label, spec.summary_number)
-
-
-def resolve_domain_label(
-    cause_id: CauseId,
-    observations: Sequence[NormalizedObservation],
-) -> str:
-    """Resolve the concise topic-frame label for multi-metric report highlights."""
-    if cause_id == CauseId.LIPID_METABOLISM:
-        has_tg = any(
-            o.canonical_code == "2571-8" or o.name.strip().lower() == "triglycerides"
-            for o in observations
-        )
-        if has_tg:
-            return "lipids"
-        return "cholesterol"
-    if cause_id == CauseId.URINARY_FINDINGS:
-        return "urine tests"
-    return CAUSE_REGISTRY[cause_id].domain_label
+    return SummaryArea(cause_id, SummaryAreaKey(cause_id.value))
 
 
 def _default_medlineplus_path() -> Path:
