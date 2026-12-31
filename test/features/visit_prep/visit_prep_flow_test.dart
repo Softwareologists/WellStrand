@@ -239,11 +239,10 @@ void main() {
   }
 
   const hemoglobinQuestion =
-      'My hemoglobin went from 12.4 g/dL on 14 Jun 2026 to 11.2 g/dL on '
-      '12 Nov 2026. Is this drop of any concern?';
-  const ferritinQuestion =
-      'My ferritin was flagged low on 1 Jul 2026 and hasn\'t been retested '
-      'since. Is it time to recheck it?';
+      'Could we review my hemoglobin, which fell from 12.4 to 11.2 g/dL?';
+  const ferritinQuestion = 'Should we recheck my low ferritin (8 ng/mL)?';
+  const hemoglobinId = 'labChange:hematologic_cells:718-7';
+  const ferritinId = 'notRetested:other_clinical:custom:ferritin';
 
   Finder row(String questionId) => find.byKey(ValueKey('question_$questionId'));
 
@@ -287,10 +286,11 @@ void main() {
         find.text('Covers 15 Jun 2026 – today (the last 6 months)'),
         findsOneWidget,
       );
+      expect(find.byKey(const ValueKey('visit_summary_card')), findsOneWidget);
+      expect(find.text('Visit summary'), findsOneWidget);
       expect(find.text(hemoglobinQuestion), findsOneWidget);
-      final hemoglobinId = 'labChange:718-7:12 Nov 2026';
       expect(included(tester, hemoglobinId), isTrue);
-      expect(find.text('What changed'), findsOneWidget);
+      expect(find.text('WHAT CHANGED'), findsOneWidget);
       expect(find.text('12.4 → 11.2 g/dL'), findsOneWidget);
       expect(find.text('14 Jun → 12 Nov 2026'), findsOneWidget);
       expect(find.byIcon(Icons.arrow_downward_rounded), findsWidgets);
@@ -335,7 +335,6 @@ void main() {
       await start(tester);
       await tester.pumpAndSettle();
 
-      const ferritinId = 'notRetested:custom:ferritin';
       await tester.tap(row(ferritinId));
       await tester.pumpAndSettle();
       expect(included(tester, ferritinId), isFalse);
@@ -371,11 +370,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(share.shared, hasLength(1));
 
+      const hemoglobinPdfText =
+          'Could we review my hemoglobin, which fell from 12.4 to 11.2 g/dL?';
       final text = pdfWords(share.exported.single);
-      expect(text, contains(hemoglobinQuestion));
-      expect(text, isNot(contains('My ferritin was flagged low')));
+      expect(text, contains(hemoglobinPdfText));
+      expect(text, isNot(contains('ferritin')));
       expect(text, contains('Own question about my knee'));
-      expect(pdfWords(share.shared.single), contains(hemoglobinQuestion));
+      expect(pdfWords(share.shared.single), contains(hemoglobinPdfText));
       expect(text, contains(_secretNote));
       expect(text, isNot(contains('Summary')));
 
@@ -407,13 +408,13 @@ void main() {
     }
     await start(tester);
 
-    expect(find.text('Between visits'), findsOneWidget);
+    expect(find.text('BETWEEN VISITS'), findsOneWidget);
     expect(find.text('Systolic blood pressure'), findsOneWidget);
     expect(find.text('122 mmHg'), findsOneWidget);
     expect(find.textContaining('mm[Hg]'), findsNothing);
     expect(find.textContaining('Steps'), findsNothing);
     expect(find.textContaining('Unable'), findsNothing);
-    expect(find.text('What changed'), findsNothing);
+    expect(find.text('WHAT CHANGED'), findsNothing);
   });
 
   testWidgets(
@@ -424,8 +425,8 @@ void main() {
       await start(tester);
       const edited = 'My hemoglobin worries me. Is it a concern?';
 
-      await editQuestionText(tester, 'labChange:718-7:12 Nov 2026', edited);
-      await tester.tap(row('notRetested:custom:ferritin'));
+      await editQuestionText(tester, hemoglobinId, edited);
+      await tester.tap(row(ferritinId));
       await tester.enterText(
         find.byKey(const ValueKey('add_question_field')),
         'Own question',
@@ -451,7 +452,7 @@ void main() {
       expect(find.text('Covers 15 Jun 2026 – 20 Nov 2026'), findsOneWidget);
       void expectKept() {
         expect(find.text(edited), findsOneWidget);
-        expect(included(tester, 'notRetested:custom:ferritin'), isFalse);
+        expect(included(tester, ferritinId), isFalse);
         expect(find.text('Own question'), findsOneWidget);
       }
 
@@ -480,7 +481,7 @@ void main() {
     await start(tester);
     const edited = 'My hemoglobin worries me. Is it a concern?';
 
-    await editQuestionText(tester, 'labChange:718-7:12 Nov 2026', edited);
+    await editQuestionText(tester, hemoglobinId, edited);
     expect(find.text(edited), findsOneWidget);
     expect(find.text(hemoglobinQuestion), findsNothing);
     await tester.tap(find.byKey(const ValueKey('visit_export_button')));
@@ -538,5 +539,67 @@ void main() {
     await start(tester);
 
     expect(find.text('Same every day · 3 days'), findsOneWidget);
+  });
+
+  testWidgets('tapping the edit icon edits a question and updates the PDF', (
+    tester,
+  ) async {
+    await seedLabs();
+    await start(tester);
+    const edited = 'Can we review my latest hemoglobin level?';
+
+    await tester.tap(find.byKey(const ValueKey('question_edit_$hemoglobinId')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('question_text_$hemoglobinId')),
+      edited,
+    );
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+
+    expect(find.text(edited), findsOneWidget);
+    expect(find.text(hemoglobinQuestion), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('visit_export_button')));
+    await tester.pumpAndSettle();
+
+    final text = pdfWords(share.exported.single);
+    expect(text, contains(edited));
+    expect(text, isNot(contains(hemoglobinQuestion)));
+  });
+
+  testWidgets('visit summary card updates when the period changes', (
+    tester,
+  ) async {
+    await seedLabs();
+    await start(tester);
+
+    final summaryCard = find.byKey(const ValueKey('visit_summary_card'));
+    expect(summaryCard, findsOneWidget);
+    final initialText = tester
+        .widgetList<Text>(
+          find.descendant(of: summaryCard, matching: find.byType(Text)),
+        )
+        .map((t) => t.data ?? '')
+        .toList();
+    expect(initialText.join(' '), contains('shifted outside range'));
+
+    await tester.tap(find.byKey(const ValueKey('visit_period_change')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    final count = fields.evaluate().length;
+    await tester.enterText(fields.at(count - 2), '06/01/2026');
+    await tester.enterText(fields.at(count - 1), '06/30/2026');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    final updatedText = tester
+        .widgetList<Text>(
+          find.descendant(of: summaryCard, matching: find.byType(Text)),
+        )
+        .map((t) => t.data ?? '')
+        .toList();
+    expect(updatedText.join(' '), isNot(equals(initialText.join(' '))));
   });
 }

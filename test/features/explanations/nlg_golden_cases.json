@@ -1,0 +1,2150 @@
+[
+  {
+    "example_id": "rep_00312",
+    "task": "report_summary",
+    "scenario": "all_normal_first",
+    "facts": {
+      "report": "Follow-up Lab Panel",
+      "date": "19 Dec 2025",
+      "resultCount": 14,
+      "results": [
+        {
+          "test": "Free T4",
+          "value": "1.49",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3024-7",
+          "unit": "ng/dL",
+          "range": "0.8–1.8"
+        },
+        {
+          "test": "TSH",
+          "value": "3.2",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3016-3",
+          "unit": "uIU/mL",
+          "range": "0.4–4"
+        },
+        {
+          "test": "LDL Cholesterol",
+          "value": "72",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "13457-7",
+          "unit": "mg/dL",
+          "range": "<99"
+        },
+        {
+          "test": "White Blood Cell Count",
+          "value": "8.6",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "6690-2",
+          "unit": "10*3/uL",
+          "range": "4–11"
+        },
+        {
+          "test": "eGFR",
+          "value": "100",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "33914-3",
+          "unit": "mL/min/1.73m2",
+          "range": "60–150"
+        },
+        {
+          "test": "Hemoglobin",
+          "value": "14.3",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5"
+        },
+        {
+          "test": "Total Bilirubin",
+          "value": "0.32",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1975-2",
+          "unit": "mg/dL",
+          "range": "0.1–1.2"
+        },
+        {
+          "test": "ALT",
+          "value": "31",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1742-6",
+          "unit": "U/L",
+          "range": "7–55"
+        },
+        {
+          "test": "Hemoglobin A1c",
+          "value": "5.07",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "4548-4",
+          "unit": "%",
+          "range": "4–5.6"
+        },
+        {
+          "test": "Platelet Count",
+          "value": "318",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "777-3",
+          "unit": "10*3/uL",
+          "range": "150–450"
+        },
+        {
+          "test": "Creatinine",
+          "value": "0.81",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "2160-0",
+          "unit": "mg/dL",
+          "range": "0.6–1.3"
+        },
+        {
+          "test": "Total Cholesterol",
+          "value": "115",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2093-3",
+          "unit": "mg/dL",
+          "range": "<199"
+        },
+        {
+          "test": "Triglycerides",
+          "value": "102",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL",
+          "range": "<149"
+        },
+        {
+          "test": "AST",
+          "value": "24",
+          "status": "normal",
+          "date": "19 Dec 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        }
+      ],
+      "aroundThisTest": [
+        {
+          "label": "Average daily steps",
+          "value": "8,501",
+          "window": "7 days before"
+        },
+        {
+          "label": "Weight",
+          "value": "88.6 kg",
+          "window": "nearest within 7 days"
+        },
+        {
+          "label": "Exercise minutes",
+          "value": "95 min",
+          "window": "7 days before"
+        }
+      ]
+    },
+    "expectedSummary": "All 14 results are within range.",
+    "expectedHighlights": [
+      "No results were outside range."
+    ]
+  },
+  {
+    "example_id": "rep_00001",
+    "task": "report_summary",
+    "scenario": "all_normal_repeat",
+    "facts": {
+      "report": "Complete Blood Count & Lipids",
+      "date": "10 Apr 2025",
+      "resultCount": 10,
+      "results": [
+        {
+          "test": "Hemoglobin A1c",
+          "value": "4.94",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "4548-4",
+          "unit": "%",
+          "range": "4–5.6",
+          "previous": {
+            "value": "5.23",
+            "date": "10 Nov 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "0.29"
+          }
+        },
+        {
+          "test": "TSH",
+          "value": "1.85",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3016-3",
+          "unit": "uIU/mL",
+          "range": "0.4–4",
+          "previous": {
+            "value": "1.42",
+            "date": "10 Nov 2024"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "0.43"
+          }
+        },
+        {
+          "test": "White Blood Cell Count",
+          "value": "5.4",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "6690-2",
+          "unit": "10*3/uL",
+          "range": "4–11",
+          "previous": {
+            "value": "8.3",
+            "date": "10 Nov 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "2.9"
+          }
+        },
+        {
+          "test": "Platelet Count",
+          "value": "357",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "777-3",
+          "unit": "10*3/uL",
+          "range": "150–450",
+          "previous": {
+            "value": "402",
+            "date": "10 Nov 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "45"
+          }
+        },
+        {
+          "test": "Total Bilirubin",
+          "value": "0.92",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1975-2",
+          "unit": "mg/dL",
+          "range": "0.1–1.2",
+          "previous": {
+            "value": "0.93",
+            "date": "10 Nov 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "0.01"
+          }
+        },
+        {
+          "test": "Hemoglobin",
+          "value": "14.3",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5"
+        },
+        {
+          "test": "AST",
+          "value": "27",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        },
+        {
+          "test": "Free T4",
+          "value": "1.53",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3024-7",
+          "unit": "ng/dL",
+          "range": "0.8–1.8"
+        },
+        {
+          "test": "HDL Cholesterol",
+          "value": "56",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2085-9",
+          "unit": "mg/dL",
+          "range": "40–100"
+        },
+        {
+          "test": "eGFR",
+          "value": "96",
+          "status": "normal",
+          "date": "10 Apr 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "33914-3",
+          "unit": "mL/min/1.73m2",
+          "range": "60–150"
+        }
+      ]
+    },
+    "expectedSummary": "All 10 results remained within range.",
+    "expectedHighlights": [
+      "No results were outside range."
+    ]
+  },
+  {
+    "example_id": "rep_00172",
+    "task": "report_summary",
+    "scenario": "improving_to_normal",
+    "facts": {
+      "report": "Follow-up Lab Panel",
+      "date": "21 Jan 2025",
+      "resultCount": 6,
+      "results": [
+        {
+          "test": "eGFR",
+          "value": "124",
+          "status": "normal",
+          "date": "21 Jan 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "33914-3",
+          "unit": "mL/min/1.73m2",
+          "range": "60–150",
+          "previous": {
+            "value": "50",
+            "date": "28 May 2024"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "75"
+          }
+        },
+        {
+          "test": "Hemoglobin",
+          "value": "15.4",
+          "status": "normal",
+          "date": "21 Jan 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5",
+          "previous": {
+            "value": "14.8",
+            "date": "28 May 2024"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "0.7"
+          }
+        },
+        {
+          "test": "Creatinine",
+          "value": "1.08",
+          "status": "normal",
+          "date": "21 Jan 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "2160-0",
+          "unit": "mg/dL",
+          "range": "0.6–1.3",
+          "previous": {
+            "value": "1.01",
+            "date": "28 May 2024"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "0.07"
+          }
+        },
+        {
+          "test": "AST",
+          "value": "24",
+          "status": "normal",
+          "date": "21 Jan 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48",
+          "previous": {
+            "value": "28",
+            "date": "28 May 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "4"
+          }
+        },
+        {
+          "test": "Triglycerides",
+          "value": "111",
+          "status": "normal",
+          "date": "21 Jan 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL",
+          "range": "<149"
+        },
+        {
+          "test": "ALT",
+          "value": "42",
+          "status": "normal",
+          "date": "21 Jan 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1742-6",
+          "unit": "U/L",
+          "range": "7–55",
+          "previous": {
+            "value": "24",
+            "date": "28 May 2024"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "19"
+          }
+        }
+      ],
+      "aroundThisTest": [
+        {
+          "label": "Weight",
+          "value": "95.8 kg",
+          "window": "nearest within 7 days"
+        },
+        {
+          "label": "Average blood pressure",
+          "value": "131/70 mmHg",
+          "window": "30 days before"
+        },
+        {
+          "label": "Average sleep",
+          "value": "7.8 hrs",
+          "window": "7 days before"
+        },
+        {
+          "label": "Average daily steps",
+          "value": "6,793",
+          "window": "7 days before"
+        }
+      ]
+    },
+    "expectedSummary": "A result that was previously outside range is back to normal; all 6 results are in range.",
+    "expectedHighlights": [
+      "Kidney filtration (eGFR) improved from 50 to 124 mL/min/1.73m², back in range."
+    ]
+  },
+  {
+    "example_id": "rep_00011",
+    "task": "report_summary",
+    "scenario": "multi_panel_shift",
+    "facts": {
+      "report": "Annual Health Check",
+      "date": "30 Oct 2025",
+      "resultCount": 9,
+      "results": [
+        {
+          "test": "ALT",
+          "value": "64",
+          "status": "high",
+          "date": "30 Oct 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1742-6",
+          "unit": "U/L",
+          "range": "7–55",
+          "previous": {
+            "value": "41",
+            "date": "12 Apr 2025"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "24"
+          }
+        },
+        {
+          "test": "eGFR",
+          "value": "35",
+          "status": "low",
+          "date": "30 Oct 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "33914-3",
+          "unit": "mL/min/1.73m2",
+          "range": "60–150",
+          "previous": {
+            "value": "101",
+            "date": "12 Apr 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "66"
+          }
+        },
+        {
+          "test": "Hemoglobin",
+          "value": "10.7",
+          "status": "low",
+          "date": "30 Oct 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5"
+        },
+        {
+          "test": "AST",
+          "value": "41",
+          "status": "normal",
+          "date": "30 Oct 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        },
+        {
+          "test": "TSH",
+          "value": "2.6",
+          "status": "normal",
+          "date": "30 Oct 2025",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3016-3",
+          "unit": "uIU/mL",
+          "range": "0.4–4",
+          "previous": {
+            "value": "2.61",
+            "date": "12 Apr 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "0.01"
+          }
+        },
+        {
+          "test": "Total Cholesterol",
+          "value": "116",
+          "status": "normal",
+          "date": "30 Oct 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2093-3",
+          "unit": "mg/dL",
+          "range": "<199",
+          "previous": {
+            "value": "162",
+            "date": "12 Apr 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "46"
+          }
+        },
+        {
+          "test": "Creatinine",
+          "value": "0.82",
+          "status": "normal",
+          "date": "30 Oct 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "2160-0",
+          "unit": "mg/dL",
+          "range": "0.6–1.3",
+          "previous": {
+            "value": "1.1",
+            "date": "12 Apr 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "0.28"
+          }
+        },
+        {
+          "test": "HDL Cholesterol",
+          "value": "55",
+          "status": "normal",
+          "date": "30 Oct 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2085-9",
+          "unit": "mg/dL",
+          "range": "40–100",
+          "previous": {
+            "value": "90",
+            "date": "12 Apr 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "35"
+          }
+        },
+        {
+          "test": "Total Bilirubin",
+          "value": "0.74",
+          "status": "normal",
+          "date": "30 Oct 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1975-2",
+          "unit": "mg/dL",
+          "range": "0.1–1.2"
+        }
+      ]
+    },
+    "expectedSummary": "Kidney function, hemoglobin, and liver tests are outside range — review with your doctor.",
+    "expectedHighlights": [
+      "Kidney filtration (eGFR) fell below range from 101 to 35 mL/min/1.73m² (normal 60–150).",
+      "Oxygen-carrying hemoglobin is below range at 10.7 g/dL (normal 12–17.5).",
+      "Liver enzyme ALT rose above range from 41 to 64 U/L (normal 7–55)."
+    ]
+  },
+  {
+    "example_id": "rep_00022",
+    "task": "report_summary",
+    "scenario": "qualitative_change",
+    "facts": {
+      "report": "Follow-up Lab Panel",
+      "date": "11 Jul 2026",
+      "resultCount": 11,
+      "results": [
+        {
+          "test": "Hemoglobin",
+          "value": "15.5",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5"
+        },
+        {
+          "test": "TSH",
+          "value": "2.98",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3016-3",
+          "unit": "uIU/mL",
+          "range": "0.4–4"
+        },
+        {
+          "test": "LDL Cholesterol",
+          "value": "42",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Lipid Profile",
+          "canonicalCode": "13457-7",
+          "unit": "mg/dL",
+          "range": "<99"
+        },
+        {
+          "test": "Creatinine",
+          "value": "1.03",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Kidney Function",
+          "canonicalCode": "2160-0",
+          "unit": "mg/dL",
+          "range": "0.6–1.3"
+        },
+        {
+          "test": "Total Bilirubin",
+          "value": "0.9",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Liver Function",
+          "canonicalCode": "1975-2",
+          "unit": "mg/dL",
+          "range": "0.1–1.2"
+        },
+        {
+          "test": "ALT",
+          "value": "47",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Liver Function",
+          "canonicalCode": "1742-6",
+          "unit": "U/L",
+          "range": "7–55"
+        },
+        {
+          "test": "AST",
+          "value": "28",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        },
+        {
+          "test": "Fasting Glucose",
+          "value": "75.1",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "2345-7",
+          "unit": "mg/dL",
+          "range": "70–99"
+        },
+        {
+          "test": "Triglycerides",
+          "value": "75",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL",
+          "range": "<149"
+        },
+        {
+          "test": "Urine Glucose",
+          "value": "Trace",
+          "status": "abnormal",
+          "date": "11 Jul 2026",
+          "panel": "Urine Analysis",
+          "canonicalCode": "5792-7",
+          "previous": {
+            "value": "Negative",
+            "date": "5 Feb 2026"
+          }
+        },
+        {
+          "test": "Urine Ketones",
+          "value": "Negative",
+          "status": "normal",
+          "date": "11 Jul 2026",
+          "panel": "Urine Analysis",
+          "canonicalCode": "5797-6",
+          "previous": {
+            "value": "Negative",
+            "date": "5 Feb 2026"
+          }
+        }
+      ],
+      "aroundThisTest": [
+        {
+          "label": "Average sleep",
+          "value": "7.3 hrs",
+          "window": "7 days before"
+        },
+        {
+          "label": "Average blood pressure",
+          "value": "110/83 mmHg",
+          "window": "30 days before"
+        },
+        {
+          "label": "Resting heart rate",
+          "value": "58 bpm",
+          "window": "30 days before"
+        }
+      ]
+    },
+    "expectedSummary": "Urine test results were abnormal — review with your doctor.",
+    "expectedHighlights": [
+      "Trace glucose was detected in urine (previously negative)."
+    ]
+  },
+  {
+    "example_id": "rep_00162",
+    "task": "report_summary",
+    "scenario": "single_abnormal_new",
+    "facts": {
+      "report": "Annual Health Check",
+      "date": "7 Jun 2025",
+      "resultCount": 7,
+      "results": [
+        {
+          "test": "Hemoglobin A1c",
+          "value": "5.84",
+          "status": "high",
+          "date": "7 Jun 2025",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "4548-4",
+          "unit": "%",
+          "range": "4–5.6"
+        },
+        {
+          "test": "Triglycerides",
+          "value": "81",
+          "status": "normal",
+          "date": "7 Jun 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL",
+          "range": "<149",
+          "previous": {
+            "value": "55",
+            "date": "26 Feb 2025"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "26"
+          }
+        },
+        {
+          "test": "Creatinine",
+          "value": "0.87",
+          "status": "normal",
+          "date": "7 Jun 2025",
+          "panel": "Kidney Function",
+          "canonicalCode": "2160-0",
+          "unit": "mg/dL",
+          "range": "0.6–1.3",
+          "previous": {
+            "value": "0.97",
+            "date": "26 Feb 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "0.1"
+          }
+        },
+        {
+          "test": "Total Cholesterol",
+          "value": "52",
+          "status": "normal",
+          "date": "7 Jun 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2093-3",
+          "unit": "mg/dL",
+          "range": "<199",
+          "previous": {
+            "value": "158",
+            "date": "26 Feb 2025"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "106"
+          }
+        },
+        {
+          "test": "White Blood Cell Count",
+          "value": "7",
+          "status": "normal",
+          "date": "7 Jun 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "6690-2",
+          "unit": "10*3/uL",
+          "range": "4–11",
+          "previous": {
+            "value": "5.8",
+            "date": "26 Feb 2025"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "1.3"
+          }
+        },
+        {
+          "test": "HDL Cholesterol",
+          "value": "68",
+          "status": "normal",
+          "date": "7 Jun 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2085-9",
+          "unit": "mg/dL",
+          "range": "40–100",
+          "previous": {
+            "value": "49",
+            "date": "26 Feb 2025"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "19"
+          }
+        },
+        {
+          "test": "AST",
+          "value": "35",
+          "status": "normal",
+          "date": "7 Jun 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        }
+      ],
+      "aroundThisTest": [
+        {
+          "label": "Resting heart rate",
+          "value": "78 bpm",
+          "window": "30 days before"
+        },
+        {
+          "label": "Average sleep",
+          "value": "8.1 hrs",
+          "window": "7 days before"
+        },
+        {
+          "label": "Weight",
+          "value": "83.6 kg",
+          "window": "nearest within 7 days"
+        },
+        {
+          "label": "Average blood pressure",
+          "value": "126/72 mmHg",
+          "window": "30 days before"
+        }
+      ]
+    },
+    "expectedSummary": "Blood sugar is outside range — review with your doctor.",
+    "expectedHighlights": [
+      "Average blood sugar (HbA1c) is above range at 5.84% (normal 4–5.6%)."
+    ]
+  },
+  {
+    "example_id": "rep_00023",
+    "task": "report_summary",
+    "scenario": "with_around_context",
+    "facts": {
+      "report": "Complete Blood Count & Lipids",
+      "date": "28 Oct 2026",
+      "resultCount": 14,
+      "results": [
+        {
+          "test": "Free T4",
+          "value": "2.24",
+          "status": "high",
+          "date": "28 Oct 2026",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3024-7",
+          "unit": "ng/dL",
+          "range": "0.8–1.8"
+        },
+        {
+          "test": "Triglycerides",
+          "value": "96",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL",
+          "range": "<149",
+          "previous": {
+            "value": "40",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "56"
+          }
+        },
+        {
+          "test": "eGFR",
+          "value": "92",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Kidney Function",
+          "canonicalCode": "33914-3",
+          "unit": "mL/min/1.73m2",
+          "range": "60–150",
+          "previous": {
+            "value": "94",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "2"
+          }
+        },
+        {
+          "test": "TSH",
+          "value": "1.08",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3016-3",
+          "unit": "uIU/mL",
+          "range": "0.4–4",
+          "previous": {
+            "value": "2.03",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "0.94"
+          }
+        },
+        {
+          "test": "White Blood Cell Count",
+          "value": "6.2",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "6690-2",
+          "unit": "10*3/uL",
+          "range": "4–11",
+          "previous": {
+            "value": "8.4",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "2.1"
+          }
+        },
+        {
+          "test": "Platelet Count",
+          "value": "233",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "777-3",
+          "unit": "10*3/uL",
+          "range": "150–450",
+          "previous": {
+            "value": "323",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "90"
+          }
+        },
+        {
+          "test": "Fasting Glucose",
+          "value": "82.1",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "2345-7",
+          "unit": "mg/dL",
+          "range": "70–99"
+        },
+        {
+          "test": "Hemoglobin A1c",
+          "value": "4.8",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "4548-4",
+          "unit": "%",
+          "range": "4–5.6"
+        },
+        {
+          "test": "LDL Cholesterol",
+          "value": "31",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Lipid Profile",
+          "canonicalCode": "13457-7",
+          "unit": "mg/dL",
+          "range": "<99"
+        },
+        {
+          "test": "AST",
+          "value": "27",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        },
+        {
+          "test": "Hemoglobin",
+          "value": "16.3",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5",
+          "previous": {
+            "value": "13.9",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "2.4"
+          }
+        },
+        {
+          "test": "Total Cholesterol",
+          "value": "106",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2093-3",
+          "unit": "mg/dL",
+          "range": "<199",
+          "previous": {
+            "value": "162",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "56"
+          }
+        },
+        {
+          "test": "ALT",
+          "value": "47",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Liver Function",
+          "canonicalCode": "1742-6",
+          "unit": "U/L",
+          "range": "7–55",
+          "previous": {
+            "value": "47",
+            "date": "9 Aug 2026"
+          }
+        },
+        {
+          "test": "HDL Cholesterol",
+          "value": "78",
+          "status": "normal",
+          "date": "28 Oct 2026",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2085-9",
+          "unit": "mg/dL",
+          "range": "40–100",
+          "previous": {
+            "value": "62",
+            "date": "9 Aug 2026"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "16"
+          }
+        }
+      ],
+      "aroundThisTest": [
+        {
+          "label": "Average sleep",
+          "value": "6.0 hrs",
+          "window": "7 days before"
+        },
+        {
+          "label": "Weight",
+          "value": "89.8 kg",
+          "window": "nearest within 7 days"
+        },
+        {
+          "label": "Resting heart rate",
+          "value": "72 bpm",
+          "window": "30 days before"
+        },
+        {
+          "label": "Average daily steps",
+          "value": "4,373",
+          "window": "7 days before"
+        }
+      ]
+    },
+    "expectedSummary": "Thyroid tests are outside range — review with your doctor.",
+    "expectedHighlights": [
+      "Thyroid hormone Free T4 is above range at 2.24 ng/dL (normal 0.8–1.8)."
+    ]
+  },
+  {
+    "example_id": "rep_00013",
+    "task": "report_summary",
+    "scenario": "worsening_abnormal",
+    "facts": {
+      "report": "Annual Health Check",
+      "date": "6 Jun 2025",
+      "resultCount": 7,
+      "results": [
+        {
+          "test": "ALT",
+          "value": "81",
+          "status": "high",
+          "date": "6 Jun 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1742-6",
+          "unit": "U/L",
+          "range": "7–55",
+          "previous": {
+            "value": "74",
+            "date": "9 Oct 2024"
+          },
+          "change": {
+            "direction": "up",
+            "amount": "7"
+          }
+        },
+        {
+          "test": "Hemoglobin",
+          "value": "15.8",
+          "status": "normal",
+          "date": "6 Jun 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "718-7",
+          "unit": "g/dL",
+          "range": "12–17.5"
+        },
+        {
+          "test": "Triglycerides",
+          "value": "24",
+          "status": "normal",
+          "date": "6 Jun 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL",
+          "range": "<149"
+        },
+        {
+          "test": "Platelet Count",
+          "value": "316",
+          "status": "normal",
+          "date": "6 Jun 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "777-3",
+          "unit": "10*3/uL",
+          "range": "150–450",
+          "previous": {
+            "value": "393",
+            "date": "9 Oct 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "77"
+          }
+        },
+        {
+          "test": "White Blood Cell Count",
+          "value": "6.5",
+          "status": "normal",
+          "date": "6 Jun 2025",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "6690-2",
+          "unit": "10*3/uL",
+          "range": "4–11",
+          "previous": {
+            "value": "9.4",
+            "date": "9 Oct 2024"
+          },
+          "change": {
+            "direction": "down",
+            "amount": "2.9"
+          }
+        },
+        {
+          "test": "AST",
+          "value": "37",
+          "status": "normal",
+          "date": "6 Jun 2025",
+          "panel": "Liver Function",
+          "canonicalCode": "1920-8",
+          "unit": "U/L",
+          "range": "8–48"
+        },
+        {
+          "test": "Fasting Glucose",
+          "value": "89.3",
+          "status": "normal",
+          "date": "6 Jun 2025",
+          "panel": "Blood Sugar & Metabolic",
+          "canonicalCode": "2345-7",
+          "unit": "mg/dL",
+          "range": "70–99"
+        }
+      ]
+    },
+    "expectedSummary": "Liver tests are outside range — review with your doctor.",
+    "expectedHighlights": [
+      "Liver enzyme ALT rose further above range from 74 to 81 U/L (normal 7–55)."
+    ]
+  },
+  {
+    "example_id": "vis_00095",
+    "task": "visit_prep",
+    "scenario": "hba1c_mismatch",
+    "facts": {
+      "period": {
+        "start": "22 Apr 2025",
+        "end": "13 Aug 2025"
+      },
+      "changes": [
+        {
+          "test": "Creatinine",
+          "panel": "Kidney Function",
+          "previous": {
+            "value": "0.74",
+            "date": "31 Jan 2025",
+            "status": "normal",
+            "unit": "mg/dL",
+            "range": "0.6–1.3"
+          },
+          "latest": {
+            "value": "0.38",
+            "date": "4 Aug 2025",
+            "status": "low",
+            "unit": "mg/dL",
+            "range": "0.6–1.3"
+          },
+          "status": "low",
+          "canonicalCode": "2160-0",
+          "range": "0.6–1.3",
+          "change": {
+            "direction": "down",
+            "amount": "0.36"
+          }
+        },
+        {
+          "test": "Free T4",
+          "panel": "Thyroid Panel",
+          "previous": {
+            "value": "1.07",
+            "date": "31 Jan 2025",
+            "status": "normal",
+            "unit": "ng/dL",
+            "range": "0.8–1.8"
+          },
+          "latest": {
+            "value": "1.27",
+            "date": "4 Aug 2025",
+            "status": "normal",
+            "unit": "ng/dL",
+            "range": "0.8–1.8"
+          },
+          "status": "normal",
+          "canonicalCode": "3024-7",
+          "range": "0.8–1.8",
+          "change": {
+            "direction": "up",
+            "amount": "0.19"
+          }
+        }
+      ],
+      "hba1c": {
+        "hba1cPercent": "7.2",
+        "date": "4 Aug 2025",
+        "estimatedAverageGlucose": "160",
+        "homeAverageGlucose": "182",
+        "glucoseUnit": "mg/dL",
+        "homeReadingsWindow": "90 days before"
+      },
+      "betweenVisits": [
+        {
+          "metric": "Sleep duration",
+          "average": "6.8",
+          "min": "6.2",
+          "max": "7.3",
+          "days": 60,
+          "unit": "hrs"
+        },
+        {
+          "metric": "Exercise minutes",
+          "average": "10",
+          "min": "1",
+          "max": "13",
+          "days": 26,
+          "unit": "min"
+        }
+      ]
+    },
+    "expectedSummary": "Your HbA1c and home glucose averages differ — review at this visit.",
+    "expectedQuestions": [
+      {
+        "id": "hba1cDifference:4 Aug 2025",
+        "kind": "hba1cDifference",
+        "text": "My HbA1c of 7.2% points to an average glucose around 160 mg/dL, while my 90-day home average is 182 mg/dL — why might they differ?"
+      }
+    ]
+  },
+  {
+    "example_id": "vis_00108",
+    "task": "visit_prep",
+    "scenario": "home_metric_shift",
+    "facts": {
+      "period": {
+        "start": "10 Jun 2026",
+        "end": "9 Oct 2026"
+      },
+      "changes": [
+        {
+          "test": "Triglycerides",
+          "panel": "Lipid Profile",
+          "previous": {
+            "value": "70",
+            "date": "3 Apr 2026",
+            "status": "normal",
+            "unit": "mg/dL",
+            "range": "<149"
+          },
+          "latest": {
+            "value": "214",
+            "date": "21 Sep 2026",
+            "status": "high",
+            "unit": "mg/dL",
+            "range": "<149"
+          },
+          "status": "high",
+          "canonicalCode": "2571-8",
+          "range": "<149",
+          "change": {
+            "direction": "up",
+            "amount": "145"
+          }
+        },
+        {
+          "test": "Platelet Count",
+          "panel": "Complete Blood Count",
+          "previous": {
+            "value": "196",
+            "date": "3 Apr 2026",
+            "status": "normal",
+            "unit": "10*3/uL",
+            "range": "150–450"
+          },
+          "latest": {
+            "value": "234",
+            "date": "21 Sep 2026",
+            "status": "normal",
+            "unit": "10*3/uL",
+            "range": "150–450"
+          },
+          "status": "normal",
+          "canonicalCode": "777-3",
+          "range": "150–450",
+          "change": {
+            "direction": "up",
+            "amount": "38"
+          }
+        }
+      ],
+      "homeMetricChanges": [
+        {
+          "metric": "Daily steps",
+          "previousAverage": "4691",
+          "previousPeriod": "8 Feb 2026 to 9 Jun 2026",
+          "currentAverage": "3641",
+          "currentPeriod": "10 Jun 2026 to 9 Oct 2026",
+          "unit": "steps"
+        }
+      ],
+      "betweenVisits": [
+        {
+          "metric": "Systolic blood pressure",
+          "average": "131",
+          "min": "126",
+          "max": "139",
+          "days": 90,
+          "unit": "mmHg"
+        },
+        {
+          "metric": "Exercise minutes",
+          "average": "21",
+          "min": "18",
+          "max": "25",
+          "days": 42,
+          "unit": "min"
+        },
+        {
+          "metric": "Weight",
+          "average": "80.4",
+          "min": "80.0",
+          "max": "80.9",
+          "days": 27,
+          "unit": "kg"
+        }
+      ]
+    },
+    "expectedSummary": "Triglycerides shifted outside range — review at this visit.",
+    "expectedQuestions": [
+      {
+        "id": "labChange:lipid_metabolism:2571-8",
+        "kind": "labChange",
+        "text": "My triglycerides rose from 70 to 214 mg/dL — should we follow up?"
+      }
+    ]
+  },
+  {
+    "example_id": "vis_00085",
+    "task": "visit_prep",
+    "scenario": "in_range_drift",
+    "facts": {
+      "period": {
+        "start": "22 Apr 2025",
+        "end": "11 Aug 2025"
+      },
+      "changes": [
+        {
+          "test": "Hemoglobin A1c",
+          "panel": "Blood Sugar & Metabolic",
+          "previous": {
+            "value": "4.6",
+            "date": "14 Feb 2025",
+            "status": "normal",
+            "unit": "%",
+            "range": "4–5.6"
+          },
+          "latest": {
+            "value": "4.93",
+            "date": "20 Jul 2025",
+            "status": "normal",
+            "unit": "%",
+            "range": "4–5.6"
+          },
+          "status": "normal",
+          "canonicalCode": "4548-4",
+          "range": "4–5.6",
+          "change": {
+            "direction": "up",
+            "amount": "0.33"
+          }
+        }
+      ],
+      "inRangeTrends": [
+        {
+          "test": "Platelet Count",
+          "direction": "up",
+          "panel": "Complete Blood Count",
+          "points": [
+            {
+              "value": "210",
+              "date": "20 Oct 2024",
+              "status": "normal",
+              "unit": "10*3/uL"
+            },
+            {
+              "value": "265",
+              "date": "4 Dec 2024",
+              "status": "normal",
+              "unit": "10*3/uL"
+            },
+            {
+              "value": "320",
+              "date": "27 Apr 2025",
+              "status": "normal",
+              "unit": "10*3/uL"
+            },
+            {
+              "value": "375",
+              "date": "20 Jul 2025",
+              "status": "normal",
+              "unit": "10*3/uL"
+            }
+          ],
+          "canonicalCode": "777-3",
+          "unit": "10*3/uL",
+          "range": "150–450"
+        },
+        {
+          "test": "Free T4",
+          "direction": "up",
+          "panel": "Thyroid Panel",
+          "points": [
+            {
+              "value": "1",
+              "date": "17 Sep 2024",
+              "status": "normal",
+              "unit": "ng/dL"
+            },
+            {
+              "value": "1.18",
+              "date": "12 Dec 2024",
+              "status": "normal",
+              "unit": "ng/dL"
+            },
+            {
+              "value": "1.37",
+              "date": "25 Apr 2025",
+              "status": "normal",
+              "unit": "ng/dL"
+            },
+            {
+              "value": "1.55",
+              "date": "20 Jul 2025",
+              "status": "normal",
+              "unit": "ng/dL"
+            }
+          ],
+          "canonicalCode": "3024-7",
+          "unit": "ng/dL",
+          "range": "0.8–1.8"
+        }
+      ]
+    },
+    "expectedSummary": "Your results stayed in range, though platelet count and Free T4 shifted — worth watching.",
+    "expectedQuestions": [
+      {
+        "id": "inRangeTrends:free t4,platelet count",
+        "kind": "inRangeTrend",
+        "text": "My platelet count (210 to 375 K/µL) and Free T4 (1 to 1.55 ng/dL) trended up while still in range — is either trend worth watching?"
+      }
+    ]
+  },
+  {
+    "example_id": "vis_00068",
+    "task": "visit_prep",
+    "scenario": "mixed_comprehensive",
+    "facts": {
+      "period": {
+        "start": "24 Dec 2025",
+        "end": "7 May 2026"
+      },
+      "changes": [
+        {
+          "test": "eGFR",
+          "panel": "Kidney Function",
+          "previous": {
+            "value": "115",
+            "date": "10 Dec 2025",
+            "status": "normal",
+            "unit": "mL/min/1.73m2",
+            "range": "60–150"
+          },
+          "latest": {
+            "value": "32",
+            "date": "3 Apr 2026",
+            "status": "low",
+            "unit": "mL/min/1.73m2",
+            "range": "60–150"
+          },
+          "status": "low",
+          "canonicalCode": "33914-3",
+          "range": "60–150",
+          "change": {
+            "direction": "down",
+            "amount": "83"
+          },
+          "context": [
+            "Weight near 10 Dec 2025: 58.5 kg",
+            "Weight near 3 Apr 2026: 88.4 kg"
+          ]
+        },
+        {
+          "test": "White Blood Cell Count",
+          "panel": "Complete Blood Count",
+          "previous": {
+            "value": "8.2",
+            "date": "10 Dec 2025",
+            "status": "normal",
+            "unit": "10*3/uL",
+            "range": "4–11"
+          },
+          "latest": {
+            "value": "14",
+            "date": "3 Apr 2026",
+            "status": "high",
+            "unit": "10*3/uL",
+            "range": "4–11"
+          },
+          "status": "high",
+          "canonicalCode": "6690-2",
+          "range": "4–11",
+          "change": {
+            "direction": "up",
+            "amount": "5.8"
+          }
+        },
+        {
+          "test": "Creatinine",
+          "panel": "Kidney Function",
+          "previous": {
+            "value": "0.75",
+            "date": "10 Dec 2025",
+            "status": "normal",
+            "unit": "mg/dL",
+            "range": "0.6–1.3"
+          },
+          "latest": {
+            "value": "0.44",
+            "date": "3 Apr 2026",
+            "status": "low",
+            "unit": "mg/dL",
+            "range": "0.6–1.3"
+          },
+          "status": "low",
+          "canonicalCode": "2160-0",
+          "range": "0.6–1.3",
+          "change": {
+            "direction": "down",
+            "amount": "0.3"
+          }
+        },
+        {
+          "test": "LDL Cholesterol",
+          "panel": "Lipid Profile",
+          "previous": {
+            "value": "44",
+            "date": "10 Dec 2025",
+            "status": "normal",
+            "unit": "mg/dL",
+            "range": "<99"
+          },
+          "latest": {
+            "value": "139",
+            "date": "3 Apr 2026",
+            "status": "high",
+            "unit": "mg/dL",
+            "range": "<99"
+          },
+          "status": "high",
+          "canonicalCode": "13457-7",
+          "range": "<99",
+          "change": {
+            "direction": "up",
+            "amount": "95"
+          }
+        }
+      ],
+      "unretested": [
+        {
+          "test": "Triglycerides",
+          "value": "210",
+          "status": "high",
+          "date": "27 Oct 2025",
+          "panel": "Lipid Profile",
+          "canonicalCode": "2571-8",
+          "unit": "mg/dL"
+        }
+      ],
+      "inRangeTrends": [
+        {
+          "test": "Platelet Count",
+          "direction": "up",
+          "panel": "Complete Blood Count",
+          "points": [
+            {
+              "value": "210",
+              "date": "18 Nov 2025",
+              "status": "normal",
+              "unit": "10*3/uL"
+            },
+            {
+              "value": "292",
+              "date": "15 Dec 2025",
+              "status": "normal",
+              "unit": "10*3/uL"
+            },
+            {
+              "value": "375",
+              "date": "3 Apr 2026",
+              "status": "normal",
+              "unit": "10*3/uL"
+            }
+          ],
+          "canonicalCode": "777-3",
+          "unit": "10*3/uL",
+          "range": "150–450"
+        }
+      ],
+      "homeMetricChanges": [
+        {
+          "metric": "Sleep duration",
+          "previousAverage": "8.0",
+          "previousPeriod": "11 Aug 2025 to 23 Dec 2025",
+          "currentAverage": "6.8",
+          "currentPeriod": "24 Dec 2025 to 7 May 2026",
+          "unit": "hrs"
+        }
+      ],
+      "hba1c": {
+        "hba1cPercent": "7.4",
+        "date": "3 Apr 2026",
+        "estimatedAverageGlucose": "166",
+        "homeAverageGlucose": "194",
+        "glucoseUnit": "mg/dL",
+        "homeReadingsWindow": "90 days before"
+      },
+      "betweenVisits": [
+        {
+          "metric": "Exercise minutes",
+          "average": "35",
+          "min": "29",
+          "max": "44",
+          "days": 21,
+          "unit": "min"
+        },
+        {
+          "metric": "Sleep duration",
+          "average": "5.7",
+          "min": "5.0",
+          "max": "6.1",
+          "days": 30,
+          "unit": "hrs"
+        },
+        {
+          "metric": "Daily steps",
+          "average": "4048",
+          "min": "4042",
+          "max": "4052",
+          "days": 58,
+          "unit": "steps"
+        }
+      ],
+      "notRecordedRecently": [
+        {
+          "metric": "Systolic blood pressure",
+          "lastReading": "7 Jan 2026"
+        }
+      ]
+    },
+    "expectedSummary": "Kidney function, white blood cells, and cholesterol levels shifted outside range; earlier triglycerides still need follow-up, alongside an HbA1c–home glucose gap.",
+    "expectedQuestions": [
+      {
+        "id": "labChange:renal_filtration:33914-3",
+        "kind": "labChange",
+        "text": "My eGFR fell from 115 to 32 mL/min/1.73m² — should we follow up?"
+      },
+      {
+        "id": "labChange:hematologic_cells:6690-2",
+        "kind": "labChange",
+        "text": "Could we review my white blood cell count, which rose from 8.2 to 14 K/µL?"
+      },
+      {
+        "id": "hba1cDifference:3 Apr 2026",
+        "kind": "hba1cDifference",
+        "text": "My HbA1c of 7.4% points to an average glucose around 166 mg/dL, while my 90-day home average is 194 mg/dL — why might they differ?"
+      },
+      {
+        "id": "overflow:outside:13457-7,2571-8",
+        "kind": "mixedOverflow",
+        "text": "Could we also check my high LDL cholesterol (139 mg/dL) and earlier high triglycerides (210 mg/dL)?"
+      }
+    ]
+  },
+  {
+    "example_id": "vis_00056",
+    "task": "visit_prep",
+    "scenario": "multi_panel_changes",
+    "facts": {
+      "period": {
+        "start": "25 Feb 2025",
+        "end": "17 Jul 2025"
+      },
+      "changes": [
+        {
+          "test": "Hemoglobin",
+          "panel": "Complete Blood Count",
+          "previous": {
+            "value": "14.5",
+            "date": "29 Nov 2024",
+            "status": "normal",
+            "unit": "g/dL",
+            "range": "12–17.5"
+          },
+          "latest": {
+            "value": "18",
+            "date": "23 Jun 2025",
+            "status": "high",
+            "unit": "g/dL",
+            "range": "12–17.5"
+          },
+          "status": "high",
+          "canonicalCode": "718-7",
+          "range": "12–17.5",
+          "change": {
+            "direction": "up",
+            "amount": "3.5"
+          },
+          "context": [
+            "Weight near 29 Nov 2024: 75.2 kg",
+            "Weight near 23 Jun 2025: 64.2 kg"
+          ]
+        },
+        {
+          "test": "Free T4",
+          "panel": "Thyroid Panel",
+          "previous": {
+            "value": "1.15",
+            "date": "29 Nov 2024",
+            "status": "normal",
+            "unit": "ng/dL",
+            "range": "0.8–1.8"
+          },
+          "latest": {
+            "value": "2.13",
+            "date": "23 Jun 2025",
+            "status": "high",
+            "unit": "ng/dL",
+            "range": "0.8–1.8"
+          },
+          "status": "high",
+          "canonicalCode": "3024-7",
+          "range": "0.8–1.8",
+          "change": {
+            "direction": "up",
+            "amount": "0.98"
+          }
+        },
+        {
+          "test": "Hemoglobin A1c",
+          "panel": "Blood Sugar & Metabolic",
+          "previous": {
+            "value": "4.28",
+            "date": "29 Nov 2024",
+            "status": "normal",
+            "unit": "%",
+            "range": "4–5.6"
+          },
+          "latest": {
+            "value": "6.25",
+            "date": "23 Jun 2025",
+            "status": "high",
+            "unit": "%",
+            "range": "4–5.6"
+          },
+          "status": "high",
+          "canonicalCode": "4548-4",
+          "range": "4–5.6",
+          "change": {
+            "direction": "up",
+            "amount": "1.97"
+          }
+        }
+      ],
+      "betweenVisits": [
+        {
+          "metric": "Exercise minutes",
+          "average": "61",
+          "min": "51",
+          "max": "66",
+          "days": 48,
+          "unit": "min"
+        },
+        {
+          "metric": "Resting heart rate",
+          "average": "75",
+          "min": "73",
+          "max": "77",
+          "days": 60,
+          "unit": "bpm"
+        }
+      ]
+    },
+    "expectedSummary": "Hemoglobin, blood sugar, and thyroid tests shifted outside range — review at this visit.",
+    "expectedQuestions": [
+      {
+        "id": "labChange:hematologic_cells:718-7",
+        "kind": "labChange",
+        "text": "My hemoglobin rose from 14.5 to 18 g/dL — should we follow up?"
+      },
+      {
+        "id": "labChange:glycemic_control:4548-4",
+        "kind": "labChange",
+        "text": "Could we review my HbA1c, which rose from 4.28% to 6.25%?"
+      },
+      {
+        "id": "labChange:thyroid_regulation:3024-7",
+        "kind": "labChange",
+        "text": "Should we check why my Free T4 rose from 1.15 to 2.13 ng/dL?"
+      }
+    ]
+  },
+  {
+    "example_id": "vis_00062",
+    "task": "visit_prep",
+    "scenario": "quiet_stable_period",
+    "facts": {
+      "period": {
+        "start": "7 Mar 2025",
+        "end": "10 Sep 2025"
+      },
+      "changes": [
+        {
+          "test": "ALT",
+          "panel": "Liver Function",
+          "previous": {
+            "value": "25",
+            "date": "5 Feb 2025",
+            "status": "normal",
+            "unit": "U/L",
+            "range": "7–55"
+          },
+          "latest": {
+            "value": "33",
+            "date": "19 Aug 2025",
+            "status": "normal",
+            "unit": "U/L",
+            "range": "7–55"
+          },
+          "status": "normal",
+          "canonicalCode": "1742-6",
+          "range": "7–55",
+          "change": {
+            "direction": "up",
+            "amount": "8"
+          }
+        },
+        {
+          "test": "White Blood Cell Count",
+          "panel": "Complete Blood Count",
+          "previous": {
+            "value": "8.7",
+            "date": "5 Feb 2025",
+            "status": "normal",
+            "unit": "10*3/uL",
+            "range": "4–11"
+          },
+          "latest": {
+            "value": "5.9",
+            "date": "19 Aug 2025",
+            "status": "normal",
+            "unit": "10*3/uL",
+            "range": "4–11"
+          },
+          "status": "normal",
+          "canonicalCode": "6690-2",
+          "range": "4–11",
+          "change": {
+            "direction": "down",
+            "amount": "2.8"
+          }
+        }
+      ],
+      "betweenVisits": [
+        {
+          "metric": "Sleep duration",
+          "average": "8.0",
+          "min": "7.6",
+          "max": "8.8",
+          "days": 60,
+          "unit": "hrs"
+        },
+        {
+          "metric": "Exercise minutes",
+          "average": "53",
+          "min": "46",
+          "max": "57",
+          "days": 51,
+          "unit": "min"
+        }
+      ]
+    },
+    "expectedSummary": "Your lab results stayed steady since your last visit.",
+    "expectedQuestions": [
+      {
+        "id": "betweenVisits",
+        "kind": "betweenVisits",
+        "text": "My sleep averaged 8.0 hrs and my daily exercise averaged 53 min between visits — do those look on track?"
+      }
+    ]
+  },
+  {
+    "example_id": "vis_00093",
+    "task": "visit_prep",
+    "scenario": "unretested_abnormal",
+    "facts": {
+      "period": {
+        "start": "24 Mar 2025",
+        "end": "1 Jul 2025"
+      },
+      "changes": [
+        {
+          "test": "HDL Cholesterol",
+          "panel": "Lipid Profile",
+          "previous": {
+            "value": "78",
+            "date": "6 Jan 2025",
+            "status": "normal",
+            "unit": "mg/dL",
+            "range": "40–100"
+          },
+          "latest": {
+            "value": "16",
+            "date": "19 Jun 2025",
+            "status": "low",
+            "unit": "mg/dL",
+            "range": "40–100"
+          },
+          "status": "low",
+          "canonicalCode": "2085-9",
+          "range": "40–100",
+          "change": {
+            "direction": "down",
+            "amount": "62"
+          }
+        },
+        {
+          "test": "Hemoglobin",
+          "panel": "Complete Blood Count",
+          "previous": {
+            "value": "14.2",
+            "date": "6 Jan 2025",
+            "status": "normal",
+            "unit": "g/dL",
+            "range": "12–17.5"
+          },
+          "latest": {
+            "value": "19.7",
+            "date": "19 Jun 2025",
+            "status": "high",
+            "unit": "g/dL",
+            "range": "12–17.5"
+          },
+          "status": "high",
+          "canonicalCode": "718-7",
+          "range": "12–17.5",
+          "change": {
+            "direction": "up",
+            "amount": "5.5"
+          }
+        }
+      ],
+      "unretested": [
+        {
+          "test": "White Blood Cell Count",
+          "value": "13.2",
+          "status": "high",
+          "date": "9 Nov 2024",
+          "panel": "Complete Blood Count",
+          "canonicalCode": "6690-2",
+          "unit": "10*3/uL"
+        },
+        {
+          "test": "TSH",
+          "value": "5.59",
+          "status": "high",
+          "date": "9 Nov 2024",
+          "panel": "Thyroid Panel",
+          "canonicalCode": "3016-3",
+          "unit": "uIU/mL"
+        }
+      ]
+    },
+    "expectedSummary": "Hemoglobin and cholesterol levels shifted outside range; earlier white blood cells and thyroid tests still need follow-up.",
+    "expectedQuestions": [
+      {
+        "id": "labChange:hematologic_cells:718-7",
+        "kind": "labChange",
+        "text": "Could we review my hemoglobin, which rose from 14.2 to 19.7 g/dL?"
+      },
+      {
+        "id": "notRetested:hematologic_cells:6690-2",
+        "kind": "notRetested",
+        "text": "Should we recheck my high white blood cell count (13.2 K/µL)?"
+      },
+      {
+        "id": "labChange:lipid_metabolism:2085-9",
+        "kind": "labChange",
+        "text": "What might explain my HDL cholesterol dropping from 78 to 16 mg/dL?"
+      },
+      {
+        "id": "notRetested:thyroid_regulation:3016-3",
+        "kind": "notRetested",
+        "text": "Should we recheck my high TSH (5.59 µIU/mL)?"
+      }
+    ]
+  }
+]

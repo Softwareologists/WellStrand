@@ -1672,15 +1672,46 @@
   "qrSendSpeedNormal": "Normal",
   "qrSendSpeedFast": "Fast",
   "explanationsExplainReport": "Explain this report",
-  "explanationsUnableToExplain": "Unable to explain this report right now.",
-  "explanationsDisclaimer": "{appName} explains your results in plain words. It doesn't give medical advice. Talk to your doctor about what your results mean for you.",
-  "@explanationsDisclaimer": {
+  "explanationsUnableToExplain": "Unable to load report summary right now.",
+  "explanationsReportSummaryTitle": "Report summary",
+  "explanationsStatusUrgent": "Prompt review",
+  "explanationsStatusReview": "Needs review",
+  "explanationsStatusInRange": "All in range",
+  "explanationsStatusOverview": "Overview",
+  "explanationsShowMoreHighlights": "{count, plural, =1{Show 1 more point} other{Show {count} more points}}",
+  "@explanationsShowMoreHighlights": {
     "placeholders": {
-      "appName": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
   },
+  "explanationsShowFewerHighlights": "Show fewer",
+  "explanationsPillNotableShifts": "{count, plural, =1{1 in-range shift} other{{count} in-range shifts}}",
+  "@explanationsPillNotableShifts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationsPillImproved": "{count, plural, =1{1 back in range} other{{count} back in range}}",
+  "@explanationsPillImproved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationsPillMissingRanges": "{count, plural, =1{1 missing range} other{{count} missing ranges}}",
+  "@explanationsPillMissingRanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationsDisclaimer": "This is not medical advice. Consult your doctor.",
   "explanationsWhatMeasuresTitle": "What this test measures",
   "explanationsYourResultTitle": "Your result",
   "explanationsWhatResultsMeanTitle": "What results can mean",
@@ -1896,6 +1927,56 @@
     }
   },
   "visitPrepWhatChangedTitle": "What changed",
+  "visitPrepSummaryTitle": "Visit summary",
+  "visitPrepSummaryChangedCount": "{count, plural, =1{1 change} other{{count} changes}}",
+  "@visitPrepSummaryChangedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepSummaryQuestionsCount": "{selected} of {total} questions",
+  "@visitPrepSummaryQuestionsCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepShowMoreChanges": "{count, plural, =1{Show 1 more change} other{Show {count} more changes}}",
+  "@visitPrepShowMoreChanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepShowFewerChanges": "Show fewer",
+  "visitPrepPillHba1cGap": "HbA1c vs home glucose",
+  "visitPrepPillTrends": "{count, plural, =1{1 trend to watch} other{{count} trends to watch}}",
+  "@visitPrepPillTrends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nlgVisitSummaryAlsoHomeVital": "A home vital also shifted noticeably.",
+  "nlgVisitQuietNoLabs": "No lab changes in this period.",
+  "visitPrepEditQuestionTooltip": "Edit question",
+  "visitPrepQuestionKindLabChange": "Lab change",
+  "visitPrepQuestionKindFollowUp": "Follow-up",
+  "visitPrepQuestionKindHomeTrend": "Home trend",
+  "visitPrepQuestionKindGlucoseCheck": "Glucose check",
+  "visitPrepQuestionKindTrend": "In-range trend",
+  "visitPrepQuestionKindBetweenVisits": "Between visits",
+  "visitPrepQuestionKindTrackingGap": "Tracking gap",
+  "visitPrepQuestionKindRoutine": "Routine",
+  "visitPrepQuestionKindCustom": "Your question",
   "visitPrepBetweenVisitsTitle": "Between visits",
   "visitPrepDayCount": "{count, plural, =1{1 day} other{{count} days}}",
   "@visitPrepDayCount": {
@@ -1918,142 +1999,584 @@
   "visitPrepExportPdfButton": "Export PDF",
   "visitPrepShareButton": "Share",
   "visitPrepDisclaimer": "For personal visit preparation only — not medical advice or diagnosis. Discuss your results with your healthcare provider.",
-  "explanationResultCountSentence": "This report has {count, plural, =1{1 result} other{{count} results}}.",
-  "@explanationResultCountSentence": {
+  "nlgListPair": "{first} and {second}",
+  "@nlgListPair": {
     "placeholders": {
-      "count": {
-        "type": "int"
-      }
+      "first": { "type": "String" },
+      "second": { "type": "String" }
     }
   },
-  "explanationNoneOutsideRange": "None are outside the range.",
-  "explanationOutsideRangeSentence": "{count, plural, =1{1 is} other{{count} are}} outside the range: {items}.",
-  "@explanationOutsideRangeSentence": {
+  "nlgListSeries": "{head}, and {last}",
+  "@nlgListSeries": {
     "placeholders": {
-      "count": {
-        "type": "int"
-      },
-      "items": {
-        "type": "String"
-      }
+      "head": { "type": "String" },
+      "last": { "type": "String" }
     }
   },
-  "explanationListConjunction": "{head} and {last}",
-  "@explanationListConjunction": {
+  "nlgValueSpan": "{prev} to {curr}",
+  "@nlgValueSpan": {
     "placeholders": {
-      "head": {
-        "type": "String"
-      },
-      "last": {
-        "type": "String"
-      }
+      "prev": { "type": "String" },
+      "curr": { "type": "String" }
     }
   },
-  "explanationComparedWithSentence": "Compared with {previousDate}, {test} went from {previousValue} to {currentValue}.",
-  "@explanationComparedWithSentence": {
+  "nlgRangeLay": "{kind, select, upperInc{normal {limit} or below} upperExc{normal under {limit}} lowerInc{normal {limit} or above} lowerExc{normal over {limit}} pair{normal {low}–{high}} other{normal {fallback}}}",
+  "@nlgRangeLay": {
     "placeholders": {
-      "previousDate": {
-        "type": "String"
-      },
-      "test": {
-        "type": "String"
-      },
-      "previousValue": {
-        "type": "String"
-      },
-      "currentValue": {
-        "type": "String"
-      }
+      "kind": { "type": "String" },
+      "limit": { "type": "String" },
+      "low": { "type": "String" },
+      "high": { "type": "String" },
+      "fallback": { "type": "String" }
     }
   },
-  "explanationDirectionDrop": "drop",
-  "explanationDirectionRise": "rise",
-  "explanationDirectionChange": "change",
-  "explanationQuestionLabChange": "My {test} went from {previousValue} on {previousDate} to {latestValue} on {latestDate}. Is this {directionWord} of any concern?",
-  "@explanationQuestionLabChange": {
+  "nlgAreaLabel": "{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}",
+  "@nlgAreaLabel": {
     "placeholders": {
-      "test": {
-        "type": "String"
-      },
-      "previousValue": {
-        "type": "String"
-      },
-      "previousDate": {
-        "type": "String"
-      },
-      "latestValue": {
-        "type": "String"
-      },
-      "latestDate": {
-        "type": "String"
-      },
-      "directionWord": {
-        "type": "String"
-      }
+      "areaKey": { "type": "String" },
+      "custom": { "type": "String" }
     }
   },
-  "explanationFlagLow": "low",
-  "explanationFlagHigh": "high",
-  "explanationQuestionNotRetested": "My {test} was flagged {flag} on {date} and hasn't been retested since. Is it time to recheck it?",
-  "@explanationQuestionNotRetested": {
+  "nlgAreaOtherPrefix": "other {area}",
+  "@nlgAreaOtherPrefix": {
     "placeholders": {
-      "test": {
-        "type": "String"
-      },
-      "flag": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      }
+      "area": { "type": "String" }
     }
   },
-  "explanationQuestionHomeMetricChange": "My average {metric} was {previousAverage} from {previousStart} to {previousEnd} and {currentAverage} from {currentStart} to {currentEnd}. Is this change of any concern?",
-  "@explanationQuestionHomeMetricChange": {
+  "nlgTopicFrame": "{cause, select, cardiacMarkers{Heart tests:} renalFiltration{Kidney tests:} electrolyteFluid{Electrolytes:} hematologicCells{Blood cell levels:} glycemicControl{Blood sugar:} hepaticFunction{Liver tests:} lipidMetabolism{Cholesterol:} lipids{Cholesterol and triglycerides:} triglycerides{Triglycerides:} thyroidRegulation{Thyroid tests:} urinaryFindings{Urine tests:} coagulation{Clotting tests:} inflammationMarkers{Inflammation tests:} ironStudies{Iron tests:} vitaminsNutrients{Vitamin levels:} pancreaticEnzymes{Pancreas enzymes:} uricAcid{Uric acid:} metabolicMarkers{Metabolic tests:} other{Other lab results:}}",
+  "@nlgTopicFrame": {
     "placeholders": {
-      "metric": {
-        "type": "String"
-      },
-      "previousAverage": {
-        "type": "String"
-      },
-      "previousStart": {
-        "type": "String"
-      },
-      "previousEnd": {
-        "type": "String"
-      },
-      "currentAverage": {
-        "type": "String"
-      },
-      "currentStart": {
-        "type": "String"
-      },
-      "currentEnd": {
-        "type": "String"
-      }
+      "cause": { "type": "String" }
     }
   },
-  "explanationQuestionHba1cDifference": "My HbA1c of {percent}% on {date} corresponds to an estimated average glucose of {eag} {glucoseUnit}, while my home readings in the 90 days before averaged {homeAverage} {glucoseUnit}. Is this difference of any concern?",
-  "@explanationQuestionHba1cDifference": {
+  "nlgReportEmptySummary": "No lab results were recorded in this report.",
+  "nlgReportUnknownOnlySummary": "Reference ranges were missing, so range status could not be checked.",
+  "nlgReportNormalWithUnknownSummary": "{normalCount, plural, =1{1 result is} other{{normalCount} results are}} within range, while {unknownCount, plural, =1{1 lacked a range} other{{unknownCount} lacked ranges}}.",
+  "@nlgReportNormalWithUnknownSummary": {
     "placeholders": {
-      "percent": {
-        "type": "String"
-      },
-      "date": {
-        "type": "String"
-      },
-      "eag": {
-        "type": "String"
-      },
-      "homeAverage": {
-        "type": "String"
-      },
-      "glucoseUnit": {
-        "type": "String"
-      }
+      "normalCount": { "type": "int" },
+      "unknownCount": { "type": "int" }
     }
   },
+  "nlgReportNonActionableOnlyWithNormalAndUnknown": "{normalCount, plural, =1{1 result is} other{{normalCount} results are}} within range, {unknownCount, plural, =1{1 lacked a range} other{{unknownCount} lacked ranges}}, and {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.",
+  "@nlgReportNonActionableOnlyWithNormalAndUnknown": {
+    "placeholders": {
+      "normalCount": { "type": "int" },
+      "unknownCount": { "type": "int" },
+      "noteCount": { "type": "int" }
+    }
+  },
+  "nlgReportNonActionableOnlyWithUnknown": "{unknownCount, plural, =1{1 result lacked a range} other{{unknownCount} results lacked ranges}}; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.",
+  "@nlgReportNonActionableOnlyWithUnknown": {
+    "placeholders": {
+      "unknownCount": { "type": "int" },
+      "noteCount": { "type": "int" }
+    }
+  },
+  "nlgReportNonActionableOnlyWithNormal": "{normalCount, plural, =1{The other result is within range} other{All other {normalCount} results are within range}}; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.",
+  "@nlgReportNonActionableOnlyWithNormal": {
+    "placeholders": {
+      "normalCount": { "type": "int" },
+      "noteCount": { "type": "int" }
+    }
+  },
+  "nlgReportNonActionableOnlySummary": "No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.",
+  "@nlgReportNonActionableOnlySummary": {
+    "placeholders": {
+      "noteCount": { "type": "int" }
+    }
+  },
+  "nlgReportNonActionableWithImprovedSummary": "No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
+  "@nlgReportNonActionableWithImprovedSummary": {
+    "placeholders": {
+      "noteCount": { "type": "int" },
+      "improvedCount": { "type": "int" }
+    }
+  },
+  "nlgReportUnknownWithImprovedNoNormal": "Reference ranges were missing, so range status could not be checked. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
+  "@nlgReportUnknownWithImprovedNoNormal": {
+    "placeholders": {
+      "improvedCount": { "type": "int" }
+    }
+  },
+  "nlgReportUnknownWithImprovedSummary": "{normalCount, plural, =1{1 result is} other{{normalCount} results are}} within range, while {unknownCount, plural, =1{1 lacked a range} other{{unknownCount} lacked ranges}}. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
+  "@nlgReportUnknownWithImprovedSummary": {
+    "placeholders": {
+      "normalCount": { "type": "int" },
+      "unknownCount": { "type": "int" },
+      "improvedCount": { "type": "int" }
+    }
+  },
+  "nlgReportCriticalSummary": "Urgent consultation needed — {areas} {number, select, many{are} other{is}} {direction, select, low{critically low} high{critically high} other{critically outside range}}{extraCount, plural, =0{} =1{, with another area outside range below} other{, with other areas outside range below}}.",
+  "@nlgReportCriticalSummary": {
+    "placeholders": {
+      "areas": { "type": "String" },
+      "number": { "type": "String" },
+      "direction": { "type": "String" },
+      "extraCount": { "type": "int" }
+    }
+  },
+  "nlgReportCriticalAreasMore": "{areas}, and other areas",
+  "@nlgReportCriticalAreasMore": {
+    "placeholders": {
+      "areas": { "type": "String" }
+    }
+  },
+  "nlgReportOutsideSummary": "{areas} {qualMode, select, qual{{number, select, many{were} other{was}} abnormal} other{{number, select, many{are} other{is}} outside range}} — review with your doctor.",
+  "@nlgReportOutsideSummary": {
+    "placeholders": {
+      "areas": { "type": "String" },
+      "qualMode": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgReportImprovedSummarySolo": "A result that was previously outside range is back to normal.",
+  "nlgReportImprovedSummaryMulti": "{improvedCount, plural, =1{A result that was previously outside range is back to normal; all {totalCount} results are in range.} other{Previously out-of-range results are back to normal; all {totalCount} results are in range.}}",
+  "@nlgReportImprovedSummaryMulti": {
+    "placeholders": {
+      "improvedCount": { "type": "int" },
+      "totalCount": { "type": "int" }
+    }
+  },
+  "nlgReportNotableShiftSummarySingle": "{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metric} shifted close to the {edge, select, lower{lower} other{upper}} limit.",
+  "@nlgReportNotableShiftSummarySingle": {
+    "placeholders": {
+      "totalCount": { "type": "int" },
+      "metric": { "type": "String" },
+      "edge": { "type": "String" }
+    }
+  },
+  "nlgReportNotableShiftSummaryMulti": "{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metrics} shifted close to a range limit.",
+  "@nlgReportNotableShiftSummaryMulti": {
+    "placeholders": {
+      "totalCount": { "type": "int" },
+      "metrics": { "type": "String" }
+    }
+  },
+  "nlgReportNotableShiftSummaryMore": "{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metrics}, and other results shifted close to a range limit.",
+  "@nlgReportNotableShiftSummaryMore": {
+    "placeholders": {
+      "totalCount": { "type": "int" },
+      "metrics": { "type": "String" }
+    }
+  },
+  "nlgReportAllNormalSummary": "{totalCount, plural, =1{{prior, select, yes{Your result remained within range.} other{Your result is within range.}}} other{All {totalCount} results {prior, select, yes{remained} other{are}} within range.}}",
+  "@nlgReportAllNormalSummary": {
+    "placeholders": {
+      "totalCount": { "type": "int" },
+      "prior": { "type": "String" }
+    }
+  },
+  "nlgReportNoFlagsBullet": "No results were outside range.",
+  "nlgReportNonActionableBullet": "{reason, select, protectiveHighHdl{Protective {metric} {number, select, many{are} other{is}} above range at {value}{rangeClause}, generally favorable.} lowCreatinine{{metric} {number, select, many{are} other{is}} below range at {value}{rangeClause}, often seen with lower muscle mass — typically non-urgent.} other{{metric} {number, select, many{are} other{is}} slightly {side, select, low{below} other{above}} range at {value}{rangeClause} — typically non-urgent.}}",
+  "@nlgReportNonActionableBullet": {
+    "placeholders": {
+      "reason": { "type": "String" },
+      "metric": { "type": "String" },
+      "number": { "type": "String" },
+      "value": { "type": "String" },
+      "rangeClause": { "type": "String" },
+      "side": { "type": "String" }
+    }
+  },
+  "nlgReportSingleCriticalQual": "{subject} tested {value} and {number, select, many{were} other{was}} flagged critical{prevClause}.",
+  "@nlgReportSingleCriticalQual": {
+    "placeholders": {
+      "subject": { "type": "String" },
+      "value": { "type": "String" },
+      "number": { "type": "String" },
+      "prevClause": { "type": "String" }
+    }
+  },
+  "nlgReportSingleCritical": "{variant, select, worseningUp{{subject} rose critically high from {span}{rangeClause}.} worseningDown{{subject} dropped critically low from {span}{rangeClause}.} worseningHighDropped{{subject} dropped critically high from {span}{rangeClause}.} worseningLowRose{{subject} rose critically low from {span}{rangeClause}.} partialHigh{{subject} improved from {span}, though still critically high{rangeClause}.} partialLow{{subject} improved from {span}, though still critically low{rangeClause}.} high{{subject} {number, select, many{are} other{is}} critically high at {value}{rangeClause}.} low{{subject} {number, select, many{are} other{is}} critically low at {value}{rangeClause}.} other{{subject} {number, select, many{are} other{is}} critically outside range at {value}{rangeClause}.}}",
+  "@nlgReportSingleCritical": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "number": { "type": "String" },
+      "value": { "type": "String" },
+      "span": { "type": "String" },
+      "rangeClause": { "type": "String" }
+    }
+  },
+  "nlgReportSingleUrineQual": "{variant, select, smallBlood{A small amount of blood was detected in urine{prevClause}.} qtySingle{{value} {analyte} was detected in urine{prevClause}.} qtyPlural{{value} {analyte} were detected in urine{prevClause}.} other{{analyte} tested {value} in urine{prevClause}.}}",
+  "@nlgReportSingleUrineQual": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "value": { "type": "String" },
+      "analyte": { "type": "String" },
+      "prevClause": { "type": "String" }
+    }
+  },
+  "nlgReportSingleQual": "{variant, select, persistent{{subject} remained {value}.} changed{{subject} changed from {prevValue} to {value}.} other{{subject} tested {value}.}}",
+  "@nlgReportSingleQual": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "prevValue": { "type": "String" },
+      "value": { "type": "String" }
+    }
+  },
+  "nlgReportSingleNumeric": "{variant, select, persistentHigh{{subject} stayed above range at {value}{rangeClause}.} persistentLow{{subject} stayed below range at {value}{rangeClause}.} worseningHighFurther{{subject} rose further above range from {span}{rangeClause}.} worseningHigh{{subject} rose above range from {span}{rangeClause}.} worseningLowFurther{{subject} fell further below range from {span}{rangeClause}.} worseningLow{{subject} fell below range from {span}{rangeClause}.} partialHigh{{subject} improved from {span}, still above range{rangeClause}.} partialLow{{subject} improved from {span}, still below range{rangeClause}.} high{{subject} {number, select, many{are} other{is}} above range at {value}{rangeClause}.} low{{subject} {number, select, many{are} other{is}} below range at {value}{rangeClause}.} other{{subject} {number, select, many{are} other{is}} outside range at {value}{rangeClause}.}}",
+  "@nlgReportSingleNumeric": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "number": { "type": "String" },
+      "value": { "type": "String" },
+      "span": { "type": "String" },
+      "rangeClause": { "type": "String" }
+    }
+  },
+  "nlgReportBucketClause": "{severity, select, critical{{items} {number, select, many{are} other{is}} critically {direction, select, high{high} low{low} other{abnormal}}} other{{direction, select, abnormal{{items} {number, select, many{were} other{was}} abnormal} high{{items} {number, select, many{are} other{is}} high} other{{items} {number, select, many{are} other{is}} low}}}}",
+  "@nlgReportBucketClause": {
+    "placeholders": {
+      "severity": { "type": "String" },
+      "direction": { "type": "String" },
+      "items": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgReportUrineTestsSentence": "{variant, select, tested{Urine tests were {body}.} other{Urine tests {body}.}}",
+  "@nlgReportUrineTestsSentence": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  },
+  "nlgReportClusterBullet": "{lead} {body}.",
+  "@nlgReportClusterBullet": {
+    "placeholders": {
+      "lead": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  },
+  "nlgReportOverflowBullet": "{severity, select, critical{Also critically flagged: {items}.} other{Also outside range: {items}.}}",
+  "@nlgReportOverflowBullet": {
+    "placeholders": {
+      "severity": { "type": "String" },
+      "items": { "type": "String" }
+    }
+  },
+  "nlgReportImprovedBulletSolo": "{variant, select, span{{subject} improved from {span}, back in range.} other{{subject} ({value}) returned to normal.}}",
+  "@nlgReportImprovedBulletSolo": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "span": { "type": "String" },
+      "value": { "type": "String" }
+    }
+  },
+  "nlgReportImprovedBulletMulti": "{items} returned to normal.",
+  "@nlgReportImprovedBulletMulti": {
+    "placeholders": {
+      "items": { "type": "String" }
+    }
+  },
+  "nlgReportNotableShiftBulletSolo": "{variant, select, span{{subject} stayed in range, shifting from {span}{rangeClause}.} other{{subject} stayed in range at {value}{rangeClause}.}}",
+  "@nlgReportNotableShiftBulletSolo": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "span": { "type": "String" },
+      "value": { "type": "String" },
+      "rangeClause": { "type": "String" }
+    }
+  },
+  "nlgReportNotableShiftBulletMulti": "{more, select, yes{In-range shifts near limits: {items}, and others.} other{In-range shifts near limits: {items}.}}",
+  "@nlgReportNotableShiftBulletMulti": {
+    "placeholders": {
+      "more": { "type": "String" },
+      "items": { "type": "String" }
+    }
+  },
+  "nlgReportAroundBullet": "Around this test: {groups}.",
+  "@nlgReportAroundBullet": {
+    "placeholders": {
+      "groups": { "type": "String" }
+    }
+  },
+  "nlgAroundWindowTag": "{windowKind, select, prior7Days{prior 7 days} prior30Days{prior 30 days} within7Days{within 7 days} within30Days{within 30 days} nearest{nearest} drawDay{draw day} other{{rawWindow}}}",
+  "@nlgAroundWindowTag": {
+    "placeholders": {
+      "windowKind": { "type": "String" },
+      "rawWindow": { "type": "String" }
+    }
+  },
+  "nlgAroundMetricLabel": "{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}",
+  "@nlgAroundMetricLabel": {
+    "placeholders": {
+      "metricKind": { "type": "String" },
+      "rawLabel": { "type": "String" }
+    }
+  },
+  "nlgVisitExtraSignalTail": ", alongside {extras}",
+  "@nlgVisitExtraSignalTail": {
+    "placeholders": {
+      "extras": { "type": "String" }
+    }
+  },
+  "nlgVisitExtraHba1cGap": "an HbA1c–home glucose gap",
+  "nlgVisitExtraHomeSummary": "{kind, select, singleWeight{a notable weight change} singleVital{a notable home vital change} singleMeasurement{a notable home measurement change} multiVitals{notable home vital changes} multiMeasurements{notable home health changes} other{notable home vital changes}}",
+  "@nlgVisitExtraHomeSummary": {
+    "placeholders": {
+      "kind": { "type": "String" }
+    }
+  },
+  "nlgVisitCriticalSummary": "Urgent review needed for {areas}{hasOthers, select, yes{, plus other areas outside range} other{}}{extraTail}.",
+  "@nlgVisitCriticalSummary": {
+    "placeholders": {
+      "areas": { "type": "String" },
+      "hasOthers": { "type": "String" },
+      "extraTail": { "type": "String" }
+    }
+  },
+  "nlgVisitCriticalAreasMore": "{areas}, and other critical areas",
+  "@nlgVisitCriticalAreasMore": {
+    "placeholders": {
+      "areas": { "type": "String" }
+    }
+  },
+  "nlgVisitShiftsAndUnretestedSummary": "{hasExtra, select, yes{{shiftAreas}, and other areas need review at this visit{extraTail}.} other{{shiftAreas} shifted outside range; earlier {unretAreas} still {unretNumber, select, many{need} other{needs}} follow-up{extraTail}.}}",
+  "@nlgVisitShiftsAndUnretestedSummary": {
+    "placeholders": {
+      "hasExtra": { "type": "String" },
+      "shiftAreas": { "type": "String" },
+      "unretAreas": { "type": "String" },
+      "unretNumber": { "type": "String" },
+      "extraTail": { "type": "String" }
+    }
+  },
+  "nlgVisitShiftsOnlySummary": "{hasExtra, select, yes{{areas}, and other areas shifted outside range{extraTail} — review at this visit.} other{{areas} shifted outside range{extraTail} — review at this visit.}}",
+  "@nlgVisitShiftsOnlySummary": {
+    "placeholders": {
+      "hasExtra": { "type": "String" },
+      "areas": { "type": "String" },
+      "extraTail": { "type": "String" }
+    }
+  },
+  "nlgVisitUnretestedOnlySummary": "{hasExtra, select, yes{Earlier {areas}, and other areas were outside range and haven't been rechecked{extraTail}.} other{Earlier {areas} {number, select, many{were outside range and haven't been rechecked} other{was outside range and hasn't been rechecked}}{extraTail}.}}",
+  "@nlgVisitUnretestedOnlySummary": {
+    "placeholders": {
+      "hasExtra": { "type": "String" },
+      "areas": { "type": "String" },
+      "number": { "type": "String" },
+      "extraTail": { "type": "String" }
+    }
+  },
+  "nlgVisitHba1cOnlySummary": "Your HbA1c and home glucose averages differ — review at this visit.",
+  "nlgVisitTrendsOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} other{Your results stayed in range}}, though {names} shifted — worth watching.",
+  "@nlgVisitTrendsOnlySummary": {
+    "placeholders": {
+      "nonActionable": { "type": "String" },
+      "names": { "type": "String" }
+    }
+  },
+  "nlgVisitHomesOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
+  "@nlgVisitHomesOnlySummary": {
+    "placeholders": {
+      "nonActionable": { "type": "String" },
+      "names": { "type": "String" }
+    }
+  },
+  "nlgVisitQuietSummary": "{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} other{Your lab results stayed steady since your last visit.}}",
+  "@nlgVisitQuietSummary": {
+    "placeholders": {
+      "nonActionable": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleCriticalQual": "{subject} tested {value} and was flagged critical — do I need urgent follow-up?",
+  "@nlgVisitSingleCriticalQual": {
+    "placeholders": {
+      "subject": { "type": "String" },
+      "value": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleCriticalUrine": "{base} and flagged critical{prevClause} — do I need urgent follow-up?",
+  "@nlgVisitSingleCriticalUrine": {
+    "placeholders": {
+      "base": { "type": "String" },
+      "prevClause": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleCriticalNumeric": "{variant, select, worseningUp0{{subject} rose critically high from {span} — do I need urgent follow-up?} worseningUp1{How urgently should we act since {subject} rose critically high from {span}?} worseningDown0{{subject} dropped critically low from {span} — do I need urgent follow-up?} worseningDown1{How urgently should we act since {subject} dropped critically low from {span}?} worseningHighDropped0{{subject} dropped critically high from {span} — do I need urgent follow-up?} worseningHighDropped1{How urgently should we act since {subject} dropped critically high from {span}?} worseningLowRose0{{subject} rose critically low from {span} — do I need urgent follow-up?} worseningLowRose1{How urgently should we act since {subject} rose critically low from {span}?} partialHigh{{subject} improved from {span}, though still critically high — how urgently should we act?} partialLow{{subject} improved from {span}, though still critically low — how urgently should we act?} high0{{subject} {number, select, many{are} other{is}} critically high at {value} — do I need urgent follow-up?} high1{Do I need urgent follow-up for {subject} at {value} (critically high)?} low0{{subject} {number, select, many{are} other{is}} critically low at {value} — do I need urgent follow-up?} low1{Do I need urgent follow-up for {subject} at {value} (critically low)?} other{{subject} {number, select, many{are} other{is}} critically outside range at {value} — do I need urgent follow-up?}}",
+  "@nlgVisitSingleCriticalNumeric": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "number": { "type": "String" },
+      "value": { "type": "String" },
+      "span": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleUrine": "{slot, select, s0{{capBase}{prevClause} — should we check why?} s1{Could we check why {base}{prevClause}?} other{Should we follow up because {base}{prevClause}?}}",
+  "@nlgVisitSingleUrine": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "capBase": { "type": "String" },
+      "base": { "type": "String" },
+      "prevClause": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleQual": "{variant, select, persistent{{subject} remained {value} — should we check why?} changed{{subject} changed from {prevValue} to {value} — should we check why?} other{Should we check why {subject} tested {value}?}}",
+  "@nlgVisitSingleQual": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "prevValue": { "type": "String" },
+      "value": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleShiftWorsening": "{slot, select, up0{{subject} rose {span} — should we follow up?} up1{Could we review {subject}, which rose {span}?} up2{Should we check why {subject} rose {span}?} up3Span{What might explain {subject} rising {span}?} up3Compact{Why did {subject} shift {span}?} down0{{subject} fell {span} — should we follow up?} down1{Could we review {subject}, which fell {span}?} down2{Should we check why {subject} fell {span}?} down3Span{What might explain {subject} dropping {span}?} other{Why did {subject} shift {span}?}}",
+  "@nlgVisitSingleShiftWorsening": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "subject": { "type": "String" },
+      "span": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleShiftPartial": "{slot, select, high0{{subject} improved from {span}, still high — should we follow up?} high1{Since {subject} improved from {span} but {number, select, many{are} other{is}} still high, should we keep checking {number, select, many{them} other{it}}?} low0{{subject} improved from {span}, still low — should we follow up?} other{Since {subject} improved from {span} but {number, select, many{are} other{is}} still low, should we keep checking {number, select, many{them} other{it}}?}}",
+  "@nlgVisitSingleShiftPartial": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "subject": { "type": "String" },
+      "span": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleShiftDefault": "{variant, select, persistent{{subject} stayed {side, select, above{above} below{below} other{outside}} range at {value} — should we follow up?} s0{Could we check why {subject} {number, select, many{are} other{is}} {side, select, above{above} below{below} other{outside}} range at {value}?} other{{subject} {number, select, many{are} other{is}} {side, select, above{above} below{below} other{outside}} range at {value} — should we follow up?}}",
+  "@nlgVisitSingleShiftDefault": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "subject": { "type": "String" },
+      "number": { "type": "String" },
+      "side": { "type": "String" },
+      "value": { "type": "String" }
+    }
+  },
+  "nlgVisitMultiQuestion": "{variant, select, critical{{capBody} — do I need urgent follow-up?} s1{Could we review why {body}?} s2{{capBody} — should we look into that?} s3{Should we check why {body}?} tail0{{capBody} — should we follow up?} tail1{{capBody} — should we look into that?} other{{capBody} — should we talk about that?}}",
+  "@nlgVisitMultiQuestion": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "capBody": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleUnretestedCritical": "{slot, select, s0{{subject} {clause}{dateClause} — should we recheck {number, select, many{them} other{it}} right away?} other{Do we need to repeat {subject} right away since {number, select, many{they} other{it}} {clause}{dateClause}?}}",
+  "@nlgVisitSingleUnretestedCritical": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "subject": { "type": "String" },
+      "clause": { "type": "String" },
+      "dateClause": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleUnretestedQual": "{subject} tested {value} — should we recheck {number, select, many{them} other{it}}?",
+  "@nlgVisitSingleUnretestedQual": {
+    "placeholders": {
+      "subject": { "type": "String" },
+      "value": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgVisitSingleUnretestedNumeric": "{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}",
+  "@nlgVisitSingleUnretestedNumeric": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "side": { "type": "String" },
+      "metric": { "type": "String" },
+      "value": { "type": "String" },
+      "subject": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgVisitMultiUnretested": "{variant, select, critical{{capItems} were critically flagged — should we recheck them right away?} s0{Should we recheck {items}?} other{Could we repeat {items}?}}",
+  "@nlgVisitMultiUnretested": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "capItems": { "type": "String" },
+      "items": { "type": "String" }
+    }
+  },
+  "nlgVisitOverflowQuestion": "{severity, select, critical{Do we also need to urgently check {items}?} other{Could we also check {items}?}}",
+  "@nlgVisitOverflowQuestion": {
+    "placeholders": {
+      "severity": { "type": "String" },
+      "items": { "type": "String" }
+    }
+  },
+  "nlgVisitHba1cQuestion": "{variant, select, full{My HbA1c of {pct}% points to an average glucose around {eag} {unit}, while my {windowDays}-day home average is {home} {unit} — why might they differ?} other{My HbA1c of {pct}% and {windowDays}-day home glucose average of {home} {unit} differ — why might that be?}}",
+  "@nlgVisitHba1cQuestion": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "pct": { "type": "String" },
+      "eag": { "type": "String" },
+      "home": { "type": "String" },
+      "unit": { "type": "String" },
+      "windowDays": { "type": "int" }
+    }
+  },
+  "nlgVisitTrendQuestionSingle": "{slot, select, s0{My {clause} — is that trend worth watching?} other{Could we talk about my {metric}, which {relClause}?}}",
+  "@nlgVisitTrendQuestionSingle": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "clause": { "type": "String" },
+      "metric": { "type": "String" },
+      "relClause": { "type": "String" }
+    }
+  },
+  "nlgVisitTrendQuestionSameDir": "My {items} {direction, select, up{trended up} down{trended down} other{shifted}} while still in range — is either trend worth watching?",
+  "@nlgVisitTrendQuestionSameDir": {
+    "placeholders": {
+      "items": { "type": "String" },
+      "direction": { "type": "String" }
+    }
+  },
+  "nlgVisitTrendQuestionMixed": "{variant, select, full{While still in range, {items} — should we keep an eye on either?} other{While still in range, my {items} — should we watch either?}}",
+  "@nlgVisitTrendQuestionMixed": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "items": { "type": "String" }
+    }
+  },
+  "nlgVisitHomeQuestionSingle": "{variant, select, benign{{capClause} — does that look good?} s0{{capClause} — should we talk about that?} s1{Could we talk about my {metric}, which {verb}{spanClause}?} other{{capClause} — is that worth discussing?}}",
+  "@nlgVisitHomeQuestionSingle": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "capClause": { "type": "String" },
+      "metric": { "type": "String" },
+      "verb": { "type": "String" },
+      "spanClause": { "type": "String" }
+    }
+  },
+  "nlgVisitHomeQuestionMulti": "{slot, select, s0{{capBody} — should we talk about those?} other{Could we talk about why {body}?}}",
+  "@nlgVisitHomeQuestionMulti": {
+    "placeholders": {
+      "slot": { "type": "String" },
+      "capBody": { "type": "String" },
+      "body": { "type": "String" }
+    }
+  },
+  "nlgVisitBetweenVisitsQuestion": "{variant, select, compact{Between visits, how do {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}",
+  "@nlgVisitBetweenVisitsQuestion": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "items": { "type": "String" },
+      "capItems": { "type": "String" },
+      "count": { "type": "int" }
+    }
+  },
+  "nlgVisitGapQuestion": "{variant, select, withDate{I haven't logged my {metric} since {lastDate} — should I start tracking {number, select, many{them} other{it}} again?} other{I haven't logged my {metric} recently — should I start tracking {number, select, many{them} other{it}} again?}}",
+  "@nlgVisitGapQuestion": {
+    "placeholders": {
+      "variant": { "type": "String" },
+      "metric": { "type": "String" },
+      "lastDate": { "type": "String" },
+      "number": { "type": "String" }
+    }
+  },
+  "nlgVisitRoutineQuestion": "Are there any routine checks to keep in mind before the next visit?",
   "pdfFooterGeneratedBy": "Generated by {appName}. Verify clinical decisions against original lab reports.",
   "@pdfFooterGeneratedBy": {
     "placeholders": {

@@ -349,12 +349,35 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('report_card_rep-thyrocare')));
       await tester.pumpAndSettle();
 
+      final verticalScrollable = find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .last;
+      await tester.scrollUntilVisible(
+        find.text('Blood Sugar & Metabolic'),
+        250,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Blood Sugar & Metabolic'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Lipid Profile'),
+        250,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Lipid Profile'), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Fasting Glucose'),
+        -250,
+        scrollable: verticalScrollable,
+      );
+      await tester.pumpAndSettle();
       expect(find.text('Fasting Glucose'), findsOneWidget);
       expect(find.text('Lab label: FBS'), findsOneWidget);
       expect(find.text('High'), findsNWidgets(2));
-      expect(find.text('Normal'), findsOneWidget);
+      expect(find.text('Normal'), findsNWidgets(2));
       expect(find.byKey(const ValueKey('range_bar_obs-fbs')), findsOneWidget);
 
       await tester.tap(
@@ -364,11 +387,6 @@ void main() {
       expect(find.text('LOINC Code'), findsOneWidget);
       expect(find.text('2345-7'), findsOneWidget);
 
-      final verticalScrollable = find
-          .byWidgetPredicate(
-            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
-          )
-          .last;
       await tester.scrollUntilVisible(
         find.text('Urine Ketones'),
         250,
@@ -605,11 +623,13 @@ void main() {
       await tester.pumpAndSettle();
       await openIronReport(tester);
 
-      await tester.tap(find.text('Explain this report'));
-      await tester.pumpAndSettle();
-      expect(find.textContaining('This report has 2 results.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('explain_report_button')), findsNothing);
       expect(
-        find.textContaining('outside the range: Ferritin (low)'),
+        find.textContaining('outside range — review with your doctor.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Ferritin is below range at 8 ng/mL'),
         findsOneWidget,
       );
       expect(find.text(explanationDisclaimer), findsOneWidget);

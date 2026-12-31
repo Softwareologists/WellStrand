@@ -94,17 +94,15 @@ String _resultSentence(
     canonicalCode: item.canonicalCode,
   );
   return switch (resultStatus(item)) {
-    ResultStatus.low when range.isNotEmpty => l10n.explanationsResultLowRange(
-      value,
-      range,
-    ),
-    ResultStatus.high when range.isNotEmpty => l10n.explanationsResultHighRange(
-      value,
-      range,
-    ),
+    ResultStatus.criticalLow || ResultStatus.low when range.isNotEmpty =>
+      l10n.explanationsResultLowRange(value, range),
+    ResultStatus.criticalHigh || ResultStatus.high when range.isNotEmpty =>
+      l10n.explanationsResultHighRange(value, range),
     ResultStatus.normal when range.isNotEmpty =>
       l10n.explanationsResultNormalRange(value, range),
+    ResultStatus.criticalLow ||
     ResultStatus.low => l10n.explanationsResultLow(value),
+    ResultStatus.criticalHigh ||
     ResultStatus.high => l10n.explanationsResultHigh(value),
     ResultStatus.abnormal => l10n.explanationsResultAbnormal(value),
     ResultStatus.normal => l10n.explanationsResultNormal(value),

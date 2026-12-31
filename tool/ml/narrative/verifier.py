@@ -10,10 +10,48 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from narrative.clinical_rules import classify_result_triage, has_panel_reference
+from narrative.clinical_rules import classify_result_triage
 from narrative.facts_schema import compute_derived_report_counts
 
 TaskType = Literal["report_summary", "visit_prep"]
+
+PANEL_KEYWORDS: dict[str, tuple[str, ...]] = {
+    "Blood Sugar & Metabolic": ("blood sugar", "glucose", "sugar", "a1c", "hba1c", "metabolic"),
+    "Lipid Profile": ("lipid", "cholesterol", "triglyceride", "triglycerides", "ldl", "hdl", "blood fat"),
+    "Complete Blood Count": (
+        "blood count",
+        "cbc",
+        "hemoglobin",
+        "oxygen",
+        "white blood cell",
+        "wbc",
+        "red blood cell",
+        "rbc",
+        "platelet",
+        "hematocrit",
+        "mcv",
+    ),
+    "Kidney Function": ("kidney", "renal", "filtering", "filtration", "egfr", "creatinine", "bun", "urea"),
+    "Liver Function": ("liver", "hepatic", "alt", "ast", "alp", "bilirubin", "enzyme"),
+    "Thyroid Panel": ("thyroid", "tsh", "t3", "t4", "hormone"),
+    "Urine Analysis": ("urine", "urinalysis", "nitrite", "ketone", "protein"),
+    "Stool Examination": ("stool",),
+    "Serology": ("serology", "antibody", "antigen"),
+}
+
+
+def has_panel_reference(panel: str, tests: list[str], output_lower: str) -> bool:
+    """Returns True if output references the panel (via plain-English keyword) or any of its test names."""
+    keywords = PANEL_KEYWORDS.get(panel, ())
+    if any(kw in output_lower for kw in keywords):
+        return True
+    if panel and panel.lower() != "other results" and panel.lower() in output_lower:
+        return True
+    for t in tests:
+        tl = t.strip().lower()
+        if tl and tl in output_lower:
+            return True
+    return False
 
 _MONTHS = r"(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*"
 _DATE_RE = re.compile(rf"\b\d{{1,2}}\s+{_MONTHS}\s+\d{{4}}\b|\b{_MONTHS}\s+\d{{1,2}},?\s+\d{{4}}\b|\b\d{{4}}-\d{{2}}-\d{{2}}\b", re.IGNORECASE)
@@ -381,6 +419,7 @@ def _actionable_panels(task: TaskType, facts: dict[str, Any]) -> dict[str, list[
                 "canonicalCode": c.get("canonicalCode", ""),
                 "value": latest.get("value"),
                 "unit": latest.get("unit", ""),
+                "range": latest.get("range", c.get("range", "")),
                 "status": latest.get("status", c.get("status", "unknown")),
             }
             if classify_result_triage(probe) in {"critical", "actionable"}:

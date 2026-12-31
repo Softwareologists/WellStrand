@@ -25,25 +25,31 @@ String formatFactDate(DateTime date, {String? locale}) {
 }
 
 enum ResultStatus {
+  criticalLow,
   low,
   high,
+  criticalHigh,
   abnormal,
   normal,
   unknown;
 
   bool get isOutOfRange =>
+      this == ResultStatus.criticalLow ||
       this == ResultStatus.low ||
       this == ResultStatus.high ||
+      this == ResultStatus.criticalHigh ||
       this == ResultStatus.abnormal;
 }
 
 ResultStatus resultStatus(IndexedObservation item) {
   switch (item.interpretation) {
-    case ObservationInterpretation.low:
     case ObservationInterpretation.criticalLow:
+      return ResultStatus.criticalLow;
+    case ObservationInterpretation.low:
       return ResultStatus.low;
-    case ObservationInterpretation.high:
     case ObservationInterpretation.criticalHigh:
+      return ResultStatus.criticalHigh;
+    case ObservationInterpretation.high:
       return ResultStatus.high;
     case ObservationInterpretation.abnormal:
       return ResultStatus.abnormal;
@@ -125,16 +131,13 @@ class ReportResultFact {
 
   Map<String, Object?> toJson() => {
     'test': test,
+    if (canonicalCode.isNotEmpty) 'canonicalCode': canonicalCode,
     'value': current.valueText,
     if (current.unit.isNotEmpty) 'unit': current.unit,
     if (current.range.isNotEmpty) 'range': current.range,
     'status': current.status.name,
     'date': formatFactDate(current.date),
-    if (previous != null)
-      'previous': {
-        'value': previous!.valueText,
-        'date': formatFactDate(previous!.date),
-      },
+    if (previous != null) 'previous': previous!.toJson(),
     if (change != null && change!.direction != ChangeDirection.same)
       'change': change!.toJson(),
   };
@@ -162,6 +165,7 @@ class ReportFacts {
       'aroundThisTest': [
         for (final line in around)
           {
+            'metricId': line.metricId,
             'label': line.label,
             'value': line.formattedValue,
             'window': line.window,
@@ -189,6 +193,7 @@ class VisitTestChange {
 
   Map<String, Object?> toJson() => {
     'test': test,
+    if (canonicalCode.isNotEmpty) 'canonicalCode': canonicalCode,
     'previous': previous.toJson(),
     'latest': latest.toJson(),
     'status': latest.status.name,
@@ -203,18 +208,57 @@ class UnretestedResult {
     required this.test,
     required this.canonicalCode,
     required this.latest,
+    this.isNewInPeriod = false,
   });
 
   final String test;
   final String canonicalCode;
   final ResultPoint latest;
+  final bool isNewInPeriod;
 
   Map<String, Object?> toJson() => {
     'test': test,
+    if (canonicalCode.isNotEmpty) 'canonicalCode': canonicalCode,
     'value': latest.valueText,
     if (latest.unit.isNotEmpty) 'unit': latest.unit,
+    if (latest.range.isNotEmpty) 'range': latest.range,
     'status': latest.status.name,
     'date': formatFactDate(latest.date),
+    if (isNewInPeriod) 'isNewInPeriod': true,
+  };
+}
+
+class VisitInRangeTrend {
+  const VisitInRangeTrend({
+    required this.test,
+    required this.canonicalCode,
+    required this.direction,
+    required this.unit,
+    required this.range,
+    required this.points,
+  });
+
+  final String test;
+  final String canonicalCode;
+  final ChangeDirection direction;
+  final String unit;
+  final String range;
+  final List<ResultPoint> points;
+
+  Map<String, Object?> toJson() => {
+    'test': test,
+    if (canonicalCode.isNotEmpty) 'canonicalCode': canonicalCode,
+    'direction': direction.name,
+    if (unit.isNotEmpty) 'unit': unit,
+    if (range.isNotEmpty) 'range': range,
+    'points': [
+      for (final p in points)
+        {
+          'value': p.valueText,
+          if (p.unit.isNotEmpty) 'unit': p.unit,
+          'date': formatFactDate(p.date),
+        },
+    ],
   };
 }
 
@@ -242,6 +286,7 @@ class HomeMetricChange {
   final DateTime currentEnd;
 
   Map<String, Object?> toJson() => {
+    'metricId': metricId,
     'metric': metric,
     if (unit.isNotEmpty) 'unit': unit,
     'previousAverage': previousAverage,
@@ -277,6 +322,7 @@ class Hba1cFact {
     'homeAverageGlucose': homeAverageGlucose,
     'glucoseUnit': glucoseUnit,
     'homeReadingsWindow': '90 days before',
+    'exceedsMargin': exceedsMargin,
   };
 }
 
@@ -288,6 +334,7 @@ class VisitFacts {
     this.changes = const [],
     this.qualitativeChanges = const [],
     this.unretested = const [],
+    this.inRangeTrends = const [],
     this.homeChanges = const [],
     this.hba1c,
     this.betweenVisits = const [],
@@ -298,9 +345,10 @@ class VisitFacts {
   final DateTime end;
   final List<VisitTestChange> changes;
 
-  /// Tests whose last two results are text such as Negative and Positive.
+  /// Tests whose last two results include text such as Negative or Positive.
   final List<VisitTestChange> qualitativeChanges;
   final List<UnretestedResult> unretested;
+  final List<VisitInRangeTrend> inRangeTrends;
   final List<HomeMetricChange> homeChanges;
   final Hba1cFact? hba1c;
   final List<Map<String, Object?>> betweenVisits;
@@ -313,6 +361,8 @@ class VisitFacts {
       'qualitativeChanges': [for (final c in qualitativeChanges) c.toJson()],
     if (unretested.isNotEmpty)
       'unretested': [for (final u in unretested) u.toJson()],
+    if (inRangeTrends.isNotEmpty)
+      'inRangeTrends': [for (final t in inRangeTrends) t.toJson()],
     if (homeChanges.isNotEmpty)
       'homeMetricChanges': [for (final h in homeChanges) h.toJson()],
     if (hba1c != null) 'hba1c': hba1c!.toJson(),
@@ -340,7 +390,6 @@ class FactsDocumentBuilder {
   final HealthDataTypeRegistry _registry;
 
   static const int _minHomeDays = 7;
-  static const double _homeChangeShare = 0.10;
   static const Set<String> _hbA1cCodes = {'4548-4', '17856-6'};
   static const String _glucoseCode = '2345-7';
   static const String _hbA1cPercentCode = '4548-4';
@@ -429,6 +478,7 @@ class FactsDocumentBuilder {
     final changes = <VisitTestChange>[];
     final qualitativeChanges = <VisitTestChange>[];
     final unretested = <UnretestedResult>[];
+    final inRangeTrends = <VisitInRangeTrend>[];
     Hba1cFact? hba1c;
     IndexedObservation? latestHba1c;
     for (final entry in series.entries) {
@@ -441,13 +491,49 @@ class FactsDocumentBuilder {
       final laterExists = entry.value.length > upToEnd.length;
       final latestPoint = _point(latest);
       if (latestPoint.status.isOutOfRange && !laterExists) {
+        final isNewInPeriod =
+            upToEnd.length == 1 &&
+            !localDay(readingTime(latest)).isBefore(startDay);
         unretested.add(
           UnretestedResult(
             test: latest.canonicalDisplayName,
             canonicalCode: entry.key,
             latest: latestPoint,
+            isNewInPeriod: isNewInPeriod,
           ),
         );
+      }
+      if (upToEnd.length >= 3) {
+        final lastThree = [
+          for (final o in upToEnd.sublist(upToEnd.length - 3)) _point(o),
+        ];
+        final allNormalNumeric = lastThree.every(
+          (p) => p.status == ResultStatus.normal && p.value != null,
+        );
+        final firstUnit = lastThree.first.unit.trim().toLowerCase();
+        final sameUnit = lastThree.every(
+          (p) => p.unit.trim().toLowerCase() == firstUnit,
+        );
+        if (allNormalNumeric && sameUnit) {
+          final v0 = lastThree[0].value!;
+          final v1 = lastThree[1].value!;
+          final v2 = lastThree[2].value!;
+          final ChangeDirection? dir = (v0 < v1 && v1 < v2)
+              ? ChangeDirection.up
+              : ((v0 > v1 && v1 > v2) ? ChangeDirection.down : null);
+          if (dir != null) {
+            inRangeTrends.add(
+              VisitInRangeTrend(
+                test: latest.canonicalDisplayName,
+                canonicalCode: entry.key,
+                direction: dir,
+                unit: lastThree.last.unit,
+                range: lastThree.last.range,
+                points: lastThree,
+              ),
+            );
+          }
+        }
       }
       if (_hbA1cCodes.contains(entry.key) &&
           (latestHba1c == null ||
@@ -457,7 +543,7 @@ class FactsDocumentBuilder {
       final lastTwo = upToEnd.length < 2
           ? const <IndexedObservation>[]
           : upToEnd.sublist(upToEnd.length - 2);
-      if (lastTwo.isNotEmpty && lastTwo.every((o) => _point(o).value == null)) {
+      if (lastTwo.length == 2 && lastTwo.any((o) => _point(o).value == null)) {
         qualitativeChanges.add(
           VisitTestChange(
             test: lastTwo.last.canonicalDisplayName,
@@ -538,6 +624,7 @@ class FactsDocumentBuilder {
         changes: _outOfRangeFirst(changes),
         qualitativeChanges: qualitativeChanges,
         unretested: unretested,
+        inRangeTrends: inRangeTrends,
         homeChanges: _homeChanges(
           before: before,
           now: now,
@@ -550,6 +637,7 @@ class FactsDocumentBuilder {
         betweenVisits: [
           for (final m in now.metrics)
             {
+              'metricId': m.metricId,
               'metric': _metricName(m.metricId),
               'average': _number(m.metricId, m.average, m.unit),
               'min': _number(m.metricId, m.min, m.unit),
@@ -561,6 +649,7 @@ class FactsDocumentBuilder {
         gaps: [
           for (final g in now.gaps)
             {
+              'metricId': g.metricId,
               'metric': _metricName(g.metricId),
               'lastReading': formatFactDate(g.lastReading),
             },
@@ -687,12 +776,10 @@ class FactsDocumentBuilder {
       if (previous == null ||
           previous.days < _minHomeDays ||
           current.days < _minHomeDays ||
-          previous.average == 0) {
+          previous.average == 0 ||
+          current.average == previous.average) {
         continue;
       }
-      final share =
-          (current.average - previous.average).abs() / previous.average.abs();
-      if (share < _homeChangeShare) continue;
       changes.add(
         HomeMetricChange(
           metricId: current.metricId,

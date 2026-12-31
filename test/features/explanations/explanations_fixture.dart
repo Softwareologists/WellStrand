@@ -27,6 +27,9 @@ import '../../support/host_zstd_codec.dart';
 class FakeKnowledge implements LabTestKnowledgeRepository {
   @override
   Future<LabTestEntry?> forLoinc(String code) async => null;
+
+  @override
+  Map<String, String> get loincToPageMap => const {};
 }
 
 /// A real encrypted database and repositories. Only the LLM runtime is a

@@ -196,10 +196,10 @@ def test_clinical_rules_polarity_and_critical_thresholds() -> None:
     assert classify_result_triage({"test": "HDL Cholesterol", "canonicalCode": "2085-9", "value": "115", "unit": "mg/dL", "status": "high"}) == "actionable"
     assert classify_result_triage({"test": "HDL Cholesterol", "canonicalCode": "2085-9", "value": "32", "unit": "mg/dL", "status": "low"}) == "actionable"
     assert classify_result_triage({"test": "eGFR", "canonicalCode": "33914-3", "value": "12", "unit": "mL/min/1.73m2", "status": "low"}) == "critical"
-    # HbA1c must never match Hemoglobin critical threshold (< 7.0 g/dL)
+    # HbA1c must never match Hemoglobin critical threshold (< 7.0 g/dL); low HbA1c is actionable.
     assert classify_result_triage({"test": "Hemoglobin A1c", "canonicalCode": "4548-4", "value": "5.2", "unit": "%", "status": "normal"}) == "normal"
     assert classify_result_triage({"test": "Hemoglobin A1c", "value": "5.2", "unit": "%", "status": "normal"}) == "normal"
-    assert classify_result_triage({"test": "Hemoglobin A1c", "canonicalCode": "4548-4", "value": "3.8", "unit": "%", "status": "low"}) == "non_actionable_side"
+    assert classify_result_triage({"test": "Hemoglobin A1c", "canonicalCode": "4548-4", "value": "3.8", "unit": "%", "status": "low"}) == "actionable"
 
 
 def test_verifier_catches_false_reassurance_and_dropped_actionable_panel() -> None:
