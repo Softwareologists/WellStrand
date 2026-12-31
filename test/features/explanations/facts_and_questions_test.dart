@@ -308,7 +308,7 @@ void main() {
     final start = DateTime(2026, 2, 1);
     final end = DateTime(2026, 6, 1);
 
-    expect(await questions(start, end, DateTime(2026, 1, 1 + 89)), [
+    expect(await questions(start, end, DateTime(2026, 1, 1 + 90)), [
       'Are there any routine checks to keep in mind before the next visit?',
     ]);
     final after90 = await questions(start, end, DateTime(2026, 1, 1 + 91));

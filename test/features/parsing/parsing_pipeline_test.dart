@@ -4,6 +4,10 @@ import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
+import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
+import 'package:phr/features/parsing/domain/layout_template_learner.dart';
+import 'package:phr/features/parsing/domain/layout_template_models.dart';
+import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
@@ -143,6 +147,80 @@ void main() {
     );
   });
 
+  test('a summary page does not import its results a second time', () async {
+    final result =
+        await ParsingPipeline(
+          extractors: [HeuristicReportExtractor(MetricNormalizer())],
+        ).extract(
+          _textDocument([
+            'Smart Report\nHemoglobin   14.1   g/dL\nGlucose   92   mg/dL',
+            'Hemoglobin   14.1   g/dL   12.0 - 17.5\n'
+                'Glucose   92   mg/dL   70 - 99',
+          ]),
+        );
+    final draft = (result as Success<ParsedReportDraft>).value;
+    expect(
+      [for (final o in draft.observations) (o.canonicalCode, o.sourcePage)],
+      [('718-7', 2), ('2345-7', 2)],
+    );
+  });
+
+  test(
+    'a page whose rows no longer fit the learned layout goes to the fallback',
+    () async {
+      final templates = _InMemoryTemplates();
+      const fingerprinter = LayoutFingerprinter();
+      const header = 'Zenith Clinical Labs\nTest | Result | Unit | Reference\n';
+      await LayoutTemplateLearner(
+        fingerprinter: fingerprinter,
+        repository: templates,
+      ).learnFromConfirmedDraft(
+        document: _textDocument([
+          '${header}Hemoglobin | 14.0 | g/dL | 12.0 - 15.5',
+        ]),
+        confirmedDraft: const ParsedReportDraft(
+          reportTitle: 'CBC',
+          vendorName: 'Zenith Clinical Labs',
+          strategyUsed: ExtractionStrategy.heuristic,
+          overallConfidence: 0.94,
+          observations: [
+            ExtractedObservationDraft(
+              id: 'z1',
+              rawLabel: 'Hemoglobin',
+              canonicalCode: '718-7',
+              numericValue: 14,
+              unit: 'g/dL',
+              refLow: 12,
+              refHigh: 15.5,
+              confidence: 0.94,
+              sourcePage: 1,
+            ),
+          ],
+        ),
+      );
+
+      final result =
+          await LearnedTemplateExtractor(
+            fingerprinter: fingerprinter,
+            repository: templates,
+            normalizer: MetricNormalizer(),
+          ).extractPartial(
+            _textDocument([
+              '${header}Hemoglobin | 14.2 | g/dL | 12.0 - 15.5',
+              '${header}Glucose | 92 | mg/dL | 70 - 99\n'
+                  'Total Cholesterol | mg/dL | 188 | < 200\n'
+                  'Triglycerides | mg/dL | 135 | < 150',
+            ]),
+          );
+      final partial = (result as Success<PartialExtractionResult>).value;
+      expect(partial.remainingPageNumbers, [2]);
+      expect(
+        [for (final o in partial.matchedDraft!.observations) o.rawLabel],
+        ['Hemoglobin'],
+      );
+    },
+  );
+
   test(
     'returns ParsingFailure when no extractor yields any observations',
     () async {
@@ -191,6 +269,52 @@ void main() {
       expect(draft.observations, isNotEmpty);
       expect(draft.warnings, isEmpty);
     },
+  );
+}
+
+IngestedPdfDocument _textDocument(List<String> pages) => IngestedPdfDocument(
+  fileName: 'report.pdf',
+  sha256: 'report',
+  sizeBytes: 100,
+  pages: [
+    for (final (index, text) in pages.indexed)
+      IngestedPdfPage(
+        pageNumber: index + 1,
+        width: 595,
+        height: 842,
+        fullText: text,
+        blocks: const [],
+        isLikelyScanned: false,
+      ),
+  ],
+);
+
+class _InMemoryTemplates extends Fake implements LayoutTemplateRepository {
+  VendorLayoutTemplates? _stored;
+
+  @override
+  Future<Result<VendorLayoutTemplates?>> findByVendorSignature(
+    String vendorSignature,
+  ) async => Success(_stored);
+
+  @override
+  Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
+    required String vendorSignature,
+    required String vendorName,
+    required List<LearnedPageTemplate> pageTemplates,
+    Map<String, LearnedLabelRule> labelRules = const {},
+    DateTime? updatedAt,
+  }) async => Success(
+    _stored = VendorLayoutTemplates(
+      id: 'vendor',
+      vendorKey: vendorSignature,
+      vendorSignature: vendorSignature,
+      vendorName: vendorName,
+      pageTemplates: {for (final t in pageTemplates) t.pageLayoutHash: t},
+      labelRules: labelRules,
+      confirmedCount: 1,
+      updatedAt: DateTime(2026),
+    ),
   );
 }
 

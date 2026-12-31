@@ -159,6 +159,19 @@ void main() {
     }
   });
 
+  test('a picked file that is not a PDF is refused by name', () async {
+    final result = await workflow.extractFromPdf(
+      file: PickedPdfFile(
+        fileName: 'photo.pdf',
+        bytes: Uint8List.fromList('JFIF not a pdf'.codeUnits),
+      ),
+    );
+    expect(
+      (result as Failure<PreparedPdfImport>).error.code,
+      AppFailureCode.pdfInvalidHeader,
+    );
+  });
+
   test('keeps text-page results and says scanned pages were skipped when the build has no OCR', () async {
     final pdf = await _buildTextAndScannedPdf();
 
