@@ -1,0 +1,68 @@
+name: Bug report
+description: Report a bug or unexpected behavior in WellStrand
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Privacy notice:** Do **not** attach unredacted personal lab reports, medical records, or backup files to a public issue. Remove or obscure all personal and identifying information before sharing screenshots, PDFs, or logs.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug and what you expected to happen instead.
+      placeholder: Describe the actual behavior vs. the expected behavior.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps someone else can follow to reproduce the issue.
+      placeholder: |
+        1. Open WellStrand
+        2. Go to ...
+        3. Tap ...
+        4. See error
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: WellStrand version
+      description: Found in app settings or the APK filename.
+      placeholder: "1.4.0"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: source
+    attributes:
+      label: Install source
+      description: Where did you install WellStrand from?
+      options:
+        - GitHub Releases APK
+        - F-Droid
+        - Google Play
+        - Built from source
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Device and Android version
+      description: Include the device model and OS version.
+      placeholder: "Pixel 8, Android 15"
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Share redacted screenshots, logs, or anything else that may help investigate.
