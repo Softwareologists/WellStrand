@@ -3831,8 +3831,50 @@ abstract class AppLocalizations {
   /// No description provided for @explanationsUnableToExplain.
   ///
   /// In en, this message translates to:
-  /// **'Unable to explain this report right now.'**
+  /// **'Unable to load report summary right now.'**
   String get explanationsUnableToExplain;
+
+  /// No description provided for @explanationsReportSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Report summary'**
+  String get explanationsReportSummaryTitle;
+
+  /// No description provided for @explanationsStatusUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt review'**
+  String get explanationsStatusUrgent;
+
+  /// No description provided for @explanationsStatusReview.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs review'**
+  String get explanationsStatusReview;
+
+  /// No description provided for @explanationsStatusInRange.
+  ///
+  /// In en, this message translates to:
+  /// **'All in range'**
+  String get explanationsStatusInRange;
+
+  /// No description provided for @explanationsStatusOverview.
+  ///
+  /// In en, this message translates to:
+  /// **'Overview'**
+  String get explanationsStatusOverview;
+
+  /// No description provided for @explanationsShowMoreHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 more point} other{Show {count} more points}}'**
+  String explanationsShowMoreHighlights(int count);
+
+  /// No description provided for @explanationsShowFewerHighlights.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get explanationsShowFewerHighlights;
 
   /// No description provided for @explanationsDisclaimer.
   ///
@@ -4156,6 +4198,96 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What changed'**
   String get visitPrepWhatChangedTitle;
+
+  /// No description provided for @visitPrepSummaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Visit summary'**
+  String get visitPrepSummaryTitle;
+
+  /// No description provided for @visitPrepSummaryChangedCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 change} other{{count} changes}}'**
+  String visitPrepSummaryChangedCount(int count);
+
+  /// No description provided for @visitPrepSummaryQuestionsCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{selected} of {total} questions'**
+  String visitPrepSummaryQuestionsCount(int selected, int total);
+
+  /// No description provided for @visitPrepShowMoreChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Show 1 more change} other{Show {count} more changes}}'**
+  String visitPrepShowMoreChanges(int count);
+
+  /// No description provided for @visitPrepShowFewerChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Show fewer'**
+  String get visitPrepShowFewerChanges;
+
+  /// No description provided for @visitPrepEditQuestionTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit question'**
+  String get visitPrepEditQuestionTooltip;
+
+  /// No description provided for @visitPrepQuestionKindLabChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab change'**
+  String get visitPrepQuestionKindLabChange;
+
+  /// No description provided for @visitPrepQuestionKindFollowUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow-up'**
+  String get visitPrepQuestionKindFollowUp;
+
+  /// No description provided for @visitPrepQuestionKindHomeTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Home trend'**
+  String get visitPrepQuestionKindHomeTrend;
+
+  /// No description provided for @visitPrepQuestionKindGlucoseCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Glucose check'**
+  String get visitPrepQuestionKindGlucoseCheck;
+
+  /// No description provided for @visitPrepQuestionKindTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'In-range trend'**
+  String get visitPrepQuestionKindTrend;
+
+  /// No description provided for @visitPrepQuestionKindBetweenVisits.
+  ///
+  /// In en, this message translates to:
+  /// **'Between visits'**
+  String get visitPrepQuestionKindBetweenVisits;
+
+  /// No description provided for @visitPrepQuestionKindTrackingGap.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracking gap'**
+  String get visitPrepQuestionKindTrackingGap;
+
+  /// No description provided for @visitPrepQuestionKindRoutine.
+  ///
+  /// In en, this message translates to:
+  /// **'Routine'**
+  String get visitPrepQuestionKindRoutine;
+
+  /// No description provided for @visitPrepQuestionKindCustom.
+  ///
+  /// In en, this message translates to:
+  /// **'Your question'**
+  String get visitPrepQuestionKindCustom;
 
   /// No description provided for @visitPrepBetweenVisitsTitle.
   ///

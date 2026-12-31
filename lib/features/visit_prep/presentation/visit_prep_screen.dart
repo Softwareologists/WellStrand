@@ -9,15 +9,19 @@ import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/adaptive_layout.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
+import 'package:phr/core/widgets/section_header.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/visit_prep/domain/visit_prep_models.dart';
 import 'package:phr/features/visit_prep/presentation/visit_prep_controller.dart';
 
-/// The visit preparation: a period, what changed, between-visit
-/// stats, questions for the doctor and private notes.
+const int _initialChangesCount = 4;
+
+/// The visit preparation: a period, visit summary, what changed,
+/// between-visit stats, questions for the doctor and private notes.
 class VisitPrepScreen extends ConsumerWidget {
   const VisitPrepScreen({
     super.key,
@@ -153,32 +157,44 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         widget.state;
     final layout = context.layoutTokens;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     final canExport = ref.watch(visitPdfSharePortProvider) != null;
-    const divider = Padding(
-      padding: EdgeInsets.symmetric(vertical: 16),
-      child: Divider(height: 1),
-    );
+    final gap = SizedBox(height: layout.sectionSpacing);
 
     final items = <Widget>[
-      _HeaderRow(
-        buttonKey: const ValueKey('visit_date_change'),
-        tooltip: l10n.visitPrepChangeDateTooltip,
-        onPressed: _pickVisitDate,
-        child: Text(
-          l10n.visitPrepVisitHeader(
-            formatFactDate(state.visitDate, locale: l10n.localeName),
-          ),
-          style: theme.textTheme.titleMedium,
+      Card(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          children: [
+            _HeaderRow(
+              buttonKey: const ValueKey('visit_date_change'),
+              tooltip: l10n.visitPrepChangeDateTooltip,
+              onPressed: _pickVisitDate,
+              icon: Icons.event_outlined,
+              child: Text(
+                l10n.visitPrepVisitHeader(
+                  formatFactDate(state.visitDate, locale: l10n.localeName),
+                ),
+                style: theme.textTheme.titleMedium,
+              ),
+            ),
+            Divider(height: 1, color: colors.outlineVariant),
+            _HeaderRow(
+              buttonKey: const ValueKey('visit_period_change'),
+              tooltip: l10n.visitPrepChangePeriodTooltip,
+              onPressed: _pickPeriod,
+              icon: Icons.date_range_outlined,
+              child: _CoveringText(state: state),
+            ),
+          ],
         ),
       ),
-      _HeaderRow(
-        buttonKey: const ValueKey('visit_period_change'),
-        tooltip: l10n.visitPrepChangePeriodTooltip,
-        onPressed: _pickPeriod,
-        child: _CoveringText(state: state),
-      ),
+      if (state.summary.trim().isNotEmpty) ...[
+        gap,
+        _VisitSummaryCard(state: state),
+      ],
       if (state.savedVisits.isNotEmpty) ...[
-        divider,
+        gap,
         _SavedVisits(
           state: state,
           onOpen: (visit) =>
@@ -188,86 +204,133 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         ),
       ],
       if (state.facts.changes.isNotEmpty) ...[
-        divider,
+        gap,
         _ChangesSection(changes: state.facts.changes),
       ],
       if (state.facts.betweenVisits.isNotEmpty ||
           state.facts.gaps.isNotEmpty) ...[
-        divider,
+        gap,
         _BetweenVisitsSection(facts: state.facts),
       ],
-      divider,
+      gap,
       _QuestionsSection(
         questions: state.questions,
         newQuestion: _newQuestion,
         controller: _controller,
       ),
-      divider,
-      _SectionHeading(l10n.visitPrepNotesTitle),
-      const SizedBox(height: 4),
-      Text(
-        l10n.visitPrepNotesPrivacy,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
+      gap,
+      Card(
+        child: Padding(
+          padding: EdgeInsets.all(layout.cardPadding),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SectionHeader(
+                title: l10n.visitPrepNotesTitle,
+                padding: const EdgeInsets.only(bottom: 4),
+              ),
+              Row(
+                children: [
+                  Icon(
+                    Icons.lock_outline_rounded,
+                    size: 14,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      l10n.visitPrepNotesPrivacy,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                key: const ValueKey('visit_notes_field'),
+                controller: _notes,
+                minLines: 3,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
+                onChanged: _controller.setNotes,
+                decoration: InputDecoration(
+                  border: const OutlineInputBorder(),
+                  hintText: l10n.visitPrepNotesHint,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-      const SizedBox(height: 8),
-      TextField(
-        key: const ValueKey('visit_notes_field'),
-        controller: _notes,
-        minLines: 3,
-        maxLines: null,
-        keyboardType: TextInputType.multiline,
-        onChanged: _controller.setNotes,
-        decoration: InputDecoration(
-          border: const OutlineInputBorder(),
-          hintText: l10n.visitPrepNotesHint,
-        ),
+      SizedBox(height: layout.sectionSpacing + 4),
+      FilledButton.icon(
+        key: const ValueKey('visit_save_button'),
+        onPressed: state.busy
+            ? null
+            : () => _run(() => _controller.save(l10n: l10n)),
+        icon: const Icon(Icons.save_outlined, size: 18),
+        label: Text(l10n.importSave),
       ),
-      SizedBox(height: layout.sectionSpacing),
-      Wrap(
-        spacing: 12,
-        runSpacing: 8,
+      const SizedBox(height: 10),
+      Row(
         children: [
-          FilledButton(
-            key: const ValueKey('visit_save_button'),
-            onPressed: state.busy
-                ? null
-                : () => _run(() => _controller.save(l10n: l10n)),
-            child: Text(l10n.importSave),
-          ),
-          OutlinedButton(
-            key: const ValueKey('visit_export_button'),
-            onPressed: state.busy || !canExport
-                ? null
-                : () => _run(
-                    () => _controller.exportPdf(
-                      pdfStrings: visitPdfStringsFromL10n(l10n),
-                      l10n: l10n,
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const ValueKey('visit_export_button'),
+              onPressed: state.busy || !canExport
+                  ? null
+                  : () => _run(
+                      () => _controller.exportPdf(
+                        pdfStrings: visitPdfStringsFromL10n(l10n),
+                        l10n: l10n,
+                      ),
                     ),
-                  ),
-            child: Text(l10n.visitPrepExportPdfButton),
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: Text(l10n.visitPrepExportPdfButton),
+            ),
           ),
-          OutlinedButton(
-            key: const ValueKey('visit_share_button'),
-            onPressed: state.busy || !canExport
-                ? null
-                : () => _run(
-                    () => _controller.share(
-                      pdfStrings: visitPdfStringsFromL10n(l10n),
-                      l10n: l10n,
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton.icon(
+              key: const ValueKey('visit_share_button'),
+              onPressed: state.busy || !canExport
+                  ? null
+                  : () => _run(
+                      () => _controller.share(
+                        pdfStrings: visitPdfStringsFromL10n(l10n),
+                        l10n: l10n,
+                      ),
                     ),
-                  ),
-            child: Text(l10n.visitPrepShareButton),
+              icon: const Icon(Icons.share_outlined, size: 18),
+              label: Text(l10n.visitPrepShareButton),
+            ),
           ),
         ],
       ),
-      const SizedBox(height: 20),
-      Text(
-        l10n.visitPrepDisclaimer,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
+      const SizedBox(height: 16),
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 14,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l10n.visitPrepDisclaimer,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ],
       ),
     ];
 
@@ -291,50 +354,186 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
   }
 }
 
-/// A section heading in the primary colour.
-class _SectionHeading extends StatelessWidget {
-  const _SectionHeading(this.title);
+class _VisitSummaryCard extends StatelessWidget {
+  const _VisitSummaryCard({required this.state});
 
-  final String title;
+  final VisitPrepState state;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final theme = Theme.of(context);
-    return Text(
-      title,
-      style: theme.textTheme.titleMedium?.copyWith(
-        color: theme.colorScheme.primary,
+    final colors = theme.colorScheme;
+    final clinical = context.clinicalColors;
+    final layout = context.layoutTokens;
+
+    final (bg, fg, icon) = switch (state.summaryKind) {
+      VisitSummaryKind.critical => (
+        clinical.alertBg,
+        clinical.alertFg,
+        Icons.error_outline_rounded,
+      ),
+      VisitSummaryKind.shiftsAndUnretested ||
+      VisitSummaryKind.shiftsOnly ||
+      VisitSummaryKind.unretestedOnly ||
+      VisitSummaryKind.hba1cOnly => (
+        clinical.reviewBg,
+        clinical.reviewFg,
+        Icons.priority_high_rounded,
+      ),
+      VisitSummaryKind.trendsOnly || VisitSummaryKind.homesOnly => (
+        colors.primaryContainer,
+        colors.onPrimaryContainer,
+        Icons.trending_up_rounded,
+      ),
+      VisitSummaryKind.quiet => (
+        clinical.normalBg,
+        clinical.normalFg,
+        Icons.check_circle_outline_rounded,
+      ),
+    };
+
+    final changedCount = state.facts.changes.length;
+    final totalQuestions = state.questions.length;
+    final selectedQuestions = state.questions.where((q) => q.selected).length;
+
+    return Card(
+      key: const ValueKey('visit_summary_card'),
+      child: Padding(
+        padding: EdgeInsets.all(layout.cardPadding),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(icon, size: 18, color: fg),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    l10n.visitPrepSummaryTitle,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              state.summary,
+              style: theme.textTheme.bodyLarge?.copyWith(
+                fontWeight: FontWeight.w500,
+                height: 1.35,
+              ),
+            ),
+            if (changedCount > 0 || totalQuestions > 0) ...[
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (changedCount > 0)
+                    _SummaryCountPill(
+                      icon: Icons.compare_arrows_rounded,
+                      label: l10n.visitPrepSummaryChangedCount(changedCount),
+                    ),
+                  if (totalQuestions > 0)
+                    _SummaryCountPill(
+                      icon: Icons.help_outline_rounded,
+                      label: l10n.visitPrepSummaryQuestionsCount(
+                        selectedQuestions,
+                        totalQuestions,
+                      ),
+                    ),
+                ],
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
 }
 
-/// One header line with a trailing edit button.
+class _SummaryCountPill extends StatelessWidget {
+  const _SummaryCountPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: colors.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One header line with a leading icon and trailing edit button.
 class _HeaderRow extends StatelessWidget {
   const _HeaderRow({
     required this.buttonKey,
     required this.tooltip,
     required this.onPressed,
+    required this.icon,
     required this.child,
   });
 
   final Key buttonKey;
   final String tooltip;
   final VoidCallback onPressed;
+  final IconData icon;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(child: child),
-      IconButton(
-        key: buttonKey,
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: const Icon(Icons.edit_rounded),
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onPressed,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: colors.primary),
+            const SizedBox(width: 12),
+            Expanded(child: child),
+            IconButton(
+              key: buttonKey,
+              tooltip: tooltip,
+              onPressed: onPressed,
+              icon: const Icon(Icons.edit_rounded, size: 20),
+            ),
+          ],
+        ),
       ),
-    ],
-  );
+    );
+  }
 }
 
 class _CoveringText extends ConsumerWidget {
@@ -381,37 +580,100 @@ class _SavedVisits extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            Expanded(child: _SectionHeading(l10n.visitPrepSavedVisitsTitle)),
-            TextButton(
+            Expanded(
+              child: SectionHeader(
+                title: l10n.visitPrepSavedVisitsTitle,
+                padding: EdgeInsets.zero,
+              ),
+            ),
+            TextButton.icon(
               key: const ValueKey('new_visit_button'),
               onPressed: onNew,
-              child: Text(l10n.visitPrepNewVisitButton),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(l10n.visitPrepNewVisitButton),
             ),
           ],
         ),
-        for (final visit in state.savedVisits)
-          ListTile(
-            key: ValueKey('saved_visit_${visit.id}'),
-            contentPadding: EdgeInsets.zero,
-            selected: visit.id == state.visitId,
-            title: Text(
-              l10n.visitPrepSavedVisitTitle(
-                formatFactDate(visit.visitDate, locale: l10n.localeName),
-              ),
-            ),
-            subtitle: Text(
-              l10n.visitPrepSavedVisitSubtitle(
-                formatFactDate(visit.periodStart, locale: l10n.localeName),
-                formatFactDate(visit.periodEnd, locale: l10n.localeName),
-              ),
-            ),
-            onTap: () => onOpen(visit),
+        const SizedBox(height: 6),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < state.savedVisits.length; i++) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Builder(
+                  builder: (_) {
+                    final visit = state.savedVisits[i];
+                    final selected = visit.id == state.visitId;
+                    return Material(
+                      color: selected
+                          ? colors.primaryContainer
+                          : colors.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('saved_visit_${visit.id}'),
+                        onTap: () => onOpen(visit),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                l10n.visitPrepSavedVisitTitle(
+                                  formatFactDate(
+                                    visit.visitDate,
+                                    locale: l10n.localeName,
+                                  ),
+                                ),
+                                style: theme.textTheme.labelLarge?.copyWith(
+                                  color: selected
+                                      ? colors.onPrimaryContainer
+                                      : colors.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                l10n.visitPrepSavedVisitSubtitle(
+                                  formatFactDate(
+                                    visit.periodStart,
+                                    locale: l10n.localeName,
+                                  ),
+                                  formatFactDate(
+                                    visit.periodEnd,
+                                    locale: l10n.localeName,
+                                  ),
+                                ),
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: selected
+                                      ? colors.onPrimaryContainer.withValues(
+                                          alpha: 0.8,
+                                        )
+                                      : colors.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+            ],
           ),
+        ),
       ],
     );
   }
@@ -448,10 +710,17 @@ String _dateSpan(DateTime from, DateTime to, {String? locale}) {
   return '$shortStart → ${formatFactDate(to, locale: locale)}';
 }
 
-class _ChangesSection extends StatelessWidget {
+class _ChangesSection extends StatefulWidget {
   const _ChangesSection({required this.changes});
 
   final List<VisitTestChange> changes;
+
+  @override
+  State<_ChangesSection> createState() => _ChangesSectionState();
+}
+
+class _ChangesSectionState extends State<_ChangesSection> {
+  bool _showAll = false;
 
   @override
   Widget build(BuildContext context) {
@@ -460,65 +729,103 @@ class _ChangesSection extends StatelessWidget {
     final clinical = context.clinicalColors;
     final secondary = theme.textTheme.bodySmall?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
+    final visibleChanges = _showAll
+        ? widget.changes
+        : widget.changes.take(_initialChangesCount).toList();
+    final remainingCount = widget.changes.length - _initialChangesCount;
+
     return Column(
       key: const ValueKey('visit_changes'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeading(l10n.visitPrepWhatChangedTitle),
-        for (final c in changes)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        SectionHeader(title: l10n.visitPrepWhatChangedTitle),
+        SegmentedListGroup(
+          children: [
+            for (final c in visibleChanges)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(c.test, style: theme.textTheme.titleSmall),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            c.test,
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        if (_interpretationOf(c.latest.status)
+                            case final interp?) ...[
+                          const SizedBox(width: 8),
+                          ClinicalStatusBadge.fromInterpretation(
+                            colors: clinical,
+                            interpretation: interp,
+                          ),
+                        ],
+                      ],
                     ),
-                    if (_interpretationOf(c.latest.status)
-                        case final interp?) ...[
-                      const SizedBox(width: 8),
-                      ClinicalStatusBadge.fromInterpretation(
-                        colors: clinical,
-                        interpretation: interp,
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            _changeLine(c),
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w500,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ),
+                        if (c.change.direction != ChangeDirection.same) ...[
+                          const SizedBox(width: 4),
+                          Icon(
+                            c.change.direction == ChangeDirection.up
+                                ? Icons.arrow_upward_rounded
+                                : Icons.arrow_downward_rounded,
+                            size: 16,
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _dateSpan(
+                        c.previous.date,
+                        c.latest.date,
+                        locale: l10n.localeName,
                       ),
-                    ],
+                      style: secondary,
+                    ),
                   ],
                 ),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _changeLine(c),
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                    ),
-                    if (c.change.direction != ChangeDirection.same) ...[
-                      const SizedBox(width: 4),
-                      Icon(
-                        c.change.direction == ChangeDirection.up
-                            ? Icons.arrow_upward_rounded
-                            : Icons.arrow_downward_rounded,
-                        size: 16,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ],
-                  ],
-                ),
-                Text(
-                  _dateSpan(
-                    c.previous.date,
-                    c.latest.date,
-                    locale: l10n.localeName,
-                  ),
-                  style: secondary,
-                ),
-              ],
+              ),
+          ],
+        ),
+        if (remainingCount > 0) ...[
+          const SizedBox(height: 4),
+          TextButton.icon(
+            key: const ValueKey('visit_changes_toggle'),
+            onPressed: () => setState(() => _showAll = !_showAll),
+            icon: Icon(
+              _showAll ? Icons.expand_less_rounded : Icons.expand_more_rounded,
+              size: 18,
+            ),
+            label: Text(
+              _showAll
+                  ? l10n.visitPrepShowFewerChanges
+                  : l10n.visitPrepShowMoreChanges(remainingCount),
             ),
           ),
+        ],
       ],
     );
   }
@@ -541,51 +848,85 @@ class _BetweenVisitsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     return Column(
       key: const ValueKey('visit_between'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeading(l10n.visitPrepBetweenVisitsTitle),
-        for (final m in facts.betweenVisits)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
+        SectionHeader(title: l10n.visitPrepBetweenVisitsTitle),
+        SegmentedListGroup(
+          children: [
+            for (final m in facts.betweenVisits)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        '${m['metric']}',
-                        style: theme.textTheme.titleSmall,
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${m['metric']}',
+                            style: theme.textTheme.titleSmall,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          visitValueWithUnit(
+                            m['average'],
+                            m['unit'] == null
+                                ? null
+                                : humanizeUnits('${m['unit']}'),
+                          ),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(height: 2),
                     Text(
-                      visitValueWithUnit(
-                        m['average'],
-                        m['unit'] == null
-                            ? null
-                            : humanizeUnits('${m['unit']}'),
+                      _support(l10n, m),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                      style: theme.textTheme.titleMedium,
                     ),
                   ],
                 ),
-                Text(
-                  _support(l10n, m),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+              ),
+            for (final gap in facts.gaps)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
                 ),
-              ],
-            ),
-          ),
-        for (final gap in facts.gaps)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(visitGapText(gap), style: theme.textTheme.bodyMedium),
-          ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.info_outline_rounded,
+                        size: 16,
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        visitGapText(gap),
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -614,27 +955,26 @@ class _QuestionsSection extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _SectionHeading(l10n.visitPrepQuestionsTitle),
+        SectionHeader(
+          title: l10n.visitPrepQuestionsTitle,
+          padding: EdgeInsets.only(bottom: questions.isNotEmpty ? 2 : 8),
+        ),
         if (questions.isNotEmpty) ...[
-          const SizedBox(height: 2),
           Text(
             l10n.visitPrepQuestionsHint,
             style: theme.textTheme.bodySmall?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
+          const SizedBox(height: 8),
         ],
-        const SizedBox(height: 8),
         SegmentedListGroup(
           children: [
             for (final question in questions)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: _QuestionTile(
-                  key: ValueKey('question_${question.id}'),
-                  question: question,
-                  controller: controller,
-                ),
+              _QuestionTile(
+                key: ValueKey('question_${question.id}'),
+                question: question,
+                controller: controller,
               ),
           ],
         ),
@@ -667,8 +1007,22 @@ class _QuestionsSection extends StatelessWidget {
   }
 }
 
-/// A question row: tap crosses it off or restores it, long-press edits it in
-/// place.
+String _questionKindLabel(AppLocalizations l10n, QuestionKind? kind) =>
+    switch (kind) {
+      QuestionKind.labChange ||
+      QuestionKind.mixedOverflow => l10n.visitPrepQuestionKindLabChange,
+      QuestionKind.notRetested => l10n.visitPrepQuestionKindFollowUp,
+      QuestionKind.homeMetricChange => l10n.visitPrepQuestionKindHomeTrend,
+      QuestionKind.hba1cDifference => l10n.visitPrepQuestionKindGlucoseCheck,
+      QuestionKind.inRangeTrend => l10n.visitPrepQuestionKindTrend,
+      QuestionKind.betweenVisits => l10n.visitPrepQuestionKindBetweenVisits,
+      QuestionKind.gap => l10n.visitPrepQuestionKindTrackingGap,
+      QuestionKind.routine => l10n.visitPrepQuestionKindRoutine,
+      null => l10n.visitPrepQuestionKindCustom,
+    };
+
+/// A question row: tap toggles inclusion in the PDF, long-press or the edit
+/// icon edits it in place.
 class _QuestionTile extends StatefulWidget {
   const _QuestionTile({
     super.key,
@@ -715,9 +1069,10 @@ class _QuestionTileState extends State<_QuestionTile> {
     final l10n = context.l10n;
     final id = widget.question.id;
     final theme = Theme.of(context);
+    final colors = theme.colorScheme;
     if (_editing) {
       return Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -739,9 +1094,8 @@ class _QuestionTileState extends State<_QuestionTile> {
       );
     }
     final included = widget.question.selected;
-    final style = theme.textTheme.bodyLarge;
+    final bodyStyle = theme.textTheme.bodyMedium?.copyWith(height: 1.35);
     return Semantics(
-      excludeSemantics: true,
       button: true,
       label: widget.question.text,
       value: included
@@ -751,29 +1105,78 @@ class _QuestionTileState extends State<_QuestionTile> {
       customSemanticsActions: {
         CustomSemanticsAction(label: l10n.commonEdit): _startEditing,
       },
-      child: InkWell(
-        onTap: _toggle,
-        onLongPress: _startEditing,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            child: SizedBox(
-              width: double.infinity,
-              child: Text(
-                widget.question.text,
-                style: included
-                    ? style
-                    : style?.copyWith(
-                        decoration: TextDecoration.lineThrough,
-                        color: theme.colorScheme.onSurfaceVariant.withValues(
-                          alpha: 0.6,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: ExcludeSemantics(
+              child: InkWell(
+                onTap: _toggle,
+                onLongPress: _startEditing,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Icon(
+                            included
+                                ? Icons.check_circle_rounded
+                                : Icons.radio_button_unchecked_rounded,
+                            size: 20,
+                            color: included ? colors.primary : colors.outline,
+                          ),
                         ),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _questionKindLabel(l10n, widget.question.kind),
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: included
+                                      ? colors.onSurfaceVariant
+                                      : colors.onSurfaceVariant.withValues(
+                                          alpha: 0.6,
+                                        ),
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                widget.question.text,
+                                style: included
+                                    ? bodyStyle
+                                    : bodyStyle?.copyWith(
+                                        decoration: TextDecoration.lineThrough,
+                                        color: colors.onSurfaceVariant
+                                            .withValues(alpha: 0.6),
+                                      ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
-        ),
+          IconButton(
+            key: ValueKey('question_edit_$id'),
+            tooltip: l10n.visitPrepEditQuestionTooltip,
+            onPressed: _startEditing,
+            icon: Icon(
+              Icons.edit_rounded,
+              size: 18,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }

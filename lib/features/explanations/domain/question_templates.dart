@@ -48,9 +48,21 @@ class VisitQuestion extends Equatable {
   List<Object?> get props => [id, kind, text, selected];
 }
 
-/// Generates prioritized visit-prep questions via the 4-stage Reiter & Dale
-/// NLG pipeline.
-List<VisitQuestion> buildVisitQuestions(
+class VisitPrepNarrative {
+  const VisitPrepNarrative({
+    required this.summary,
+    required this.summaryKind,
+    required this.questions,
+  });
+
+  final String summary;
+  final VisitSummaryKind summaryKind;
+  final List<VisitQuestion> questions;
+}
+
+/// Generates a structured visit-prep summary and prioritized questions via the
+/// 4-stage Reiter & Dale NLG pipeline.
+VisitPrepNarrative buildVisitNarrative(
   VisitFacts facts, {
   required DateTime today,
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
@@ -62,8 +74,26 @@ List<VisitQuestion> buildVisitQuestions(
     strings: strings,
     today: today,
   );
-  return [
-    for (final q in narrative.questions)
-      VisitQuestion(id: q.id, kind: _mapQuestionKind(q.kind), text: q.text),
-  ];
+  return VisitPrepNarrative(
+    summary: narrative.summary,
+    summaryKind: narrative.summaryKind,
+    questions: [
+      for (final q in narrative.questions)
+        VisitQuestion(id: q.id, kind: _mapQuestionKind(q.kind), text: q.text),
+    ],
+  );
 }
+
+/// Generates prioritized visit-prep questions via the 4-stage Reiter & Dale
+/// NLG pipeline.
+List<VisitQuestion> buildVisitQuestions(
+  VisitFacts facts, {
+  required DateTime today,
+  MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
+  NarrativeStrings strings = const EnglishNarrativeStrings(),
+}) => buildVisitNarrative(
+  facts,
+  today: today,
+  mpIndex: mpIndex,
+  strings: strings,
+).questions;

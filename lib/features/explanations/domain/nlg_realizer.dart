@@ -53,9 +53,14 @@ ReportNarrative realizeReportStructured(
   NarrativeStrings strings = const EnglishNarrativeStrings(),
 }) {
   if (plan.summaryKind == ReportSummaryKind.empty) {
+    final text = strings.reportNoFlagsBullet();
     return ReportNarrative(
       summary: strings.reportEmptySummary(),
-      highlights: [strings.reportNoFlagsBullet()],
+      highlights: [text],
+      summaryKind: ReportSummaryKind.empty,
+      highlightItems: [
+        ReportHighlight(kind: ReportHighlightKind.allClear, text: text),
+      ],
     );
   }
 
@@ -109,13 +114,29 @@ ReportNarrative realizeReportStructured(
     ),
   };
 
-  final highlights = <String>[
+  final highlightItems = <ReportHighlight>[
     for (final cluster in plan.clusters)
-      _realizeReportCluster(cluster, strings: strings),
+      ReportHighlight(
+        kind: cluster.severity == Severity.critical
+            ? ReportHighlightKind.critical
+            : ReportHighlightKind.outside,
+        text: _realizeReportCluster(cluster, strings: strings),
+      ),
     for (final overflow in plan.overflowPlans)
-      strings.reportOverflowBullet(overflow, maxWords: maxReportBulletWords),
+      ReportHighlight(
+        kind: overflow.severity == Severity.critical
+            ? ReportHighlightKind.critical
+            : ReportHighlightKind.outside,
+        text: strings.reportOverflowBullet(
+          overflow,
+          maxWords: maxReportBulletWords,
+        ),
+      ),
     for (final obs in plan.nonActionableNoteItems)
-      strings.reportNonActionableBullet(obs),
+      ReportHighlight(
+        kind: ReportHighlightKind.note,
+        text: strings.reportNonActionableBullet(obs),
+      ),
   ];
 
   if (plan.improvedToNormal.isNotEmpty) {
@@ -125,8 +146,11 @@ ReportNarrative realizeReportStructured(
             plan.improvedToNormal.first.name,
           )
         : null;
-    highlights.add(
-      strings.reportImprovedBullet(plan.improvedToNormal, soloPhrase),
+    highlightItems.add(
+      ReportHighlight(
+        kind: ReportHighlightKind.improved,
+        text: strings.reportImprovedBullet(plan.improvedToNormal, soloPhrase),
+      ),
     );
   }
 
@@ -137,13 +161,24 @@ ReportNarrative realizeReportStructured(
             plan.notableInRangeShifts.first.name,
           )
         : null;
-    highlights.add(
-      strings.reportNotableShiftBullet(plan.notableInRangeShifts, soloPhrase),
+    highlightItems.add(
+      ReportHighlight(
+        kind: ReportHighlightKind.notableShift,
+        text: strings.reportNotableShiftBullet(
+          plan.notableInRangeShifts,
+          soloPhrase,
+        ),
+      ),
     );
   }
 
-  if (highlights.isEmpty) {
-    highlights.add(strings.reportNoFlagsBullet());
+  if (highlightItems.isEmpty) {
+    highlightItems.add(
+      ReportHighlight(
+        kind: ReportHighlightKind.allClear,
+        text: strings.reportNoFlagsBullet(),
+      ),
+    );
   }
 
   if (plan.aroundGroups.isNotEmpty) {
@@ -151,10 +186,19 @@ ReportNarrative realizeReportStructured(
       plan.aroundGroups,
       maxWords: maxReportBulletWords,
     );
-    if (line.isNotEmpty) highlights.add(line);
+    if (line.isNotEmpty) {
+      highlightItems.add(
+        ReportHighlight(kind: ReportHighlightKind.context, text: line),
+      );
+    }
   }
 
-  return ReportNarrative(summary: summary, highlights: highlights);
+  return ReportNarrative(
+    summary: summary,
+    highlights: [for (final h in highlightItems) h.text],
+    summaryKind: plan.summaryKind,
+    highlightItems: highlightItems,
+  );
 }
 
 String realizeReport(
@@ -427,7 +471,11 @@ VisitNarrative realizeVisitStructured(
     }
   }
 
-  return VisitNarrative(summary: summary, questions: questions);
+  return VisitNarrative(
+    summary: summary,
+    questions: questions,
+    summaryKind: plan.summaryKind,
+  );
 }
 
 String realizeVisit(

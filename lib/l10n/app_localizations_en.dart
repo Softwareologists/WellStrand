@@ -2357,7 +2357,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get explanationsUnableToExplain =>
-      'Unable to explain this report right now.';
+      'Unable to load report summary right now.';
+
+  @override
+  String get explanationsReportSummaryTitle => 'Report summary';
+
+  @override
+  String get explanationsStatusUrgent => 'Prompt review';
+
+  @override
+  String get explanationsStatusReview => 'Needs review';
+
+  @override
+  String get explanationsStatusInRange => 'All in range';
+
+  @override
+  String get explanationsStatusOverview => 'Overview';
+
+  @override
+  String explanationsShowMoreHighlights(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count more points',
+      one: 'Show 1 more point',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get explanationsShowFewerHighlights => 'Show fewer';
 
   @override
   String explanationsDisclaimer(String appName) {
@@ -2572,6 +2601,69 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visitPrepWhatChangedTitle => 'What changed';
+
+  @override
+  String get visitPrepSummaryTitle => 'Visit summary';
+
+  @override
+  String visitPrepSummaryChangedCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count changes',
+      one: '1 change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String visitPrepSummaryQuestionsCount(int selected, int total) {
+    return '$selected of $total questions';
+  }
+
+  @override
+  String visitPrepShowMoreChanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Show $count more changes',
+      one: 'Show 1 more change',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get visitPrepShowFewerChanges => 'Show fewer';
+
+  @override
+  String get visitPrepEditQuestionTooltip => 'Edit question';
+
+  @override
+  String get visitPrepQuestionKindLabChange => 'Lab change';
+
+  @override
+  String get visitPrepQuestionKindFollowUp => 'Follow-up';
+
+  @override
+  String get visitPrepQuestionKindHomeTrend => 'Home trend';
+
+  @override
+  String get visitPrepQuestionKindGlucoseCheck => 'Glucose check';
+
+  @override
+  String get visitPrepQuestionKindTrend => 'In-range trend';
+
+  @override
+  String get visitPrepQuestionKindBetweenVisits => 'Between visits';
+
+  @override
+  String get visitPrepQuestionKindTrackingGap => 'Tracking gap';
+
+  @override
+  String get visitPrepQuestionKindRoutine => 'Routine';
+
+  @override
+  String get visitPrepQuestionKindCustom => 'Your question';
 
   @override
   String get visitPrepBetweenVisitsTitle => 'Between visits';

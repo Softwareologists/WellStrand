@@ -774,11 +774,35 @@ class VisitMicroPlan {
   final List<VisitQuestionPlan> questions;
 }
 
+enum ReportHighlightKind {
+  critical,
+  outside,
+  improved,
+  notableShift,
+  note,
+  context,
+  allClear,
+}
+
+class ReportHighlight {
+  const ReportHighlight({required this.kind, required this.text});
+
+  final ReportHighlightKind kind;
+  final String text;
+}
+
 class ReportNarrative {
-  const ReportNarrative({required this.summary, required this.highlights});
+  const ReportNarrative({
+    required this.summary,
+    required this.highlights,
+    this.summaryKind = ReportSummaryKind.allNormal,
+    this.highlightItems = const [],
+  });
 
   final String summary;
   final List<String> highlights;
+  final ReportSummaryKind summaryKind;
+  final List<ReportHighlight> highlightItems;
 
   String toWireText() => [
     'SUMMARY:',
@@ -801,10 +825,15 @@ class VisitQuestionItem {
 }
 
 class VisitNarrative {
-  const VisitNarrative({required this.summary, required this.questions});
+  const VisitNarrative({
+    required this.summary,
+    required this.questions,
+    this.summaryKind = VisitSummaryKind.quiet,
+  });
 
   final String summary;
   final List<VisitQuestionItem> questions;
+  final VisitSummaryKind summaryKind;
 
   String toWireText() => [
     'SUMMARY:',

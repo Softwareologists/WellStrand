@@ -1672,7 +1672,21 @@
   "qrSendSpeedNormal": "Normal",
   "qrSendSpeedFast": "Fast",
   "explanationsExplainReport": "Explain this report",
-  "explanationsUnableToExplain": "Unable to explain this report right now.",
+  "explanationsUnableToExplain": "Unable to load report summary right now.",
+  "explanationsReportSummaryTitle": "Report summary",
+  "explanationsStatusUrgent": "Prompt review",
+  "explanationsStatusReview": "Needs review",
+  "explanationsStatusInRange": "All in range",
+  "explanationsStatusOverview": "Overview",
+  "explanationsShowMoreHighlights": "{count, plural, =1{Show 1 more point} other{Show {count} more points}}",
+  "@explanationsShowMoreHighlights": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationsShowFewerHighlights": "Show fewer",
   "explanationsDisclaimer": "{appName} explains your results in plain words. It doesn't give medical advice. Talk to your doctor about what your results mean for you.",
   "@explanationsDisclaimer": {
     "placeholders": {
@@ -1896,6 +1910,45 @@
     }
   },
   "visitPrepWhatChangedTitle": "What changed",
+  "visitPrepSummaryTitle": "Visit summary",
+  "visitPrepSummaryChangedCount": "{count, plural, =1{1 change} other{{count} changes}}",
+  "@visitPrepSummaryChangedCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepSummaryQuestionsCount": "{selected} of {total} questions",
+  "@visitPrepSummaryQuestionsCount": {
+    "placeholders": {
+      "selected": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepShowMoreChanges": "{count, plural, =1{Show 1 more change} other{Show {count} more changes}}",
+  "@visitPrepShowMoreChanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "visitPrepShowFewerChanges": "Show fewer",
+  "visitPrepEditQuestionTooltip": "Edit question",
+  "visitPrepQuestionKindLabChange": "Lab change",
+  "visitPrepQuestionKindFollowUp": "Follow-up",
+  "visitPrepQuestionKindHomeTrend": "Home trend",
+  "visitPrepQuestionKindGlucoseCheck": "Glucose check",
+  "visitPrepQuestionKindTrend": "In-range trend",
+  "visitPrepQuestionKindBetweenVisits": "Between visits",
+  "visitPrepQuestionKindTrackingGap": "Tracking gap",
+  "visitPrepQuestionKindRoutine": "Routine",
+  "visitPrepQuestionKindCustom": "Your question",
   "visitPrepBetweenVisitsTitle": "Between visits",
   "visitPrepDayCount": "{count, plural, =1{1 day} other{{count} days}}",
   "@visitPrepDayCount": {

@@ -64,16 +64,22 @@ class VisitPrepService {
         end: period.end,
       );
 
-  List<VisitQuestion> templateQuestions(
+  VisitPrepNarrative buildNarrative(
     VisitFacts facts, {
     required DateTime today,
     NarrativeStrings strings = const EnglishNarrativeStrings(),
-  }) => buildVisitQuestions(
+  }) => buildVisitNarrative(
     facts,
     today: today,
     mpIndex: MedlinePlusIndex.fromRepository(this.facts.knowledge),
     strings: strings,
   );
+
+  List<VisitQuestion> templateQuestions(
+    VisitFacts facts, {
+    required DateTime today,
+    NarrativeStrings strings = const EnglishNarrativeStrings(),
+  }) => buildNarrative(facts, today: today, strings: strings).questions;
 
   /// Template questions for a new period, keeping what the user did with the
   /// ones that stay: the ticked state always, and the text when the user

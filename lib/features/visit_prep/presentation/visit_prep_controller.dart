@@ -4,6 +4,7 @@ import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
@@ -58,6 +59,8 @@ class VisitPrepState {
     required this.baseline,
     required this.notes,
     required this.savedVisits,
+    this.summary = '',
+    this.summaryKind = VisitSummaryKind.quiet,
     this.isSaved = false,
     this.busy = false,
   });
@@ -74,6 +77,8 @@ class VisitPrepState {
   final List<VisitQuestion> baseline;
   final String notes;
   final List<VisitPrep> savedVisits;
+  final String summary;
+  final VisitSummaryKind summaryKind;
   final bool isSaved;
   final bool busy;
 
@@ -96,6 +101,8 @@ class VisitPrepState {
     List<VisitQuestion>? baseline,
     String? notes,
     List<VisitPrep>? savedVisits,
+    String? summary,
+    VisitSummaryKind? summaryKind,
     bool? isSaved,
     bool? busy,
   }) => VisitPrepState(
@@ -109,6 +116,8 @@ class VisitPrepState {
     baseline: baseline ?? this.baseline,
     notes: notes ?? this.notes,
     savedVisits: savedVisits ?? this.savedVisits,
+    summary: summary ?? this.summary,
+    summaryKind: summaryKind ?? this.summaryKind,
     isSaved: isSaved ?? this.isSaved,
     busy: busy ?? this.busy,
   );
@@ -157,7 +166,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     final facts = await service.factsFor(_args.profileId, period);
     if (facts is Failure<VisitFacts>) throw facts.error;
     final value = (facts as Success<VisitFacts>).value;
-    final built = service.templateQuestions(
+    final narrative = service.buildNarrative(
       value,
       today: today,
       strings: strings,
@@ -174,10 +183,12 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
           open?.visitDate ?? DateTime(today.year, today.month, today.day),
       period: period,
       facts: value,
-      questions: open?.questions ?? built,
-      baseline: open == null ? built : const [],
+      questions: open?.questions ?? narrative.questions,
+      baseline: open == null ? narrative.questions : const [],
       notes: open?.notes ?? '',
       savedVisits: begun.saved,
+      summary: narrative.summary,
+      summaryKind: narrative.summaryKind,
       isSaved: open != null,
     );
   }
@@ -205,22 +216,27 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   Future<void> refreshTemplateLanguage(NarrativeStrings strings) async {
     final current = _disposed ? null : state.value;
-    if (current == null || current.isSaved || current.baseline.isEmpty) return;
+    if (current == null) return;
     final service = await ref.read(visitPrepServiceProvider.future);
     final today = ref.read(visitPrepNowProvider)();
-    final built = service.templateQuestions(
+    final narrative = service.buildNarrative(
       current.facts,
       today: today,
       strings: strings,
     );
+    final updateQuestions = !current.isSaved && current.baseline.isNotEmpty;
     _update(
       (s) => s.copyWith(
-        questions: service.mergeQuestions(
-          current: s.questions,
-          baseline: s.baseline,
-          built: built,
-        ),
-        baseline: built,
+        summary: narrative.summary,
+        summaryKind: narrative.summaryKind,
+        questions: updateQuestions
+            ? service.mergeQuestions(
+                current: s.questions,
+                baseline: s.baseline,
+                built: narrative.questions,
+              )
+            : null,
+        baseline: updateQuestions ? narrative.questions : null,
       ),
     );
   }
@@ -239,7 +255,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     if (facts is Failure<VisitFacts> || generation != _generation) return;
     final value = (facts as Success<VisitFacts>).value;
     final today = ref.read(visitPrepNowProvider)();
-    final built = service.templateQuestions(
+    final narrative = service.buildNarrative(
       value,
       today: today,
       strings: strings,
@@ -249,12 +265,14 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
         origin: PeriodOrigin.custom,
         period: period,
         facts: value,
+        summary: narrative.summary,
+        summaryKind: narrative.summaryKind,
         questions: service.mergeQuestions(
           current: s.questions,
           baseline: s.baseline,
-          built: built,
+          built: narrative.questions,
         ),
-        baseline: built,
+        baseline: narrative.questions,
       ),
     );
   }
