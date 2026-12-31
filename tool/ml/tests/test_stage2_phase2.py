@@ -103,7 +103,7 @@ def test_around_this_test_relevance_and_abnormal_vitals() -> None:
         {"label": "Cycle day", "value": "day 15", "window": "at draw date"},
     ]
 
-    # Glycemic flag keeps metabolic context, drops irrelevant cycle day 15.
+    # Glycemic flag drops routine normal vitals AND cycle day 15.
     glycemic = {
         "resultCount": 1,
         "results": [_obs("Hemoglobin A1c", "4548-4", "5.9", "%", "high", "Blood Sugar & Metabolic", range_text="4–5.6")],
@@ -111,11 +111,19 @@ def test_around_this_test_relevance_and_abnormal_vitals() -> None:
     }
     g_plan = determine_report_content(glycemic)
     assert all(isinstance(a, AroundContextItem) for a in g_plan.around_context)
-    assert [a.label for a in g_plan.around_context] == [
-        "Exercise minutes",
-        "Weight",
-        "Average daily steps",
-        "Average blood pressure",
+    assert g_plan.around_context == ()
+
+    # Abnormal vital IS kept on non-critical abnormal report.
+    glycemic_abn = {
+        "resultCount": 1,
+        "results": [_obs("Hemoglobin A1c", "4548-4", "5.9", "%", "high", "Blood Sugar & Metabolic", range_text="4–5.6")],
+        "aroundThisTest": [
+            *around,
+            {"label": "Average blood pressure", "value": "148/92 mmHg", "window": "7 days before"},
+        ],
+    }
+    assert [(a.label, a.value) for a in determine_report_content(glycemic_abn).around_context] == [
+        ("Average blood pressure", "148/92 mmHg"),
     ]
 
     # Hematology keeps cycle day, drops exercise/steps/weight/normal BP.
@@ -126,19 +134,15 @@ def test_around_this_test_relevance_and_abnormal_vitals() -> None:
     }
     assert [a.label for a in determine_report_content(cbc).around_context] == ["Cycle day"]
 
-    # Urine blood specifically allows cycle day.
+    # Urine blood specifically allows cycle day (dropping normal weight and normal BP).
     urine_blood = {
         "resultCount": 1,
         "results": [_obs("Urine Blood", "5794-3", "Small", "", "abnormal", "Urine Analysis")],
         "aroundThisTest": around,
     }
-    assert [a.label for a in determine_report_content(urine_blood).around_context] == [
-        "Weight",
-        "Average blood pressure",
-        "Cycle day",
-    ]
+    assert [a.label for a in determine_report_content(urine_blood).around_context] == ["Cycle day"]
 
-    # All-normal report drops routine context but preserves abnormal vitals.
+    # All-normal report suppresses aroundThisTest completely (no abnormal lab for context to elaborate on).
     all_normal = {
         "resultCount": 1,
         "results": [_obs("TSH", "3016-3", "2.0", "uIU/mL", "normal", "Thyroid Panel", range_text="0.4–4")],
@@ -151,13 +155,7 @@ def test_around_this_test_relevance_and_abnormal_vitals() -> None:
             {"label": "Cycle day", "value": "day 15", "window": "at draw date"},
         ],
     }
-    kept_labels = [(a.label, a.value) for a in determine_report_content(all_normal).around_context]
-    assert kept_labels == [
-        ("Average blood pressure", "148/92 mmHg"),
-        ("Average sleep", "5.4 hrs"),
-        ("Resting heart rate", "104 bpm"),
-        ("Average daily steps", "2,400"),
-    ]
+    assert determine_report_content(all_normal).around_context == ()
 
 
 def test_home_metric_polarity_suppression_and_salience() -> None:
@@ -211,7 +209,7 @@ def test_home_metric_polarity_suppression_and_salience() -> None:
         ("Systolic blood pressure", HomeMetricPolarity.BENIGN_IMPROVEMENT),
     ]
 
-    # Sleep 9.0 -> 12.0 hrs on quiet visit is NEUTRAL and must NOT be praised.
+    # Sleep 9.0 -> 12.0 hrs (hypersomnia) is flagged ADVERSE and clinically salient.
     vis_hypersomnia = {
         "period": {"start": "1 Jan 2026", "end": "12 Jun 2026"},
         "changes": [],
@@ -220,11 +218,29 @@ def test_home_metric_polarity_suppression_and_salience() -> None:
         ],
     }
     plan_hyper = determine_visit_content(vis_hypersomnia)
-    assert plan_hyper.home_metric_changes[0].polarity == HomeMetricPolarity.NEUTRAL
+    assert plan_hyper.home_metric_changes[0].polarity == HomeMetricPolarity.ADVERSE
+    assert plan_hyper.home_metric_changes[0].is_clinically_salient is True
     out_hyper = generate_visit_narrative(vis_hypersomnia)
     assert "does that look good" not in out_hyper.lower()
     assert "should we talk about that?" in out_hyper
     assert verify_narrative("visit_prep", vis_hypersomnia, out_hyper).ok
+
+    # Steep normotensive BP/RHR plunges are flagged ADVERSE and clinically salient; weight loss is NEUTRAL & salient.
+    vis_plunges = {
+        "period": {"start": "1 Jan 2026", "end": "12 Jun 2026"},
+        "changes": [],
+        "homeMetricChanges": [
+            {"metric": "Systolic blood pressure", "previousAverage": "120", "currentAverage": "91", "unit": "mmHg"},
+            {"metric": "Resting heart rate", "previousAverage": "72", "currentAverage": "53", "unit": "bpm"},
+            {"metric": "Weight", "previousAverage": "80.0", "currentAverage": "72.0", "unit": "kg"},
+        ],
+    }
+    pl_plan = determine_visit_content(vis_plunges)
+    assert [(h.metric, h.polarity, h.is_clinically_salient) for h in pl_plan.home_metric_changes] == [
+        ("Systolic blood pressure", HomeMetricPolarity.ADVERSE, True),
+        ("Resting heart rate", HomeMetricPolarity.ADVERSE, True),
+        ("Weight", HomeMetricPolarity.NEUTRAL, True),
+    ]
 
     # "sys/dia" BP pairs check both systolic & diastolic thresholds and deltas.
     vis_bp_pairs = {
@@ -271,10 +287,28 @@ def test_gaps_and_between_visits_dedup_and_no_stage2_preslicing() -> None:
     plan = determine_visit_content(facts)
     assert isinstance(plan.hba1c, Hba1cDiscordance)
     assert len(plan.home_metric_changes) == 4  # no [:3] truncation
-    assert all(isinstance(b, BetweenVisitMetric) for b in plan.between_visits)
-    assert [b.metric for b in plan.between_visits] == ["Weight", "Systolic blood pressure"]
+    # Quiet-visit gating suppresses betweenVisits when hba1c or homeMetricChanges exist.
+    assert plan.between_visits == ()
     assert all(isinstance(g, TrackingGap) for g in plan.gaps)
-    assert [g.metric for g in plan.gaps] == ["Mood", "Hydration", "Caffeine"]  # no [:2] truncation
+    assert [g.metric for g in plan.gaps] == ["Weight", "Mood", "Hydration", "Caffeine"]  # no [:2] truncation
+
+    # On a quiet visit with no labs/hba1c/trends/home changes, betweenVisits & gap dedup work.
+    quiet_bv = {
+        "period": {"start": "1 Jan 2026", "end": "12 Jun 2026"},
+        "changes": [],
+        "betweenVisits": [
+            {"metric": "Weight", "average": "75.0", "days": 30, "unit": "kg"},
+            {"metric": "Blood pressure", "average": "118/76", "days": 30, "unit": "mmHg"},
+        ],
+        "notRecordedRecently": [
+            {"metric": "Weight", "lastReading": "1 Jan 2026"},
+            {"metric": "Diastolic blood pressure", "lastReading": "1 Jan 2026"},
+            {"metric": "Mood", "lastReading": "1 Jan 2026"},
+        ],
+    }
+    q_plan = determine_visit_content(quiet_bv)
+    assert [b.metric for b in q_plan.between_visits] == ["Weight", "Blood pressure"]
+    assert [g.metric for g in q_plan.gaps] == ["Mood"]  # bp covers diastolic_bp
 
 
 def test_notable_in_range_shift_surfacing_and_collapsing() -> None:
@@ -310,8 +344,8 @@ def test_notable_in_range_shift_surfacing_and_collapsing() -> None:
     }
     assert determine_report_content(ldl_mid).notable_in_range_shifts == ()
 
-    # Hemoglobin 16 -> 12.2 vs 12–17.5: 23.75% relative drop (<30% threshold) -> collapsed.
-    hgb_23 = {
+    # Hemoglobin 16 -> 12.2 vs 12–17.5: 69% of span (>=45% span-fraction threshold) -> surfaced.
+    hgb_span = {
         "resultCount": 1,
         "results": [
             _obs(
@@ -320,7 +354,19 @@ def test_notable_in_range_shift_surfacing_and_collapsing() -> None:
             ),
         ],
     }
-    assert determine_report_content(hgb_23).notable_in_range_shifts == ()
+    assert [o.name for o in determine_report_content(hgb_span).notable_in_range_shifts] == ["Hemoglobin"]
+
+    # Hemoglobin 14.0 -> 12.2 vs 12–17.5: 32.7% of span (<45% span-fraction threshold) -> collapsed.
+    hgb_small = {
+        "resultCount": 1,
+        "results": [
+            _obs(
+                "Hemoglobin", "718-7", "12.2", "g/dL", "normal", "Complete Blood Count",
+                range_text="12–17.5", previous={"value": "14.0", "date": "1 Jan 2025"},
+            ),
+        ],
+    }
+    assert determine_report_content(hgb_small).notable_in_range_shifts == ()
 
     # Favorable ALT 48 -> 12 vs 7–55 (high-only moving down) -> collapsed.
     alt_down = {

@@ -75,7 +75,45 @@ def test_status_precedence_unitless_and_direction_consistency() -> None:
     assert classify_result_triage_detail(_obs("Calcium", "17861-6", "14.5", "mg/dL", "critical")) == ("critical", "high")
     assert classify_result_triage_detail(_obs("Calcium", "17861-6", "5.5", "mg/dL", "critical")) == ("critical", "low")
     assert classify_result_triage_detail(_obs("Troponin I", "10839-9", "5.2", "ng/mL", "critical", range_text="<0.04")) == ("critical", "high")
-    assert classify_result_triage_detail(_obs("Troponin I", "10839-9", "5.2", "ng/mL", "critical")) == ("critical", None)
+    assert classify_result_triage_detail(_obs("Troponin I", "10839-9", "5.2", "ng/mL", "critical")) == ("critical", "high")
+
+    # status="normal" contradicting its own reference range escalates panic values.
+    assert classify_result_triage_detail(_obs("eGFR", "33914-3", "12", "mL/min/1.73m2", "normal", range_text="60–150")) == ("critical", "low")
+    assert classify_result_triage_detail(_obs("Potassium", "2823-3", "6.6", "mmol/L", "normal", range_text="3.5–5.1")) == ("critical", "high")
+
+    # Low HbA1c and low ALP are actionable (two-sided), never non_actionable_side.
+    assert classify_result_triage_detail(_obs("Hemoglobin A1c", "4548-4", "3.6", "%", "low", range_text="4–5.6")) == ("actionable", None)
+    assert classify_result_triage_detail(_obs("Alkaline Phosphatase", "6768-6", "25", "U/L", "low", range_text="44–147")) == ("actionable", None)
+
+    # Free T4, ALT/AST > 1000, Chloride, Lipase critical bounds + high-only cardiac markers.
+    assert classify_result_triage_detail(_obs("Free T4", "3024-7", "0.2", "ng/dL", "low", range_text="0.8–1.8")) == ("critical", "low")
+    assert classify_result_triage_detail(_obs("ALT", "1742-6", "1250", "U/L", "high")) == ("critical", "high")
+    assert classify_result_triage_detail(_obs("Chloride", "2075-0", "75", "mmol/L", "low")) == ("critical", "low")
+    assert classify_result_triage_detail(_obs("Lipase", "3040-3", "700", "U/L", "high")) == ("critical", "high")
+    assert classify_result_triage_detail(_obs("Troponin I", "10839-9", "0.001", "ng/mL", "low")) == ("non_actionable_side", None)
+    assert classify_result_triage_detail(_obs("BNP", "30934-4", "2", "pg/mL", "low")) == ("non_actionable_side", None)
+
+    # Censored HDL >80 stays actionable; eGFR >60 vs 60-150 with unknown status is normal.
+    assert classify_result_triage_detail(_obs("HDL Cholesterol", "2085-9", ">80", "mg/dL", "high")) == ("actionable", None)
+    assert classify_result_triage_detail(_obs("HDL Cholesterol", "2085-9", "<90", "mg/dL", "high")) == ("non_actionable_side", None)
+    assert classify_result_triage_detail(_obs("eGFR", "33914-3", ">60", "mL/min/1.73m2", "unknown", range_text="60–150")) == ("normal", None)
+
+    # Cross-unit comparison: equivalent K/uL vs 10*3/uL preserves improved_to_normal & change_direction.
+    wbc_cross = normalize_observation(
+        _obs("White Blood Cell Count", "6690-2", "5.7", "10*3/uL", "normal", "Complete Blood Count",
+             range_text="4–11", previous={"value": "12.5", "unit": "K/uL", "status": "unknown"})
+    )
+    assert wbc_cross.improved_to_normal is True
+    assert wbc_cross.change_direction == ChangeDirection.IMPROVED_TO_NORMAL
+
+    # Embedded unit in range_text converts canonically when compatible, and returns None when incompatible.
+    assert compare_value_to_range("100", "0.6–1.3 mg/dL", unit="umol/L", code="2160-0", name_lower="creatinine") is None
+    assert compare_value_to_range("120", "0.6–1.3 mg/dL", unit="umol/L", code="2160-0", name_lower="creatinine") == "high"
+    assert compare_value_to_range("120", "0.6–1.3 mg/dL", unit="foo/bar", code="2160-0", name_lower="creatinine") is None
+
+    # Trailing % parses numerically in Stage 1 normalizer.
+    a1c_pct = normalize_observation(_obs("Hemoglobin A1c", "4548-4", "5.8%", "%", "high", "Blood Sugar & Metabolic", range_text="4–5.6%"))
+    assert a1c_pct.is_qualitative is False and a1c_pct.numeric_value == 5.8
 
     # Direction consistency: crit_low must not override high; crit_high must not override low.
     assert classify_result_triage_detail(_obs("WBC", "6690-2", "1.5", "10*3/uL", "high")) == ("actionable", None)
@@ -266,8 +304,14 @@ def test_cause_taxonomy_correlation_and_typed_schema_adapters() -> None:
     assert resolve_candidate_causes("2132-9", "Vitamin B12", "Other Results", mp_index=idx) == (CauseId.VITAMINS_NUTRIENTS,)
     assert resolve_candidate_causes("10839-9", "Troponin I", "Other Results", mp_index=idx) == (CauseId.CARDIAC_MARKERS,)
     assert resolve_candidate_causes("30934-4", "BNP", "Other Results", mp_index=idx) == (CauseId.CARDIAC_MARKERS,)
-    assert resolve_candidate_causes("3084-1", "Uric Acid", "Other Results", mp_index=idx) == (CauseId.METABOLIC_MARKERS,)
+    assert resolve_candidate_causes("3084-1", "Uric Acid", "Other Results", mp_index=idx) == (CauseId.URIC_ACID,)
     assert resolve_candidate_causes("3040-3", "Lipase", "Other Results", mp_index=idx) == (CauseId.PANCREATIC_ENZYMES,)
+    assert not idx.are_correlated("3084-1", "2524-7")  # Uric Acid <-> Lactate
+    assert not idx.are_correlated("718-7", "6690-2")   # Hemoglobin <-> WBC
+    assert not idx.are_correlated("777-3", "718-7")    # Platelets <-> Hemoglobin
+    assert not idx.are_correlated("1989-3", "2132-9")  # Vitamin D <-> Vitamin B12
+    assert resolve_candidate_causes("2823-3", "Potassium", "Other Results", direction=Direction.LOW, mp_index=idx) == (CauseId.ELECTROLYTE_FLUID,)
+    assert resolve_candidate_causes("2823-3", "Potassium", "Other Results", direction=Direction.HIGH, mp_index=idx) == (CauseId.ELECTROLYTE_FLUID, CauseId.RENAL_FILTRATION)
 
     # Typed dataclass adapters round-trip cleanly.
     a_raw = {"label": "Sleep", "value": "7.2 hrs", "window": "prior 7d"}

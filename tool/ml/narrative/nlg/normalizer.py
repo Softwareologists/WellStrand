@@ -1,7 +1,7 @@
-"""Stages 1 & 2: Observation normalization and content determination.
+"""Stage 1: Observation & vital normalization.
 
-Pure Python with zero legacy planner/ML dependencies, mirroring WellStrand's
-`ReportFacts` / `VisitFacts` domain contracts.
+Pure Python with zero ML dependencies, mirroring WellStrand's `ReportFacts` /
+`VisitFacts` normalization layer. Content determination lives in `content_planner.py`.
 """
 
 from __future__ import annotations
@@ -12,14 +12,6 @@ from datetime import date, datetime
 from typing import Any
 
 from narrative.clinical_rules import (
-    EXTREME_HIGH_HDL_MG_DL,
-    BoundKind,
-    _RANGE_LOWER_RE,
-    _RANGE_PAIR_RE,
-    _RANGE_UPPER_RE,
-    _crosses_high_strict,
-    _is_high_only,
-    _is_low_only,
     classify_result_triage_detail,
     compare_value_to_range,
     is_hdl,
@@ -32,52 +24,29 @@ from narrative.nlg.cause_registry import (
     MedlinePlusIndex,
     load_medlineplus_index,
     resolve_candidate_causes,
+    resolve_cbc_lineage,
 )
 from narrative.nlg.schema import (
     AroundContextItem,
-    BetweenVisitMetric,
-    CauseId,
+    BoundKind,
     ChangeDirection,
     Direction,
-    Hba1cDiscordance,
     HomeMetricChange,
     HomeMetricPolarity,
-    InRangeTrend,
     NonActionableReason,
     NormalizedObservation,
-    ReportContentPlan,
+    ObservationSourceKind,
     Severity,
-    TrackingGap,
-    VisitContentPlan,
 )
 
-# Allows censored lab numbers like ">15", "<0.01", "≤99".
-_NUM_VALUE_RE = re.compile(r"^\s*(?:<=|>=|[<>≤≥])?\s*[-+]?\d+(?:,\d{3})*(?:\.\d+)?\s*$")
 _FIRST_NUM_RE = re.compile(r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?")
 _BP_PAIR_RE = re.compile(r"(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)")
 _PERIOD_SPLIT_RE = re.compile(r"\s*(?:–|—|\bto\b|\s-\s)\s*", re.IGNORECASE)
 _PERIOD_YEAR_DASH_RE = re.compile(r"(?<=\d{4})\s*-\s*")
-_RETEST_AFTER_DAYS = 90
-_NOTABLE_SHIFT_MIN_REL = 0.30
-_NOTABLE_SHIFT_MAX_EDGE_FRAC = 0.15
 
-# Clinical context labels relevant to each flagged physiological domain.
-# Unlisted routine context (e.g., cycle day on lipid/HbA1c panels) is omitted
-# unless the reading itself crosses an abnormal-vital threshold.
-_CAUSE_CONTEXT_KEYS: dict[CauseId, frozenset[str]] = {
-    CauseId.GLYCEMIC_CONTROL: frozenset({"weight", "exercise", "steps", "sleep", "bp"}),
-    CauseId.LIPID_METABOLISM: frozenset({"weight", "exercise", "steps", "sleep", "bp"}),
-    CauseId.RENAL_FILTRATION: frozenset({"bp", "weight"}),
-    CauseId.HEMATOLOGIC_CELLS: frozenset({"cycle_day", "sleep", "rhr"}),
-    CauseId.IRON_STUDIES: frozenset({"cycle_day", "sleep", "rhr"}),
-    CauseId.THYROID_REGULATION: frozenset({"rhr", "weight", "sleep"}),
-    CauseId.HEPATIC_FUNCTION: frozenset({"weight", "sleep", "bp"}),
-    CauseId.CARDIAC_MARKERS: frozenset({"bp", "rhr", "weight", "sleep", "exercise", "steps"}),
-    CauseId.ELECTROLYTE_FLUID: frozenset({"bp", "rhr", "weight"}),
-    CauseId.URINARY_FINDINGS: frozenset({"bp", "weight"}),
-    CauseId.INFLAMMATION_MARKERS: frozenset({"sleep", "rhr", "steps"}),
-    CauseId.METABOLIC_MARKERS: frozenset({"weight", "bp", "exercise", "steps"}),
-}
+_HBA1C_CODES: frozenset[str] = frozenset({"4548-4", "17856-6"})
+_BLOOD_GLUCOSE_CODES: frozenset[str] = frozenset({"2345-7", "2339-0", "1558-6", "41653-7"})
+
 _MONTH_MAP = {
     "jan": 1, "january": 1, "feb": 2, "february": 2, "mar": 3, "march": 3,
     "apr": 4, "april": 4, "may": 5, "jun": 6, "june": 6,
@@ -86,7 +55,7 @@ _MONTH_MAP = {
 }
 
 
-def _parse_fact_date(raw: str) -> date | None:
+def parse_fact_date(raw: str) -> date | None:
     t = raw.strip().replace(",", "")
     if not t:
         return None
@@ -109,27 +78,27 @@ def _parse_fact_date(raw: str) -> date | None:
     return None
 
 
-def _parse_period_end_date(period: Any) -> date | None:
+def parse_period_end_date(period: Any) -> date | None:
     """Parse the end date of a visit period dict or range string as fallback for `today`."""
     if isinstance(period, dict):
         end_raw = period.get("end")
-        return _parse_fact_date(str(end_raw)) if end_raw else None
+        return parse_fact_date(str(end_raw)) if end_raw else None
     if not isinstance(period, str):
         return None
     text = period.strip()
     if not text:
         return None
-    direct = _parse_fact_date(text)
+    direct = parse_fact_date(text)
     if direct is not None:
         return direct
     parts = [p.strip() for p in _PERIOD_SPLIT_RE.split(text) if p.strip()]
     if len(parts) >= 2:
-        parsed = _parse_fact_date(parts[-1])
+        parsed = parse_fact_date(parts[-1])
         if parsed is not None:
             return parsed
     parts = [p.strip() for p in _PERIOD_YEAR_DASH_RE.split(text) if p.strip()]
     if len(parts) >= 2:
-        return _parse_fact_date(parts[-1])
+        return parse_fact_date(parts[-1])
     return None
 
 
@@ -143,71 +112,38 @@ def _extract_float(raw: str) -> float | None:
         return None
 
 
-def _is_notable_in_range_shift(obs: NormalizedObservation) -> bool:
-    """Return True if a normal repeat moved >=30% toward and within 15% of its actionable limit."""
-    if obs.severity != Severity.NORMAL or obs.improved_to_normal or obs.is_qualitative:
-        return False
-    if obs.previous_value is None or not obs.range_text:
-        return False
-    same_unit = (
-        normalize_unit(obs.previous_unit) == normalize_unit(obs.unit)
-        if (obs.previous_unit or obs.unit)
-        else True
-    )
-    if not same_unit:
-        return False
-    prev, p_kind = parse_numeric_bound(obs.previous_value)
-    curr, c_kind = parse_numeric_bound(obs.value)
-    if prev is None or curr is None or p_kind != "exact" or c_kind != "exact" or prev <= 0:
-        return False
-    if abs(curr - prev) / abs(prev) < _NOTABLE_SHIFT_MIN_REL:
-        return False
-
-    code = obs.canonical_code
-    name_l = obs.name.lower()
-    high_only = _is_high_only(code, name_l)
-    low_only = _is_low_only(code, name_l)
-    rng = obs.range_text.strip()
-
-    m_pair = _RANGE_PAIR_RE.match(rng)
-    if m_pair:
-        lo = float(m_pair.group(1).replace(",", ""))
-        hi = float(m_pair.group(2).replace(",", ""))
-        span = hi - lo
-        if span <= 0:
-            return False
-        if curr < prev and not high_only and lo <= curr and (curr - lo) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * span:
-            return True
-        if curr > prev and not low_only and curr <= hi and (hi - curr) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * span:
-            return True
-        return False
-
-    m_up = _RANGE_UPPER_RE.match(rng)
-    if m_up and not low_only:
-        hi = float(m_up.group(2).replace(",", ""))
-        return hi > 0 and curr > prev and curr <= hi and (hi - curr) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * hi
-
-    m_lo = _RANGE_LOWER_RE.match(rng)
-    if m_lo and not high_only:
-        lo = float(m_lo.group(2).replace(",", ""))
-        return lo > 0 and curr < prev and lo <= curr and (curr - lo) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * lo
-
-    return False
+def metric_dedup_key(raw_name: str) -> str:
+    n = raw_name.strip().lower()
+    if "step" in n:
+        return "steps"
+    if "sleep" in n:
+        return "sleep"
+    if "weight" in n:
+        return "weight"
+    if "resting heart" in n or n == "heart rate":
+        return "rhr"
+    if "exercise" in n:
+        return "exercise"
+    if "diastolic" in n:
+        return "diastolic_bp"
+    if "blood pressure" in n or "systolic" in n or re.search(r"\bbp\b", n):
+        return "bp"
+    return n
 
 
-def _context_key(raw_label: str) -> str:
+def context_key(raw_label: str) -> str:
     n = raw_label.strip().lower()
     if "cycle day" in n or n == "cycle":
         return "cycle_day"
     if "rhr" in n:
         return "rhr"
-    key = _metric_dedup_key(raw_label)
+    key = metric_dedup_key(raw_label)
     return "bp" if key == "diastolic_bp" else key
 
 
-def _is_abnormal_vital(item: AroundContextItem) -> bool:
-    """Conservative vital thresholds surfaced even on quiet reports or unrelated panels."""
-    key = _metric_dedup_key(item.label)
+def is_abnormal_vital(item: AroundContextItem) -> bool:
+    """Conservative vital thresholds shared across report context and visit vitals."""
+    key = metric_dedup_key(item.label)
     val = item.value.strip()
     if not val:
         return False
@@ -229,141 +165,213 @@ def _is_abnormal_vital(item: AroundContextItem) -> bool:
         return num >= 100.0 or num < 50.0
     if key == "sleep":
         hrs = num / 60.0 if "min" in val.lower() else num
-        return hrs < 6.0
+        return hrs < 6.0 or hrs > 10.0
     if key == "steps":
         return num < 3000.0
     return False
 
 
-def _filter_around_context(
-    raw_items: list[Any],
-    flagged_obs: list[NormalizedObservation],
-) -> tuple[AroundContextItem, ...]:
-    items = [AroundContextItem.from_dict(x) for x in raw_items if isinstance(x, dict)]
-    if not items:
-        return ()
-    relevant_keys: set[str] = set()
-    for obs in flagged_obs:
-        for cid in obs.candidate_causes:
-            relevant_keys.update(_CAUSE_CONTEXT_KEYS.get(cid, ()))
-        # Menstrual cycle day is only relevant to urinalysis when urine blood is flagged.
-        if obs.canonical_code == "5794-3" or "urine blood" in obs.name.lower():
-            relevant_keys.add("cycle_day")
-    return tuple(
-        it for it in items if _is_abnormal_vital(it) or _context_key(it.label) in relevant_keys
-    )
+def _sleep_to_hours(value: float, unit: str, raw_text: str) -> float:
+    u = (unit or raw_text).strip().lower()
+    if "min" in u:
+        return value / 60.0
+    return value
 
 
-def _is_favorable_trend(trend: InRangeTrend) -> bool:
-    """Drop in-range drifts moving in a clinically favorable direction."""
-    d = trend.direction.strip().lower()
-    code = trend.canonical_code.strip()
-    name_l = trend.test.strip().lower()
-    if d == "down" and _is_high_only(code, name_l):
-        return True
-    if d == "up" and _is_low_only(code, name_l):
-        if is_hdl(code, name_l):
-            # Fail safe: keep HDL upward trend if latest bound is missing, upper-bounded, or unit-incompatible.
-            if not trend.points:
-                return False
-            latest_pt = trend.points[-1]
-            latest_val, kind = parse_numeric_bound(latest_pt.value)
-            if latest_val is None or kind not in {"exact", "gt", "gte"}:
-                return False
-            latest_unit = (latest_pt.unit or trend.unit).strip().lower()
-            canon_hdl, compat = to_canonical_value(code, name_l, latest_val, latest_unit)
-            if not compat:
-                return False
-            return not _crosses_high_strict(canon_hdl, kind, EXTREME_HIGH_HDL_MG_DL)
-        return True
-    return False
+def _direction_from_delta(delta: float) -> ChangeDirection:
+    if delta > 0:
+        return ChangeDirection.UP
+    if delta < 0:
+        return ChangeDirection.DOWN
+    return ChangeDirection.SAME
 
 
-def _classify_home_metric(item: HomeMetricChange) -> HomeMetricChange:
-    """Classify home metric direction/salience so quiet improvements don't distract from labs."""
-    key = _metric_dedup_key(item.metric)
+def normalize_home_metric(item: HomeMetricChange) -> HomeMetricChange:
+    """Stage 1: classify home metric direction, polarity, salience, and acuity tier."""
+    key = metric_dedup_key(item.metric)
+    high_acuity = key in {"bp", "diastolic_bp", "weight", "rhr"}
+
     if key == "bp" and ("/" in item.current_average or "/" in item.previous_average):
         m_curr = _BP_PAIR_RE.search(item.current_average)
         if m_curr is None:
-            return item
+            return replace(item, is_high_acuity_vital=high_acuity)
         c_sys, c_dia = float(m_curr.group(1)), float(m_curr.group(2))
         m_prev = _BP_PAIR_RE.search(item.previous_average)
         if m_prev is not None:
             p_sys, p_dia = float(m_prev.group(1)), float(m_prev.group(2))
             d_sys = c_sys - p_sys
             d_dia = c_dia - p_dia
+            chg_dir = _direction_from_delta(d_sys if d_sys != 0 else d_dia)
+            steep_sys_drop = (p_sys < 140.0 and d_sys <= -20.0) or (d_sys <= -15.0 and c_sys < 100.0)
+            steep_dia_drop = (p_dia < 90.0 and d_dia <= -15.0) or (d_dia <= -10.0 and c_dia < 70.0)
             if (
                 c_sys >= 140.0 or c_dia >= 90.0
                 or c_sys < 90.0 or c_dia < 60.0
                 or d_sys >= 15.0 or d_dia >= 10.0
+                or steep_sys_drop or steep_dia_drop
             ):
-                return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=True)
+                return replace(
+                    item,
+                    polarity=HomeMetricPolarity.ADVERSE,
+                    is_clinically_salient=True,
+                    direction=chg_dir,
+                    is_high_acuity_vital=high_acuity,
+                )
             was_elevated = p_sys >= 140.0 or p_dia >= 90.0
             improved_any = (p_sys >= 140.0 and d_sys < 0) or (p_dia >= 90.0 and d_dia < 0)
             if was_elevated and improved_any and d_sys <= 0 and d_dia <= 0:
-                return replace(item, polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT, is_clinically_salient=False)
-            return item
+                return replace(
+                    item,
+                    polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT,
+                    is_clinically_salient=False,
+                    direction=chg_dir,
+                    is_high_acuity_vital=high_acuity,
+                )
+            return replace(item, direction=chg_dir, is_high_acuity_vital=high_acuity)
         if c_sys >= 140.0 or c_dia >= 90.0 or c_sys < 90.0 or c_dia < 60.0:
-            return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=True)
-        return item
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.ADVERSE,
+                is_clinically_salient=True,
+                is_high_acuity_vital=high_acuity,
+            )
+        return replace(item, is_high_acuity_vital=high_acuity)
 
     prev = _extract_float(item.previous_average)
     curr = _extract_float(item.current_average)
     if prev is None or curr is None:
-        return item
+        return replace(item, is_high_acuity_vital=high_acuity)
 
     delta = curr - prev
+    chg_dir = _direction_from_delta(delta)
     rel = abs(delta) / abs(prev) if prev > 0 else 0.0
 
     if key in {"steps", "exercise"}:
         if delta > 0:
-            return replace(item, polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT, is_clinically_salient=False)
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT,
+                is_clinically_salient=False,
+                direction=chg_dir,
+                is_high_acuity_vital=False,
+            )
         if delta < 0:
             salient = rel >= 0.25 or (key == "steps" and curr < 3000.0)
-            return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=salient)
-        return item
-
-    if key == "sleep":
-        if delta > 0:
-            if curr <= 10.0:
-                return replace(item, polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT, is_clinically_salient=False)
-            return item
-        if delta < 0:
             return replace(
                 item,
                 polarity=HomeMetricPolarity.ADVERSE,
-                is_clinically_salient=(curr < 6.0 or abs(delta) >= 1.0),
+                is_clinically_salient=salient,
+                direction=chg_dir,
+                is_high_acuity_vital=False,
             )
-        return item
+        return replace(item, direction=chg_dir, is_high_acuity_vital=False)
+
+    if key == "sleep":
+        prev_hrs = _sleep_to_hours(prev, item.unit, item.previous_average)
+        curr_hrs = _sleep_to_hours(curr, item.unit, item.current_average)
+        d_hrs = curr_hrs - prev_hrs
+        if d_hrs > 0:
+            if curr_hrs <= 10.0:
+                return replace(
+                    item,
+                    polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT,
+                    is_clinically_salient=False,
+                    direction=chg_dir,
+                    is_high_acuity_vital=False,
+                )
+            if d_hrs >= 1.0:
+                return replace(
+                    item,
+                    polarity=HomeMetricPolarity.ADVERSE,
+                    is_clinically_salient=True,
+                    direction=chg_dir,
+                    is_high_acuity_vital=False,
+                )
+            return replace(item, direction=chg_dir, is_high_acuity_vital=False)
+        if d_hrs < 0:
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.ADVERSE,
+                is_clinically_salient=(curr_hrs < 6.0 or abs(d_hrs) >= 1.0),
+                direction=chg_dir,
+                is_high_acuity_vital=False,
+            )
+        return replace(item, direction=chg_dir, is_high_acuity_vital=False)
 
     if key == "diastolic_bp":
-        if curr >= 90.0 or delta >= 10.0 or curr < 60.0:
-            return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=True)
+        steep_drop = (prev < 90.0 and delta <= -15.0) or (prev < 90.0 and delta <= -10.0 and curr < 70.0)
+        if curr >= 90.0 or delta >= 10.0 or curr < 60.0 or steep_drop:
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.ADVERSE,
+                is_clinically_salient=True,
+                direction=chg_dir,
+                is_high_acuity_vital=True,
+            )
         if prev >= 90.0 and delta < 0 and curr >= 60.0:
-            return replace(item, polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT, is_clinically_salient=False)
-        return item
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT,
+                is_clinically_salient=False,
+                direction=chg_dir,
+                is_high_acuity_vital=True,
+            )
+        return replace(item, direction=chg_dir, is_high_acuity_vital=True)
 
     if key == "bp":
-        if curr >= 140.0 or delta >= 15.0 or curr < 90.0:
-            return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=True)
+        steep_drop = (prev < 140.0 and delta <= -20.0) or (prev < 140.0 and delta <= -15.0 and curr < 100.0)
+        if curr >= 140.0 or delta >= 15.0 or curr < 90.0 or steep_drop:
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.ADVERSE,
+                is_clinically_salient=True,
+                direction=chg_dir,
+                is_high_acuity_vital=True,
+            )
         if prev >= 140.0 and delta < 0 and curr >= 90.0:
-            return replace(item, polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT, is_clinically_salient=False)
-        return item
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT,
+                is_clinically_salient=False,
+                direction=chg_dir,
+                is_high_acuity_vital=True,
+            )
+        return replace(item, direction=chg_dir, is_high_acuity_vital=True)
 
     if key == "rhr":
-        if delta >= 10.0 or curr >= 100.0 or curr < 50.0:
-            return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=True)
+        steep_drop = prev < 90.0 and delta <= -10.0 and curr < 60.0
+        if delta >= 10.0 or curr >= 100.0 or curr < 50.0 or steep_drop:
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.ADVERSE,
+                is_clinically_salient=True,
+                direction=chg_dir,
+                is_high_acuity_vital=True,
+            )
         if prev >= 90.0 and delta < 0 and curr >= 50.0:
-            return replace(item, polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT, is_clinically_salient=False)
-        return item
+            return replace(
+                item,
+                polarity=HomeMetricPolarity.BENIGN_IMPROVEMENT,
+                is_clinically_salient=False,
+                direction=chg_dir,
+                is_high_acuity_vital=True,
+            )
+        return replace(item, direction=chg_dir, is_high_acuity_vital=True)
 
     if key == "weight" and rel >= 0.05:
-        return replace(item, polarity=HomeMetricPolarity.ADVERSE, is_clinically_salient=True)
+        polarity = HomeMetricPolarity.ADVERSE if delta > 0 else HomeMetricPolarity.NEUTRAL
+        return replace(
+            item,
+            polarity=polarity,
+            is_clinically_salient=True,
+            direction=chg_dir,
+            is_high_acuity_vital=True,
+        )
 
-    return item
+    return replace(item, direction=chg_dir, is_high_acuity_vital=high_acuity)
 
 
-def _bound_interval(val: float, kind: BoundKind) -> tuple[float, bool, float, bool]:
+def _bound_interval(val: float, kind: BoundKind | str) -> tuple[float, bool, float, bool]:
     """Map a parsed bound to (lo, lo_inc, hi, hi_inc) over [-inf, +inf]."""
     inf = float("inf")
     if kind == "lt":
@@ -377,7 +385,7 @@ def _bound_interval(val: float, kind: BoundKind) -> tuple[float, bool, float, bo
     return (val, True, val, True)
 
 
-def _compare_bounds(pv: float, p_kind: BoundKind, cv: float, c_kind: BoundKind) -> int | None:
+def _compare_bounds(pv: float, p_kind: BoundKind | str, cv: float, c_kind: BoundKind | str) -> int | None:
     """Return 1 if curr > prev guaranteed, -1 if curr < prev guaranteed, else None."""
     p_lo, p_lo_inc, p_hi, p_hi_inc = _bound_interval(pv, p_kind)
     c_lo, c_lo_inc, c_hi, c_hi_inc = _bound_interval(cv, c_kind)
@@ -388,7 +396,29 @@ def _compare_bounds(pv: float, p_kind: BoundKind, cv: float, c_kind: BoundKind) 
     return None
 
 
-def _is_previous_out_of_range(
+def _are_units_canonically_comparable(
+    canonical_code: str,
+    name_lower: str,
+    prev_val: float,
+    prev_unit: str,
+    curr_val: float,
+    curr_unit: str,
+) -> tuple[float, float, bool]:
+    """Return (prev_canonical, curr_canonical, comparable)."""
+    if not prev_unit and not curr_unit:
+        return prev_val, curr_val, True
+    if not prev_unit or not curr_unit:
+        return prev_val, curr_val, False
+    if normalize_unit(prev_unit) == normalize_unit(curr_unit):
+        return prev_val, curr_val, True
+    p_c, p_ok = to_canonical_value(canonical_code, name_lower, prev_val, prev_unit.lower())
+    c_c, c_ok = to_canonical_value(canonical_code, name_lower, curr_val, curr_unit.lower())
+    if p_ok and c_ok:
+        return p_c, c_c, True
+    return prev_val, curr_val, False
+
+
+def _assess_previous_triage(
     prev: dict[str, Any] | None,
     range_text: str,
     current_unit: str,
@@ -396,11 +426,12 @@ def _is_previous_out_of_range(
     previous_unit: str | None = None,
     test_name: str = "",
     canonical_code: str = "",
-) -> bool:
-    """Determine if a prior reading was clinically actionable out-of-range."""
+) -> tuple[bool, Severity, str]:
+    """Return (was_actionable_oor, previous_severity, previous_date)."""
     if not isinstance(prev, dict):
-        return False
+        return False, Severity.UNKNOWN, ""
     prev_status = str(prev.get("status", "unknown")).strip().lower()
+    prev_date = str(prev.get("date", "")).strip()
     raw_prev_unit = str(prev.get("unit", "")).strip() if previous_unit is None else previous_unit
     effective_unit = raw_prev_unit
     same_unit = (
@@ -408,8 +439,33 @@ def _is_previous_out_of_range(
         if (raw_prev_unit or current_unit)
         else True
     )
-    prev_range = str(prev.get("range", "")).strip() or (range_text if same_unit else "")
-    prev_probe: dict[str, Any] = {
+    prev_range = str(prev.get("range", "")).strip()
+    if not prev_range and range_text:
+        if same_unit:
+            prev_range = range_text
+        elif raw_prev_unit and current_unit:
+            # Convert previous reading into current unit if both convert canonically.
+            pv_num, pv_kind = parse_numeric_bound(prev.get("value"))
+            if pv_num is not None:
+                name_l = test_name.strip().lower()
+                p_c, p_ok = to_canonical_value(canonical_code, name_l, pv_num, raw_prev_unit.lower())
+                c_one, c_ok = to_canonical_value(canonical_code, name_l, 1.0, current_unit.lower())
+                if p_ok and c_ok and c_one != 0.0:
+                    prev_probe_val = p_c / c_one
+                    prefix = {"lt": "<", "lte": "<=", "gt": ">", "gte": ">="}.get(pv_kind, "")
+                    prev_probe: dict[str, Any] = {
+                        "test": test_name,
+                        "canonicalCode": canonical_code,
+                        "value": f"{prefix}{prev_probe_val}",
+                        "unit": current_unit,
+                        "range": range_text,
+                        "status": prev_status or "unknown",
+                    }
+                    prev_tier, _ = classify_result_triage_detail(prev_probe)
+                    prev_sev = _triage_to_severity(prev_tier)
+                    return prev_tier in {"critical", "actionable"}, prev_sev, prev_date
+
+    prev_probe = {
         "test": test_name,
         "canonicalCode": canonical_code,
         "value": prev.get("value", ""),
@@ -418,7 +474,8 @@ def _is_previous_out_of_range(
         "status": prev_status or "unknown",
     }
     prev_tier, _ = classify_result_triage_detail(prev_probe)
-    return prev_tier in {"critical", "actionable"}
+    prev_sev = _triage_to_severity(prev_tier)
+    return prev_tier in {"critical", "actionable"}, prev_sev, prev_date
 
 
 def _triage_to_severity(tier: str) -> Severity:
@@ -460,6 +517,9 @@ def _status_to_direction(
     *,
     value: str,
     range_text: str,
+    unit: str = "",
+    code: str = "",
+    name_lower: str = "",
     is_qualitative: bool,
     critical_side: str | None = None,
 ) -> Direction:
@@ -472,14 +532,13 @@ def _status_to_direction(
         return Direction.LOW
     if s == "normal":
         return Direction.NORMAL
-    # Infer polarity from range when status is unknown/empty or unmapped critical.
     if not is_qualitative and range_text and (severity == Severity.CRITICAL or s in {"", "unknown"}):
-        inferred = compare_value_to_range(value, range_text)
+        inferred = compare_value_to_range(value, range_text, unit=unit, code=code, name_lower=name_lower)
         if inferred == "high":
             return Direction.HIGH
         if inferred == "low":
             return Direction.LOW
-        if s in {"", "unknown"} and is_value_in_range(value, range_text) is True:
+        if s in {"", "unknown"} and is_value_in_range(value, range_text, unit=unit, code=code, name_lower=name_lower) is True:
             return Direction.NORMAL
     if severity in {Severity.CRITICAL, Severity.OUTSIDE}:
         return Direction.ABNORMAL
@@ -487,12 +546,24 @@ def _status_to_direction(
 
 
 def _is_qualitative_value(value: str) -> bool:
-    return not _NUM_VALUE_RE.match(value.strip())
+    return parse_numeric_bound(value)[0] is None
+
+
+def _is_hba1c_metric(code: str, name_lower: str) -> bool:
+    return code in _HBA1C_CODES or "a1c" in name_lower
+
+
+def _is_blood_glucose_metric(code: str, name_lower: str) -> bool:
+    if "urine" in name_lower:
+        return False
+    return code in _BLOOD_GLUCOSE_CODES or "glucose" in name_lower
 
 
 def _resolve_change_direction(
     raw_change: dict[str, Any] | None,
     *,
+    canonical_code: str,
+    name_lower: str,
     is_qualitative: bool,
     improved_to_normal: bool,
     severity: Severity,
@@ -503,23 +574,27 @@ def _resolve_change_direction(
 ) -> ChangeDirection:
     if improved_to_normal:
         return ChangeDirection.IMPROVED_TO_NORMAL
-    same_unit = (
-        normalize_unit(previous_unit) == normalize_unit(unit)
-        if (previous_unit or unit)
-        else True
-    )
-    if previous_value is not None and same_unit:
+    if previous_value is not None:
         if not is_qualitative:
             pv, p_kind = parse_numeric_bound(previous_value)
             cv, c_kind = parse_numeric_bound(value)
             if pv is not None and cv is not None:
-                cmp = _compare_bounds(pv, p_kind, cv, c_kind)
-                if cmp == 1:
-                    return ChangeDirection.UP
-                if cmp == -1:
-                    return ChangeDirection.DOWN
-                return ChangeDirection.SAME
-        if isinstance(raw_change, dict):
+                p_cmp, c_cmp, comparable = _are_units_canonically_comparable(
+                    canonical_code, name_lower, pv, previous_unit, cv, unit
+                )
+                if comparable:
+                    cmp = _compare_bounds(p_cmp, p_kind, c_cmp, c_kind)
+                    if cmp == 1:
+                        return ChangeDirection.UP
+                    if cmp == -1:
+                        return ChangeDirection.DOWN
+                    return ChangeDirection.SAME
+        same_unit = (
+            normalize_unit(previous_unit) == normalize_unit(unit)
+            if (previous_unit or unit)
+            else True
+        )
+        if same_unit and isinstance(raw_change, dict):
             d = str(raw_change.get("direction", "")).strip().lower()
             if d == "up":
                 return ChangeDirection.UP
@@ -538,8 +613,9 @@ def _resolve_change_direction(
 def normalize_observation(
     item: dict[str, Any],
     *,
-    source_kind: str = "report",
+    source_kind: ObservationSourceKind | str = ObservationSourceKind.REPORT,
     mp_index: MedlinePlusIndex | None = None,
+    change_context: tuple[str, ...] = (),
 ) -> NormalizedObservation:
     """Stage 1: emit an atomic NormalizedObservation from a raw result fact."""
     name = str(item.get("test", "")).strip()
@@ -560,6 +636,9 @@ def normalize_observation(
         severity,
         value=value,
         range_text=range_text,
+        unit=unit,
+        code=canonical_code,
+        name_lower=name_lower,
         is_qualitative=is_qual,
         critical_side=critical_side,
     )
@@ -568,11 +647,12 @@ def normalize_observation(
     )
 
     numeric_value: float | None = None
-    value_bound_kind: BoundKind = "exact"
+    value_bound_kind: BoundKind = BoundKind.EXACT
     canonical_value: float | None = None
     unit_compatible = False
     if not is_qual:
-        numeric_value, value_bound_kind = parse_numeric_bound(value)
+        numeric_value, raw_kind = parse_numeric_bound(value)
+        value_bound_kind = BoundKind(raw_kind)
         if numeric_value is not None:
             canon_val, unit_compatible = to_canonical_value(
                 canonical_code, name_lower, numeric_value, unit.lower()
@@ -583,12 +663,10 @@ def normalize_observation(
     prev = item.get("previous") if isinstance(item.get("previous"), dict) else None
     prev_val = str(prev["value"]).strip() if prev is not None and prev.get("value") is not None else None
     prev_unit = str(prev.get("unit", "")).strip() if prev is not None else ""
-    # Report facts omit previous.unit when both draws share the current result's unit;
-    # keep unit-bearing previous readings distinct from a unitless current value.
     if prev is not None and not prev_unit and unit and prev_val is not None:
         prev_unit = unit
 
-    prev_oor = _is_previous_out_of_range(
+    prev_oor, prev_severity, prev_date = _assess_previous_triage(
         prev,
         range_text,
         unit,
@@ -599,6 +677,8 @@ def normalize_observation(
     improved = severity == Severity.NORMAL and prev_oor
     chg_dir = _resolve_change_direction(
         item.get("change") if isinstance(item.get("change"), dict) else None,
+        canonical_code=canonical_code,
+        name_lower=name_lower,
         is_qualitative=is_qual,
         improved_to_normal=improved,
         severity=severity,
@@ -615,6 +695,7 @@ def normalize_observation(
         direction=direction,
         mp_index=mp_index,
     )
+    src = ObservationSourceKind(source_kind) if isinstance(source_kind, str) else source_kind
     return NormalizedObservation(
         name=name,
         canonical_code=canonical_code,
@@ -633,12 +714,19 @@ def normalize_observation(
         is_qualitative=is_qual,
         improved_to_normal=improved,
         date=date_str,
-        source_kind=source_kind,
+        source_kind=src,
         non_actionable_reason=non_actionable_reason,
         numeric_value=numeric_value,
         value_bound_kind=value_bound_kind,
         canonical_value=canonical_value,
         unit_compatible=unit_compatible,
+        previous_severity=prev_severity,
+        previous_date=prev_date,
+        raw_status=status,
+        change_context=change_context,
+        is_hba1c=_is_hba1c_metric(canonical_code, name_lower),
+        is_blood_glucose=_is_blood_glucose_metric(canonical_code, name_lower),
+        cbc_lineage=resolve_cbc_lineage(canonical_code, name),
     )
 
 
@@ -647,7 +735,7 @@ def normalize_visit_change(
     *,
     mp_index: MedlinePlusIndex | None = None,
 ) -> NormalizedObservation:
-    """Stage 1: normalize a visit_prep change entry while preserving previous.unit."""
+    """Stage 1: normalize a visit_prep change entry while preserving previous.unit and context."""
     latest = item.get("latest") or {}
     prev = item.get("previous") or {}
     prev_dict: dict[str, Any] = {
@@ -657,6 +745,12 @@ def normalize_visit_change(
     }
     if prev.get("unit"):
         prev_dict["unit"] = prev.get("unit")
+    raw_ctx = item.get("context")
+    ctx_tuple = (
+        tuple(str(c).strip() for c in raw_ctx if str(c).strip())
+        if isinstance(raw_ctx, (list, tuple))
+        else ()
+    )
     probe = {
         "test": item.get("test", ""),
         "canonicalCode": item.get("canonicalCode", ""),
@@ -669,83 +763,23 @@ def normalize_visit_change(
         "previous": prev_dict,
         "change": item.get("change"),
     }
-    return normalize_observation(probe, source_kind="visit_change", mp_index=mp_index)
+    return normalize_observation(
+        probe,
+        source_kind=ObservationSourceKind.VISIT_CHANGE,
+        mp_index=mp_index,
+        change_context=ctx_tuple,
+    )
 
 
+# Thin compatibility wrappers for Stage 2 planners moved to `content_planner.py`.
 def determine_report_content(
     facts: dict[str, Any],
     *,
     mp_index: MedlinePlusIndex | None = None,
-) -> ReportContentPlan:
-    """Stage 2: split abnormal vs normal/unknown/non-actionable, collapsing normals."""
-    idx = mp_index if mp_index is not None else load_medlineplus_index()
-    raw_results = list(facts.get("results", ()))
-    total_count = int(facts.get("resultCount", len(raw_results)))
+):
+    from narrative.nlg.content_planner import determine_report_content as _impl
 
-    critical: list[NormalizedObservation] = []
-    outside: list[NormalizedObservation] = []
-    non_actionable: list[NormalizedObservation] = []
-    improved: list[NormalizedObservation] = []
-    notable_shifts: list[NormalizedObservation] = []
-    normal_count = 0
-    unknown_count = 0
-    has_prior = False
-
-    for raw in raw_results:
-        obs = normalize_observation(raw, source_kind="report", mp_index=idx)
-        if obs.previous_value is not None:
-            has_prior = True
-        if obs.severity == Severity.CRITICAL:
-            critical.append(obs)
-        elif obs.severity == Severity.OUTSIDE:
-            outside.append(obs)
-        elif obs.severity == Severity.NON_ACTIONABLE:
-            non_actionable.append(obs)
-        elif obs.severity == Severity.NORMAL:
-            normal_count += 1
-            if obs.improved_to_normal:
-                improved.append(obs)
-            elif _is_notable_in_range_shift(obs):
-                notable_shifts.append(obs)
-        else:
-            unknown_count += 1
-
-    around = _filter_around_context(
-        list(facts.get("aroundThisTest", ())),
-        [*critical, *outside, *notable_shifts],
-    )
-
-    return ReportContentPlan(
-        total_count=total_count,
-        normal_count=normal_count,
-        unknown_count=unknown_count,
-        has_prior_results=has_prior,
-        critical_observations=tuple(critical),
-        outside_observations=tuple(outside),
-        non_actionable_observations=tuple(non_actionable),
-        improved_to_normal=tuple(improved),
-        around_context=around,
-        notable_in_range_shifts=tuple(notable_shifts),
-    )
-
-
-def _metric_dedup_key(raw_name: str) -> str:
-    n = raw_name.strip().lower()
-    if "step" in n:
-        return "steps"
-    if "sleep" in n:
-        return "sleep"
-    if "weight" in n:
-        return "weight"
-    if "resting heart" in n or n == "heart rate":
-        return "rhr"
-    if "exercise" in n:
-        return "exercise"
-    if "diastolic" in n:
-        return "diastolic_bp"
-    if "blood pressure" in n or "systolic" in n or re.search(r"\bbp\b", n):
-        return "bp"
-    return n
+    return _impl(facts, mp_index=mp_index)
 
 
 def determine_visit_content(
@@ -753,97 +787,12 @@ def determine_visit_content(
     *,
     mp_index: MedlinePlusIndex | None = None,
     today: date | None = None,
-) -> VisitContentPlan:
-    """Stage 2: separate actionable visit changes/unretested and align with Dart contracts."""
-    idx = mp_index if mp_index is not None else load_medlineplus_index()
-    effective_today = today if today is not None else _parse_period_end_date(facts.get("period"))
-    raw_changes = list(facts.get("changes", ())) + list(facts.get("qualitativeChanges", ()))
+):
+    from narrative.nlg.content_planner import determine_visit_content as _impl
 
-    critical: list[NormalizedObservation] = []
-    outside: list[NormalizedObservation] = []
-    change_keys: set[str] = set()
+    return _impl(facts, mp_index=mp_index, today=today)
 
-    for raw in raw_changes:
-        obs = normalize_visit_change(raw, mp_index=idx)
-        # Register both canonical_code AND normalized name so code vs no-code entries dedup.
-        if obs.canonical_code:
-            change_keys.add(f"c:{obs.canonical_code}")
-        if obs.name:
-            change_keys.add(f"n:{obs.name.lower()}")
-        if obs.severity == Severity.CRITICAL:
-            critical.append(obs)
-        elif obs.severity == Severity.OUTSIDE:
-            outside.append(obs)
-
-    unretested: list[NormalizedObservation] = []
-    seen_unret: set[str] = set()
-    for raw_u in facts.get("unretested", ()):
-        obs_u = normalize_observation(raw_u, source_kind="visit_unretested", mp_index=idx)
-        if obs_u.severity not in {Severity.CRITICAL, Severity.OUTSIDE}:
-            continue
-        code_k = f"c:{obs_u.canonical_code}" if obs_u.canonical_code else ""
-        name_k = f"n:{obs_u.name.lower()}" if obs_u.name else ""
-        if (code_k and code_k in change_keys) or (name_k and name_k in change_keys):
-            continue
-        if (code_k and code_k in seen_unret) or (name_k and name_k in seen_unret):
-            continue
-        # Never suppress CRITICAL unretested labs via the 90-day routine retest window!
-        if obs_u.severity != Severity.CRITICAL and effective_today is not None and obs_u.date:
-            parsed_d = _parse_fact_date(obs_u.date)
-            if parsed_d is not None and (effective_today - parsed_d).days <= _RETEST_AFTER_DAYS:
-                continue
-        if code_k:
-            seen_unret.add(code_k)
-        if name_k:
-            seen_unret.add(name_k)
-        unretested.append(obs_u)
-
-    raw_hba1c = facts.get("hba1c") if isinstance(facts.get("hba1c"), dict) else None
-    hba1c = (
-        Hba1cDiscordance.from_dict(raw_hba1c)
-        if raw_hba1c is not None and raw_hba1c.get("exceedsMargin", True) is not False
-        else None
-    )
-
-    trends_filtered = tuple(
-        trend
-        for raw_t in facts.get("inRangeTrends", ())
-        if isinstance(raw_t, dict) and not _is_favorable_trend(trend := InRangeTrend.from_dict(raw_t))
-    )
-
-    all_home_changes = tuple(
-        _classify_home_metric(HomeMetricChange.from_dict(h))
-        for h in facts.get("homeMetricChanges", ())
-        if isinstance(h, dict)
-    )
-    has_actionable_labs = bool(critical or outside or unretested)
-    home_changes = tuple(
-        h
-        for h in all_home_changes
-        if not (has_actionable_labs and h.polarity == HomeMetricPolarity.BENIGN_IMPROVEMENT)
-    )
-
-    all_home_keys = {_metric_dedup_key(h.metric) for h in all_home_changes}
-    # Deduplicate betweenVisits against homeMetricChanges, and gaps against both.
-    between_filtered = tuple(
-        BetweenVisitMetric.from_dict(b)
-        for b in facts.get("betweenVisits", ())
-        if isinstance(b, dict) and _metric_dedup_key(str(b.get("metric", ""))) not in all_home_keys
-    )
-    covered_metric_keys = all_home_keys | {_metric_dedup_key(b.metric) for b in between_filtered}
-    gaps_filtered = tuple(
-        TrackingGap.from_dict(g)
-        for g in facts.get("notRecordedRecently", ())
-        if isinstance(g, dict) and _metric_dedup_key(str(g.get("metric", ""))) not in covered_metric_keys
-    )
-
-    return VisitContentPlan(
-        critical_changes=tuple(critical),
-        outside_changes=tuple(outside),
-        unretested=tuple(unretested),
-        in_range_trends=trends_filtered,
-        home_metric_changes=home_changes,
-        hba1c=hba1c,
-        between_visits=between_filtered,
-        gaps=gaps_filtered,
-    )
+_is_abnormal_vital = is_abnormal_vital
+_metric_dedup_key = metric_dedup_key
+_parse_period_end_date = parse_period_end_date
+_classify_home_metric = normalize_home_metric

@@ -29,16 +29,122 @@ from narrative.nlg.schema import (
     Severity,
     SummaryArea,
     SummaryAreaKey,
+    TopicFrameKey,
     TrackingGap,
 )
 
 _PLAIN_CAPITALIZED_WORD_RE = re.compile(r"^[A-Z][a-z]+$")
-_INT_STR_RE = re.compile(r"^\d{4,}$")
-_NUM_RE = re.compile(r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?")
+_INT_STR_RE = re.compile(r"^(<=|>=|[<>≤≥])?(\d{4,})$")
 _NUM_PART = r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?"
 _RANGE_PAIR_RE = re.compile(rf"^\s*({_NUM_PART})\s*(?:[-–]|to)\s*({_NUM_PART})(%)?(?:\s+.*)?$", re.IGNORECASE)
 _RANGE_UPPER_RE = re.compile(rf"^\s*(<=|≤|<)\s*({_NUM_PART})(%)?(?:\s+.*)?$")
 _RANGE_LOWER_RE = re.compile(rf"^\s*(>=|≥|>)\s*({_NUM_PART})(%)?(?:\s+.*)?$")
+
+_S = GrammaticalNumber.SINGULAR
+_P = GrammaticalNumber.PLURAL
+
+# Pre-nominal REG referring expressions (moved here from cause_registry.py so Stage 1 stays locale-free).
+METRIC_LAY_PHRASE_BY_CODE: dict[str, tuple[str, GrammaticalNumber]] = {
+    "2160-0": ("kidney marker creatinine", _S),
+    "38483-4": ("kidney marker creatinine", _S),
+    "33914-3": ("kidney filtration (eGFR)", _S),
+    "98979-8": ("kidney filtration (eGFR)", _S),
+    "62238-1": ("kidney filtration (eGFR)", _S),
+    "48643-1": ("kidney filtration (eGFR)", _S),
+    "48642-3": ("kidney filtration (eGFR)", _S),
+    "3094-0": ("kidney marker BUN", _S),
+    "1742-6": ("liver enzyme ALT", _S),
+    "1743-4": ("liver enzyme ALT", _S),
+    "1744-2": ("liver enzyme ALT", _S),
+    "1920-8": ("liver enzyme AST", _S),
+    "30239-8": ("liver enzyme AST", _S),
+    "6768-6": ("liver enzyme ALP", _S),
+    "1975-2": ("liver marker bilirubin", _S),
+    "1968-7": ("liver marker bilirubin", _S),
+    "718-7": ("oxygen-carrying hemoglobin", _S),
+    "20509-6": ("oxygen-carrying hemoglobin", _S),
+    "6690-2": ("immune white blood cells", _P),
+    "26464-8": ("immune white blood cells", _P),
+    "777-3": ("clotting platelets", _P),
+    "26515-7": ("clotting platelets", _P),
+    "4548-4": ("average blood sugar (HbA1c)", _S),
+    "17856-6": ("average blood sugar (HbA1c)", _S),
+    "2345-7": ("fasting blood sugar", _S),
+    "2339-0": ("blood sugar (glucose)", _S),
+    "1558-6": ("fasting blood sugar", _S),
+    "41653-7": ("blood sugar (glucose)", _S),
+    "2093-3": ("total cholesterol", _S),
+    "13457-7": ("LDL cholesterol", _S),
+    "2089-1": ("LDL cholesterol", _S),
+    "2085-9": ("protective HDL cholesterol", _S),
+    "2571-8": ("blood fats (triglycerides)", _P),
+    "3016-3": ("thyroid hormone TSH", _S),
+    "3024-7": ("thyroid hormone Free T4", _S),
+    "3051-0": ("thyroid hormone Free T3", _S),
+    "2823-3": ("electrolyte potassium", _S),
+    "6298-4": ("electrolyte potassium", _S),
+    "2951-2": ("electrolyte sodium", _S),
+    "2947-0": ("electrolyte sodium", _S),
+}
+
+METRIC_LAY_PHRASE_BY_NAME: dict[str, tuple[str, GrammaticalNumber]] = {
+    "creatinine": ("kidney marker creatinine", _S),
+    "egfr": ("kidney filtration (eGFR)", _S),
+    "bun": ("kidney marker BUN", _S),
+    "alt": ("liver enzyme ALT", _S),
+    "ast": ("liver enzyme AST", _S),
+    "alp": ("liver enzyme ALP", _S),
+    "alkaline phosphatase": ("liver enzyme ALP", _S),
+    "total bilirubin": ("liver marker bilirubin", _S),
+    "direct bilirubin": ("liver marker bilirubin", _S),
+    "hemoglobin": ("oxygen-carrying hemoglobin", _S),
+    "white blood cell count": ("immune white blood cells", _P),
+    "wbc": ("immune white blood cells", _P),
+    "platelet count": ("clotting platelets", _P),
+    "platelets": ("clotting platelets", _P),
+    "hemoglobin a1c": ("average blood sugar (HbA1c)", _S),
+    "hba1c": ("average blood sugar (HbA1c)", _S),
+    "fasting glucose": ("fasting blood sugar", _S),
+    "glucose": ("blood sugar (glucose)", _S),
+    "total cholesterol": ("total cholesterol", _S),
+    "ldl cholesterol": ("LDL cholesterol", _S),
+    "hdl cholesterol": ("protective HDL cholesterol", _S),
+    "triglycerides": ("blood fats (triglycerides)", _P),
+    "tsh": ("thyroid hormone TSH", _S),
+    "free t4": ("thyroid hormone Free T4", _S),
+    "potassium": ("electrolyte potassium", _S),
+    "sodium": ("electrolyte sodium", _S),
+}
+
+
+def resolve_lay_metric_phrase(
+    canonical_code: str,
+    test_name: str,
+) -> tuple[str, GrammaticalNumber] | None:
+    """Return a concise pre-nominal layperson (phrase, grammatical_number), or None."""
+    if canonical_code and canonical_code in METRIC_LAY_PHRASE_BY_CODE:
+        return METRIC_LAY_PHRASE_BY_CODE[canonical_code]
+    return METRIC_LAY_PHRASE_BY_NAME.get(test_name.strip().lower())
+
+
+# Short acronym glosses used inside multi-item / improved bullets for layperson clarity.
+_SHORT_ACRONYM_GLOSS_BY_CODE: dict[str, str] = {
+    "33914-3": "kidney filtration (eGFR)",
+    "98979-8": "kidney filtration (eGFR)",
+    "62238-1": "kidney filtration (eGFR)",
+    "48643-1": "kidney filtration (eGFR)",
+    "48642-3": "kidney filtration (eGFR)",
+    "3016-3": "thyroid hormone TSH",
+    "3024-7": "thyroid hormone Free T4",
+    "3051-0": "thyroid hormone Free T3",
+    "1742-6": "liver enzyme ALT",
+    "1743-4": "liver enzyme ALT",
+    "1744-2": "liver enzyme ALT",
+    "1920-8": "liver enzyme AST",
+    "30239-8": "liver enzyme AST",
+    "6768-6": "liver enzyme ALP",
+    "3094-0": "kidney marker BUN",
+}
 
 _PRESERVE_CASE_METRICS: dict[str, str] = {
     "free t4": "Free T4",
@@ -113,13 +219,14 @@ _SUMMARY_AREA_LABELS: dict[SummaryAreaKey, tuple[str, GrammaticalNumber]] = {
     SummaryAreaKey.IRON_STUDIES: ("iron levels", _P),
     SummaryAreaKey.VITAMINS_NUTRIENTS: ("vitamin levels", _P),
     SummaryAreaKey.PANCREATIC_ENZYMES: ("pancreas enzymes", _P),
+    SummaryAreaKey.URIC_ACID: ("uric acid", _S),
     SummaryAreaKey.METABOLIC_MARKERS: ("metabolic tests", _P),
     SummaryAreaKey.OTHER_CLINICAL: ("other lab results", _P),
     SummaryAreaKey.HEMOGLOBIN: ("hemoglobin", _S),
     SummaryAreaKey.WHITE_BLOOD_CELLS: ("white blood cells", _P),
     SummaryAreaKey.PLATELETS: ("platelets", _P),
     SummaryAreaKey.TRIGLYCERIDES: ("triglycerides", _P),
-    SummaryAreaKey.LIPID_LEVELS: ("lipid levels", _P),
+    SummaryAreaKey.LIPID_LEVELS: ("cholesterol and triglycerides", _P),
     SummaryAreaKey.CHOLESTEROL: ("cholesterol levels", _P),
     SummaryAreaKey.HBA1C: ("HbA1c", _S),
     SummaryAreaKey.BLOOD_GLUCOSE: ("blood glucose", _S),
@@ -140,6 +247,7 @@ _DOMAIN_LABELS: dict[CauseId, str] = {
     CauseId.IRON_STUDIES: "Iron tests:",
     CauseId.VITAMINS_NUTRIENTS: "Vitamin levels:",
     CauseId.PANCREATIC_ENZYMES: "Pancreas enzymes:",
+    CauseId.URIC_ACID: "Uric acid:",
     CauseId.METABOLIC_MARKERS: "Metabolic tests:",
     CauseId.OTHER_CLINICAL: "Other lab results:",
 }
@@ -165,8 +273,10 @@ def humanize_unit(unit: str) -> str:
 
 def format_numeric_token(value: str) -> str:
     v = value.strip()
-    if _INT_STR_RE.match(v):
-        return f"{int(v):,}"
+    m = _INT_STR_RE.match(v)
+    if m:
+        prefix = m.group(1) or ""
+        return f"{prefix}{int(m.group(2)):,}"
     return v
 
 
@@ -180,27 +290,28 @@ def format_value_unit(value: str, unit: str) -> str:
     return f"{v} {u}"
 
 
-def format_range_lay(range_text: str) -> str:
+def format_range_lay(range_text: str, unit: str = "") -> str:
     """Format ASCII & Dart Unicode ranges cleanly, preserving inclusive vs. strict bounds."""
     r = range_text.strip()
     if not r:
         return ""
+    unit_pct = "%" if humanize_unit(unit) == "%" else ""
     m = _RANGE_UPPER_RE.match(r)
     if m:
-        op, num, pct = m.group(1), m.group(2), m.group(3) or ""
+        op, num, pct = m.group(1), format_numeric_token(m.group(2)), m.group(3) or unit_pct
         if op in {"<=", "≤"}:
             return f"normal {num}{pct} or below"
         return f"normal under {num}{pct}"
     m = _RANGE_LOWER_RE.match(r)
     if m:
-        op, num, pct = m.group(1), m.group(2), m.group(3) or ""
+        op, num, pct = m.group(1), format_numeric_token(m.group(2)), m.group(3) or unit_pct
         if op in {">=", "≥"}:
             return f"normal {num}{pct} or above"
         return f"normal over {num}{pct}"
     m = _RANGE_PAIR_RE.match(r)
     if m:
-        pct = m.group(3) or ""
-        return f"normal {m.group(1)}–{m.group(2)}{pct}"
+        pct = m.group(3) or unit_pct
+        return f"normal {format_numeric_token(m.group(1))}–{format_numeric_token(m.group(2))}{pct}"
     return f"normal {r}"
 
 
@@ -471,13 +582,14 @@ class EnglishNarrativeStrings:
     def pronoun_obj(self, number: GrammaticalNumber) -> str:
         return "them" if number == GrammaticalNumber.PLURAL else "it"
 
-    def topic_frame(self, cause_id: CauseId, obs_list: Sequence[NormalizedObservation]) -> str:
+    def topic_frame(self, cause_id: CauseId, obs_list: Sequence[NormalizedObservation], frame_key: TopicFrameKey = TopicFrameKey.GENERIC) -> str:
         if cause_id == CauseId.LIPID_METABOLISM:
-            has_tg = any(
-                o.canonical_code == "2571-8" or o.name.strip().lower() == "triglycerides"
-                for o in obs_list
-            )
-            return "Lipids:" if has_tg else "Cholesterol:"
+            if frame_key == TopicFrameKey.LIPIDS:
+                return "Cholesterol and triglycerides:"
+            if frame_key == TopicFrameKey.TRIGLYCERIDES:
+                return "Triglycerides:"
+            if frame_key == TopicFrameKey.CHOLESTEROL:
+                return "Cholesterol:"
         return _DOMAIN_LABELS[cause_id]
 
     # --- Report Summary ---
@@ -493,8 +605,11 @@ class EnglishNarrativeStrings:
         u_word = "lacked a range" if unknown_count == 1 else "lacked ranges"
         return f"{normal_count} {n_word} within range, while {unknown_count} {u_word}."
 
-    def report_non_actionable_only_summary(self, count: int) -> str:
+    def report_non_actionable_only_summary(self, count: int, normal_count: int = 0) -> str:
         note = "a non-urgent note is" if count == 1 else "non-urgent notes are"
+        if normal_count > 0:
+            res_w = "result is" if normal_count == 1 else "results are"
+            return f"All other {normal_count} {res_w} within range; {note} listed below."
         return f"No results needed action; {note} listed below."
 
     def report_non_actionable_with_improved_summary(self, non_actionable_count: int, improved_count: int) -> str:
@@ -605,14 +720,14 @@ class EnglishNarrativeStrings:
     def report_non_actionable_bullet(self, obs: NormalizedObservation) -> str:
         name = sentence_start_metric_name(obs.name)
         val = format_value_unit(obs.value, obs.unit)
-        rng = f" ({format_range_lay(obs.range_text)})" if obs.range_text else ""
+        rng = f" ({format_range_lay(obs.range_text, unit=obs.unit)})" if obs.range_text else ""
         verb = self.be_present(metric_number(obs.name))
         if obs.non_actionable_reason == NonActionableReason.PROTECTIVE_HIGH_HDL:
             return f"Protective {in_sentence_metric_name(obs.name)} {verb} above range at {val}{rng}, generally favorable."
         if obs.non_actionable_reason == NonActionableReason.LOW_CREATININE:
-            return f"{name} {verb} below the limit at {val}{rng}, often seen with lower muscle mass — typically non-urgent."
+            return f"{name} {verb} below range at {val}{rng}, often seen with lower muscle mass — typically non-urgent."
         side = "below" if obs.direction == Direction.LOW else "above"
-        return f"{name} {verb} slightly {side} the limit at {val}{rng} — typically non-urgent."
+        return f"{name} {verb} slightly {side} range at {val}{rng} — typically non-urgent."
 
     def _prev_pair_text(self, obs: NormalizedObservation) -> str:
         assert obs.previous_value is not None
@@ -620,6 +735,8 @@ class EnglishNarrativeStrings:
         prev_u = humanize_unit(obs.previous_unit) if obs.previous_unit else curr_u
         if prev_u and curr_u and prev_u != curr_u:
             return f"from {format_value_unit(obs.previous_value, obs.previous_unit)} to {format_value_unit(obs.value, obs.unit)}"
+        if curr_u == "%":
+            return f"from {format_numeric_token(obs.previous_value)}% to {format_value_unit(obs.value, obs.unit)}"
         return f"from {format_numeric_token(obs.previous_value)} to {format_value_unit(obs.value, obs.unit)}"
 
     def _qualitative_urine_report(self, obs: NormalizedObservation) -> str:
@@ -667,7 +784,7 @@ class EnglishNarrativeStrings:
             num = metric_number(obs.name)
 
         val = format_value_unit(obs.value, obs.unit)
-        rng = f" ({format_range_lay(obs.range_text)})" if (use_ref and obs.range_text) else ""
+        rng = f" ({format_range_lay(obs.range_text, unit=obs.unit)})" if (use_ref and obs.range_text) else ""
 
         same_unit = (
             obs.previous_value is not None
@@ -731,22 +848,28 @@ class EnglishNarrativeStrings:
         is_urine_frame: bool,
         include_ref: bool,
         include_prev: bool,
+        include_short_gloss: bool = True,
     ) -> str:
-        name = strip_urine_prefix(obs.name) if is_urine_frame else in_sentence_metric_name(obs.name)
+        if is_urine_frame:
+            name = strip_urine_prefix(obs.name)
+        elif include_short_gloss and obs.canonical_code in _SHORT_ACRONYM_GLOSS_BY_CODE:
+            name = _SHORT_ACRONYM_GLOSS_BY_CODE[obs.canonical_code]
+        else:
+            name = in_sentence_metric_name(obs.name)
         if obs.is_qualitative:
             if include_prev and obs.previous_value is not None:
                 return f"{name} ({obs.value.lower()}, previously {obs.previous_value.lower()})"
             return f"{name} ({obs.value.lower()})"
         parts = [format_value_unit(obs.value, obs.unit)]
         if include_ref and obs.range_text:
-            parts.append(format_range_lay(obs.range_text))
+            parts.append(format_range_lay(obs.range_text, unit=obs.unit))
         if include_prev and obs.previous_value is not None and obs.previous_value != obs.value:
             prev_u = humanize_unit(obs.previous_unit) if obs.previous_unit else humanize_unit(obs.unit)
             curr_u = humanize_unit(obs.unit)
             prev_txt = (
                 format_value_unit(obs.previous_value, obs.previous_unit)
                 if prev_u and curr_u and prev_u != curr_u
-                else format_numeric_token(obs.previous_value)
+                else (f"{format_numeric_token(obs.previous_value)}%" if curr_u == "%" else format_numeric_token(obs.previous_value))
             )
             parts.append(f"previously {prev_txt}")
         return f"{name} ({', '.join(parts)})"
@@ -755,7 +878,7 @@ class EnglishNarrativeStrings:
         analyte = strip_urine_prefix(obs.name)
         val_l = obs.value.lower()
         if obs.name.strip().lower() == "urine blood" and val_l == "small":
-            base = "small amount of blood"
+            base = "a small amount of blood"
         else:
             base = f"{val_l} {analyte}"
         if include_prev and obs.previous_value is not None:
@@ -776,13 +899,36 @@ class EnglishNarrativeStrings:
             if is_urine_frame and all(o.is_qualitative for o in obs_list):
                 prevs = {o.previous_value.lower() for o in obs_list if o.previous_value is not None}
                 all_have_prev = all(o.previous_value is not None for o in obs_list)
+                shared_prev_tail = ""
+                per_item_prev = include_prev
                 if include_prev and all_have_prev and len(prevs) == 1:
                     shared = next(iter(prevs))
-                    items = [self._urine_detected_phrase(o, include_prev=False) for o in obs_list]
                     quant = "both" if len(obs_list) == 2 else "all"
-                    return f"detected {self.list_items(items)} ({quant} previously {shared})"
-                items = [self._urine_detected_phrase(o, include_prev=include_prev) for o in obs_list]
-                return f"detected {self.list_items(items)}"
+                    shared_prev_tail = f" ({quant} previously {shared})"
+                    per_item_prev = False
+                qty_items = [o for o in obs_list if o.value.lower() in _QUAL_QUANTITY_VALUES]
+                pos_items = [o for o in obs_list if o.value.lower() not in _QUAL_QUANTITY_VALUES]
+                clauses: list[str] = []
+                if qty_items:
+                    qty_phrases = [self._urine_detected_phrase(o, include_prev=per_item_prev) for o in qty_items]
+                    clauses.append(f"detected {self.list_items(qty_phrases)}")
+                if pos_items:
+                    all_positive = all(o.value.lower() == "positive" for o in pos_items)
+                    if all_positive and len(pos_items) > 1 and not per_item_prev:
+                        analytes = [strip_urine_prefix(o.name) for o in pos_items]
+                        clauses.append(f"tested positive for {self.list_items(analytes)}")
+                    else:
+                        pos_phrases = []
+                        for o in pos_items:
+                            analyte = strip_urine_prefix(o.name)
+                            val_l = o.value.lower()
+                            prev_s = f" (previously {o.previous_value.lower()})" if (per_item_prev and o.previous_value) else ""
+                            if val_l == "positive":
+                                pos_phrases.append(f"positive for {analyte}{prev_s}")
+                            else:
+                                pos_phrases.append(f"{val_l} for {analyte}{prev_s}")
+                        clauses.append(f"tested {self.list_items(pos_phrases)}")
+                return f"{' and '.join(clauses)}{shared_prev_tail}"
             tokens = [
                 self._report_metric_token(
                     o, is_urine_frame=is_urine_frame, include_ref=include_ref, include_prev=include_prev
@@ -813,7 +959,7 @@ class EnglishNarrativeStrings:
     ) -> str:
         obs_all = cluster.all_observations
         is_urine = cluster.cause_id == CauseId.URINARY_FINDINGS
-        lead = self.topic_frame(cluster.cause_id, obs_all)
+        lead = self.topic_frame(cluster.cause_id, obs_all, cluster.topic_frame_key)
 
         buckets: list[tuple[str, tuple[NormalizedObservation, ...]]] = []
         if cluster.high_bucket:
@@ -842,7 +988,7 @@ class EnglishNarrativeStrings:
                 body = f"{clauses[0]}{conn}{clauses[1]}"
             else:
                 body = f"{clauses[0]}, {clauses[1]}, and {clauses[2]}"
-            if len(clauses) == 1 and is_urine and clauses[0].startswith("detected "):
+            if len(clauses) == 1 and is_urine and (clauses[0].startswith("detected ") or clauses[0].startswith("tested ")):
                 return f"Urine tests {clauses[0]}."
             return f"{lead} {body}."
 
@@ -876,10 +1022,12 @@ class EnglishNarrativeStrings:
             if include_val:
                 if val_l in _QUAL_QUANTITY_VALUES:
                     return f"{val_l} {analyte} {loc}"
+                if val_l == "positive":
+                    return f"{analyte} {loc}"
                 return f"{analyte} ({val_l}) {loc}"
             return urine_patient_phrase(obs.name, with_my=first_person)
 
-        name = in_sentence_metric_name(obs.name)
+        name = self._visit_metric_name(obs) if first_person else in_sentence_metric_name(obs.name)
         dir_prefix = ""
         if include_dir and not obs.is_qualitative:
             if obs.direction == Direction.HIGH:
@@ -924,9 +1072,10 @@ class EnglishNarrativeStrings:
             if o.previous_value is not None and o.previous_value != o.value:
                 return f"{subject} improved {self._prev_pair_text(o)}, back in range."
             return f"{subject} ({format_value_unit(o.value, o.unit)}) returned to normal."
-        parts = [f"{in_sentence_metric_name(o.name)} ({format_value_unit(o.value, o.unit)})" for o in improved[:3]]
-        if len(improved) > 3:
-            parts.append(f"{len(improved) - 3} more")
+        parts = [
+            f"{_SHORT_ACRONYM_GLOSS_BY_CODE.get(o.canonical_code, in_sentence_metric_name(o.name))} ({format_value_unit(o.value, o.unit)})"
+            for o in improved
+        ]
         return f"{capitalize_first(self.list_items(parts))} returned to normal."
 
     def report_notable_shift_bullet(
@@ -937,7 +1086,7 @@ class EnglishNarrativeStrings:
         if len(shifts) == 1:
             o = shifts[0]
             subject = capitalize_first(lay_phrase_for_solo[0]) if lay_phrase_for_solo else sentence_start_metric_name(o.name)
-            rng = f" ({format_range_lay(o.range_text)})" if o.range_text else ""
+            rng = f" ({format_range_lay(o.range_text, unit=o.unit)})" if o.range_text else ""
             if o.previous_value is not None:
                 return f"{subject} stayed in range, shifting {self._prev_pair_text(o)}{rng}."
             return f"{subject} stayed in range at {format_value_unit(o.value, o.unit)}{rng}."
@@ -983,19 +1132,9 @@ class EnglishNarrativeStrings:
         max_words: int = 34,
     ) -> str:
         rendered_groups: list[tuple[str, list[str]]] = []
-        seen = 0
         for grp in groups:
-            if seen >= 5:
-                break
             tag = _WINDOW_SHORT_TAG.get(grp.window.strip().lower(), grp.window.strip().lower())
-            vals: list[str] = []
-            for it in grp.items:
-                if seen >= 5:
-                    break
-                tok = self._short_around_item(it)
-                if tok:
-                    vals.append(tok)
-                    seen += 1
+            vals = [tok for it in grp.items if (tok := self._short_around_item(it))]
             if vals:
                 rendered_groups.append((tag, vals))
         if not rendered_groups:
@@ -1003,7 +1142,7 @@ class EnglishNarrativeStrings:
 
         def _format(grps: Sequence[tuple[str, list[str]]]) -> str:
             parts = [f"{', '.join(vals)} ({tag})" if tag else ", ".join(vals) for tag, vals in grps]
-            return f"Context: {'; '.join(parts)}."
+            return f"Around this test: {'; '.join(parts)}."
 
         line = _format(rendered_groups)
         while len(line.split()) > max_words and sum(len(v) for _, v in rendered_groups) > 1:
@@ -1017,70 +1156,131 @@ class EnglishNarrativeStrings:
 
     # --- Visit Prep ---
 
+    def _visit_extra_signal_tail(
+        self,
+        *,
+        has_hba1c_discordance: bool = False,
+        has_salient_home_change: bool = False,
+    ) -> str:
+        extras: list[str] = []
+        if has_hba1c_discordance:
+            extras.append("an HbA1c–home glucose gap")
+        if has_salient_home_change:
+            extras.append("notable home vital changes")
+        if not extras:
+            return ""
+        return f", alongside {self.list_items(extras)}"
+
     def visit_critical_summary(
         self,
         crit_areas: Sequence[SummaryArea],
         has_others: bool,
         *,
         has_extra_critical: bool = False,
+        has_hba1c_discordance: bool = False,
+        has_salient_home_change: bool = False,
     ) -> str:
         labels = self._area_labels(crit_areas)
         if has_extra_critical:
             area_text = ", ".join(labels) + ", and other critical areas"
         else:
             area_text = self.list_items(labels)
-        tail = ", plus other areas outside range." if has_others else "."
-        return f"Urgent review needed for {area_text}{tail}"
+        tail = ", plus other areas outside range" if has_others else ""
+        extra = self._visit_extra_signal_tail(
+            has_hba1c_discordance=has_hba1c_discordance,
+            has_salient_home_change=has_salient_home_change,
+        )
+        return f"Urgent review needed for {area_text}{tail}{extra}."
 
     def visit_shifts_and_unretested_summary(
         self,
         shift_areas: Sequence[SummaryArea],
         unret_areas: Sequence[SummaryArea],
         has_extra: bool,
+        *,
+        has_hba1c_discordance: bool = False,
+        has_salient_home_change: bool = False,
     ) -> str:
+        extra = self._visit_extra_signal_tail(
+            has_hba1c_discordance=has_hba1c_discordance,
+            has_salient_home_change=has_salient_home_change,
+        )
         if has_extra:
             labels = self._area_labels([*shift_areas, *unret_areas])
-            return f"{capitalize_first(', '.join(labels))}, and other areas need review at this visit."
+            return f"{capitalize_first(', '.join(labels))}, and other areas need review at this visit{extra}."
         s_text = capitalize_first(self.list_items(self._area_labels(shift_areas)))
         u_text = self.list_items(self._area_labels(unret_areas))
         u_num = GrammaticalNumber.PLURAL if len(unret_areas) > 1 else self.summary_area_number(unret_areas[0])
         need_verb = "need" if u_num == GrammaticalNumber.PLURAL else "needs"
-        return f"{s_text} shifted outside range; earlier {u_text} still {need_verb} follow-up."
+        return f"{s_text} shifted outside range; earlier {u_text} still {need_verb} follow-up{extra}."
 
-    def visit_shifts_only_summary(self, shift_areas: Sequence[SummaryArea], has_extra: bool) -> str:
+    def visit_shifts_only_summary(
+        self,
+        shift_areas: Sequence[SummaryArea],
+        has_extra: bool,
+        *,
+        has_hba1c_discordance: bool = False,
+        has_salient_home_change: bool = False,
+    ) -> str:
         labels = self._area_labels(shift_areas)
+        extra = self._visit_extra_signal_tail(
+            has_hba1c_discordance=has_hba1c_discordance,
+            has_salient_home_change=has_salient_home_change,
+        )
         if has_extra:
-            return f"{capitalize_first(', '.join(labels))}, and other areas shifted outside range — review at this visit."
-        return f"{capitalize_first(self.list_items(labels))} shifted outside range — review at this visit."
+            return f"{capitalize_first(', '.join(labels))}, and other areas shifted outside range{extra} — review at this visit."
+        return f"{capitalize_first(self.list_items(labels))} shifted outside range{extra} — review at this visit."
 
-    def visit_unretested_only_summary(self, unret_areas: Sequence[SummaryArea], has_extra: bool) -> str:
+    def visit_unretested_only_summary(
+        self,
+        unret_areas: Sequence[SummaryArea],
+        has_extra: bool,
+        *,
+        has_hba1c_discordance: bool = False,
+        has_salient_home_change: bool = False,
+    ) -> str:
+        extra = self._visit_extra_signal_tail(
+            has_hba1c_discordance=has_hba1c_discordance,
+            has_salient_home_change=has_salient_home_change,
+        )
         if has_extra:
             labels = self._area_labels(unret_areas)
-            return f"Earlier {', '.join(labels)}, and other areas were outside range and haven't been rechecked."
+            return f"Earlier {', '.join(labels)}, and other areas were outside range and haven't been rechecked{extra}."
         u_text = self.list_items(self._area_labels(unret_areas))
         u_num = GrammaticalNumber.PLURAL if len(unret_areas) > 1 else self.summary_area_number(unret_areas[0])
         be_v = self.be_past(u_num)
         have_v = "haven't" if u_num == GrammaticalNumber.PLURAL else "hasn't"
-        return f"Earlier {u_text} {be_v} outside range and {have_v} been rechecked."
+        return f"Earlier {u_text} {be_v} outside range and {have_v} been rechecked{extra}."
 
     def visit_hba1c_only_summary(self) -> str:
         return "Your HbA1c and home glucose averages differ — review at this visit."
 
     def visit_trends_only_summary(self, trends: Sequence[InRangeTrend]) -> str:
-        names = [in_sentence_metric_name(t.test or "a result") for t in trends[:2]]
+        names = [in_sentence_metric_name(t.test or "a result") for t in trends]
         return f"Your results stayed in range, though {self.list_items(names)} shifted — worth watching."
 
-    def visit_homes_only_summary(self, homes: Sequence[HomeMetricChange]) -> str:
-        names = [self._friendly_home_metric(h.metric) for h in homes[:2]]
-        return f"Your labs stayed in range, while {self.list_items(names)} shifted — worth talking about."
+    def visit_homes_only_summary(
+        self,
+        homes: Sequence[HomeMetricChange],
+        *,
+        has_non_actionable_only_labs: bool = False,
+    ) -> str:
+        names = [self._friendly_home_metric(h.metric) for h in homes]
+        prefix = "Your labs needed no follow-up" if has_non_actionable_only_labs else "Your labs stayed in range"
+        return f"{prefix}, while {self.list_items(names)} shifted — worth talking about."
 
     def visit_quiet_summary(self) -> str:
         return "Your lab results stayed steady since your last visit."
 
+    def _visit_metric_name(self, obs: NormalizedObservation) -> str:
+        if obs.is_hba1c:
+            return "HbA1c"
+        return in_sentence_metric_name(obs.name)
+
     def _visit_subject(self, obs: NormalizedObservation) -> tuple[str, GrammaticalNumber]:
         if obs.is_qualitative and obs.name.strip().lower() in _URINE_PATIENT_PHRASES:
             return (urine_patient_phrase(obs.name, with_my=True), urine_phrase_number(obs.name))
-        return (f"my {in_sentence_metric_name(obs.name)}", metric_number(obs.name))
+        return (f"my {self._visit_metric_name(obs)}", metric_number(obs.name))
 
     def _visit_clause_text(
         self,
@@ -1190,6 +1390,7 @@ class EnglishNarrativeStrings:
         aligned_down = obs.direction == Direction.LOW and obs.change_direction == ChangeDirection.DOWN
         if aligned_up or aligned_down:
             verb = "rose" if aligned_up else "fell"
+            verb_ing = "rising" if aligned_up else "dropping"
             span = (
                 self._prev_pair_text(obs)
                 if (not compact and obs.previous_value is not None)
@@ -1202,7 +1403,11 @@ class EnglishNarrativeStrings:
                 return f"Could we review {subj}, which {verb} {span}?"
             if slot == 2:
                 return f"Should we check why {subj} {verb} {span}?"
-            return f"What could explain {subj} going {span}?" if (not compact and obs.previous_value is not None) else f"{capitalize_first(subj)} {verb} {span} — should we look into that?"
+            return (
+                f"What might explain {subj} {verb_ing} {span}?"
+                if (not compact and obs.previous_value is not None)
+                else f"Why did {subj} shift {span}?"
+            )
 
         partial_improve = (
             obs.previous_value is not None
@@ -1216,7 +1421,10 @@ class EnglishNarrativeStrings:
             side = "high" if obs.direction == Direction.HIGH else "low"
             if frame_index % 2 == 0:
                 return f"{capitalize_first(subj)} improved {self._prev_pair_text(obs)}, still {side} — should we follow up?"
-            return f"Since {subj} improved {self._prev_pair_text(obs)} but is still {side}, should we keep checking it?"
+            return (
+                f"Since {subj} improved {self._prev_pair_text(obs)} but {self.be_present(num)} still {side}, "
+                f"should we keep checking {self.pronoun_obj(num)}?"
+            )
 
         side = "above" if obs.direction == Direction.HIGH else ("below" if obs.direction == Direction.LOW else "outside")
         if obs.previous_was_out_of_range and obs.previous_value == obs.value:
@@ -1390,36 +1598,49 @@ class EnglishNarrativeStrings:
         compact: bool,
     ) -> str:
         is_critical = any(o.severity == Severity.CRITICAL for o in obs_list)
-        items = [
-            self._compact_overflow_obs_token(
-                o, include_dir=False, include_val=(not compact), first_person=True
-            )
-            if (o.is_qualitative and o.name.strip().lower() in _URINE_PATIENT_PHRASES)
-            else (
-                f"{in_sentence_metric_name(o.name)} ({format_value_unit(o.value, o.unit)})"
-                if not compact
-                else in_sentence_metric_name(o.name)
-            )
-            for o in obs_list
-        ]
         all_urine_qual = all(
             o.is_qualitative and o.name.strip().lower() in _URINE_PATIENT_PHRASES for o in obs_list
         )
-        prefix = "" if all_urine_qual else "my "
+        has_urine_qual = any(
+            o.is_qualitative and o.name.strip().lower() in _URINE_PATIENT_PHRASES for o in obs_list
+        )
         dirs = {o.direction for o in obs_list}
-        if is_critical:
-            return f"{capitalize_first(prefix + self.list_items(items))} were critically flagged — should we recheck them right away?"
-        if all_urine_qual:
-            return f"Should we recheck {self.list_items(items)}?"
-        if len(dirs) == 1 and Direction.HIGH in dirs:
-            adj = "high "
-        elif len(dirs) == 1 and Direction.LOW in dirs:
-            adj = "low "
+        if not all_urine_qual and not is_critical:
+            if len(dirs) == 1 and Direction.HIGH in dirs:
+                adj = "high "
+            elif len(dirs) == 1 and Direction.LOW in dirs:
+                adj = "low "
+            else:
+                adj = ""
         else:
             adj = ""
+
+        items: list[str] = []
+        for o in obs_list:
+            if o.is_qualitative and o.name.strip().lower() in _URINE_PATIENT_PHRASES:
+                items.append(
+                    self._compact_overflow_obs_token(
+                        o, include_dir=False, include_val=(not compact), first_person=True
+                    )
+                )
+            else:
+                nm = self._visit_metric_name(o)
+                tok = f"{nm} ({format_value_unit(o.value, o.unit)})" if not compact else nm
+                if has_urine_qual:
+                    items.append(f"my {adj}{tok}")
+                else:
+                    items.append(tok)
+
+        if has_urine_qual:
+            rendered = self.list_items(items)
+        else:
+            rendered = f"my {adj}{self.list_items(items)}"
+
+        if is_critical:
+            return f"{capitalize_first(rendered)} were critically flagged — should we recheck them right away?"
         if frame_index % 2 == 0:
-            return f"Should we recheck my {adj}{self.list_items(items)}?"
-        return f"Could we repeat my {adj}{self.list_items(items)}?"
+            return f"Should we recheck {rendered}?"
+        return f"Could we repeat {rendered}?"
 
     def visit_overflow_question(
         self,
@@ -1427,20 +1648,20 @@ class EnglishNarrativeStrings:
         *,
         max_words: int = 26,
     ) -> str:
-        prefix = "Also urgently review" if overflow.severity == Severity.CRITICAL else "Also review"
+        prefix = "Do we also need to urgently check" if overflow.severity == Severity.CRITICAL else "Could we also check"
         shifts = overflow.shift_observations
         unret = overflow.unretested_observations
         line = ""
         for inc_dir, inc_val in ((True, True), (True, False), (False, False)):
-            parts: list[str] = []
+            combined_tokens: list[str] = []
             if shifts:
-                shift_tokens = [
-                    self._compact_overflow_obs_token(
+                for idx_s, o in enumerate(shifts):
+                    tok = self._compact_overflow_obs_token(
                         o, include_dir=inc_dir, include_val=inc_val, first_person=True
                     )
-                    for o in shifts
-                ]
-                parts.append(self.list_items(shift_tokens))
+                    if idx_s == 0 and not (o.is_qualitative and o.name.strip().lower() in _URINE_PATIENT_PHRASES):
+                        tok = f"my {tok}"
+                    combined_tokens.append(tok)
             if unret:
                 unret_tokens = [
                     self._compact_overflow_obs_token(
@@ -1448,8 +1669,8 @@ class EnglishNarrativeStrings:
                     )
                     for o in unret
                 ]
-                parts.append(f"earlier {self.list_items(unret_tokens)}")
-            line = f"{prefix} {'; '.join(parts)}?"
+                combined_tokens.append(f"earlier {self.list_items(unret_tokens)}")
+            line = f"{prefix} {self.list_items(combined_tokens)}?"
             if len(line.split()) <= max_words:
                 return line
         return line
@@ -1464,12 +1685,13 @@ class EnglishNarrativeStrings:
         eag = hba1c.estimated_average_glucose.strip()
         home = hba1c.home_average_glucose.strip()
         unit = humanize_unit(hba1c.glucose_unit or "mg/dL")
+        win_days = hba1c.home_window_days if hba1c.home_window_days is not None else 90
         if eag and not compact:
             return (
                 f"My HbA1c of {pct}% points to an average glucose around {eag} {unit}, "
-                f"while my 90-day home average is {home} {unit} — why might they differ?"
+                f"while my {win_days}-day home average is {home} {unit} — why might they differ?"
             )
-        return f"My HbA1c of {pct}% and 90-day home glucose average of {home} {unit} differ — why might that be?"
+        return f"My HbA1c of {pct}% and {win_days}-day home glucose average of {home} {unit} differ — why might that be?"
 
     def _trend_span(self, t: InRangeTrend, *, with_from: bool = True) -> str:
         pts = t.points
@@ -1490,7 +1712,7 @@ class EnglishNarrativeStrings:
             t = trends[0]
             nm = in_sentence_metric_name(t.test)
             d = t.direction.strip()
-            verb = f"moved {d}" if d else "shifted"
+            verb = "trended up" if d == "up" else ("trended down" if d == "down" else "shifted")
             sp = "" if compact else self._trend_span(t, with_from=True)
             clauses = [c for c in (f"{nm} {verb}", sp, "while still in range") if c]
             body = " ".join(clauses)
@@ -1499,47 +1721,36 @@ class EnglishNarrativeStrings:
             rel_clauses = [c for c in (verb, sp, "while still in range") if c]
             return f"Could we talk about my {nm}, which {' '.join(rel_clauses)}?"
 
-        dirs = {t.direction.strip() for t in trends[:2]}
+        dirs = {t.direction.strip() for t in trends}
         if len(dirs) == 1:
             d = next(iter(dirs))
-            verb = f"moved {d}" if d else "shifted"
+            verb = "trended up" if d == "up" else ("trended down" if d == "down" else "shifted")
             parts = []
-            for t in trends[:2]:
+            for t in trends:
                 nm = in_sentence_metric_name(t.test)
                 sp = "" if compact else self._trend_span(t, with_from=False)
                 parts.append(f"{nm} {sp}".strip())
             return f"My {self.list_items(parts)} {verb} while still in range — is either trend worth watching?"
 
-        # Opposite directions: always include explicit verbs for each metric.
         if not compact:
             parts = []
-            for t in trends[:2]:
-                nm = in_sentence_metric_name(t.test)
-                d = t.direction.strip()
-                verb = f"moved {d}" if d else "shifted"
-                sp = self._trend_span(t, with_from=False)
-                parts.append(f"my {nm} {verb} {sp}".strip())
-            candidate = f"{capitalize_first(self.list_items(parts))} while still in range — is either trend worth watching?"
-            if len(candidate.split()) <= 26:
-                return candidate
-            compact_parts = []
-            for t in trends[:2]:
+            for t in trends:
                 nm = in_sentence_metric_name(t.test)
                 d = t.direction.strip()
                 verb = "rose" if d == "up" else ("dropped" if d == "down" else "shifted")
                 sp = self._trend_span(t, with_from=False)
-                compact_parts.append(f"{nm} {verb} {sp}".strip())
-            short = f"My {self.list_items(compact_parts)} in range — should we watch either?"
-            if len(short.split()) <= 26:
-                return short
+                parts.append(f"my {nm} {verb} {sp}".strip())
+            candidate = f"While still in range, {self.list_items(parts)} — should we keep an eye on either?"
+            if len(candidate.split()) <= 26:
+                return candidate
 
         verb_parts = []
-        for t in trends[:2]:
+        for t in trends:
             nm = in_sentence_metric_name(t.test)
             d = t.direction.strip()
             verb = "rose" if d == "up" else ("dropped" if d == "down" else "shifted")
             verb_parts.append(f"{nm} {verb}")
-        return f"My {self.list_items(verb_parts)} in range — should we watch either?"
+        return f"While still in range, my {self.list_items(verb_parts)} — should we watch either?"
 
     def _friendly_home_metric(self, raw_metric: str) -> str:
         ml = raw_metric.strip().lower()
@@ -1551,18 +1762,28 @@ class EnglishNarrativeStrings:
             return "sleep"
         return in_sentence_metric_name(raw_metric)
 
-    def _home_verb(self, raw_metric: str, prev_avg: str, curr_avg: str) -> str:
-        ml = raw_metric.strip().lower()
+    def _home_clause(self, h: HomeMetricChange, *, compact: bool, with_my: bool) -> str:
+        raw_m = h.metric
+        ml = raw_m.strip().lower()
+        is_weight = "weight" in ml
+        m = self._friendly_home_metric(raw_m)
+        span = "" if compact else f" from {self._home_val_span(raw_m, h.previous_average, h.current_average, h.unit)}"
+        paren_span = "" if compact else f" ({self._home_val_span(raw_m, h.previous_average, h.current_average, h.unit)})"
+        if is_weight and h.direction == ChangeDirection.UP:
+            return f"I gained weight{span}" if with_my else f"I gained weight{paren_span}"
+        if is_weight and h.direction == ChangeDirection.DOWN:
+            return f"I lost weight{span}" if with_my else f"I lost weight{paren_span}"
+        verb = self._home_verb(h)
+        subj = f"my {m}" if with_my else m
+        return f"{subj} {verb}{span}" if with_my else f"{subj} {verb}{paren_span}"
+
+    def _home_verb(self, h: HomeMetricChange) -> str:
+        ml = h.metric.strip().lower()
         use_inc_dec = any(k in ml for k in ("sleep", "exercise", "step"))
-        mp = _NUM_RE.search(prev_avg.replace(",", ""))
-        mc = _NUM_RE.search(curr_avg.replace(",", ""))
-        if mp and mc:
-            pv = float(mp.group(0).replace(",", ""))
-            cv = float(mc.group(0).replace(",", ""))
-            if cv > pv:
-                return "increased" if use_inc_dec else "rose"
-            if cv < pv:
-                return "decreased" if use_inc_dec else "dropped"
+        if h.direction == ChangeDirection.UP:
+            return "increased" if use_inc_dec else "rose"
+        if h.direction == ChangeDirection.DOWN:
+            return "decreased" if use_inc_dec else "dropped"
         return "shifted"
 
     def _home_val_span(self, raw_metric: str, prev_avg: str, curr_avg: str, unit: str) -> str:
@@ -1579,32 +1800,40 @@ class EnglishNarrativeStrings:
     ) -> str:
         if len(homes) == 1:
             h = homes[0]
-            raw_m = h.metric
-            m = self._friendly_home_metric(raw_m)
-            verb = self._home_verb(raw_m, h.previous_average, h.current_average)
-            span = "" if compact else f" from {self._home_val_span(raw_m, h.previous_average, h.current_average, h.unit)}"
+            clause = self._home_clause(h, compact=compact, with_my=True)
             if h.polarity == HomeMetricPolarity.BENIGN_IMPROVEMENT and not has_actionable:
-                return f"My {m} {verb}{span} — does that look good?"
+                return f"{capitalize_first(clause)} — does that look good?"
             slot = frame_index % 3
             if slot == 0:
-                return f"My {m} {verb}{span} — should we talk about that?"
-            if slot == 1:
+                return f"{capitalize_first(clause)} — should we talk about that?"
+            if slot == 1 and "I gained" not in clause and "I lost" not in clause:
+                m = self._friendly_home_metric(h.metric)
+                verb = self._home_verb(h)
+                span = "" if compact else f" from {self._home_val_span(h.metric, h.previous_average, h.current_average, h.unit)}"
                 return f"Could we talk about my {m}, which {verb}{span}?"
-            return f"My {m} {verb}{span} — is that worth discussing?"
+            return f"{capitalize_first(clause)} — is that worth discussing?"
 
-        parts = []
-        for h in homes[:2]:
-            raw_m = h.metric
-            m = self._friendly_home_metric(raw_m)
-            verb = self._home_verb(raw_m, h.previous_average, h.current_average)
-            if compact:
-                parts.append(f"{m} {verb}")
+        parts: list[str] = []
+        for idx_h, h in enumerate(homes):
+            ml = h.metric.strip().lower()
+            is_weight = "weight" in ml
+            if is_weight and h.direction in {ChangeDirection.UP, ChangeDirection.DOWN}:
+                verb_w = "I gained weight" if h.direction == ChangeDirection.UP else "I lost weight"
+                span_w = "" if compact else f" ({self._home_val_span(h.metric, h.previous_average, h.current_average, h.unit)})"
+                parts.append(f"{verb_w}{span_w}")
             else:
-                span = self._home_val_span(raw_m, h.previous_average, h.current_average, h.unit)
-                parts.append(f"{m} {verb} ({span})")
+                m = self._friendly_home_metric(h.metric)
+                verb = self._home_verb(h)
+                prefix = "my " if idx_h == 0 else ""
+                if compact:
+                    parts.append(f"{prefix}{m} {verb}")
+                else:
+                    span = self._home_val_span(h.metric, h.previous_average, h.current_average, h.unit)
+                    parts.append(f"{prefix}{m} {verb} ({span})")
+        body = self.list_items(parts)
         if frame_index % 2 == 0:
-            return f"My {self.list_items(parts)} — should we talk about those?"
-        return f"Could we review why my {self.list_items(parts)}?"
+            return f"{capitalize_first(body)} — should we talk about those?"
+        return f"Could we talk about why {body}?"
 
     def visit_between_visits_question(
         self,
@@ -1613,20 +1842,21 @@ class EnglishNarrativeStrings:
         compact: bool = False,
     ) -> str:
         parts = []
-        for it in items[:2]:
+        for it in items:
             raw_m = it.metric.strip()
             ml = raw_m.lower()
             m = self._friendly_home_metric(raw_m)
             raw_u = it.unit
             u = "" if ("step" in ml and raw_u.strip().lower() == "steps") else raw_u
             if compact:
-                parts.append(m)
+                parts.append(f"my {m}")
             else:
                 avg = format_value_unit(it.average, u)
-                parts.append(f"{m} averaged {avg}")
+                parts.append(f"my {m} averaged {avg}")
         if compact:
-            return f"Between visits, how do my {self.list_items(parts)} look?"
-        return f"Between visits, {self.list_items(parts)} — does that look on track?"
+            return f"Between visits, how do {self.list_items(parts)} look?"
+        pron_demo = "do those" if len(parts) > 1 else "does that"
+        return f"{capitalize_first(self.list_items(parts))} between visits — {pron_demo} look on track?"
 
     def visit_gap_question(
         self,
@@ -1635,12 +1865,12 @@ class EnglishNarrativeStrings:
         compact: bool = False,
     ) -> str:
         raw_m = gap.metric
-        m = in_sentence_metric_name(raw_m)
+        m = self._friendly_home_metric(raw_m)
         pron = self.pronoun_obj(metric_number(raw_m))
         last = gap.last_reading.strip()
         if last and not compact:
-            return f"I haven't logged {m} since {last} — should I track {pron} again?"
-        return f"I haven't logged {m} recently — should I track {pron} again?"
+            return f"I haven't logged my {m} since {last} — should I start tracking {pron} again?"
+        return f"I haven't logged my {m} recently — should I start tracking {pron} again?"
 
     def visit_routine_question(self) -> str:
         return "Are there any routine checks to keep in mind before the next visit?"

@@ -34,6 +34,59 @@ class ChangeDirection(str, Enum):
     IMPROVED_TO_NORMAL = "improved_to_normal"
 
 
+class BoundKind(str, Enum):
+    EXACT = "exact"
+    LT = "lt"
+    LTE = "lte"
+    GT = "gt"
+    GTE = "gte"
+
+
+class ObservationSourceKind(str, Enum):
+    REPORT = "report"
+    VISIT_CHANGE = "visit_change"
+    VISIT_UNRETESTED = "visit_unretested"
+
+
+class CbcLineage(str, Enum):
+    NONE = "none"
+    RBC = "rbc"
+    WBC = "wbc"
+    PLATELET = "platelet"
+
+
+class TopicFrameKey(str, Enum):
+    GENERIC = "generic"
+    LIPIDS = "lipids"
+    CHOLESTEROL = "cholesterol"
+    TRIGLYCERIDES = "triglycerides"
+
+
+class ReportSummaryKind(str, Enum):
+    EMPTY = "empty"
+    CRITICAL = "critical"
+    OUTSIDE = "outside"
+    NOTABLE_SHIFT = "notable_shift"
+    NON_ACTIONABLE_WITH_IMPROVED = "non_actionable_with_improved"
+    NON_ACTIONABLE_ONLY = "non_actionable_only"
+    UNKNOWN_WITH_IMPROVED = "unknown_with_improved"
+    UNKNOWN_ONLY = "unknown_only"
+    NORMAL_WITH_UNKNOWN = "normal_with_unknown"
+    IMPROVED = "improved"
+    ALL_NORMAL = "all_normal"
+
+
+class VisitSummaryKind(str, Enum):
+    CRITICAL = "critical"
+    SHIFTS_AND_UNRETESTED = "shifts_and_unretested"
+    SHIFTS_ONLY = "shifts_only"
+    UNRETESTED_ONLY = "unretested_only"
+    HBA1C_ONLY = "hba1c_only"
+    TRENDS_ONLY = "trends_only"
+    HOMES_ONLY = "homes_only"
+    QUIET = "quiet"
+
+
 class CauseId(str, Enum):
     CARDIAC_MARKERS = "cardiac_markers"
     RENAL_FILTRATION = "renal_filtration"
@@ -49,6 +102,7 @@ class CauseId(str, Enum):
     IRON_STUDIES = "iron_studies"
     VITAMINS_NUTRIENTS = "vitamins_nutrients"
     PANCREATIC_ENZYMES = "pancreatic_enzymes"
+    URIC_ACID = "uric_acid"
     METABOLIC_MARKERS = "metabolic_markers"
     OTHER_CLINICAL = "other_clinical"
 
@@ -68,6 +122,7 @@ class SummaryAreaKey(str, Enum):
     IRON_STUDIES = "iron_studies"
     VITAMINS_NUTRIENTS = "vitamins_nutrients"
     PANCREATIC_ENZYMES = "pancreatic_enzymes"
+    URIC_ACID = "uric_acid"
     METABOLIC_MARKERS = "metabolic_markers"
     OTHER_CLINICAL = "other_clinical"
     HEMOGLOBIN = "hemoglobin"
@@ -193,6 +248,8 @@ class HomeMetricChange:
     unit: str = ""
     polarity: HomeMetricPolarity = HomeMetricPolarity.NEUTRAL
     is_clinically_salient: bool = False
+    direction: ChangeDirection = ChangeDirection.SAME
+    is_high_acuity_vital: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -227,6 +284,7 @@ class Hba1cDiscordance:
     glucose_unit: str = ""
     home_readings_window: str = ""
     exceeds_margin: bool = True
+    home_window_days: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -242,14 +300,22 @@ class Hba1cDiscordance:
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> Hba1cDiscordance:
+        win = str(data.get("homeReadingsWindow", ""))
+        days: int | None = None
+        if win:
+            for tok in win.split():
+                if tok.isdigit():
+                    days = int(tok)
+                    break
         return cls(
             hba1c_percent=str(data.get("hba1cPercent", "")),
             date=str(data.get("date", "")),
             estimated_average_glucose=str(data.get("estimatedAverageGlucose", "")),
             home_average_glucose=str(data.get("homeAverageGlucose", "")),
             glucose_unit=str(data.get("glucoseUnit", "")),
-            home_readings_window=str(data.get("homeReadingsWindow", "")),
+            home_readings_window=win,
             exceeds_margin=data.get("exceedsMargin", True) is not False,
+            home_window_days=days,
         )
 
 
@@ -330,12 +396,19 @@ class NormalizedObservation:
     is_qualitative: bool = False
     improved_to_normal: bool = False
     date: str = ""
-    source_kind: str = "report"
+    source_kind: ObservationSourceKind | str = ObservationSourceKind.REPORT
     non_actionable_reason: NonActionableReason = NonActionableReason.NONE
     numeric_value: float | None = None
-    value_bound_kind: str = "exact"
+    value_bound_kind: BoundKind | str = BoundKind.EXACT
     canonical_value: float | None = None
     unit_compatible: bool = False
+    previous_severity: Severity = Severity.UNKNOWN
+    previous_date: str = ""
+    raw_status: str = ""
+    change_context: tuple[str, ...] = ()
+    is_hba1c: bool = False
+    is_blood_glucose: bool = False
+    cbc_lineage: CbcLineage = CbcLineage.NONE
 
 
 @dataclass(frozen=True)
@@ -407,11 +480,12 @@ class ObservationCluster:
     low_bucket: tuple[NormalizedObservation, ...] = ()
     abnormal_bucket: tuple[NormalizedObservation, ...] = ()
     medlineplus_correlated: bool = False
-    source_kind: str = "report"
+    source_kind: ObservationSourceKind | str = ObservationSourceKind.REPORT
     budget: LengthBudget = LengthBudget.STANDARD
     include_reference_range: bool = True
     include_lay_gloss: bool = True
     include_values: bool = True
+    topic_frame_key: TopicFrameKey = TopicFrameKey.GENERIC
 
     @property
     def all_observations(self) -> tuple[NormalizedObservation, ...]:
@@ -461,6 +535,7 @@ class ReportMicroPlan:
     notable_in_range_shifts: tuple[NormalizedObservation, ...] = ()
     around_groups: tuple[AroundContextGroup, ...] = ()
     has_extra_critical_areas: bool = False
+    summary_kind: ReportSummaryKind = ReportSummaryKind.ALL_NORMAL
     seed: int = 0
 
 
@@ -477,6 +552,10 @@ class VisitMicroPlan:
     merged_overflow_plans: tuple[OverflowPlan, ...] = ()
     extra_slots: tuple[VisitExtraSlot, ...] = ()
     has_extra_critical_areas: bool = False
+    has_hba1c_discordance: bool = False
+    has_salient_home_change: bool = False
+    has_non_actionable_only_labs: bool = False
+    summary_kind: VisitSummaryKind = VisitSummaryKind.QUIET
     seed: int = 0
 
 

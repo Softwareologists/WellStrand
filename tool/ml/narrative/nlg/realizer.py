@@ -7,18 +7,20 @@ All localized prose lives inside `NarrativeStrings` (`strings.py`).
 
 from __future__ import annotations
 
-from narrative.nlg.cause_registry import resolve_lay_metric_phrase
 from narrative.nlg.schema import (
     LengthBudget,
     ObservationCluster,
+    ObservationSourceKind,
     ReportMicroPlan,
     ReportNarrative,
+    ReportSummaryKind,
     VisitExtraSlotKind,
     VisitMicroPlan,
     VisitNarrative,
     VisitQuestionItem,
+    VisitSummaryKind,
 )
-from narrative.nlg.strings import ENGLISH_STRINGS, NarrativeStrings
+from narrative.nlg.strings import ENGLISH_STRINGS, NarrativeStrings, resolve_lay_metric_phrase
 
 MAX_REPORT_BULLET_WORDS = 34
 MAX_VISIT_QUESTION_WORDS = 26
@@ -74,13 +76,13 @@ def realize_report_structured(
     strings: NarrativeStrings = ENGLISH_STRINGS,
 ) -> ReportNarrative:
     """Realize a Stage 3 ReportMicroPlan into a structured ReportNarrative."""
-    if plan.total_count == 0:
+    if plan.summary_kind == ReportSummaryKind.EMPTY:
         return ReportNarrative(
             summary=strings.report_empty_summary(),
             highlights=(strings.report_no_flags_bullet(),),
         )
 
-    if plan.critical_areas:
+    if plan.summary_kind == ReportSummaryKind.CRITICAL:
         extra_out = len(plan.outside_areas) + (1 if plan.has_extra_outside_areas else 0)
         summary = strings.report_critical_summary(
             plan.critical_areas,
@@ -88,33 +90,36 @@ def realize_report_structured(
             extra_out,
             has_extra_critical=plan.has_extra_critical_areas,
         )
-    elif plan.outside_areas:
+    elif plan.summary_kind == ReportSummaryKind.OUTSIDE:
         summary = strings.report_outside_summary(
             plan.outside_areas,
             qualitative_only=plan.qualitative_only_abnormal,
             has_extra_areas=plan.has_extra_outside_areas,
         )
-    elif plan.non_actionable_note_items and plan.improved_to_normal:
+    elif plan.summary_kind == ReportSummaryKind.NOTABLE_SHIFT:
+        summary = strings.report_notable_shift_summary(plan.total_count, plan.notable_in_range_shifts)
+    elif plan.summary_kind == ReportSummaryKind.NON_ACTIONABLE_WITH_IMPROVED:
         summary = strings.report_non_actionable_with_improved_summary(
             len(plan.non_actionable_note_items),
             len(plan.improved_to_normal),
         )
-    elif plan.non_actionable_note_items:
-        summary = strings.report_non_actionable_only_summary(len(plan.non_actionable_note_items))
-    elif plan.unknown_count > 0 and plan.improved_to_normal:
+    elif plan.summary_kind == ReportSummaryKind.NON_ACTIONABLE_ONLY:
+        summary = strings.report_non_actionable_only_summary(
+            len(plan.non_actionable_note_items),
+            normal_count=plan.normal_count,
+        )
+    elif plan.summary_kind == ReportSummaryKind.UNKNOWN_WITH_IMPROVED:
         summary = strings.report_unknown_with_improved_summary(
             plan.normal_count,
             plan.unknown_count,
             len(plan.improved_to_normal),
         )
-    elif plan.unknown_count > 0 and plan.normal_count == 0:
+    elif plan.summary_kind == ReportSummaryKind.UNKNOWN_ONLY:
         summary = strings.report_unknown_only_summary()
-    elif plan.unknown_count > 0:
+    elif plan.summary_kind == ReportSummaryKind.NORMAL_WITH_UNKNOWN:
         summary = strings.report_normal_with_unknown_summary(plan.normal_count, plan.unknown_count)
-    elif plan.improved_to_normal:
+    elif plan.summary_kind == ReportSummaryKind.IMPROVED:
         summary = strings.report_improved_summary(len(plan.improved_to_normal), plan.total_count)
-    elif plan.notable_in_range_shifts:
-        summary = strings.report_notable_shift_summary(plan.total_count, plan.notable_in_range_shifts)
     else:
         summary = strings.report_all_normal_summary(plan.total_count, has_prior=plan.has_prior_results)
 
@@ -213,57 +218,60 @@ def realize_visit_structured(
     strings: NarrativeStrings = ENGLISH_STRINGS,
 ) -> VisitNarrative:
     """Realize a Stage 3 VisitMicroPlan into a structured VisitNarrative."""
-    if plan.critical_areas:
+    if plan.summary_kind == VisitSummaryKind.CRITICAL:
         summary = strings.visit_critical_summary(
             plan.critical_areas,
             plan.has_additional_critical_others,
             has_extra_critical=plan.has_extra_critical_areas,
+            has_hba1c_discordance=plan.has_hba1c_discordance,
+            has_salient_home_change=plan.has_salient_home_change,
         )
-    elif plan.shift_areas and plan.unretested_areas:
-        summary = strings.visit_shifts_and_unretested_summary(plan.shift_areas, plan.unretested_areas, plan.has_extra_areas)
-    elif plan.shift_areas:
-        summary = strings.visit_shifts_only_summary(plan.shift_areas, plan.has_extra_areas)
-    elif plan.unretested_areas:
-        summary = strings.visit_unretested_only_summary(plan.unretested_areas, plan.has_extra_areas)
-    elif any(s.kind == VisitExtraSlotKind.HBA1C for s in plan.extra_slots):
+    elif plan.summary_kind == VisitSummaryKind.SHIFTS_AND_UNRETESTED:
+        summary = strings.visit_shifts_and_unretested_summary(
+            plan.shift_areas,
+            plan.unretested_areas,
+            plan.has_extra_areas,
+            has_hba1c_discordance=plan.has_hba1c_discordance,
+            has_salient_home_change=plan.has_salient_home_change,
+        )
+    elif plan.summary_kind == VisitSummaryKind.SHIFTS_ONLY:
+        summary = strings.visit_shifts_only_summary(
+            plan.shift_areas,
+            plan.has_extra_areas,
+            has_hba1c_discordance=plan.has_hba1c_discordance,
+            has_salient_home_change=plan.has_salient_home_change,
+        )
+    elif plan.summary_kind == VisitSummaryKind.UNRETESTED_ONLY:
+        summary = strings.visit_unretested_only_summary(
+            plan.unretested_areas,
+            plan.has_extra_areas,
+            has_hba1c_discordance=plan.has_hba1c_discordance,
+            has_salient_home_change=plan.has_salient_home_change,
+        )
+    elif plan.summary_kind == VisitSummaryKind.HBA1C_ONLY:
         summary = strings.visit_hba1c_only_summary()
-    elif any(s.kind == VisitExtraSlotKind.TRENDS for s in plan.extra_slots):
+    elif plan.summary_kind == VisitSummaryKind.TRENDS_ONLY:
         trends = next(s.trends for s in plan.extra_slots if s.kind == VisitExtraSlotKind.TRENDS)
         summary = strings.visit_trends_only_summary(trends)
-    elif any(s.kind == VisitExtraSlotKind.HOMES for s in plan.extra_slots):
+    elif plan.summary_kind == VisitSummaryKind.HOMES_ONLY:
         homes = next(s.homes for s in plan.extra_slots if s.kind == VisitExtraSlotKind.HOMES)
-        summary = strings.visit_homes_only_summary(homes)
+        summary = strings.visit_homes_only_summary(
+            homes,
+            has_non_actionable_only_labs=plan.has_non_actionable_only_labs,
+        )
     else:
         summary = strings.visit_quiet_summary()
 
     questions: list[VisitQuestionItem] = []
     slot_idx = 0
     for cluster in plan.question_clusters:
-        kind = "notRetested" if cluster.source_kind == "visit_unretested" else "labChange"
+        kind = "notRetested" if cluster.source_kind == ObservationSourceKind.VISIT_UNRETESTED else "labChange"
         text = _realize_visit_cluster(cluster, frame_index=plan.seed + slot_idx, strings=strings)
         slot_idx += 1
         questions.append(
             VisitQuestionItem(
                 id=_cluster_question_id(cluster),
                 kind=kind,
-                text=_ensure_question_mark(text),
-            )
-        )
-
-    for overflow in plan.merged_overflow_plans:
-        codes = sorted(o.canonical_code or o.name.lower() for o in overflow.all_observations)
-        if overflow.shift_observations and not overflow.unretested_observations:
-            qkind = "labChange"
-        elif overflow.unretested_observations and not overflow.shift_observations:
-            qkind = "notRetested"
-        else:
-            qkind = "mixedOverflow"
-        text = strings.visit_overflow_question(overflow, max_words=MAX_VISIT_QUESTION_WORDS)
-        slot_idx += 1
-        questions.append(
-            VisitQuestionItem(
-                id=f"overflow:{overflow.severity.value}:{','.join(codes)}",
-                kind=qkind,
                 text=_ensure_question_mark(text),
             )
         )
@@ -307,6 +315,25 @@ def realize_visit_structured(
             qid = "routine"
             qkind = "routine"
         questions.append(VisitQuestionItem(id=qid, kind=qkind, text=_ensure_question_mark(text)))
+
+    # Always emit catch-all overflow questions LAST so they never appear mid-list.
+    for overflow in plan.merged_overflow_plans:
+        codes = sorted(o.canonical_code or o.name.lower() for o in overflow.all_observations)
+        if overflow.shift_observations and not overflow.unretested_observations:
+            qkind = "labChange"
+        elif overflow.unretested_observations and not overflow.shift_observations:
+            qkind = "notRetested"
+        else:
+            qkind = "mixedOverflow"
+        text = strings.visit_overflow_question(overflow, max_words=MAX_VISIT_QUESTION_WORDS)
+        slot_idx += 1
+        questions.append(
+            VisitQuestionItem(
+                id=f"overflow:{overflow.severity.value}:{','.join(codes)}",
+                kind=qkind,
+                text=_ensure_question_mark(text),
+            )
+        )
 
     return VisitNarrative(summary=summary, questions=tuple(questions))
 

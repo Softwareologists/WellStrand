@@ -15,11 +15,10 @@ from typing import Any, Sequence
 
 from narrative.nlg.schema import (
     CauseId,
+    CbcLineage,
     Direction,
-    GrammaticalNumber,
     NormalizedObservation,
     SummaryArea,
-    SummaryAreaKey,
 )
 
 
@@ -44,7 +43,8 @@ CAUSE_REGISTRY: dict[CauseId, CauseSpec] = {
     CauseId.IRON_STUDIES: CauseSpec(cause_id=CauseId.IRON_STUDIES, priority=11),
     CauseId.VITAMINS_NUTRIENTS: CauseSpec(cause_id=CauseId.VITAMINS_NUTRIENTS, priority=12),
     CauseId.PANCREATIC_ENZYMES: CauseSpec(cause_id=CauseId.PANCREATIC_ENZYMES, priority=13),
-    CauseId.METABOLIC_MARKERS: CauseSpec(cause_id=CauseId.METABOLIC_MARKERS, priority=14),
+    CauseId.URIC_ACID: CauseSpec(cause_id=CauseId.URIC_ACID, priority=14),
+    CauseId.METABOLIC_MARKERS: CauseSpec(cause_id=CauseId.METABOLIC_MARKERS, priority=15),
     CauseId.OTHER_CLINICAL: CauseSpec(cause_id=CauseId.OTHER_CLINICAL, priority=99),
 }
 
@@ -103,15 +103,24 @@ MEDLINEPLUS_PAGE_CAUSE_MAP: dict[str, CauseId] = {
     "c-reactive-protein-crp-test": CauseId.INFLAMMATION_MARKERS,
     "erythrocyte-sedimentation-rate-esr": CauseId.INFLAMMATION_MARKERS,
     "prothrombin-time-test-and-inr-ptinr": CauseId.COAGULATION,
+    "coagulation-factor-tests": CauseId.COAGULATION,
+    "d-dimer-test": CauseId.COAGULATION,
+    "c-reactive-protein-crp-test": CauseId.INFLAMMATION_MARKERS,
+    "erythrocyte-sedimentation-rate-esr": CauseId.INFLAMMATION_MARKERS,
+    "procalcitonin-test": CauseId.INFLAMMATION_MARKERS,
+    "globulin-test": CauseId.HEPATIC_FUNCTION,
     "ferritin-blood-test": CauseId.IRON_STUDIES,
     "iron-tests": CauseId.IRON_STUDIES,
     "vitamin-d-test": CauseId.VITAMINS_NUTRIENTS,
     "vitamin-b-test": CauseId.VITAMINS_NUTRIENTS,
     "troponin-test": CauseId.CARDIAC_MARKERS,
     "natriuretic-peptide-tests-bnp-nt-probnp": CauseId.CARDIAC_MARKERS,
-    "uric-acid-test": CauseId.METABOLIC_MARKERS,
+    "uric-acid-test": CauseId.URIC_ACID,
     "lactate-test": CauseId.METABOLIC_MARKERS,
     "lipase-tests": CauseId.PANCREATIC_ENZYMES,
+    "amylase-test": CauseId.PANCREATIC_ENZYMES,
+    "creatine-kinase-test": CauseId.CARDIAC_MARKERS,
+    "hepatitis-testing": CauseId.HEPATIC_FUNCTION,
 }
 
 # Explicit aliases for eval LOINCs absent from the bundled MedlinePlus asset.
@@ -189,7 +198,8 @@ LOINC_CAUSE_MAP: dict[str, tuple[CauseId, ...]] = {
     "10839-9": (CauseId.CARDIAC_MARKERS,),
     "30934-4": (CauseId.CARDIAC_MARKERS,),
     "3040-3": (CauseId.PANCREATIC_ENZYMES,),
-    "3084-1": (CauseId.METABOLIC_MARKERS,),
+    "1798-8": (CauseId.PANCREATIC_ENZYMES,),
+    "3084-1": (CauseId.URIC_ACID,),
     "2524-7": (CauseId.METABOLIC_MARKERS,),
     "32693-4": (CauseId.METABOLIC_MARKERS,),
 }
@@ -198,7 +208,40 @@ _SECONDARY_CAUSE_ALLOWED_DIRECTIONS: dict[tuple[str, CauseId], frozenset[Directi
     ("5792-7", CauseId.GLYCEMIC_CONTROL): frozenset({Direction.HIGH, Direction.ABNORMAL}),
     ("5797-6", CauseId.GLYCEMIC_CONTROL): frozenset({Direction.HIGH, Direction.ABNORMAL}),
     ("5804-0", CauseId.RENAL_FILTRATION): frozenset({Direction.HIGH, Direction.ABNORMAL}),
+    ("2823-3", CauseId.RENAL_FILTRATION): frozenset({Direction.HIGH}),
+    ("6298-4", CauseId.RENAL_FILTRATION): frozenset({Direction.HIGH}),
+    ("2951-2", CauseId.RENAL_FILTRATION): frozenset({Direction.HIGH, Direction.LOW}),
+    ("2947-0", CauseId.RENAL_FILTRATION): frozenset({Direction.HIGH, Direction.LOW}),
 }
+
+_CBC_LINEAGE_BY_CODE: dict[str, CbcLineage] = {
+    "718-7": CbcLineage.RBC,
+    "20509-6": CbcLineage.RBC,
+    "4544-3": CbcLineage.RBC,
+    "789-8": CbcLineage.RBC,
+    "6690-2": CbcLineage.WBC,
+    "26464-8": CbcLineage.WBC,
+    "777-3": CbcLineage.PLATELET,
+    "26515-7": CbcLineage.PLATELET,
+}
+
+_VITAMIN_SUBGROUP_BY_CODE: dict[str, str] = {
+    "1989-3": "vitamin_d",
+    "2132-9": "vitamin_b12",
+}
+
+
+def resolve_cbc_lineage(canonical_code: str, test_name: str) -> CbcLineage:
+    if canonical_code in _CBC_LINEAGE_BY_CODE:
+        return _CBC_LINEAGE_BY_CODE[canonical_code]
+    n = test_name.strip().lower()
+    if any(k in n for k in ("hemoglobin", "hematocrit", "red blood", "rbc", "mcv", "mch", "rdw")):
+        return CbcLineage.RBC
+    if any(k in n for k in ("white blood", "wbc", "neutrophil", "lymphocyte", "monocyte", "eosinophil", "basophil")):
+        return CbcLineage.WBC
+    if any(k in n for k in ("platelet", "mpv")):
+        return CbcLineage.PLATELET
+    return CbcLineage.NONE
 
 _URINE_GLYCEMIC_CODES: frozenset[str] = frozenset({"5792-7", "5797-6"})
 _URINE_GLYCEMIC_NAMES: frozenset[str] = frozenset({"urine glucose", "urine ketones"})
@@ -247,113 +290,22 @@ PANEL_CAUSE_FALLBACK: dict[str, CauseId] = {
     "Urine Analysis": CauseId.URINARY_FINDINGS,
 }
 
-# Pre-nominal REG referring expressions (B1 brevity): fuse lay explanation + test name
-# into 2–4 crisp words with explicit grammatical number, zero digits, zero safety violations.
-_S = GrammaticalNumber.SINGULAR
-_P = GrammaticalNumber.PLURAL
-
-METRIC_LAY_PHRASE_BY_CODE: dict[str, tuple[str, GrammaticalNumber]] = {
-    "2160-0": ("kidney marker creatinine", _S),
-    "33914-3": ("kidney filtration (eGFR)", _S),
-    "98979-8": ("kidney filtration (eGFR)", _S),
-    "62238-1": ("kidney filtration (eGFR)", _S),
-    "48643-1": ("kidney filtration (eGFR)", _S),
-    "48642-3": ("kidney filtration (eGFR)", _S),
-    "3094-0": ("kidney marker BUN", _S),
-    "1742-6": ("liver enzyme ALT", _S),
-    "1743-4": ("liver enzyme ALT", _S),
-    "1744-2": ("liver enzyme ALT", _S),
-    "1920-8": ("liver enzyme AST", _S),
-    "30239-8": ("liver enzyme AST", _S),
-    "6768-6": ("liver enzyme ALP", _S),
-    "1975-2": ("liver marker bilirubin", _S),
-    "1968-7": ("liver marker bilirubin", _S),
-    "718-7": ("oxygen-carrying hemoglobin", _S),
-    "20509-6": ("oxygen-carrying hemoglobin", _S),
-    "6690-2": ("immune white blood cells", _P),
-    "26464-8": ("immune white blood cells", _P),
-    "777-3": ("clotting platelets", _P),
-    "26515-7": ("clotting platelets", _P),
-    "4548-4": ("average blood sugar (HbA1c)", _S),
-    "17856-6": ("average blood sugar (HbA1c)", _S),
-    "13457-7": ("LDL cholesterol", _S),
-    "2089-1": ("LDL cholesterol", _S),
-    "2085-9": ("protective HDL cholesterol", _S),
-    "2571-8": ("blood fats (triglycerides)", _P),
-    "3016-3": ("thyroid hormone TSH", _S),
-    "3024-7": ("thyroid hormone Free T4", _S),
-    "3051-0": ("thyroid hormone Free T3", _S),
-    "2823-3": ("electrolyte potassium", _S),
-    "2951-2": ("electrolyte sodium", _S),
-}
-
-METRIC_LAY_PHRASE_BY_NAME: dict[str, tuple[str, GrammaticalNumber]] = {
-    "creatinine": ("kidney marker creatinine", _S),
-    "egfr": ("kidney filtration (eGFR)", _S),
-    "bun": ("kidney marker BUN", _S),
-    "alt": ("liver enzyme ALT", _S),
-    "ast": ("liver enzyme AST", _S),
-    "alp": ("liver enzyme ALP", _S),
-    "alkaline phosphatase": ("liver enzyme ALP", _S),
-    "total bilirubin": ("liver marker bilirubin", _S),
-    "direct bilirubin": ("liver marker bilirubin", _S),
-    "hemoglobin": ("oxygen-carrying hemoglobin", _S),
-    "white blood cell count": ("immune white blood cells", _P),
-    "wbc": ("immune white blood cells", _P),
-    "platelet count": ("clotting platelets", _P),
-    "platelets": ("clotting platelets", _P),
-    "hemoglobin a1c": ("average blood sugar (HbA1c)", _S),
-    "hba1c": ("average blood sugar (HbA1c)", _S),
-    "ldl cholesterol": ("LDL cholesterol", _S),
-    "hdl cholesterol": ("protective HDL cholesterol", _S),
-    "triglycerides": ("blood fats (triglycerides)", _P),
-    "tsh": ("thyroid hormone TSH", _S),
-    "free t4": ("thyroid hormone Free T4", _S),
-    "potassium": ("electrolyte potassium", _S),
-    "sodium": ("electrolyte sodium", _S),
-}
-
-
-def resolve_lay_metric_phrase(
-    canonical_code: str,
-    test_name: str,
-) -> tuple[str, GrammaticalNumber] | None:
-    """Return a concise pre-nominal layperson (phrase, grammatical_number), or None."""
-    if canonical_code and canonical_code in METRIC_LAY_PHRASE_BY_CODE:
-        return METRIC_LAY_PHRASE_BY_CODE[canonical_code]
-    return METRIC_LAY_PHRASE_BY_NAME.get(test_name.strip().lower())
+# Compatibility re-exports: English lay phrases moved to `strings.py` (Stage 4)
+# and `resolve_summary_area` moved to `microplanner.py` (Stage 3).
+from narrative.nlg.strings import (  # noqa: E402,F401
+    METRIC_LAY_PHRASE_BY_CODE,
+    METRIC_LAY_PHRASE_BY_NAME,
+    resolve_lay_metric_phrase,
+)
 
 
 def resolve_summary_area(
     cause_id: CauseId,
     observations: Sequence[NormalizedObservation],
 ) -> SummaryArea:
-    """Resolve a localization-free typed SummaryArea for a CauseId."""
-    if cause_id == CauseId.HEMATOLOGIC_CELLS and len(observations) == 1:
-        code = observations[0].canonical_code
-        name_l = observations[0].name.strip().lower()
-        if code in {"718-7", "20509-6"} or name_l == "hemoglobin":
-            return SummaryArea(cause_id, SummaryAreaKey.HEMOGLOBIN)
-        if code in {"6690-2", "26464-8"} or name_l in {"white blood cell count", "wbc"}:
-            return SummaryArea(cause_id, SummaryAreaKey.WHITE_BLOOD_CELLS)
-        if code in {"777-3", "26515-7"} or name_l in {"platelet count", "platelets"}:
-            return SummaryArea(cause_id, SummaryAreaKey.PLATELETS)
-    if cause_id == CauseId.LIPID_METABOLISM and observations:
-        has_tg = any(
-            o.canonical_code == "2571-8" or o.name.strip().lower() == "triglycerides"
-            for o in observations
-        )
-        has_chol = any(
-            o.canonical_code != "2571-8" and o.name.strip().lower() != "triglycerides"
-            for o in observations
-        )
-        if has_tg and not has_chol:
-            return SummaryArea(cause_id, SummaryAreaKey.TRIGLYCERIDES)
-        if has_tg and has_chol:
-            return SummaryArea(cause_id, SummaryAreaKey.LIPID_LEVELS)
-        return SummaryArea(cause_id, SummaryAreaKey.CHOLESTEROL)
+    from narrative.nlg.microplanner import resolve_summary_area as _impl
 
-    return SummaryArea(cause_id, SummaryAreaKey(cause_id.value))
+    return _impl(cause_id, observations)
 
 
 def _default_medlineplus_path() -> Path:
@@ -390,7 +342,21 @@ class MedlinePlusIndex:
         cause_a = self._curated_primary_cause(code_a)
         cause_b = self._curated_primary_cause(code_b)
         if cause_a is not None and cause_b is not None:
-            return cause_a == cause_b and cause_a != CauseId.OTHER_CLINICAL
+            if cause_a != cause_b or cause_a == CauseId.OTHER_CLINICAL:
+                return False
+            # Do not equate distinct CBC lineages (RBC vs WBC vs Platelets).
+            if cause_a == CauseId.HEMATOLOGIC_CELLS:
+                lin_a = _CBC_LINEAGE_BY_CODE.get(code_a, CbcLineage.NONE)
+                lin_b = _CBC_LINEAGE_BY_CODE.get(code_b, CbcLineage.NONE)
+                if lin_a != CbcLineage.NONE and lin_b != CbcLineage.NONE and lin_a != lin_b:
+                    return False
+            # Do not equate unrelated vitamins (Vitamin D vs Vitamin B12).
+            if cause_a == CauseId.VITAMINS_NUTRIENTS:
+                vit_a = _VITAMIN_SUBGROUP_BY_CODE.get(code_a)
+                vit_b = _VITAMIN_SUBGROUP_BY_CODE.get(code_b)
+                if vit_a and vit_b and vit_a != vit_b:
+                    return False
+            return True
         pid_a = self.page_id_for(code_a)
         pid_b = self.page_id_for(code_b)
         return bool(pid_a and pid_b and pid_a == pid_b)
@@ -427,11 +393,26 @@ def is_secondary_cause_compatible(
         return direction in {Direction.HIGH, Direction.ABNORMAL}
     if secondary_cause == CauseId.RENAL_FILTRATION and name_l == "urine protein":
         return direction in {Direction.HIGH, Direction.ABNORMAL}
+    if secondary_cause == CauseId.RENAL_FILTRATION and name_l == "potassium":
+        return direction == Direction.HIGH
     return True
 
 
 def is_urine_glycemic_observation(obs: NormalizedObservation) -> bool:
     return obs.canonical_code in _URINE_GLYCEMIC_CODES or obs.name.strip().lower() in _URINE_GLYCEMIC_NAMES
+
+
+def is_urine_ketones_observation(obs: NormalizedObservation) -> bool:
+    return obs.canonical_code == "5797-6" or obs.name.strip().lower() == "urine ketones"
+
+
+def is_trace_or_mild_ketones(obs: NormalizedObservation) -> bool:
+    return is_urine_ketones_observation(obs) and obs.value.strip().lower() in {
+        "trace",
+        "small",
+        "1+",
+        "mild",
+    }
 
 
 def resolve_candidate_causes(

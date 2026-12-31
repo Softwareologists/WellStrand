@@ -235,7 +235,7 @@ def test_qualitative_urine_and_critical_unretested_phrasing() -> None:
         ],
     }
     out_mu = generate_report_structured(rep_multi_u)
-    assert out_mu.highlights[0] == "Urine tests detected trace ketones and positive protein (both previously negative)."
+    assert out_mu.highlights[0] == "Urine tests detected trace ketones and tested positive for protein (both previously negative)."
     assert "flagged abnormal" not in out_mu.to_wire_text()
     assert verify_narrative("report_summary", rep_multi_u, out_mu.to_wire_text()).ok
 
@@ -269,7 +269,7 @@ def test_trends_opposite_directions_verbs_and_safe_hba1c_question() -> None:
             )
         ]
     )
-    assert "moved down from 93.2 to 77.2 mg/dL while still in range" in single
+    assert "trended down from 93.2 to 77.2 mg/dL while still in range" in single
     assert "  " not in single
     assert len(single.split()) <= 26
 
@@ -285,14 +285,14 @@ def test_trends_opposite_directions_verbs_and_safe_hba1c_question() -> None:
         frame_index=1,
     )
     assert single_odd == (
-        "Could we talk about my fasting glucose, which moved down from 93.2 to 77.2 mg/dL while still in range?"
+        "Could we talk about my fasting glucose, which trended down from 93.2 to 77.2 mg/dL while still in range?"
     )
     single_odd_compact = ENGLISH_STRINGS.visit_trends_question(
         [InRangeTrend(test="Fasting Glucose", direction="down")],
         frame_index=1,
         compact=True,
     )
-    assert single_odd_compact == "Could we talk about my fasting glucose, which moved down while still in range?"
+    assert single_odd_compact == "Could we talk about my fasting glucose, which trended down while still in range?"
     assert "  " not in single_odd_compact
 
     long_opposite_compact = ENGLISH_STRINGS.visit_trends_question(
@@ -383,9 +383,9 @@ def test_lay_polish_casing_verbs_around_and_urine_overflow() -> None:
     assert "RHR " not in around
     assert "7d" not in around
 
-    # Home metric verbs: increased/decreased for sleep, exercise, steps
+    # Home metric verbs: increased/decreased for sleep, exercise, steps (from typed direction)
     sleep_q = ENGLISH_STRINGS.visit_homes_question(
-        [HomeMetricChange(metric="Sleep duration", previous_average="7.0", current_average="8.0", unit="hrs")],
+        [HomeMetricChange(metric="Sleep duration", previous_average="7.0", current_average="8.0", unit="hrs", direction=ChangeDirection.UP)],
         has_actionable=True,
     )
     assert "sleep increased" in sleep_q
@@ -393,17 +393,27 @@ def test_lay_polish_casing_verbs_around_and_urine_overflow() -> None:
     assert "worth discussing?" not in sleep_q
 
     ex_q = ENGLISH_STRINGS.visit_homes_question(
-        [HomeMetricChange(metric="Exercise minutes", previous_average="30", current_average="15", unit="min")],
+        [HomeMetricChange(metric="Exercise minutes", previous_average="30", current_average="15", unit="min", direction=ChangeDirection.DOWN)],
         has_actionable=True,
     )
     assert "daily exercise decreased" in ex_q
     assert "exercise dropped" not in ex_q
 
     steps_q = ENGLISH_STRINGS.visit_homes_question(
-        [HomeMetricChange(metric="Daily steps", previous_average="8299", current_average="6675", unit="steps")],
+        [HomeMetricChange(metric="Daily steps", previous_average="8299", current_average="6675", unit="steps", direction=ChangeDirection.DOWN)],
         has_actionable=True,
     )
     assert "daily steps decreased" in steps_q
+
+    # Weight uses gained/lost instead of rose/dropped.
+    weight_q = ENGLISH_STRINGS.visit_homes_question(
+        [HomeMetricChange(metric="Weight", previous_average="70", current_average="76", unit="kg", direction=ChangeDirection.UP)],
+        has_actionable=True,
+    )
+    assert "I gained weight" in weight_q and "weight rose" not in weight_q
+
+    # format_range_lay preserves % when unit is "%".
+    assert format_range_lay("4–5.6", unit="%") == "normal 4–5.6%"
 
     # Multi-shift high/low uses rose above range / dropped below range + keeps "my" after while
     cluster_lipids = ObservationCluster(

@@ -134,14 +134,18 @@ def test_visit_rebalancing_reserves_hba1c_and_salient_bp_without_displacing_crit
     }
     vp = plan_visit_clusters(determine_visit_content(vis_hba1c))
     assert all(isinstance(s, VisitExtraSlot) for s in vp.extra_slots)
-    assert [s.kind for s in vp.extra_slots] == [VisitExtraSlotKind.HBA1C, VisitExtraSlotKind.HOMES]
+    # With >= 3 actionable labs, reserve at most 1 high-acuity non-lab slot (HBA1C, not sleep).
+    assert [s.kind for s in vp.extra_slots] == [VisitExtraSlotKind.HBA1C]
     assert len(vp.merged_overflow_plans) == 1
     ov = vp.merged_overflow_plans[0]
     assert ov.severity == Severity.OUTSIDE
-    assert {o.name for o in ov.shift_observations} == {"White Blood Cell Count", "LDL Cholesterol"}
+    assert {o.name for o in ov.shift_observations} == {"LDL Cholesterol"}
     assert {o.name for o in ov.unretested_observations} == {"Triglycerides"}
     out = realize_visit_structured(vp)
     assert len(out.questions) == 4
+    # Overflow catch-all is emitted LAST, after HbA1c.
+    assert out.questions[-1].kind == "mixedOverflow"
+    assert "HbA1c" in out.summary
     assert verify_narrative("visit_prep", vis_hba1c, out.to_wire_text()).ok
 
     # Salient Stage 2 BP >= 140 preserved ahead of 4th non-critical lab (vis_00495 shape).
@@ -163,7 +167,9 @@ def test_visit_rebalancing_reserves_hba1c_and_salient_bp_without_displacing_crit
     assert any(s.kind == VisitExtraSlotKind.HOMES and s.homes[0].metric == "Systolic blood pressure" for s in vp_bp.extra_slots)
     out_bp = realize_visit_structured(vp_bp)
     assert "154 mmHg" in out_bp.to_wire_text()
-    assert "earlier high creatinine (1.36 mg/dL)" in out_bp.to_wire_text()
+    # High-priority unretested Creatinine (RENAL_FILTRATION, prio 1) stays standalone ahead of lipids/thyroid.
+    assert any(q.kind == "notRetested" and "creatinine" in q.text.lower() and "1.36 mg/dL" in q.text for q in out_bp.questions)
+    assert out_bp.questions[-1].kind == "labChange"
     assert verify_narrative("visit_prep", vis_bp, out_bp.to_wire_text()).ok
 
     # Criticals NEVER displaced by HbA1c or salient BP (3 criticals + 1 non-critical + HbA1c -> 0 reserved non-lab).
@@ -385,16 +391,16 @@ def test_around_groups_summary_capping_and_schema_cleanup() -> None:
             _obs("Free T4", "3024-7", "0.59", "ng/dL", "low", "Thyroid Panel", range_text="0.8–1.8"),
         ],
         "aroundThisTest": [
-            {"label": "Average daily steps", "value": "5,341", "window": "7 days before"},
-            {"label": "Average sleep", "value": "7.3 hrs", "window": "7 days before"},
-            {"label": "Weight", "value": "72 kg", "window": "nearest reading within 30 days"},
+            {"label": "Average daily steps", "value": "2,400", "window": "7 days before"},
+            {"label": "Average sleep", "value": "5.4 hrs", "window": "7 days before"},
+            {"label": "Average blood pressure", "value": "148/92 mmHg", "window": "nearest reading within 30 days"},
         ],
     }
     rp = plan_report_clusters(determine_report_content(rep))
     assert len(rp.around_groups) == 2
     assert all(isinstance(g, AroundContextGroup) and g.window for g in rp.around_groups)
     out_r = generate_report_structured(rep)
-    assert any(h.startswith("Context:") for h in out_r.highlights)
+    assert any(h.startswith("Around this test:") for h in out_r.highlights)
 
     # Critical areas capped at 3 with has_extra_critical_areas=True.
     rep_crit = {

@@ -112,12 +112,12 @@ def test_unmapped_critical_polarity_and_partial_improvement_verbs() -> None:
     rep_ca = generate_report_narrative({"report": "BMP", "date": "12 Nov 2026", "resultCount": 1, "results": [ca_with_rng]})
     assert "critically high" in rep_ca and "critically low" not in rep_ca
 
-    # Unmapped status="critical" WITHOUT range says "critically outside range" (never "low"!)
-    trop_no_rng = _obs("Troponin I", "10839-9", "5.2", "ng/mL", "critical", "Other Results")
-    rep_trop_nr = generate_report_narrative({"report": "Cardiac", "date": "12 Nov 2026", "resultCount": 1, "results": [trop_no_rng]})
-    assert "critically outside range" in rep_trop_nr and "critically low" not in rep_trop_nr
-    vis_trop_nr = generate_visit_narrative({"period": {"start": "1 Jan 2026", "end": "12 Nov 2026"}, "changes": [{"test": "Troponin I", "canonicalCode": "10839-9", "panel": "Other Results", "previous": {"value": "0.01", "unit": "ng/mL", "date": "1 Jan 2026", "status": "normal"}, "latest": {"value": "5.2", "unit": "ng/mL", "date": "12 Nov 2026", "status": "critical"}, "status": "critical"}]})
-    assert "critically outside range" in vis_trop_nr and "critically low" not in vis_trop_nr
+    # Unmapped status="critical" WITHOUT threshold/range says "critically outside range" (never "low"!)
+    unknown_crit = _obs("Rare Biomarker", "99999-9", "5.2", "ng/mL", "critical", "Other Results")
+    rep_unk_nr = generate_report_narrative({"report": "Special", "date": "12 Nov 2026", "resultCount": 1, "results": [unknown_crit]})
+    assert "critically outside range" in rep_unk_nr and "critically low" not in rep_unk_nr
+    vis_unk_nr = generate_visit_narrative({"period": {"start": "1 Jan 2026", "end": "12 Nov 2026"}, "changes": [{"test": "Rare Biomarker", "canonicalCode": "99999-9", "panel": "Other Results", "previous": {"value": "0.01", "unit": "ng/mL", "date": "1 Jan 2026", "status": "normal"}, "latest": {"value": "5.2", "unit": "ng/mL", "date": "12 Nov 2026", "status": "critical"}, "status": "critical"}]})
+    assert "critically outside range" in vis_unk_nr and "critically low" not in vis_unk_nr
 
     # Partially improved still-critical labs must NEVER say "rose critically low" or "dropped critically high"
     hgb = _obs("Hemoglobin", "718-7", "6.5", "g/dL", "low", "Complete Blood Count", range_text="12–17.5", previous={"value": "5.5", "date": "1 Nov 2026", "status": "low"}, change={"direction": "up", "amount": "1.0"})
@@ -183,7 +183,7 @@ def test_critical_unretested_bypass_and_multi_and_overflow_urgency() -> None:
             ],
         }
     )
-    assert "urgently review" in vis6.lower()
+    assert "urgently check" in vis6.lower()
 
 
 def test_grammar_agreement_non_hdl_dart_formats_and_structured_outputs() -> None:
@@ -235,7 +235,7 @@ def test_grammar_agreement_non_hdl_dart_formats_and_structured_outputs() -> None
 
     # Plural gap metric uses "them"
     gap_q = ENGLISH_STRINGS.visit_gap_question(TrackingGap(metric="Daily steps", last_reading="15 Jan 2025"))
-    assert "track them again?" in gap_q
+    assert "tracking them again?" in gap_q
 
     # Structured output contracts (ReportNarrative + VisitNarrative with deterministic IDs)
     rep_struct = generate_report_structured({"report": "CBC", "date": "12 Nov 2026", "resultCount": 1, "results": [_obs("WBC", "6690-2", "13.2", "10*3/uL", "high", "Complete Blood Count", range_text="4–11")]})

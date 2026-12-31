@@ -7,7 +7,7 @@ from typing import Any
 
 from narrative.nlg.cause_registry import MedlinePlusIndex, load_medlineplus_index
 from narrative.nlg.microplanner import plan_report_clusters, plan_visit_clusters
-from narrative.nlg.normalizer import determine_report_content, determine_visit_content
+from narrative.nlg.content_planner import determine_report_content, determine_visit_content
 from narrative.nlg.realizer import (
     realize_report,
     realize_report_structured,
