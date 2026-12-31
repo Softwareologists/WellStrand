@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:phr/core/l10n/explanation_strings.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/lab_test_knowledge.dart';
+import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/template_summary.dart';
 
 /// The app overrides these ports in app_dependencies.dart.
@@ -17,6 +18,16 @@ final factsDocumentBuilderPortProvider = FutureProvider<FactsDocumentBuilder>(
     'factsDocumentBuilderPortProvider must be overridden.',
   ),
 );
+
+/// Pure-Dart MedlinePlus correlation index loaded from the data layer port.
+final medlinePlusIndexProvider = FutureProvider<MedlinePlusIndex>((ref) async {
+  try {
+    final knowledge = await ref.watch(labTestKnowledgePortProvider.future);
+    return MedlinePlusIndex.fromRepository(knowledge);
+  } on Object {
+    return const MedlinePlusIndex.empty();
+  }
+});
 
 typedef ReportSummaryArgs = ({String profileId, String reportId});
 
@@ -35,13 +46,15 @@ final reportFactsProvider = FutureProvider.autoDispose
       };
     });
 
-/// The report explanation, written from the facts without a model.
+/// The report explanation, written from the facts via the 4-stage NLG pipeline.
 final reportSummaryProvider = FutureProvider.autoDispose
     .family<String, ReportSummaryArgs>((ref, args) async {
       final facts = await ref.watch(reportFactsProvider(args).future);
+      final mpIndex = await ref.watch(medlinePlusIndexProvider.future);
       return templateReportSummary(
         facts,
-        strings: const EnglishExplanationStrings(),
+        mpIndex: mpIndex,
+        strings: const EnglishNarrativeStrings(),
       );
     });
 

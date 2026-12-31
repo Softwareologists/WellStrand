@@ -63,7 +63,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('explain_report_button')));
     await tester.pumpAndSettle();
 
-    expect(find.text(templateReportSummary(facts)), findsOneWidget);
+    final narrative = generateReportExplanation(facts);
+    expect(find.text(narrative.summary), findsOneWidget);
+    for (final h in narrative.highlights) {
+      expect(find.text('• $h'), findsOneWidget);
+    }
     expect(find.text(explanationDisclaimer), findsOneWidget);
   });
 }

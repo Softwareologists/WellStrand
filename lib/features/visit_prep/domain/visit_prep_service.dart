@@ -1,11 +1,12 @@
 import 'dart:math';
 
 import 'package:phr/core/brand.dart';
-import 'package:phr/core/l10n/explanation_strings.dart';
 import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/visit_prep/domain/visit_prep_models.dart';
@@ -66,8 +67,13 @@ class VisitPrepService {
   List<VisitQuestion> templateQuestions(
     VisitFacts facts, {
     required DateTime today,
-    ExplanationStrings strings = const EnglishExplanationStrings(),
-  }) => buildVisitQuestions(facts, today: today, strings: strings);
+    NarrativeStrings strings = const EnglishNarrativeStrings(),
+  }) => buildVisitQuestions(
+    facts,
+    today: today,
+    mpIndex: MedlinePlusIndex.fromRepository(this.facts.knowledge),
+    strings: strings,
+  );
 
   /// Template questions for a new period, keeping what the user did with the
   /// ones that stay: the ticked state always, and the text when the user

@@ -2628,100 +2628,1241 @@ class AppLocalizationsEn extends AppLocalizations {
       'For personal visit preparation only — not medical advice or diagnosis. Discuss your results with your healthcare provider.';
 
   @override
-  String explanationResultCountSentence(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count results',
-      one: '1 result',
-    );
-    return 'This report has $_temp0.';
+  String nlgListPair(String first, String second) {
+    return '$first and $second';
   }
 
   @override
-  String get explanationNoneOutsideRange => 'None are outside the range.';
-
-  @override
-  String explanationOutsideRangeSentence(int count, String items) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count are',
-      one: '1 is',
-    );
-    return '$_temp0 outside the range: $items.';
+  String nlgListSeries(String head, String last) {
+    return '$head, and $last';
   }
 
   @override
-  String explanationListConjunction(String head, String last) {
-    return '$head and $last';
+  String nlgValueSpan(String prev, String curr) {
+    return '$prev to $curr';
   }
 
   @override
-  String explanationComparedWithSentence(
-    String previousDate,
-    String test,
-    String previousValue,
-    String currentValue,
+  String nlgRangeLay(
+    String kind,
+    String limit,
+    String low,
+    String high,
+    String fallback,
   ) {
-    return 'Compared with $previousDate, $test went from $previousValue to $currentValue.';
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'upperInc': 'normal $limit or below',
+      'upperExc': 'normal under $limit',
+      'lowerInc': 'normal $limit or above',
+      'lowerExc': 'normal over $limit',
+      'pair': 'normal $low–$high',
+      'other': 'normal $fallback',
+    });
+    return '$_temp0';
   }
 
   @override
-  String get explanationDirectionDrop => 'drop';
+  String nlgAreaLabel(String areaKey, String custom) {
+    String _temp0 = intl.Intl.selectLogic(areaKey, {
+      'cardiacMarkers': 'heart markers',
+      'renalFiltration': 'kidney function',
+      'electrolyteFluid': 'electrolyte levels',
+      'hematologicCells': 'blood cell levels',
+      'glycemicControl': 'blood sugar',
+      'hepaticFunction': 'liver tests',
+      'lipidMetabolism': 'cholesterol levels',
+      'thyroidRegulation': 'thyroid tests',
+      'urinaryFindings': 'urine test results',
+      'coagulation': 'clotting tests',
+      'inflammationMarkers': 'inflammation tests',
+      'ironStudies': 'iron levels',
+      'vitaminsNutrients': 'vitamin levels',
+      'pancreaticEnzymes': 'pancreas enzymes',
+      'uricAcid': 'uric acid',
+      'metabolicMarkers': 'metabolic tests',
+      'otherClinical': 'other lab results',
+      'hemoglobin': 'hemoglobin',
+      'whiteBloodCells': 'white blood cells',
+      'platelets': 'platelets',
+      'triglycerides': 'triglycerides',
+      'lipidLevels': 'cholesterol and triglycerides',
+      'lipidLevelsCompact': 'blood lipids',
+      'cholesterol': 'cholesterol levels',
+      'hba1c': 'HbA1c',
+      'bloodGlucose': 'blood glucose',
+      'other': '$custom',
+    });
+    return '$_temp0';
+  }
 
   @override
-  String get explanationDirectionRise => 'rise';
+  String nlgAreaOtherPrefix(String area) {
+    return 'other $area';
+  }
 
   @override
-  String get explanationDirectionChange => 'change';
+  String nlgTopicFrame(String cause) {
+    String _temp0 = intl.Intl.selectLogic(cause, {
+      'cardiacMarkers': 'Heart tests:',
+      'renalFiltration': 'Kidney tests:',
+      'electrolyteFluid': 'Electrolytes:',
+      'hematologicCells': 'Blood cell levels:',
+      'glycemicControl': 'Blood sugar:',
+      'hepaticFunction': 'Liver tests:',
+      'lipidMetabolism': 'Cholesterol:',
+      'lipids': 'Cholesterol and triglycerides:',
+      'triglycerides': 'Triglycerides:',
+      'thyroidRegulation': 'Thyroid tests:',
+      'urinaryFindings': 'Urine tests:',
+      'coagulation': 'Clotting tests:',
+      'inflammationMarkers': 'Inflammation tests:',
+      'ironStudies': 'Iron tests:',
+      'vitaminsNutrients': 'Vitamin levels:',
+      'pancreaticEnzymes': 'Pancreas enzymes:',
+      'uricAcid': 'Uric acid:',
+      'metabolicMarkers': 'Metabolic tests:',
+      'other': 'Other lab results:',
+    });
+    return '$_temp0';
+  }
 
   @override
-  String explanationQuestionLabChange(
-    String test,
-    String previousValue,
-    String previousDate,
-    String latestValue,
-    String latestDate,
-    String directionWord,
+  String get nlgReportEmptySummary =>
+      'No lab results were recorded in this report.';
+
+  @override
+  String get nlgReportUnknownOnlySummary =>
+      'Reference ranges were missing, so range status could not be checked.';
+
+  @override
+  String nlgReportNormalWithUnknownSummary(int normalCount, int unknownCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      normalCount,
+      locale: localeName,
+      other: '$normalCount results are',
+      one: '1 result is',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      unknownCount,
+      locale: localeName,
+      other: '$unknownCount lacked ranges',
+      one: '1 lacked a range',
+    );
+    return '$_temp0 within range, while $_temp1.';
+  }
+
+  @override
+  String nlgReportNonActionableOnlyWithNormalAndUnknown(
+    int normalCount,
+    int unknownCount,
+    int noteCount,
   ) {
-    return 'My $test went from $previousValue on $previousDate to $latestValue on $latestDate. Is this $directionWord of any concern?';
+    String _temp0 = intl.Intl.pluralLogic(
+      normalCount,
+      locale: localeName,
+      other: '$normalCount results are',
+      one: '1 result is',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      unknownCount,
+      locale: localeName,
+      other: '$unknownCount lacked ranges',
+      one: '1 lacked a range',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      noteCount,
+      locale: localeName,
+      other: 'non-urgent notes are',
+      one: 'a non-urgent note is',
+    );
+    return '$_temp0 within range, $_temp1, and $_temp2 listed below.';
   }
 
   @override
-  String get explanationFlagLow => 'low';
-
-  @override
-  String get explanationFlagHigh => 'high';
-
-  @override
-  String explanationQuestionNotRetested(String test, String flag, String date) {
-    return 'My $test was flagged $flag on $date and hasn\'t been retested since. Is it time to recheck it?';
+  String nlgReportNonActionableOnlyWithUnknown(
+    int unknownCount,
+    int noteCount,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      unknownCount,
+      locale: localeName,
+      other: '$unknownCount results lacked ranges',
+      one: '1 result lacked a range',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      noteCount,
+      locale: localeName,
+      other: 'non-urgent notes are',
+      one: 'a non-urgent note is',
+    );
+    return '$_temp0; $_temp1 listed below.';
   }
 
   @override
-  String explanationQuestionHomeMetricChange(
+  String nlgReportNonActionableOnlyWithNormal(int normalCount, int noteCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      normalCount,
+      locale: localeName,
+      other: 'All other $normalCount results are within range',
+      one: 'The other result is within range',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      noteCount,
+      locale: localeName,
+      other: 'non-urgent notes are',
+      one: 'a non-urgent note is',
+    );
+    return '$_temp0; $_temp1 listed below.';
+  }
+
+  @override
+  String nlgReportNonActionableOnlySummary(int noteCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      noteCount,
+      locale: localeName,
+      other: 'non-urgent notes are',
+      one: 'a non-urgent note is',
+    );
+    return 'No results needed action; $_temp0 listed below.';
+  }
+
+  @override
+  String nlgReportNonActionableWithImprovedSummary(
+    int noteCount,
+    int improvedCount,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      noteCount,
+      locale: localeName,
+      other: 'non-urgent notes are',
+      one: 'a non-urgent note is',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      improvedCount,
+      locale: localeName,
+      other: 'Previously out-of-range results returned to normal.',
+      one: 'A previously out-of-range result returned to normal.',
+    );
+    return 'No results needed action; $_temp0 listed below. $_temp1';
+  }
+
+  @override
+  String nlgReportUnknownWithImprovedNoNormal(int improvedCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      improvedCount,
+      locale: localeName,
+      other: 'Previously out-of-range results returned to normal.',
+      one: 'A previously out-of-range result returned to normal.',
+    );
+    return 'Reference ranges were missing, so range status could not be checked. $_temp0';
+  }
+
+  @override
+  String nlgReportUnknownWithImprovedSummary(
+    int normalCount,
+    int unknownCount,
+    int improvedCount,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      normalCount,
+      locale: localeName,
+      other: '$normalCount results are',
+      one: '1 result is',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      unknownCount,
+      locale: localeName,
+      other: '$unknownCount lacked ranges',
+      one: '1 lacked a range',
+    );
+    String _temp2 = intl.Intl.pluralLogic(
+      improvedCount,
+      locale: localeName,
+      other: 'Previously out-of-range results returned to normal.',
+      one: 'A previously out-of-range result returned to normal.',
+    );
+    return '$_temp0 within range, while $_temp1. $_temp2';
+  }
+
+  @override
+  String nlgReportCriticalSummary(
+    String areas,
+    String number,
+    String direction,
+    int extraCount,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(direction, {
+      'low': 'critically low',
+      'high': 'critically high',
+      'other': 'critically outside range',
+    });
+    String _temp2 = intl.Intl.pluralLogic(
+      extraCount,
+      locale: localeName,
+      other: ', with other areas outside range below',
+      one: ', with another area outside range below',
+      zero: '',
+    );
+    return 'Urgent consultation needed — $areas $_temp0 $_temp1$_temp2.';
+  }
+
+  @override
+  String nlgReportCriticalAreasMore(String areas) {
+    return '$areas, and other areas';
+  }
+
+  @override
+  String nlgReportOutsideSummary(String areas, String qualMode, String number) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'were',
+      'other': 'was',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp2 = intl.Intl.selectLogic(qualMode, {
+      'qual': '$_temp0 abnormal',
+      'other': '$_temp1 outside range',
+    });
+    return '$areas $_temp2 — review with your doctor.';
+  }
+
+  @override
+  String get nlgReportImprovedSummarySolo =>
+      'A result that was previously outside range is back to normal.';
+
+  @override
+  String nlgReportImprovedSummaryMulti(int improvedCount, int totalCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      improvedCount,
+      locale: localeName,
+      other:
+          'Previously out-of-range results are back to normal; all $totalCount results are in range.',
+      one:
+          'A result that was previously outside range is back to normal; all $totalCount results are in range.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportNotableShiftSummarySingle(
+    int totalCount,
     String metric,
-    String previousAverage,
-    String previousStart,
-    String previousEnd,
-    String currentAverage,
-    String currentStart,
-    String currentEnd,
+    String edge,
   ) {
-    return 'My average $metric was $previousAverage from $previousStart to $previousEnd and $currentAverage from $currentStart to $currentEnd. Is this change of any concern?';
+    String _temp0 = intl.Intl.pluralLogic(
+      totalCount,
+      locale: localeName,
+      other: 'All $totalCount results remained within range',
+      one: 'Your result remained within range',
+    );
+    String _temp1 = intl.Intl.selectLogic(edge, {
+      'lower': 'lower',
+      'other': 'upper',
+    });
+    return '$_temp0, though $metric shifted close to the $_temp1 limit.';
   }
 
   @override
-  String explanationQuestionHba1cDifference(
-    String percent,
-    String date,
-    String eag,
-    String homeAverage,
-    String glucoseUnit,
-  ) {
-    return 'My HbA1c of $percent% on $date corresponds to an estimated average glucose of $eag $glucoseUnit, while my home readings in the 90 days before averaged $homeAverage $glucoseUnit. Is this difference of any concern?';
+  String nlgReportNotableShiftSummaryMulti(int totalCount, String metrics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      totalCount,
+      locale: localeName,
+      other: 'All $totalCount results remained within range',
+      one: 'Your result remained within range',
+    );
+    return '$_temp0, though $metrics shifted close to a range limit.';
   }
+
+  @override
+  String nlgReportNotableShiftSummaryMore(int totalCount, String metrics) {
+    String _temp0 = intl.Intl.pluralLogic(
+      totalCount,
+      locale: localeName,
+      other: 'All $totalCount results remained within range',
+      one: 'Your result remained within range',
+    );
+    return '$_temp0, though $metrics, and other results shifted close to a range limit.';
+  }
+
+  @override
+  String nlgReportAllNormalSummary(int totalCount, String prior) {
+    String _temp0 = intl.Intl.selectLogic(prior, {
+      'yes': 'remained',
+      'other': 'are',
+    });
+    String _temp1 = intl.Intl.selectLogic(prior, {
+      'yes': 'Your result remained within range.',
+      'other': 'Your result is within range.',
+    });
+    String _temp2 = intl.Intl.pluralLogic(
+      totalCount,
+      locale: localeName,
+      other: 'All $totalCount results $_temp0 within range.',
+      one: '$_temp1',
+    );
+    return '$_temp2';
+  }
+
+  @override
+  String get nlgReportNoFlagsBullet => 'No results were outside range.';
+
+  @override
+  String nlgReportNonActionableBullet(
+    String reason,
+    String metric,
+    String number,
+    String value,
+    String rangeClause,
+    String side,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp3 = intl.Intl.selectLogic(side, {
+      'low': 'below',
+      'other': 'above',
+    });
+    String _temp4 = intl.Intl.selectLogic(reason, {
+      'protectiveHighHdl':
+          'Protective $metric $_temp0 above range at $value$rangeClause, generally favorable.',
+      'lowCreatinine':
+          '$metric $_temp1 below range at $value$rangeClause, often seen with lower muscle mass — typically non-urgent.',
+      'other':
+          '$metric $_temp2 slightly $_temp3 range at $value$rangeClause — typically non-urgent.',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String nlgReportSingleCriticalQual(
+    String subject,
+    String value,
+    String number,
+    String prevClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'were',
+      'other': 'was',
+    });
+    return '$subject tested $value and $_temp0 flagged critical$prevClause.';
+  }
+
+  @override
+  String nlgReportSingleCritical(
+    String variant,
+    String subject,
+    String number,
+    String value,
+    String span,
+    String rangeClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp3 = intl.Intl.selectLogic(variant, {
+      'worseningUp': '$subject rose critically high from $span$rangeClause.',
+      'worseningDown':
+          '$subject dropped critically low from $span$rangeClause.',
+      'worseningHighDropped':
+          '$subject dropped critically high from $span$rangeClause.',
+      'worseningLowRose':
+          '$subject rose critically low from $span$rangeClause.',
+      'partialHigh':
+          '$subject improved from $span, though still critically high$rangeClause.',
+      'partialLow':
+          '$subject improved from $span, though still critically low$rangeClause.',
+      'high': '$subject $_temp0 critically high at $value$rangeClause.',
+      'low': '$subject $_temp1 critically low at $value$rangeClause.',
+      'other':
+          '$subject $_temp2 critically outside range at $value$rangeClause.',
+    });
+    return '$_temp3';
+  }
+
+  @override
+  String nlgReportSingleUrineQual(
+    String variant,
+    String value,
+    String analyte,
+    String prevClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'smallBlood': 'A small amount of blood was detected in urine$prevClause.',
+      'qtySingle': '$value $analyte was detected in urine$prevClause.',
+      'qtyPlural': '$value $analyte were detected in urine$prevClause.',
+      'other': '$analyte tested $value in urine$prevClause.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportSingleQual(
+    String variant,
+    String subject,
+    String prevValue,
+    String value,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'persistent': '$subject remained $value.',
+      'changed': '$subject changed from $prevValue to $value.',
+      'other': '$subject tested $value.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportSingleNumeric(
+    String variant,
+    String subject,
+    String number,
+    String value,
+    String span,
+    String rangeClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp3 = intl.Intl.selectLogic(variant, {
+      'persistentHigh': '$subject stayed above range at $value$rangeClause.',
+      'persistentLow': '$subject stayed below range at $value$rangeClause.',
+      'worseningHighFurther':
+          '$subject rose further above range from $span$rangeClause.',
+      'worseningHigh': '$subject rose above range from $span$rangeClause.',
+      'worseningLowFurther':
+          '$subject fell further below range from $span$rangeClause.',
+      'worseningLow': '$subject fell below range from $span$rangeClause.',
+      'partialHigh':
+          '$subject improved from $span, still above range$rangeClause.',
+      'partialLow':
+          '$subject improved from $span, still below range$rangeClause.',
+      'high': '$subject $_temp0 above range at $value$rangeClause.',
+      'low': '$subject $_temp1 below range at $value$rangeClause.',
+      'other': '$subject $_temp2 outside range at $value$rangeClause.',
+    });
+    return '$_temp3';
+  }
+
+  @override
+  String nlgReportBucketClause(
+    String severity,
+    String direction,
+    String items,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(direction, {
+      'high': 'high',
+      'low': 'low',
+      'other': 'abnormal',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
+      'many': 'were',
+      'other': 'was',
+    });
+    String _temp3 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp4 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp5 = intl.Intl.selectLogic(direction, {
+      'abnormal': '$items $_temp2 abnormal',
+      'high': '$items $_temp3 high',
+      'other': '$items $_temp4 low',
+    });
+    String _temp6 = intl.Intl.selectLogic(severity, {
+      'critical': '$items $_temp0 critically $_temp1',
+      'other': '$_temp5',
+    });
+    return '$_temp6';
+  }
+
+  @override
+  String nlgReportUrineTestsSentence(String variant, String body) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'tested': 'Urine tests were $body.',
+      'other': 'Urine tests $body.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportClusterBullet(String lead, String body) {
+    return '$lead $body.';
+  }
+
+  @override
+  String nlgReportOverflowBullet(String severity, String items) {
+    String _temp0 = intl.Intl.selectLogic(severity, {
+      'critical': 'Also critically flagged: $items.',
+      'other': 'Also outside range: $items.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportImprovedBulletSolo(
+    String variant,
+    String subject,
+    String span,
+    String value,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'span': '$subject improved from $span, back in range.',
+      'other': '$subject ($value) returned to normal.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportImprovedBulletMulti(String items) {
+    return '$items returned to normal.';
+  }
+
+  @override
+  String nlgReportNotableShiftBulletSolo(
+    String variant,
+    String subject,
+    String span,
+    String value,
+    String rangeClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'span': '$subject stayed in range, shifting from $span$rangeClause.',
+      'other': '$subject stayed in range at $value$rangeClause.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportNotableShiftBulletMulti(String more, String items) {
+    String _temp0 = intl.Intl.selectLogic(more, {
+      'yes': 'In-range shifts near limits: $items, and others.',
+      'other': 'In-range shifts near limits: $items.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgReportAroundBullet(String groups) {
+    return 'Around this test: $groups.';
+  }
+
+  @override
+  String nlgAroundWindowTag(String windowKind, String rawWindow) {
+    String _temp0 = intl.Intl.selectLogic(windowKind, {
+      'prior7Days': 'prior 7 days',
+      'prior30Days': 'prior 30 days',
+      'within7Days': 'within 7 days',
+      'within30Days': 'within 30 days',
+      'nearest': 'nearest',
+      'drawDay': 'draw day',
+      'other': '$rawWindow',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgAroundMetricLabel(String metricKind, String rawLabel) {
+    String _temp0 = intl.Intl.selectLogic(metricKind, {
+      'sleep': 'sleep',
+      'bloodPressure': 'blood pressure',
+      'steps': 'steps',
+      'restingHeartRate': 'resting heart rate',
+      'heartRate': 'heart rate',
+      'exercise': 'exercise',
+      'weight': 'weight',
+      'cycleDay': 'cycle day',
+      'other': '$rawLabel',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitExtraSignalTail(String extras) {
+    return ', alongside $extras';
+  }
+
+  @override
+  String get nlgVisitExtraHba1cGap => 'an HbA1c–home glucose gap';
+
+  @override
+  String nlgVisitExtraHomeSummary(String kind) {
+    String _temp0 = intl.Intl.selectLogic(kind, {
+      'singleWeight': 'a notable weight change',
+      'singleVital': 'a notable home vital change',
+      'singleMeasurement': 'a notable home measurement change',
+      'multiVitals': 'notable home vital changes',
+      'multiMeasurements': 'notable home health changes',
+      'other': 'notable home vital changes',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitCriticalSummary(
+    String areas,
+    String hasOthers,
+    String extraTail,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(hasOthers, {
+      'yes': ', plus other areas outside range',
+      'other': '',
+    });
+    return 'Urgent review needed for $areas$_temp0$extraTail.';
+  }
+
+  @override
+  String nlgVisitCriticalAreasMore(String areas) {
+    return '$areas, and other critical areas';
+  }
+
+  @override
+  String nlgVisitShiftsAndUnretestedSummary(
+    String hasExtra,
+    String shiftAreas,
+    String unretAreas,
+    String unretNumber,
+    String extraTail,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(unretNumber, {
+      'many': 'need',
+      'other': 'needs',
+    });
+    String _temp1 = intl.Intl.selectLogic(hasExtra, {
+      'yes':
+          '$shiftAreas, and other areas need review at this visit$extraTail.',
+      'other':
+          '$shiftAreas shifted outside range; earlier $unretAreas still $_temp0 follow-up$extraTail.',
+    });
+    return '$_temp1';
+  }
+
+  @override
+  String nlgVisitShiftsOnlySummary(
+    String hasExtra,
+    String areas,
+    String extraTail,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(hasExtra, {
+      'yes':
+          '$areas, and other areas shifted outside range$extraTail — review at this visit.',
+      'other': '$areas shifted outside range$extraTail — review at this visit.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitUnretestedOnlySummary(
+    String hasExtra,
+    String areas,
+    String number,
+    String extraTail,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'were outside range and haven\'t been rechecked',
+      'other': 'was outside range and hasn\'t been rechecked',
+    });
+    String _temp1 = intl.Intl.selectLogic(hasExtra, {
+      'yes':
+          'Earlier $areas, and other areas were outside range and haven\'t been rechecked$extraTail.',
+      'other': 'Earlier $areas $_temp0$extraTail.',
+    });
+    return '$_temp1';
+  }
+
+  @override
+  String get nlgVisitHba1cOnlySummary =>
+      'Your HbA1c and home glucose averages differ — review at this visit.';
+
+  @override
+  String nlgVisitTrendsOnlySummary(String nonActionable, String names) {
+    String _temp0 = intl.Intl.selectLogic(nonActionable, {
+      'yes': 'Your labs needed no follow-up',
+      'other': 'Your results stayed in range',
+    });
+    return '$_temp0, though $names shifted — worth watching.';
+  }
+
+  @override
+  String nlgVisitHomesOnlySummary(String nonActionable, String names) {
+    String _temp0 = intl.Intl.selectLogic(nonActionable, {
+      'yes': 'Your labs needed no follow-up',
+      'other': 'Your labs stayed in range',
+    });
+    return '$_temp0, while $names shifted — worth talking about.';
+  }
+
+  @override
+  String nlgVisitQuietSummary(String nonActionable) {
+    String _temp0 = intl.Intl.selectLogic(nonActionable, {
+      'yes': 'Your labs needed no follow-up since your last visit.',
+      'other': 'Your lab results stayed steady since your last visit.',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitSingleCriticalQual(String subject, String value) {
+    return '$subject tested $value and was flagged critical — do I need urgent follow-up?';
+  }
+
+  @override
+  String nlgVisitSingleCriticalUrine(String base, String prevClause) {
+    return '$base and flagged critical$prevClause — do I need urgent follow-up?';
+  }
+
+  @override
+  String nlgVisitSingleCriticalNumeric(
+    String variant,
+    String subject,
+    String number,
+    String value,
+    String span,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp3 = intl.Intl.selectLogic(variant, {
+      'worseningUp0':
+          '$subject rose critically high from $span — do I need urgent follow-up?',
+      'worseningUp1':
+          'How urgently should we act since $subject rose critically high from $span?',
+      'worseningDown0':
+          '$subject dropped critically low from $span — do I need urgent follow-up?',
+      'worseningDown1':
+          'How urgently should we act since $subject dropped critically low from $span?',
+      'worseningHighDropped0':
+          '$subject dropped critically high from $span — do I need urgent follow-up?',
+      'worseningHighDropped1':
+          'How urgently should we act since $subject dropped critically high from $span?',
+      'worseningLowRose0':
+          '$subject rose critically low from $span — do I need urgent follow-up?',
+      'worseningLowRose1':
+          'How urgently should we act since $subject rose critically low from $span?',
+      'partialHigh':
+          '$subject improved from $span, though still critically high — how urgently should we act?',
+      'partialLow':
+          '$subject improved from $span, though still critically low — how urgently should we act?',
+      'high0':
+          '$subject $_temp0 critically high at $value — do I need urgent follow-up?',
+      'high1':
+          'Do I need urgent follow-up for $subject at $value (critically high)?',
+      'low0':
+          '$subject $_temp1 critically low at $value — do I need urgent follow-up?',
+      'low1':
+          'Do I need urgent follow-up for $subject at $value (critically low)?',
+      'other':
+          '$subject $_temp2 critically outside range at $value — do I need urgent follow-up?',
+    });
+    return '$_temp3';
+  }
+
+  @override
+  String nlgVisitSingleUrine(
+    String slot,
+    String capBase,
+    String base,
+    String prevClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(slot, {
+      's0': '$capBase$prevClause — should we check why?',
+      's1': 'Could we check why $base$prevClause?',
+      'other': 'Should we follow up because $base$prevClause?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitSingleQual(
+    String variant,
+    String subject,
+    String prevValue,
+    String value,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'persistent': '$subject remained $value — should we check why?',
+      'changed':
+          '$subject changed from $prevValue to $value — should we check why?',
+      'other': 'Should we check why $subject tested $value?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitSingleShiftWorsening(
+    String slot,
+    String subject,
+    String span,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(slot, {
+      'up0': '$subject rose $span — should we follow up?',
+      'up1': 'Could we review $subject, which rose $span?',
+      'up2': 'Should we check why $subject rose $span?',
+      'up3Span': 'What might explain $subject rising $span?',
+      'up3Compact': 'Why did $subject shift $span?',
+      'down0': '$subject fell $span — should we follow up?',
+      'down1': 'Could we review $subject, which fell $span?',
+      'down2': 'Should we check why $subject fell $span?',
+      'down3Span': 'What might explain $subject dropping $span?',
+      'other': 'Why did $subject shift $span?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitSingleShiftPartial(
+    String slot,
+    String subject,
+    String span,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'them',
+      'other': 'it',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp3 = intl.Intl.selectLogic(number, {
+      'many': 'them',
+      'other': 'it',
+    });
+    String _temp4 = intl.Intl.selectLogic(slot, {
+      'high0':
+          '$subject improved from $span, still high — should we follow up?',
+      'high1':
+          'Since $subject improved from $span but $_temp0 still high, should we keep checking $_temp1?',
+      'low0': '$subject improved from $span, still low — should we follow up?',
+      'other':
+          'Since $subject improved from $span but $_temp2 still low, should we keep checking $_temp3?',
+    });
+    return '$_temp4';
+  }
+
+  @override
+  String nlgVisitSingleShiftDefault(
+    String variant,
+    String subject,
+    String number,
+    String side,
+    String value,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(side, {
+      'above': 'above',
+      'below': 'below',
+      'other': 'outside',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp2 = intl.Intl.selectLogic(side, {
+      'above': 'above',
+      'below': 'below',
+      'other': 'outside',
+    });
+    String _temp3 = intl.Intl.selectLogic(number, {
+      'many': 'are',
+      'other': 'is',
+    });
+    String _temp4 = intl.Intl.selectLogic(side, {
+      'above': 'above',
+      'below': 'below',
+      'other': 'outside',
+    });
+    String _temp5 = intl.Intl.selectLogic(variant, {
+      'persistent':
+          '$subject stayed $_temp0 range at $value — should we follow up?',
+      's0': 'Could we check why $subject $_temp1 $_temp2 range at $value?',
+      'other':
+          '$subject $_temp3 $_temp4 range at $value — should we follow up?',
+    });
+    return '$_temp5';
+  }
+
+  @override
+  String nlgVisitMultiQuestion(String variant, String capBody, String body) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'critical': '$capBody — do I need urgent follow-up?',
+      's1': 'Could we review why $body?',
+      's2': '$capBody — should we look into that?',
+      's3': 'Should we check why $body?',
+      'tail0': '$capBody — should we follow up?',
+      'tail1': '$capBody — should we look into that?',
+      'other': '$capBody — should we talk about that?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitSingleUnretestedCritical(
+    String slot,
+    String subject,
+    String clause,
+    String dateClause,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'them',
+      'other': 'it',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'they',
+      'other': 'it',
+    });
+    String _temp2 = intl.Intl.selectLogic(slot, {
+      's0':
+          '$subject $clause$dateClause — should we recheck $_temp0 right away?',
+      'other':
+          'Do we need to repeat $subject right away since $_temp1 $clause$dateClause?',
+    });
+    return '$_temp2';
+  }
+
+  @override
+  String nlgVisitSingleUnretestedQual(
+    String subject,
+    String value,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'them',
+      'other': 'it',
+    });
+    return '$subject tested $value — should we recheck $_temp0?';
+  }
+
+  @override
+  String nlgVisitSingleUnretestedNumeric(
+    String slot,
+    String side,
+    String metric,
+    String value,
+    String subject,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(side, {
+      'high': 'high',
+      'low': 'low',
+      'other': 'abnormal',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'were',
+      'other': 'was',
+    });
+    String _temp2 = intl.Intl.selectLogic(side, {
+      'high': 'high at $value',
+      'low': 'low at $value',
+      'other': 'outside range at $value',
+    });
+    String _temp3 = intl.Intl.selectLogic(slot, {
+      's0': 'Should we recheck my $_temp0 $metric ($value)?',
+      'other': 'Could we repeat $subject, which $_temp1 $_temp2?',
+    });
+    return '$_temp3';
+  }
+
+  @override
+  String nlgVisitMultiUnretested(
+    String variant,
+    String capItems,
+    String items,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'critical':
+          '$capItems were critically flagged — should we recheck them right away?',
+      's0': 'Should we recheck $items?',
+      'other': 'Could we repeat $items?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitOverflowQuestion(String severity, String items) {
+    String _temp0 = intl.Intl.selectLogic(severity, {
+      'critical': 'Do we also need to urgently check $items?',
+      'other': 'Could we also check $items?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitHba1cQuestion(
+    String variant,
+    String pct,
+    String eag,
+    String home,
+    String unit,
+    int windowDays,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'full':
+          'My HbA1c of $pct% points to an average glucose around $eag $unit, while my $windowDays-day home average is $home $unit — why might they differ?',
+      'other':
+          'My HbA1c of $pct% and $windowDays-day home glucose average of $home $unit differ — why might that be?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitTrendQuestionSingle(
+    String slot,
+    String clause,
+    String metric,
+    String relClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(slot, {
+      's0': 'My $clause — is that trend worth watching?',
+      'other': 'Could we talk about my $metric, which $relClause?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitTrendQuestionSameDir(String items, String direction) {
+    String _temp0 = intl.Intl.selectLogic(direction, {
+      'up': 'trended up',
+      'down': 'trended down',
+      'other': 'shifted',
+    });
+    return 'My $items $_temp0 while still in range — is either trend worth watching?';
+  }
+
+  @override
+  String nlgVisitTrendQuestionMixed(String variant, String items) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'full': 'While still in range, $items — should we keep an eye on either?',
+      'other': 'While still in range, my $items — should we watch either?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitHomeQuestionSingle(
+    String variant,
+    String capClause,
+    String metric,
+    String verb,
+    String spanClause,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(variant, {
+      'benign': '$capClause — does that look good?',
+      's0': '$capClause — should we talk about that?',
+      's1': 'Could we talk about my $metric, which $verb$spanClause?',
+      'other': '$capClause — is that worth discussing?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitHomeQuestionMulti(String slot, String capBody, String body) {
+    String _temp0 = intl.Intl.selectLogic(slot, {
+      's0': '$capBody — should we talk about those?',
+      'other': 'Could we talk about why $body?',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String nlgVisitBetweenVisitsQuestion(
+    String variant,
+    String items,
+    String capItems,
+    int count,
+  ) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'do those',
+      one: 'does that',
+    );
+    String _temp1 = intl.Intl.selectLogic(variant, {
+      'compact': 'Between visits, how do $items look?',
+      'other': '$capItems between visits — $_temp0 look on track?',
+    });
+    return '$_temp1';
+  }
+
+  @override
+  String nlgVisitGapQuestion(
+    String variant,
+    String metric,
+    String lastDate,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'them',
+      'other': 'it',
+    });
+    String _temp1 = intl.Intl.selectLogic(number, {
+      'many': 'them',
+      'other': 'it',
+    });
+    String _temp2 = intl.Intl.selectLogic(variant, {
+      'withDate':
+          'I haven\'t logged my $metric since $lastDate — should I start tracking $_temp0 again?',
+      'other':
+          'I haven\'t logged my $metric recently — should I start tracking $_temp1 again?',
+    });
+    return '$_temp2';
+  }
+
+  @override
+  String get nlgVisitRoutineQuestion =>
+      'Are there any routine checks to keep in mind before the next visit?';
 
   @override
   String pdfFooterGeneratedBy(String appName) {

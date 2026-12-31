@@ -46,6 +46,9 @@ class AssetLabTestKnowledgeRepository implements LabTestKnowledgeRepository {
   }
 
   @override
+  Map<String, String> get loincToPageMap => Map.unmodifiable(_byCode);
+
+  @override
   Future<LabTestEntry?> forLoinc(String code) async {
     final pageId = _byCode[code];
     return pageId == null ? null : _pages[pageId];

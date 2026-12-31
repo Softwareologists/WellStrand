@@ -130,6 +130,9 @@ class _StubRecordsService extends RecordsService {
 
 class _StubLabTestKnowledge implements LabTestKnowledgeRepository {
   @override
+  Map<String, String> get loincToPageMap => const {};
+
+  @override
   Future<LabTestEntry?> forLoinc(String code) async => LabTestEntry(
     pageId: '1',
     title: 'Glucose',

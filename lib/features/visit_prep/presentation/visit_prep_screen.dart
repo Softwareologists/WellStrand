@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/core/l10n/l10n_explanation_strings.dart';
+import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/core/l10n/l10n_pdf_strings.dart';
 import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/core/theme/design_tokens.dart';
@@ -94,7 +94,7 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
     if (wasNull && l10n.localeName == 'en') return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _controller.refreshTemplateLanguage(L10nExplanationStrings(l10n));
+      _controller.refreshTemplateLanguage(L10nNarrativeStrings(l10n));
     });
   }
 
@@ -140,7 +140,7 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
     if (picked != null && mounted) {
       await _controller.setPeriod(
         TimeRange(start: picked.start, end: picked.end),
-        strings: L10nExplanationStrings(context.l10n),
+        strings: L10nNarrativeStrings(context.l10n),
       );
     }
   }
@@ -181,12 +181,10 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         divider,
         _SavedVisits(
           state: state,
-          onOpen: (visit) => _controller.openSaved(
-            visit,
-            strings: L10nExplanationStrings(l10n),
-          ),
+          onOpen: (visit) =>
+              _controller.openSaved(visit, strings: L10nNarrativeStrings(l10n)),
           onNew: () =>
-              _controller.startNewVisit(strings: L10nExplanationStrings(l10n)),
+              _controller.startNewVisit(strings: L10nNarrativeStrings(l10n)),
         ),
       ],
       if (state.facts.changes.isNotEmpty) ...[

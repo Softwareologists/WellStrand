@@ -607,9 +607,12 @@ void main() {
 
       await tester.tap(find.text('Explain this report'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('This report has 2 results.'), findsOneWidget);
       expect(
-        find.textContaining('outside the range: Ferritin (low)'),
+        find.textContaining('outside range — review with your doctor.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Ferritin is below range at 8 ng/mL'),
         findsOneWidget,
       );
       expect(find.text(explanationDisclaimer), findsOneWidget);

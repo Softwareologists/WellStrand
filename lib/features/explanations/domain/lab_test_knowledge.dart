@@ -22,6 +22,8 @@ class LabTestEntry {
 
 abstract class LabTestKnowledgeRepository {
   Future<LabTestEntry?> forLoinc(String code);
+
+  Map<String, String> get loincToPageMap => const {};
 }
 
 const String medlinePlusAttribution =

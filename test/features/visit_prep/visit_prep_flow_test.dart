@@ -239,11 +239,11 @@ void main() {
   }
 
   const hemoglobinQuestion =
-      'My hemoglobin went from 12.4 g/dL on 14 Jun 2026 to 11.2 g/dL on '
-      '12 Nov 2026. Is this drop of any concern?';
+      'My hemoglobin fell from 12.4 to 11.2 g/dL — should we follow up?';
   const ferritinQuestion =
-      'My ferritin was flagged low on 1 Jul 2026 and hasn\'t been retested '
-      'since. Is it time to recheck it?';
+      'Could we repeat my ferritin, which was low at 8 ng/mL?';
+  const hemoglobinId = 'labChange:hematologic_cells:718-7';
+  const ferritinId = 'notRetested:other_clinical:custom:ferritin';
 
   Finder row(String questionId) => find.byKey(ValueKey('question_$questionId'));
 
@@ -288,7 +288,6 @@ void main() {
         findsOneWidget,
       );
       expect(find.text(hemoglobinQuestion), findsOneWidget);
-      final hemoglobinId = 'labChange:718-7:12 Nov 2026';
       expect(included(tester, hemoglobinId), isTrue);
       expect(find.text('What changed'), findsOneWidget);
       expect(find.text('12.4 → 11.2 g/dL'), findsOneWidget);
@@ -335,7 +334,6 @@ void main() {
       await start(tester);
       await tester.pumpAndSettle();
 
-      const ferritinId = 'notRetested:custom:ferritin';
       await tester.tap(row(ferritinId));
       await tester.pumpAndSettle();
       expect(included(tester, ferritinId), isFalse);
@@ -371,11 +369,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(share.shared, hasLength(1));
 
+      const hemoglobinPdfText =
+          'My hemoglobin fell from 12.4 to 11.2 g/dL - should we follow up?';
       final text = pdfWords(share.exported.single);
-      expect(text, contains(hemoglobinQuestion));
-      expect(text, isNot(contains('My ferritin was flagged low')));
+      expect(text, contains(hemoglobinPdfText));
+      expect(text, isNot(contains('ferritin')));
       expect(text, contains('Own question about my knee'));
-      expect(pdfWords(share.shared.single), contains(hemoglobinQuestion));
+      expect(pdfWords(share.shared.single), contains(hemoglobinPdfText));
       expect(text, contains(_secretNote));
       expect(text, isNot(contains('Summary')));
 
@@ -424,8 +424,8 @@ void main() {
       await start(tester);
       const edited = 'My hemoglobin worries me. Is it a concern?';
 
-      await editQuestionText(tester, 'labChange:718-7:12 Nov 2026', edited);
-      await tester.tap(row('notRetested:custom:ferritin'));
+      await editQuestionText(tester, hemoglobinId, edited);
+      await tester.tap(row(ferritinId));
       await tester.enterText(
         find.byKey(const ValueKey('add_question_field')),
         'Own question',
@@ -451,7 +451,7 @@ void main() {
       expect(find.text('Covers 15 Jun 2026 – 20 Nov 2026'), findsOneWidget);
       void expectKept() {
         expect(find.text(edited), findsOneWidget);
-        expect(included(tester, 'notRetested:custom:ferritin'), isFalse);
+        expect(included(tester, ferritinId), isFalse);
         expect(find.text('Own question'), findsOneWidget);
       }
 
@@ -480,7 +480,7 @@ void main() {
     await start(tester);
     const edited = 'My hemoglobin worries me. Is it a concern?';
 
-    await editQuestionText(tester, 'labChange:718-7:12 Nov 2026', edited);
+    await editQuestionText(tester, hemoglobinId, edited);
     expect(find.text(edited), findsOneWidget);
     expect(find.text(hemoglobinQuestion), findsNothing);
     await tester.tap(find.byKey(const ValueKey('visit_export_button')));

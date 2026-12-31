@@ -1,13 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/core/l10n/l10n_explanation_strings.dart';
+import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/core/theme/design_tokens.dart';
+import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/template_summary.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
 
-/// The **Explain this report** button and, once tapped, the summary with its
-/// disclaimer.
+/// The **Explain this report** button and, once tapped, the summary,
+/// highlights, and disclaimer.
 class ReportExplanationSection extends ConsumerStatefulWidget {
   const ReportExplanationSection({
     super.key,
@@ -74,15 +75,33 @@ class _ReportExplanationSectionState
                       ],
                     ),
                     data: (facts) {
-                      final strings = L10nExplanationStrings(l10n);
-                      final summary = templateReportSummary(
+                      final strings = L10nNarrativeStrings(l10n);
+                      final mpIndex =
+                          ref.watch(medlinePlusIndexProvider).value ??
+                          const MedlinePlusIndex.empty();
+                      final narrative = generateReportExplanation(
                         facts,
+                        mpIndex: mpIndex,
                         strings: strings,
                       );
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(summary, style: theme.textTheme.bodyMedium),
+                          Text(
+                            narrative.summary,
+                            style: theme.textTheme.bodyMedium,
+                          ),
+                          if (narrative.highlights.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            for (final highlight in narrative.highlights)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 4),
+                                child: Text(
+                                  '• $highlight',
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ),
+                          ],
                           const SizedBox(height: 12),
                           Text(
                             strings.disclaimer,

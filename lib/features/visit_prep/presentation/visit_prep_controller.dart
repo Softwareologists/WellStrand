@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phr/core/errors/app_failure.dart';
-import 'package:phr/core/l10n/explanation_strings.dart';
 import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/pdf/pdf_strings.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/pdf_report/domain/pdf_share_port.dart';
@@ -144,7 +144,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   Future<VisitPrepState> _begin({
     VisitPrep? open,
-    ExplanationStrings strings = const EnglishExplanationStrings(),
+    NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
     final service = await ref.read(visitPrepServiceProvider.future);
     final today = ref.read(visitPrepNowProvider)();
@@ -191,19 +191,19 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
   }
 
   Future<void> startNewVisit({
-    ExplanationStrings strings = const EnglishExplanationStrings(),
+    NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
     state = await AsyncValue.guard(() => _begin(strings: strings));
   }
 
   Future<void> openSaved(
     VisitPrep visit, {
-    ExplanationStrings strings = const EnglishExplanationStrings(),
+    NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
     state = await AsyncValue.guard(() => _begin(open: visit, strings: strings));
   }
 
-  Future<void> refreshTemplateLanguage(ExplanationStrings strings) async {
+  Future<void> refreshTemplateLanguage(NarrativeStrings strings) async {
     final current = _disposed ? null : state.value;
     if (current == null || current.isSaved || current.baseline.isEmpty) return;
     final service = await ref.read(visitPrepServiceProvider.future);
@@ -231,7 +231,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
 
   Future<void> setPeriod(
     TimeRange period, {
-    ExplanationStrings strings = const EnglishExplanationStrings(),
+    NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
     final generation = ++_generation;
     final service = await ref.read(visitPrepServiceProvider.future);

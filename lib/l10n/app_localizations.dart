@@ -4247,115 +4247,648 @@ abstract class AppLocalizations {
   /// **'For personal visit preparation only — not medical advice or diagnosis. Discuss your results with your healthcare provider.'**
   String get visitPrepDisclaimer;
 
-  /// No description provided for @explanationResultCountSentence.
+  /// No description provided for @nlgListPair.
   ///
   /// In en, this message translates to:
-  /// **'This report has {count, plural, =1{1 result} other{{count} results}}.'**
-  String explanationResultCountSentence(int count);
+  /// **'{first} and {second}'**
+  String nlgListPair(String first, String second);
 
-  /// No description provided for @explanationNoneOutsideRange.
+  /// No description provided for @nlgListSeries.
   ///
   /// In en, this message translates to:
-  /// **'None are outside the range.'**
-  String get explanationNoneOutsideRange;
+  /// **'{head}, and {last}'**
+  String nlgListSeries(String head, String last);
 
-  /// No description provided for @explanationOutsideRangeSentence.
+  /// No description provided for @nlgValueSpan.
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 is} other{{count} are}} outside the range: {items}.'**
-  String explanationOutsideRangeSentence(int count, String items);
+  /// **'{prev} to {curr}'**
+  String nlgValueSpan(String prev, String curr);
 
-  /// No description provided for @explanationListConjunction.
+  /// No description provided for @nlgRangeLay.
   ///
   /// In en, this message translates to:
-  /// **'{head} and {last}'**
-  String explanationListConjunction(String head, String last);
-
-  /// No description provided for @explanationComparedWithSentence.
-  ///
-  /// In en, this message translates to:
-  /// **'Compared with {previousDate}, {test} went from {previousValue} to {currentValue}.'**
-  String explanationComparedWithSentence(
-    String previousDate,
-    String test,
-    String previousValue,
-    String currentValue,
+  /// **'{kind, select, upperInc{normal {limit} or below} upperExc{normal under {limit}} lowerInc{normal {limit} or above} lowerExc{normal over {limit}} pair{normal {low}–{high}} other{normal {fallback}}}'**
+  String nlgRangeLay(
+    String kind,
+    String limit,
+    String low,
+    String high,
+    String fallback,
   );
 
-  /// No description provided for @explanationDirectionDrop.
+  /// No description provided for @nlgAreaLabel.
   ///
   /// In en, this message translates to:
-  /// **'drop'**
-  String get explanationDirectionDrop;
+  /// **'{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}'**
+  String nlgAreaLabel(String areaKey, String custom);
 
-  /// No description provided for @explanationDirectionRise.
+  /// No description provided for @nlgAreaOtherPrefix.
   ///
   /// In en, this message translates to:
-  /// **'rise'**
-  String get explanationDirectionRise;
+  /// **'other {area}'**
+  String nlgAreaOtherPrefix(String area);
 
-  /// No description provided for @explanationDirectionChange.
+  /// No description provided for @nlgTopicFrame.
   ///
   /// In en, this message translates to:
-  /// **'change'**
-  String get explanationDirectionChange;
+  /// **'{cause, select, cardiacMarkers{Heart tests:} renalFiltration{Kidney tests:} electrolyteFluid{Electrolytes:} hematologicCells{Blood cell levels:} glycemicControl{Blood sugar:} hepaticFunction{Liver tests:} lipidMetabolism{Cholesterol:} lipids{Cholesterol and triglycerides:} triglycerides{Triglycerides:} thyroidRegulation{Thyroid tests:} urinaryFindings{Urine tests:} coagulation{Clotting tests:} inflammationMarkers{Inflammation tests:} ironStudies{Iron tests:} vitaminsNutrients{Vitamin levels:} pancreaticEnzymes{Pancreas enzymes:} uricAcid{Uric acid:} metabolicMarkers{Metabolic tests:} other{Other lab results:}}'**
+  String nlgTopicFrame(String cause);
 
-  /// No description provided for @explanationQuestionLabChange.
+  /// No description provided for @nlgReportEmptySummary.
   ///
   /// In en, this message translates to:
-  /// **'My {test} went from {previousValue} on {previousDate} to {latestValue} on {latestDate}. Is this {directionWord} of any concern?'**
-  String explanationQuestionLabChange(
-    String test,
-    String previousValue,
-    String previousDate,
-    String latestValue,
-    String latestDate,
-    String directionWord,
+  /// **'No lab results were recorded in this report.'**
+  String get nlgReportEmptySummary;
+
+  /// No description provided for @nlgReportUnknownOnlySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference ranges were missing, so range status could not be checked.'**
+  String get nlgReportUnknownOnlySummary;
+
+  /// No description provided for @nlgReportNormalWithUnknownSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{normalCount, plural, =1{1 result is} other{{normalCount} results are}} within range, while {unknownCount, plural, =1{1 lacked a range} other{{unknownCount} lacked ranges}}.'**
+  String nlgReportNormalWithUnknownSummary(int normalCount, int unknownCount);
+
+  /// No description provided for @nlgReportNonActionableOnlyWithNormalAndUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'{normalCount, plural, =1{1 result is} other{{normalCount} results are}} within range, {unknownCount, plural, =1{1 lacked a range} other{{unknownCount} lacked ranges}}, and {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.'**
+  String nlgReportNonActionableOnlyWithNormalAndUnknown(
+    int normalCount,
+    int unknownCount,
+    int noteCount,
   );
 
-  /// No description provided for @explanationFlagLow.
+  /// No description provided for @nlgReportNonActionableOnlyWithUnknown.
   ///
   /// In en, this message translates to:
-  /// **'low'**
-  String get explanationFlagLow;
+  /// **'{unknownCount, plural, =1{1 result lacked a range} other{{unknownCount} results lacked ranges}}; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.'**
+  String nlgReportNonActionableOnlyWithUnknown(int unknownCount, int noteCount);
 
-  /// No description provided for @explanationFlagHigh.
+  /// No description provided for @nlgReportNonActionableOnlyWithNormal.
   ///
   /// In en, this message translates to:
-  /// **'high'**
-  String get explanationFlagHigh;
+  /// **'{normalCount, plural, =1{The other result is within range} other{All other {normalCount} results are within range}}; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.'**
+  String nlgReportNonActionableOnlyWithNormal(int normalCount, int noteCount);
 
-  /// No description provided for @explanationQuestionNotRetested.
+  /// No description provided for @nlgReportNonActionableOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'My {test} was flagged {flag} on {date} and hasn\'t been retested since. Is it time to recheck it?'**
-  String explanationQuestionNotRetested(String test, String flag, String date);
+  /// **'No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below.'**
+  String nlgReportNonActionableOnlySummary(int noteCount);
 
-  /// No description provided for @explanationQuestionHomeMetricChange.
+  /// No description provided for @nlgReportNonActionableWithImprovedSummary.
   ///
   /// In en, this message translates to:
-  /// **'My average {metric} was {previousAverage} from {previousStart} to {previousEnd} and {currentAverage} from {currentStart} to {currentEnd}. Is this change of any concern?'**
-  String explanationQuestionHomeMetricChange(
+  /// **'No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}'**
+  String nlgReportNonActionableWithImprovedSummary(
+    int noteCount,
+    int improvedCount,
+  );
+
+  /// No description provided for @nlgReportUnknownWithImprovedNoNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Reference ranges were missing, so range status could not be checked. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}'**
+  String nlgReportUnknownWithImprovedNoNormal(int improvedCount);
+
+  /// No description provided for @nlgReportUnknownWithImprovedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{normalCount, plural, =1{1 result is} other{{normalCount} results are}} within range, while {unknownCount, plural, =1{1 lacked a range} other{{unknownCount} lacked ranges}}. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}'**
+  String nlgReportUnknownWithImprovedSummary(
+    int normalCount,
+    int unknownCount,
+    int improvedCount,
+  );
+
+  /// No description provided for @nlgReportCriticalSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent consultation needed — {areas} {number, select, many{are} other{is}} {direction, select, low{critically low} high{critically high} other{critically outside range}}{extraCount, plural, =0{} =1{, with another area outside range below} other{, with other areas outside range below}}.'**
+  String nlgReportCriticalSummary(
+    String areas,
+    String number,
+    String direction,
+    int extraCount,
+  );
+
+  /// No description provided for @nlgReportCriticalAreasMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{areas}, and other areas'**
+  String nlgReportCriticalAreasMore(String areas);
+
+  /// No description provided for @nlgReportOutsideSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{areas} {qualMode, select, qual{{number, select, many{were} other{was}} abnormal} other{{number, select, many{are} other{is}} outside range}} — review with your doctor.'**
+  String nlgReportOutsideSummary(String areas, String qualMode, String number);
+
+  /// No description provided for @nlgReportImprovedSummarySolo.
+  ///
+  /// In en, this message translates to:
+  /// **'A result that was previously outside range is back to normal.'**
+  String get nlgReportImprovedSummarySolo;
+
+  /// No description provided for @nlgReportImprovedSummaryMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{improvedCount, plural, =1{A result that was previously outside range is back to normal; all {totalCount} results are in range.} other{Previously out-of-range results are back to normal; all {totalCount} results are in range.}}'**
+  String nlgReportImprovedSummaryMulti(int improvedCount, int totalCount);
+
+  /// No description provided for @nlgReportNotableShiftSummarySingle.
+  ///
+  /// In en, this message translates to:
+  /// **'{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metric} shifted close to the {edge, select, lower{lower} other{upper}} limit.'**
+  String nlgReportNotableShiftSummarySingle(
+    int totalCount,
     String metric,
-    String previousAverage,
-    String previousStart,
-    String previousEnd,
-    String currentAverage,
-    String currentStart,
-    String currentEnd,
+    String edge,
   );
 
-  /// No description provided for @explanationQuestionHba1cDifference.
+  /// No description provided for @nlgReportNotableShiftSummaryMulti.
   ///
   /// In en, this message translates to:
-  /// **'My HbA1c of {percent}% on {date} corresponds to an estimated average glucose of {eag} {glucoseUnit}, while my home readings in the 90 days before averaged {homeAverage} {glucoseUnit}. Is this difference of any concern?'**
-  String explanationQuestionHba1cDifference(
-    String percent,
-    String date,
-    String eag,
-    String homeAverage,
-    String glucoseUnit,
+  /// **'{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metrics} shifted close to a range limit.'**
+  String nlgReportNotableShiftSummaryMulti(int totalCount, String metrics);
+
+  /// No description provided for @nlgReportNotableShiftSummaryMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metrics}, and other results shifted close to a range limit.'**
+  String nlgReportNotableShiftSummaryMore(int totalCount, String metrics);
+
+  /// No description provided for @nlgReportAllNormalSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{totalCount, plural, =1{{prior, select, yes{Your result remained within range.} other{Your result is within range.}}} other{All {totalCount} results {prior, select, yes{remained} other{are}} within range.}}'**
+  String nlgReportAllNormalSummary(int totalCount, String prior);
+
+  /// No description provided for @nlgReportNoFlagsBullet.
+  ///
+  /// In en, this message translates to:
+  /// **'No results were outside range.'**
+  String get nlgReportNoFlagsBullet;
+
+  /// No description provided for @nlgReportNonActionableBullet.
+  ///
+  /// In en, this message translates to:
+  /// **'{reason, select, protectiveHighHdl{Protective {metric} {number, select, many{are} other{is}} above range at {value}{rangeClause}, generally favorable.} lowCreatinine{{metric} {number, select, many{are} other{is}} below range at {value}{rangeClause}, often seen with lower muscle mass — typically non-urgent.} other{{metric} {number, select, many{are} other{is}} slightly {side, select, low{below} other{above}} range at {value}{rangeClause} — typically non-urgent.}}'**
+  String nlgReportNonActionableBullet(
+    String reason,
+    String metric,
+    String number,
+    String value,
+    String rangeClause,
+    String side,
   );
+
+  /// No description provided for @nlgReportSingleCriticalQual.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject} tested {value} and {number, select, many{were} other{was}} flagged critical{prevClause}.'**
+  String nlgReportSingleCriticalQual(
+    String subject,
+    String value,
+    String number,
+    String prevClause,
+  );
+
+  /// No description provided for @nlgReportSingleCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, worseningUp{{subject} rose critically high from {span}{rangeClause}.} worseningDown{{subject} dropped critically low from {span}{rangeClause}.} worseningHighDropped{{subject} dropped critically high from {span}{rangeClause}.} worseningLowRose{{subject} rose critically low from {span}{rangeClause}.} partialHigh{{subject} improved from {span}, though still critically high{rangeClause}.} partialLow{{subject} improved from {span}, though still critically low{rangeClause}.} high{{subject} {number, select, many{are} other{is}} critically high at {value}{rangeClause}.} low{{subject} {number, select, many{are} other{is}} critically low at {value}{rangeClause}.} other{{subject} {number, select, many{are} other{is}} critically outside range at {value}{rangeClause}.}}'**
+  String nlgReportSingleCritical(
+    String variant,
+    String subject,
+    String number,
+    String value,
+    String span,
+    String rangeClause,
+  );
+
+  /// No description provided for @nlgReportSingleUrineQual.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, smallBlood{A small amount of blood was detected in urine{prevClause}.} qtySingle{{value} {analyte} was detected in urine{prevClause}.} qtyPlural{{value} {analyte} were detected in urine{prevClause}.} other{{analyte} tested {value} in urine{prevClause}.}}'**
+  String nlgReportSingleUrineQual(
+    String variant,
+    String value,
+    String analyte,
+    String prevClause,
+  );
+
+  /// No description provided for @nlgReportSingleQual.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, persistent{{subject} remained {value}.} changed{{subject} changed from {prevValue} to {value}.} other{{subject} tested {value}.}}'**
+  String nlgReportSingleQual(
+    String variant,
+    String subject,
+    String prevValue,
+    String value,
+  );
+
+  /// No description provided for @nlgReportSingleNumeric.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, persistentHigh{{subject} stayed above range at {value}{rangeClause}.} persistentLow{{subject} stayed below range at {value}{rangeClause}.} worseningHighFurther{{subject} rose further above range from {span}{rangeClause}.} worseningHigh{{subject} rose above range from {span}{rangeClause}.} worseningLowFurther{{subject} fell further below range from {span}{rangeClause}.} worseningLow{{subject} fell below range from {span}{rangeClause}.} partialHigh{{subject} improved from {span}, still above range{rangeClause}.} partialLow{{subject} improved from {span}, still below range{rangeClause}.} high{{subject} {number, select, many{are} other{is}} above range at {value}{rangeClause}.} low{{subject} {number, select, many{are} other{is}} below range at {value}{rangeClause}.} other{{subject} {number, select, many{are} other{is}} outside range at {value}{rangeClause}.}}'**
+  String nlgReportSingleNumeric(
+    String variant,
+    String subject,
+    String number,
+    String value,
+    String span,
+    String rangeClause,
+  );
+
+  /// No description provided for @nlgReportBucketClause.
+  ///
+  /// In en, this message translates to:
+  /// **'{severity, select, critical{{items} {number, select, many{are} other{is}} critically {direction, select, high{high} low{low} other{abnormal}}} other{{direction, select, abnormal{{items} {number, select, many{were} other{was}} abnormal} high{{items} {number, select, many{are} other{is}} high} other{{items} {number, select, many{are} other{is}} low}}}}'**
+  String nlgReportBucketClause(
+    String severity,
+    String direction,
+    String items,
+    String number,
+  );
+
+  /// No description provided for @nlgReportUrineTestsSentence.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, tested{Urine tests were {body}.} other{Urine tests {body}.}}'**
+  String nlgReportUrineTestsSentence(String variant, String body);
+
+  /// No description provided for @nlgReportClusterBullet.
+  ///
+  /// In en, this message translates to:
+  /// **'{lead} {body}.'**
+  String nlgReportClusterBullet(String lead, String body);
+
+  /// No description provided for @nlgReportOverflowBullet.
+  ///
+  /// In en, this message translates to:
+  /// **'{severity, select, critical{Also critically flagged: {items}.} other{Also outside range: {items}.}}'**
+  String nlgReportOverflowBullet(String severity, String items);
+
+  /// No description provided for @nlgReportImprovedBulletSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, span{{subject} improved from {span}, back in range.} other{{subject} ({value}) returned to normal.}}'**
+  String nlgReportImprovedBulletSolo(
+    String variant,
+    String subject,
+    String span,
+    String value,
+  );
+
+  /// No description provided for @nlgReportImprovedBulletMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{items} returned to normal.'**
+  String nlgReportImprovedBulletMulti(String items);
+
+  /// No description provided for @nlgReportNotableShiftBulletSolo.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, span{{subject} stayed in range, shifting from {span}{rangeClause}.} other{{subject} stayed in range at {value}{rangeClause}.}}'**
+  String nlgReportNotableShiftBulletSolo(
+    String variant,
+    String subject,
+    String span,
+    String value,
+    String rangeClause,
+  );
+
+  /// No description provided for @nlgReportNotableShiftBulletMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{more, select, yes{In-range shifts near limits: {items}, and others.} other{In-range shifts near limits: {items}.}}'**
+  String nlgReportNotableShiftBulletMulti(String more, String items);
+
+  /// No description provided for @nlgReportAroundBullet.
+  ///
+  /// In en, this message translates to:
+  /// **'Around this test: {groups}.'**
+  String nlgReportAroundBullet(String groups);
+
+  /// No description provided for @nlgAroundWindowTag.
+  ///
+  /// In en, this message translates to:
+  /// **'{windowKind, select, prior7Days{prior 7 days} prior30Days{prior 30 days} within7Days{within 7 days} within30Days{within 30 days} nearest{nearest} drawDay{draw day} other{{rawWindow}}}'**
+  String nlgAroundWindowTag(String windowKind, String rawWindow);
+
+  /// No description provided for @nlgAroundMetricLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}'**
+  String nlgAroundMetricLabel(String metricKind, String rawLabel);
+
+  /// No description provided for @nlgVisitExtraSignalTail.
+  ///
+  /// In en, this message translates to:
+  /// **', alongside {extras}'**
+  String nlgVisitExtraSignalTail(String extras);
+
+  /// No description provided for @nlgVisitExtraHba1cGap.
+  ///
+  /// In en, this message translates to:
+  /// **'an HbA1c–home glucose gap'**
+  String get nlgVisitExtraHba1cGap;
+
+  /// No description provided for @nlgVisitExtraHomeSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{kind, select, singleWeight{a notable weight change} singleVital{a notable home vital change} singleMeasurement{a notable home measurement change} multiVitals{notable home vital changes} multiMeasurements{notable home health changes} other{notable home vital changes}}'**
+  String nlgVisitExtraHomeSummary(String kind);
+
+  /// No description provided for @nlgVisitCriticalSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent review needed for {areas}{hasOthers, select, yes{, plus other areas outside range} other{}}{extraTail}.'**
+  String nlgVisitCriticalSummary(
+    String areas,
+    String hasOthers,
+    String extraTail,
+  );
+
+  /// No description provided for @nlgVisitCriticalAreasMore.
+  ///
+  /// In en, this message translates to:
+  /// **'{areas}, and other critical areas'**
+  String nlgVisitCriticalAreasMore(String areas);
+
+  /// No description provided for @nlgVisitShiftsAndUnretestedSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{hasExtra, select, yes{{shiftAreas}, and other areas need review at this visit{extraTail}.} other{{shiftAreas} shifted outside range; earlier {unretAreas} still {unretNumber, select, many{need} other{needs}} follow-up{extraTail}.}}'**
+  String nlgVisitShiftsAndUnretestedSummary(
+    String hasExtra,
+    String shiftAreas,
+    String unretAreas,
+    String unretNumber,
+    String extraTail,
+  );
+
+  /// No description provided for @nlgVisitShiftsOnlySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{hasExtra, select, yes{{areas}, and other areas shifted outside range{extraTail} — review at this visit.} other{{areas} shifted outside range{extraTail} — review at this visit.}}'**
+  String nlgVisitShiftsOnlySummary(
+    String hasExtra,
+    String areas,
+    String extraTail,
+  );
+
+  /// No description provided for @nlgVisitUnretestedOnlySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{hasExtra, select, yes{Earlier {areas}, and other areas were outside range and haven\'t been rechecked{extraTail}.} other{Earlier {areas} {number, select, many{were outside range and haven\'t been rechecked} other{was outside range and hasn\'t been rechecked}}{extraTail}.}}'**
+  String nlgVisitUnretestedOnlySummary(
+    String hasExtra,
+    String areas,
+    String number,
+    String extraTail,
+  );
+
+  /// No description provided for @nlgVisitHba1cOnlySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your HbA1c and home glucose averages differ — review at this visit.'**
+  String get nlgVisitHba1cOnlySummary;
+
+  /// No description provided for @nlgVisitTrendsOnlySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{nonActionable, select, yes{Your labs needed no follow-up} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
+  String nlgVisitTrendsOnlySummary(String nonActionable, String names);
+
+  /// No description provided for @nlgVisitHomesOnlySummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{nonActionable, select, yes{Your labs needed no follow-up} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
+  String nlgVisitHomesOnlySummary(String nonActionable, String names);
+
+  /// No description provided for @nlgVisitQuietSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} other{Your lab results stayed steady since your last visit.}}'**
+  String nlgVisitQuietSummary(String nonActionable);
+
+  /// No description provided for @nlgVisitSingleCriticalQual.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject} tested {value} and was flagged critical — do I need urgent follow-up?'**
+  String nlgVisitSingleCriticalQual(String subject, String value);
+
+  /// No description provided for @nlgVisitSingleCriticalUrine.
+  ///
+  /// In en, this message translates to:
+  /// **'{base} and flagged critical{prevClause} — do I need urgent follow-up?'**
+  String nlgVisitSingleCriticalUrine(String base, String prevClause);
+
+  /// No description provided for @nlgVisitSingleCriticalNumeric.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, worseningUp0{{subject} rose critically high from {span} — do I need urgent follow-up?} worseningUp1{How urgently should we act since {subject} rose critically high from {span}?} worseningDown0{{subject} dropped critically low from {span} — do I need urgent follow-up?} worseningDown1{How urgently should we act since {subject} dropped critically low from {span}?} worseningHighDropped0{{subject} dropped critically high from {span} — do I need urgent follow-up?} worseningHighDropped1{How urgently should we act since {subject} dropped critically high from {span}?} worseningLowRose0{{subject} rose critically low from {span} — do I need urgent follow-up?} worseningLowRose1{How urgently should we act since {subject} rose critically low from {span}?} partialHigh{{subject} improved from {span}, though still critically high — how urgently should we act?} partialLow{{subject} improved from {span}, though still critically low — how urgently should we act?} high0{{subject} {number, select, many{are} other{is}} critically high at {value} — do I need urgent follow-up?} high1{Do I need urgent follow-up for {subject} at {value} (critically high)?} low0{{subject} {number, select, many{are} other{is}} critically low at {value} — do I need urgent follow-up?} low1{Do I need urgent follow-up for {subject} at {value} (critically low)?} other{{subject} {number, select, many{are} other{is}} critically outside range at {value} — do I need urgent follow-up?}}'**
+  String nlgVisitSingleCriticalNumeric(
+    String variant,
+    String subject,
+    String number,
+    String value,
+    String span,
+  );
+
+  /// No description provided for @nlgVisitSingleUrine.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, s0{{capBase}{prevClause} — should we check why?} s1{Could we check why {base}{prevClause}?} other{Should we follow up because {base}{prevClause}?}}'**
+  String nlgVisitSingleUrine(
+    String slot,
+    String capBase,
+    String base,
+    String prevClause,
+  );
+
+  /// No description provided for @nlgVisitSingleQual.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, persistent{{subject} remained {value} — should we check why?} changed{{subject} changed from {prevValue} to {value} — should we check why?} other{Should we check why {subject} tested {value}?}}'**
+  String nlgVisitSingleQual(
+    String variant,
+    String subject,
+    String prevValue,
+    String value,
+  );
+
+  /// No description provided for @nlgVisitSingleShiftWorsening.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, up0{{subject} rose {span} — should we follow up?} up1{Could we review {subject}, which rose {span}?} up2{Should we check why {subject} rose {span}?} up3Span{What might explain {subject} rising {span}?} up3Compact{Why did {subject} shift {span}?} down0{{subject} fell {span} — should we follow up?} down1{Could we review {subject}, which fell {span}?} down2{Should we check why {subject} fell {span}?} down3Span{What might explain {subject} dropping {span}?} other{Why did {subject} shift {span}?}}'**
+  String nlgVisitSingleShiftWorsening(String slot, String subject, String span);
+
+  /// No description provided for @nlgVisitSingleShiftPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, high0{{subject} improved from {span}, still high — should we follow up?} high1{Since {subject} improved from {span} but {number, select, many{are} other{is}} still high, should we keep checking {number, select, many{them} other{it}}?} low0{{subject} improved from {span}, still low — should we follow up?} other{Since {subject} improved from {span} but {number, select, many{are} other{is}} still low, should we keep checking {number, select, many{them} other{it}}?}}'**
+  String nlgVisitSingleShiftPartial(
+    String slot,
+    String subject,
+    String span,
+    String number,
+  );
+
+  /// No description provided for @nlgVisitSingleShiftDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, persistent{{subject} stayed {side, select, above{above} below{below} other{outside}} range at {value} — should we follow up?} s0{Could we check why {subject} {number, select, many{are} other{is}} {side, select, above{above} below{below} other{outside}} range at {value}?} other{{subject} {number, select, many{are} other{is}} {side, select, above{above} below{below} other{outside}} range at {value} — should we follow up?}}'**
+  String nlgVisitSingleShiftDefault(
+    String variant,
+    String subject,
+    String number,
+    String side,
+    String value,
+  );
+
+  /// No description provided for @nlgVisitMultiQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, critical{{capBody} — do I need urgent follow-up?} s1{Could we review why {body}?} s2{{capBody} — should we look into that?} s3{Should we check why {body}?} tail0{{capBody} — should we follow up?} tail1{{capBody} — should we look into that?} other{{capBody} — should we talk about that?}}'**
+  String nlgVisitMultiQuestion(String variant, String capBody, String body);
+
+  /// No description provided for @nlgVisitSingleUnretestedCritical.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, s0{{subject} {clause}{dateClause} — should we recheck {number, select, many{them} other{it}} right away?} other{Do we need to repeat {subject} right away since {number, select, many{they} other{it}} {clause}{dateClause}?}}'**
+  String nlgVisitSingleUnretestedCritical(
+    String slot,
+    String subject,
+    String clause,
+    String dateClause,
+    String number,
+  );
+
+  /// No description provided for @nlgVisitSingleUnretestedQual.
+  ///
+  /// In en, this message translates to:
+  /// **'{subject} tested {value} — should we recheck {number, select, many{them} other{it}}?'**
+  String nlgVisitSingleUnretestedQual(
+    String subject,
+    String value,
+    String number,
+  );
+
+  /// No description provided for @nlgVisitSingleUnretestedNumeric.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}'**
+  String nlgVisitSingleUnretestedNumeric(
+    String slot,
+    String side,
+    String metric,
+    String value,
+    String subject,
+    String number,
+  );
+
+  /// No description provided for @nlgVisitMultiUnretested.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, critical{{capItems} were critically flagged — should we recheck them right away?} s0{Should we recheck {items}?} other{Could we repeat {items}?}}'**
+  String nlgVisitMultiUnretested(String variant, String capItems, String items);
+
+  /// No description provided for @nlgVisitOverflowQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{severity, select, critical{Do we also need to urgently check {items}?} other{Could we also check {items}?}}'**
+  String nlgVisitOverflowQuestion(String severity, String items);
+
+  /// No description provided for @nlgVisitHba1cQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, full{My HbA1c of {pct}% points to an average glucose around {eag} {unit}, while my {windowDays}-day home average is {home} {unit} — why might they differ?} other{My HbA1c of {pct}% and {windowDays}-day home glucose average of {home} {unit} differ — why might that be?}}'**
+  String nlgVisitHba1cQuestion(
+    String variant,
+    String pct,
+    String eag,
+    String home,
+    String unit,
+    int windowDays,
+  );
+
+  /// No description provided for @nlgVisitTrendQuestionSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, s0{My {clause} — is that trend worth watching?} other{Could we talk about my {metric}, which {relClause}?}}'**
+  String nlgVisitTrendQuestionSingle(
+    String slot,
+    String clause,
+    String metric,
+    String relClause,
+  );
+
+  /// No description provided for @nlgVisitTrendQuestionSameDir.
+  ///
+  /// In en, this message translates to:
+  /// **'My {items} {direction, select, up{trended up} down{trended down} other{shifted}} while still in range — is either trend worth watching?'**
+  String nlgVisitTrendQuestionSameDir(String items, String direction);
+
+  /// No description provided for @nlgVisitTrendQuestionMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, full{While still in range, {items} — should we keep an eye on either?} other{While still in range, my {items} — should we watch either?}}'**
+  String nlgVisitTrendQuestionMixed(String variant, String items);
+
+  /// No description provided for @nlgVisitHomeQuestionSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, benign{{capClause} — does that look good?} s0{{capClause} — should we talk about that?} s1{Could we talk about my {metric}, which {verb}{spanClause}?} other{{capClause} — is that worth discussing?}}'**
+  String nlgVisitHomeQuestionSingle(
+    String variant,
+    String capClause,
+    String metric,
+    String verb,
+    String spanClause,
+  );
+
+  /// No description provided for @nlgVisitHomeQuestionMulti.
+  ///
+  /// In en, this message translates to:
+  /// **'{slot, select, s0{{capBody} — should we talk about those?} other{Could we talk about why {body}?}}'**
+  String nlgVisitHomeQuestionMulti(String slot, String capBody, String body);
+
+  /// No description provided for @nlgVisitBetweenVisitsQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, compact{Between visits, how do {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}'**
+  String nlgVisitBetweenVisitsQuestion(
+    String variant,
+    String items,
+    String capItems,
+    int count,
+  );
+
+  /// No description provided for @nlgVisitGapQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'{variant, select, withDate{I haven\'t logged my {metric} since {lastDate} — should I start tracking {number, select, many{them} other{it}} again?} other{I haven\'t logged my {metric} recently — should I start tracking {number, select, many{them} other{it}} again?}}'**
+  String nlgVisitGapQuestion(
+    String variant,
+    String metric,
+    String lastDate,
+    String number,
+  );
+
+  /// No description provided for @nlgVisitRoutineQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Are there any routine checks to keep in mind before the next visit?'**
+  String get nlgVisitRoutineQuestion;
 
   /// No description provided for @pdfFooterGeneratedBy.
   ///
