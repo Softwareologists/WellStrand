@@ -672,6 +672,7 @@ ReportSummaryKind _resolveReportSummaryKind({
   if (totalCount == 0) return ReportSummaryKind.empty;
   if (criticalAreas.isNotEmpty) return ReportSummaryKind.critical;
   if (outsideAreas.isNotEmpty) return ReportSummaryKind.outside;
+  if (notableShifts.isNotEmpty) return ReportSummaryKind.notableShift;
   if (nonActNotes.isNotEmpty && improved.isNotEmpty) {
     return ReportSummaryKind.nonActionableWithImproved;
   }
@@ -684,7 +685,6 @@ ReportSummaryKind _resolveReportSummaryKind({
   }
   if (unknownCount > 0) return ReportSummaryKind.normalWithUnknown;
   if (improved.isNotEmpty) return ReportSummaryKind.improved;
-  if (notableShifts.isNotEmpty) return ReportSummaryKind.notableShift;
   return ReportSummaryKind.allNormal;
 }
 
@@ -737,6 +737,10 @@ ReportMicroPlan planReportClusters(
     for (final a in outAreasAll)
       if (!critKeys.contains(_summaryAreaIdentity(a))) a,
   ];
+  final hasOtherOutsideInSameArea =
+      criticalClusters.isNotEmpty &&
+      outsideClusters.isNotEmpty &&
+      outAreasAll.length > outAreasDistinct.length;
   final hasExtraOut = outAreasDistinct.length > maxSummaryNonCritAreas;
   final outAreas = outAreasDistinct
       .take(hasExtraOut ? maxSummaryTruncatedAreas : maxSummaryNonCritAreas)
@@ -784,17 +788,17 @@ ReportMicroPlan planReportClusters(
     usedSlots += nonActNotes.length;
   }
 
-  var improved = const <NormalizedObservation>[];
-  if (contentPlan.improvedToNormal.isNotEmpty &&
-      usedSlots < maxReportHighlights) {
-    improved = contentPlan.improvedToNormal.take(3).toList();
-    usedSlots++;
-  }
-
   var notableShifts = const <NormalizedObservation>[];
   if (contentPlan.notableInRangeShifts.isNotEmpty &&
       usedSlots < maxReportHighlights) {
     notableShifts = contentPlan.notableInRangeShifts;
+    usedSlots++;
+  }
+
+  var improved = const <NormalizedObservation>[];
+  if (contentPlan.improvedToNormal.isNotEmpty &&
+      usedSlots < maxReportHighlights) {
+    improved = contentPlan.improvedToNormal.take(3).toList();
     usedSlots++;
   }
 
@@ -850,6 +854,7 @@ ReportMicroPlan planReportClusters(
     notableInRangeShifts: notableShifts,
     aroundGroups: aroundGroups,
     hasExtraCriticalAreas: hasExtraCrit,
+    hasOtherOutsideInSameArea: hasOtherOutsideInSameArea,
     summaryKind: summaryKind,
     seed: seed,
   );
@@ -1077,6 +1082,19 @@ VisitMicroPlan planVisitClusters(
     }
   }
 
+  if (!reservedKinds.contains(VisitExtraSlotKind.homes) &&
+      critAll.isEmpty &&
+      salientHomes.isNotEmpty &&
+      usedSlots < maxVisitQuestions) {
+    extraSlots.add(
+      VisitExtraSlot(
+        kind: VisitExtraSlotKind.homes,
+        homes: salientHomes.take(2).toList(),
+      ),
+    );
+    usedSlots++;
+  }
+
   if (critAll.isEmpty &&
       contentPlan.inRangeTrends.isNotEmpty &&
       usedSlots < maxVisitQuestions) {
@@ -1097,13 +1115,23 @@ VisitMicroPlan planVisitClusters(
   }
 
   if (!reservedKinds.contains(VisitExtraSlotKind.homes) &&
+      !extraSlots.any((s) => s.kind == VisitExtraSlotKind.homes) &&
       critAll.isEmpty &&
       contentPlan.homeMetricChanges.isNotEmpty &&
       usedSlots < maxVisitQuestions) {
+    final sortedHomes =
+        List<NlgHomeMetricChange>.of(contentPlan.homeMetricChanges)..sort((
+          a,
+          b,
+        ) {
+          final ra = a.isHighAcuityVital ? 0 : (a.isClinicallySalient ? 1 : 2);
+          final rb = b.isHighAcuityVital ? 0 : (b.isClinicallySalient ? 1 : 2);
+          return ra.compareTo(rb);
+        });
     extraSlots.add(
       VisitExtraSlot(
         kind: VisitExtraSlotKind.homes,
-        homes: contentPlan.homeMetricChanges.take(2).toList(),
+        homes: sortedHomes.take(2).toList(),
       ),
     );
     usedSlots++;
@@ -1171,20 +1199,13 @@ VisitMicroPlan planVisitClusters(
       if (ov.severity != Severity.critical) VisitQuestionPlan(overflow: ov),
   ];
 
-  String sourceSeedTag(ObservationSourceKind k) => switch (k) {
-    ObservationSourceKind.report => 'ObservationSourceKind.REPORT',
-    ObservationSourceKind.visitChange => 'ObservationSourceKind.VISIT_CHANGE',
-    ObservationSourceKind.visitUnretested =>
-      'ObservationSourceKind.VISIT_UNRETESTED',
-  };
-
   final seedParts = [
     for (final c in questionClusters)
       for (final o in c.allObservations)
-        '${o.canonicalCode.isNotEmpty ? o.canonicalCode : o.name}:${o.value}:${sourceSeedTag(o.sourceKind)}',
+        '${o.canonicalCode.isNotEmpty ? o.canonicalCode : o.name}:${o.value}:${o.sourceKind.name}',
     for (final p in mergedOverflowPlans)
       for (final o in p.allObservations)
-        '${o.canonicalCode.isNotEmpty ? o.canonicalCode : o.name}:${o.value}:${sourceSeedTag(o.sourceKind)}',
+        '${o.canonicalCode.isNotEmpty ? o.canonicalCode : o.name}:${o.value}:${o.sourceKind.name}',
   ];
   final seed = _stableSeed(
     seedParts.isNotEmpty
@@ -1205,6 +1226,10 @@ VisitMicroPlan planVisitClusters(
     hasHba1cDiscordance: hasHba1c,
     hasSalientHomeChange: hasSalientHome,
     hasNonActionableOnlyLabs: contentPlan.hasNonActionableOnlyLabs,
+    hasNoLabs:
+        critAll.isEmpty &&
+        nonCritAll.isEmpty &&
+        !contentPlan.hasNonActionableOnlyLabs,
     summaryKind: summaryKind,
     seed: seed,
     homeChangeSummaryKind: homeChangeSummaryKind,

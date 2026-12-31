@@ -384,7 +384,7 @@ void main() {
       expect(mpShift.aroundGroups, hasLength(1));
     });
 
-    test('notable shift does not override non-actionable only summary', () {
+    test('notable shift takes priority over non-actionable only summary', () {
       final mp = planReportClusters(
         determineReportContent({
           'results': [
@@ -411,7 +411,7 @@ void main() {
         }, mpIndex: mpIndex),
         mpIndex: mpIndex,
       );
-      expect(mp.summaryKind, ReportSummaryKind.nonActionableOnly);
+      expect(mp.summaryKind, ReportSummaryKind.notableShift);
     });
 
     test('visit shifts and unretested collision and lipid disambiguation', () {

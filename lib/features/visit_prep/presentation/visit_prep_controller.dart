@@ -61,6 +61,8 @@ class VisitPrepState {
     required this.savedVisits,
     this.summary = '',
     this.summaryKind = VisitSummaryKind.quiet,
+    this.hasHba1cDiscordance = false,
+    this.inRangeTrendCount = 0,
     this.isSaved = false,
     this.busy = false,
   });
@@ -79,6 +81,8 @@ class VisitPrepState {
   final List<VisitPrep> savedVisits;
   final String summary;
   final VisitSummaryKind summaryKind;
+  final bool hasHba1cDiscordance;
+  final int inRangeTrendCount;
   final bool isSaved;
   final bool busy;
 
@@ -103,6 +107,8 @@ class VisitPrepState {
     List<VisitPrep>? savedVisits,
     String? summary,
     VisitSummaryKind? summaryKind,
+    bool? hasHba1cDiscordance,
+    int? inRangeTrendCount,
     bool? isSaved,
     bool? busy,
   }) => VisitPrepState(
@@ -118,6 +124,8 @@ class VisitPrepState {
     savedVisits: savedVisits ?? this.savedVisits,
     summary: summary ?? this.summary,
     summaryKind: summaryKind ?? this.summaryKind,
+    hasHba1cDiscordance: hasHba1cDiscordance ?? this.hasHba1cDiscordance,
+    inRangeTrendCount: inRangeTrendCount ?? this.inRangeTrendCount,
     isSaved: isSaved ?? this.isSaved,
     busy: busy ?? this.busy,
   );
@@ -189,6 +197,8 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
       savedVisits: begun.saved,
       summary: narrative.summary,
       summaryKind: narrative.summaryKind,
+      hasHba1cDiscordance: narrative.hasHba1cDiscordance,
+      inRangeTrendCount: narrative.inRangeTrendCount,
       isSaved: open != null,
     );
   }
@@ -229,6 +239,8 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
       (s) => s.copyWith(
         summary: narrative.summary,
         summaryKind: narrative.summaryKind,
+        hasHba1cDiscordance: narrative.hasHba1cDiscordance,
+        inRangeTrendCount: narrative.inRangeTrendCount,
         questions: updateQuestions
             ? service.mergeQuestions(
                 current: s.questions,
@@ -267,6 +279,8 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
         facts: value,
         summary: narrative.summary,
         summaryKind: narrative.summaryKind,
+        hasHba1cDiscordance: narrative.hasHba1cDiscordance,
+        inRangeTrendCount: narrative.inRangeTrendCount,
         questions: service.mergeQuestions(
           current: s.questions,
           baseline: s.baseline,

@@ -1687,6 +1687,30 @@
     }
   },
   "explanationsShowFewerHighlights": "Show fewer",
+  "explanationsPillNotableShifts": "{count, plural, =1{1 in-range shift} other{{count} in-range shifts}}",
+  "@explanationsPillNotableShifts": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationsPillImproved": "{count, plural, =1{1 back in range} other{{count} back in range}}",
+  "@explanationsPillImproved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "explanationsPillMissingRanges": "{count, plural, =1{1 missing range} other{{count} missing ranges}}",
+  "@explanationsPillMissingRanges": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "explanationsDisclaimer": "This is not medical advice. Consult your doctor.",
   "explanationsWhatMeasuresTitle": "What this test measures",
   "explanationsYourResultTitle": "Your result",
@@ -1932,6 +1956,17 @@
     }
   },
   "visitPrepShowFewerChanges": "Show fewer",
+  "visitPrepPillHba1cGap": "HbA1c vs home glucose",
+  "visitPrepPillTrends": "{count, plural, =1{1 trend to watch} other{{count} trends to watch}}",
+  "@visitPrepPillTrends": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "nlgVisitSummaryAlsoHomeVital": "A home vital also shifted noticeably.",
+  "nlgVisitQuietNoLabs": "No lab changes in this period.",
   "visitPrepEditQuestionTooltip": "Edit question",
   "visitPrepQuestionKindLabChange": "Lab change",
   "visitPrepQuestionKindFollowUp": "Follow-up",
@@ -2103,7 +2138,7 @@
       "totalCount": { "type": "int" }
     }
   },
-  "nlgReportNotableShiftSummarySingle": "{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metric} shifted close to the {edge, select, lower{lower} other{upper}} limit.",
+  "nlgReportNotableShiftSummarySingle": "{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metric} shifted close to the {edge, select, lower{lower} other{upper}} limit.",
   "@nlgReportNotableShiftSummarySingle": {
     "placeholders": {
       "totalCount": { "type": "int" },
@@ -2111,14 +2146,14 @@
       "edge": { "type": "String" }
     }
   },
-  "nlgReportNotableShiftSummaryMulti": "{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metrics} shifted close to a range limit.",
+  "nlgReportNotableShiftSummaryMulti": "{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metrics} shifted close to a range limit.",
   "@nlgReportNotableShiftSummaryMulti": {
     "placeholders": {
       "totalCount": { "type": "int" },
       "metrics": { "type": "String" }
     }
   },
-  "nlgReportNotableShiftSummaryMore": "{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metrics}, and other results shifted close to a range limit.",
+  "nlgReportNotableShiftSummaryMore": "{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metrics}, and other results shifted close to a range limit.",
   "@nlgReportNotableShiftSummaryMore": {
     "placeholders": {
       "totalCount": { "type": "int" },

@@ -2389,6 +2389,39 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explanationsShowFewerHighlights => 'Show fewer';
 
   @override
+  String explanationsPillNotableShifts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count in-range shifts',
+      one: '1 in-range shift',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String explanationsPillImproved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count back in range',
+      one: '1 back in range',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String explanationsPillMissingRanges(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count missing ranges',
+      one: '1 missing range',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get explanationsDisclaimer =>
       'This is not medical advice. Consult your doctor.';
 
@@ -2633,6 +2666,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visitPrepShowFewerChanges => 'Show fewer';
+
+  @override
+  String get visitPrepPillHba1cGap => 'HbA1c vs home glucose';
+
+  @override
+  String visitPrepPillTrends(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count trends to watch',
+      one: '1 trend to watch',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get nlgVisitSummaryAlsoHomeVital =>
+      'A home vital also shifted noticeably.';
+
+  @override
+  String get nlgVisitQuietNoLabs => 'No lab changes in this period.';
 
   @override
   String get visitPrepEditQuestionTooltip => 'Edit question';
@@ -3049,8 +3103,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       totalCount,
       locale: localeName,
-      other: 'All $totalCount results remained within range',
-      one: 'Your result remained within range',
+      other: 'All $totalCount results are within range',
+      one: 'Your result is within range',
     );
     String _temp1 = intl.Intl.selectLogic(edge, {
       'lower': 'lower',
@@ -3064,8 +3118,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       totalCount,
       locale: localeName,
-      other: 'All $totalCount results remained within range',
-      one: 'Your result remained within range',
+      other: 'All $totalCount results are within range',
+      one: 'Your result is within range',
     );
     return '$_temp0, though $metrics shifted close to a range limit.';
   }
@@ -3075,8 +3129,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       totalCount,
       locale: localeName,
-      other: 'All $totalCount results remained within range',
-      one: 'Your result remained within range',
+      other: 'All $totalCount results are within range',
+      one: 'Your result is within range',
     );
     return '$_temp0, though $metrics, and other results shifted close to a range limit.';
   }

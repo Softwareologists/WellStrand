@@ -432,7 +432,10 @@ class _VisitSummaryCard extends StatelessWidget {
                 height: 1.35,
               ),
             ),
-            if (changedCount > 0 || totalQuestions > 0) ...[
+            if (changedCount > 0 ||
+                totalQuestions > 0 ||
+                state.hasHba1cDiscordance ||
+                state.inRangeTrendCount > 0) ...[
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
@@ -450,6 +453,16 @@ class _VisitSummaryCard extends StatelessWidget {
                         selectedQuestions,
                         totalQuestions,
                       ),
+                    ),
+                  if (state.hasHba1cDiscordance)
+                    _SummaryCountPill(
+                      icon: Icons.difference_outlined,
+                      label: l10n.visitPrepPillHba1cGap,
+                    ),
+                  if (state.inRangeTrendCount > 0)
+                    _SummaryCountPill(
+                      icon: Icons.trending_up_rounded,
+                      label: l10n.visitPrepPillTrends(state.inRangeTrendCount),
                     ),
                 ],
               ),

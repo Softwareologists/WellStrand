@@ -45,7 +45,7 @@ void main() {
         DateTime(2026, 11, 20),
         DateTime(2026, 11, 20),
       ),
-      ['What might explain my hemoglobin dropping from 12.4 to 11.2 g/dL?'],
+      ['Could we review my hemoglobin, which fell from 12.4 to 11.2 g/dL?'],
     );
   });
 
@@ -267,7 +267,7 @@ void main() {
           today: DateTime(2026, 11, 14),
         ).map((q) => q.text).join();
 
-    expect(text, contains('hemoglobin dropping from 13.0 to 11.2 g/dL'));
+    expect(text, contains('hemoglobin, which fell from 13.0 to 11.2 g/dL'));
     expect(text, contains('Weight near 2 Nov 2026'));
     expect(text, contains(' lb'));
     expect(text, isNot(contains('kg')));

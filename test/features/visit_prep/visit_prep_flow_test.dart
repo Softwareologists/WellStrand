@@ -239,9 +239,8 @@ void main() {
   }
 
   const hemoglobinQuestion =
-      'My hemoglobin fell from 12.4 to 11.2 g/dL — should we follow up?';
-  const ferritinQuestion =
-      'Could we repeat my ferritin, which was low at 8 ng/mL?';
+      'Could we review my hemoglobin, which fell from 12.4 to 11.2 g/dL?';
+  const ferritinQuestion = 'Should we recheck my low ferritin (8 ng/mL)?';
   const hemoglobinId = 'labChange:hematologic_cells:718-7';
   const ferritinId = 'notRetested:other_clinical:custom:ferritin';
 
@@ -372,7 +371,7 @@ void main() {
       expect(share.shared, hasLength(1));
 
       const hemoglobinPdfText =
-          'My hemoglobin fell from 12.4 to 11.2 g/dL - should we follow up?';
+          'Could we review my hemoglobin, which fell from 12.4 to 11.2 g/dL?';
       final text = pdfWords(share.exported.single);
       expect(text, contains(hemoglobinPdfText));
       expect(text, isNot(contains('ferritin')));

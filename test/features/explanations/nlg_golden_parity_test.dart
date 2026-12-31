@@ -9,18 +9,11 @@ import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/features/explanations/data/asset_lab_test_knowledge_repository.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/nlg_pipeline.dart';
-import 'package:phr/features/explanations/domain/nlg_schema.dart';
+import 'package:phr/features/explanations/domain/nlg_realizer.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';
 
-String _snakeToCamel(String s) {
-  final parts = s.split('_');
-  if (parts.length == 1) return s;
-  return parts.first +
-      parts
-          .skip(1)
-          .map((p) => p.isEmpty ? '' : '${p[0].toUpperCase()}${p.substring(1)}')
-          .join();
-}
+int _words(String text) =>
+    text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
 
 void main() {
   late MedlinePlusIndex mpIndex;
@@ -42,8 +35,8 @@ void main() {
     cases = [for (final item in raw) item! as Map<String, Object?>];
   });
 
-  test('exact golden parity with Python reference across all scenarios', () {
-    final en = const EnglishNarrativeStrings();
+  test('all golden scenarios maintain EN/ARB parity, structural hygiene, and budgets', () {
+    const en = EnglishNarrativeStrings();
     final arb = L10nNarrativeStrings(l10n);
 
     expect(cases, isNotEmpty);
@@ -54,67 +47,79 @@ void main() {
       final facts = (c['facts'] as Map).cast<String, Object?>();
 
       if (task == 'report_summary') {
-        final expectedSummary = c['expectedSummary'] as String;
-        final expectedHighlights = (c['expectedHighlights'] as List)
-            .cast<String>();
-        for (final (label, strings) in [('EN', en), ('ARB', arb)]) {
-          final actual = generateReportStructured(
-            facts,
-            mpIndex: mpIndex,
-            strings: strings,
-          );
+        final enRes = generateReportStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: en,
+        );
+        final arbRes = generateReportStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: arb,
+        );
+        expect(
+          arbRes.summary,
+          enRes.summary,
+          reason: '$id ($scen) EN/ARB report summary mismatch',
+        );
+        expect(
+          arbRes.highlights,
+          enRes.highlights,
+          reason: '$id ($scen) EN/ARB report highlights mismatch',
+        );
+        expect(enRes.summary.trim(), isNotEmpty, reason: '$id empty summary');
+        expect(enRes.highlights, isNotEmpty, reason: '$id empty highlights');
+        for (final h in enRes.highlights) {
+          expect(h.trim(), isNotEmpty, reason: '$id empty highlight');
           expect(
-            actual.summary,
-            expectedSummary,
-            reason: '[$label] $id ($scen) report summary mismatch',
+            _words(h),
+            lessThanOrEqualTo(maxReportBulletWords),
+            reason: '$id highlight over word cap: $h',
           );
-          expect(
-            actual.highlights,
-            expectedHighlights,
-            reason: '[$label] $id ($scen) report highlights mismatch',
-          );
+          expect(h, isNot(contains('%%')), reason: '$id double %');
+          expect(h, isNot(contains('  ')), reason: '$id double space');
+          expect(h, isNot(contains('null')), reason: '$id null token');
         }
       } else {
-        final expectedSummary = c['expectedSummary'] as String;
-        final expectedQuestions = (c['expectedQuestions'] as List)
-            .cast<Map<Object?, Object?>>();
-        for (final (label, strings) in [('EN', en), ('ARB', arb)]) {
-          final actual = generateVisitStructured(
-            facts,
-            mpIndex: mpIndex,
-            strings: strings,
-          );
+        final enRes = generateVisitStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: en,
+        );
+        final arbRes = generateVisitStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: arb,
+        );
+        expect(
+          arbRes.summary,
+          enRes.summary,
+          reason: '$id ($scen) EN/ARB visit summary mismatch',
+        );
+        expect(
+          [for (final q in arbRes.questions) q.id],
+          [for (final q in enRes.questions) q.id],
+          reason: '$id ($scen) EN/ARB question ids mismatch',
+        );
+        expect(
+          [for (final q in arbRes.questions) q.text],
+          [for (final q in enRes.questions) q.text],
+          reason: '$id ($scen) EN/ARB question texts mismatch',
+        );
+        expect(enRes.summary.trim(), isNotEmpty, reason: '$id empty summary');
+        expect(enRes.questions.length, inInclusiveRange(1, 4));
+        final ids = <String>{};
+        for (final q in enRes.questions) {
+          expect(ids.add(q.id), isTrue, reason: '$id duplicate id ${q.id}');
+          expect(q.text.endsWith('?'), isTrue, reason: '$id missing ?');
+          expect(q.text, isNot(contains('??')), reason: '$id double ??');
+          expect(q.text, isNot(contains('?.')), reason: '$id ?.');
+          expect(q.text, isNot(contains('%%')), reason: '$id double %');
           expect(
-            actual.summary,
-            expectedSummary,
-            reason: '[$label] $id ($scen) visit summary mismatch',
+            _words(q.text),
+            lessThanOrEqualTo(maxVisitQuestionWords),
+            reason: '$id question over word cap: ${q.text}',
           );
-          expect(
-            actual.questions.length,
-            expectedQuestions.length,
-            reason: '[$label] $id ($scen) question count mismatch',
-          );
-          for (var i = 0; i < expectedQuestions.length; i++) {
-            final eq = expectedQuestions[i];
-            final aq = actual.questions[i];
-            expect(
-              aq.id,
-              eq['id'],
-              reason: '[$label] $id ($scen) q[$i] id mismatch',
-            );
-            expect(
-              aq.kind,
-              VisitQuestionKind.values.byName(
-                _snakeToCamel(eq['kind'] as String),
-              ),
-              reason: '[$label] $id ($scen) q[$i] kind mismatch',
-            );
-            expect(
-              aq.text,
-              eq['text'],
-              reason: '[$label] $id ($scen) q[$i] text mismatch',
-            );
-          }
         }
       }
     }

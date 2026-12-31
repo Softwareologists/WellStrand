@@ -28,14 +28,20 @@ class L10nNarrativeStrings implements NarrativeStrings {
     String currUnit,
   ) => formatValueSpan(prevVal, prevUnit, currVal, currUnit, locale: locale);
 
-  String _rangeLay(ParsedRange parsed, String fallbackText, String unit) {
+  String _rangeLay(
+    ParsedRange parsed,
+    String fallbackText,
+    String unit, {
+    bool forceUnit = false,
+  }) {
     final parsedU = humanizeUnit(parsed.unit);
     final obsU = humanizeUnit(unit);
+    final effectiveU = parsedU.isNotEmpty ? parsedU : (forceUnit ? obsU : '');
     final String unitSuffix;
-    if (parsedU == '%' || obsU == '%') {
+    if (parsedU == '%' || (parsedU.isEmpty && obsU == '%')) {
       unitSuffix = '%';
-    } else if (parsedU.isNotEmpty && parsedU != obsU) {
-      unitSuffix = ' $parsedU';
+    } else if (effectiveU.isNotEmpty && (forceUnit || effectiveU != obsU)) {
+      unitSuffix = ' $effectiveU';
     } else {
       unitSuffix = '';
     }
@@ -440,7 +446,14 @@ class L10nNarrativeStrings implements NarrativeStrings {
 
     final val = formatValueUnit(obs.value, obs.unit, locale: locale);
     final rngTxt = useRef
-        ? _rangeLay(obs.parsedRange, obs.rangeText, obs.unit)
+        ? _rangeLay(
+            obs.parsedRange,
+            obs.rangeText,
+            obs.unit,
+            forceUnit:
+                obs.previousUnit.isNotEmpty &&
+                normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit),
+          )
         : '';
     final rngClause = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
     final span = obs.previousValue != null
@@ -493,46 +506,25 @@ class L10nNarrativeStrings implements NarrativeStrings {
     );
   }
 
-  EnglishNarrativeStrings get _en => EnglishNarrativeStrings(locale: locale);
-
   @override
   String reportClusterBullet(ObservationCluster cluster, {int maxWords = 34}) {
-    final text = _en.reportClusterBullet(cluster, maxWords: maxWords);
-    final lead = topicFrame(
-      cluster.causeId,
-      cluster.allObservations,
-      frameKey: cluster.topicFrameKey,
-    );
-    if (text.startsWith('Urine tests were ')) {
-      final body = text
-          .substring('Urine tests were '.length)
-          .replaceFirst(RegExp(r'\.$'), '');
-      return _l10n.nlgReportUrineTestsSentence('tested', body);
-    }
-    if (text.startsWith('Urine tests ')) {
-      final body = text
-          .substring('Urine tests '.length)
-          .replaceFirst(RegExp(r'\.$'), '');
-      return _l10n.nlgReportUrineTestsSentence('detected', body);
-    }
-    if (text.startsWith('$lead ')) {
-      final body = text
-          .substring(lead.length + 1)
-          .replaceFirst(RegExp(r'\.$'), '');
-      return _l10n.nlgReportClusterBullet(lead, body);
-    }
-    return text;
+    final parts = EnglishNarrativeStrings(locale: locale)
+        .reportClusterParts(cluster, maxWords: maxWords);
+    return switch (parts.kind) {
+      'urineTested' => _l10n.nlgReportUrineTestsSentence('tested', parts.body),
+      'urineDetected' => _l10n.nlgReportUrineTestsSentence(
+        'detected',
+        parts.body,
+      ),
+      _ => _l10n.nlgReportClusterBullet(parts.lead, parts.body),
+    };
   }
 
   @override
   String reportOverflowBullet(OverflowPlan overflow, {int maxWords = 34}) {
-    final text = _en.reportOverflowBullet(overflow, maxWords: maxWords);
-    final colonIdx = text.indexOf(': ');
-    if (colonIdx > 0 && text.endsWith('.')) {
-      final items = text.substring(colonIdx + 2, text.length - 1);
-      return _l10n.nlgReportOverflowBullet(overflow.severity.name, items);
-    }
-    return text;
+    final items = EnglishNarrativeStrings(locale: locale)
+        .reportOverflowItems(overflow, maxWords: maxWords);
+    return _l10n.nlgReportOverflowBullet(overflow.severity.name, items);
   }
 
   @override
@@ -545,7 +537,9 @@ class L10nNarrativeStrings implements NarrativeStrings {
       final subject = layPhraseForSolo != null
           ? capitalizeFirst(layPhraseForSolo.$1)
           : sentenceStartMetricName(o.name);
-      if (o.previousValue != null && o.previousValue != o.value) {
+      if (o.previousValue != null &&
+          (o.previousValue != o.value ||
+              normalizeUnit(o.previousUnit) != normalizeUnit(o.unit))) {
         return _l10n.nlgReportImprovedBulletSolo(
           'span',
           subject,
@@ -565,14 +559,9 @@ class L10nNarrativeStrings implements NarrativeStrings {
         formatValueUnit(o.value, o.unit, locale: locale),
       );
     }
-    final text = _en.reportImprovedBullet(improved, layPhraseForSolo);
-    final suffix = ' returned to normal.';
-    if (text.endsWith(suffix)) {
-      return _l10n.nlgReportImprovedBulletMulti(
-        text.substring(0, text.length - suffix.length),
-      );
-    }
-    return text;
+    final items = EnglishNarrativeStrings(locale: locale)
+        .reportImprovedMultiItems(improved);
+    return _l10n.nlgReportImprovedBulletMulti(items);
   }
 
   @override
@@ -797,12 +786,16 @@ class L10nNarrativeStrings implements NarrativeStrings {
   }
 
   @override
-  String visitHba1cOnlySummary() => _l10n.nlgVisitHba1cOnlySummary;
+  String visitHba1cOnlySummary({bool hasSalientHomeChange = false}) =>
+      hasSalientHomeChange
+      ? '${_l10n.nlgVisitHba1cOnlySummary} ${_l10n.nlgVisitSummaryAlsoHomeVital}'
+      : _l10n.nlgVisitHba1cOnlySummary;
 
   @override
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
     bool hasNonActionableOnlyLabs = false,
+    bool hasSalientHomeChange = false,
   }) {
     final names = [
       for (final t in trends)
@@ -812,10 +805,13 @@ class L10nNarrativeStrings implements NarrativeStrings {
                 t.test.trim().isNotEmpty ? t.test : 'a result',
               ),
     ];
-    return _l10n.nlgVisitTrendsOnlySummary(
+    final base = _l10n.nlgVisitTrendsOnlySummary(
       _boolKey(hasNonActionableOnlyLabs),
       listItems(names),
     );
+    return hasSalientHomeChange
+        ? '$base ${_l10n.nlgVisitSummaryAlsoHomeVital}'
+        : base;
   }
 
   @override
@@ -839,8 +835,14 @@ class L10nNarrativeStrings implements NarrativeStrings {
   }
 
   @override
-  String visitQuietSummary({bool hasNonActionableOnlyLabs = false}) =>
-      _l10n.nlgVisitQuietSummary(_boolKey(hasNonActionableOnlyLabs));
+  String visitQuietSummary({
+    bool hasNonActionableOnlyLabs = false,
+    bool hasNoLabs = false,
+  }) {
+    if (hasNonActionableOnlyLabs) return _l10n.nlgVisitQuietSummary('yes');
+    if (hasNoLabs) return _l10n.nlgVisitQuietNoLabs;
+    return _l10n.nlgVisitQuietSummary('no');
+  }
 
   @override
   String visitSingleShiftQuestion(
@@ -875,20 +877,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
 
     if (isCrit && obs.isQualitative) {
       if (isUrine) {
-        final q = _en.visitSingleShiftQuestion(
-          obs,
-          frameIndex,
-          compact: compact,
-        );
-        const marker = ' and flagged critical';
-        final idx = q.indexOf(marker);
+        final base = EnglishNarrativeStrings(locale: locale)
+            .visitCriticalUrineBase(obs);
         final prevP = (obs.previousValue != null && !compact)
             ? ' (previously ${obs.previousValue!.toLowerCase()})'
             : '';
-        return _l10n.nlgVisitSingleCriticalUrine(
-          idx > 0 ? q.substring(0, idx) : capitalizeFirst(subject),
-          prevP,
-        );
+        return _l10n.nlgVisitSingleCriticalUrine(capitalizeFirst(base), prevP);
       }
       return _l10n.nlgVisitSingleCriticalQual(
         capitalizeFirst(subject),
@@ -1083,58 +1077,17 @@ class L10nNarrativeStrings implements NarrativeStrings {
     required bool compact,
     int maxWords = 26,
   }) {
-    final text = _en.visitMultiShiftQuestion(
+    final parts = EnglishNarrativeStrings(locale: locale).visitMultiShiftParts(
       cluster,
       frameIndex,
       compact: compact,
       maxWords: maxWords,
     );
-    if (cluster.severity == Severity.critical &&
-        text.endsWith(' — do I need urgent follow-up?')) {
-      final capBody = text.substring(
-        0,
-        text.length - ' — do I need urgent follow-up?'.length,
-      );
-      return _l10n.nlgVisitMultiQuestion('critical', capBody, capBody);
-    }
-    final slot = frameIndex % 4;
-    if (slot == 1 &&
-        text.startsWith('Could we review why ') &&
-        text.endsWith('?')) {
-      final body = text.substring(
-        'Could we review why '.length,
-        text.length - 1,
-      );
-      return _l10n.nlgVisitMultiQuestion('s1', capitalizeFirst(body), body);
-    }
-    if (slot == 2 && text.endsWith(' — should we look into that?')) {
-      final capBody = text.substring(
-        0,
-        text.length - ' — should we look into that?'.length,
-      );
-      return _l10n.nlgVisitMultiQuestion('s2', capBody, capBody);
-    }
-    if (slot == 3 &&
-        text.startsWith('Should we check why ') &&
-        text.endsWith('?')) {
-      final body = text.substring(
-        'Should we check why '.length,
-        text.length - 1,
-      );
-      return _l10n.nlgVisitMultiQuestion('s3', capitalizeFirst(body), body);
-    }
-    for (var i = 0; i < 3; i++) {
-      const tails = [
-        ' — should we follow up?',
-        ' — should we look into that?',
-        ' — should we talk about that?',
-      ];
-      if (text.endsWith(tails[i])) {
-        final capBody = text.substring(0, text.length - tails[i].length);
-        return _l10n.nlgVisitMultiQuestion('tail$i', capBody, capBody);
-      }
-    }
-    return text;
+    return _l10n.nlgVisitMultiQuestion(
+      parts.variant,
+      capitalizeFirst(parts.body),
+      parts.body,
+    );
   }
 
   @override
@@ -1216,53 +1169,20 @@ class L10nNarrativeStrings implements NarrativeStrings {
     int frameIndex, {
     required bool compact,
   }) {
-    final text = _en.visitMultiUnretestedQuestion(
-      obsList,
-      frameIndex,
-      compact: compact,
+    final parts = EnglishNarrativeStrings(locale: locale)
+        .visitMultiUnretestedParts(obsList, frameIndex, compact: compact);
+    return _l10n.nlgVisitMultiUnretested(
+      parts.variant,
+      capitalizeFirst(parts.items),
+      parts.items,
     );
-    const critSuffix =
-        ' were critically flagged — should we recheck them right away?';
-    if (text.endsWith(critSuffix)) {
-      final capItems = text.substring(0, text.length - critSuffix.length);
-      return _l10n.nlgVisitMultiUnretested('critical', capItems, capItems);
-    }
-    if (text.startsWith('Should we recheck ') && text.endsWith('?')) {
-      final items = text.substring(
-        'Should we recheck '.length,
-        text.length - 1,
-      );
-      return _l10n.nlgVisitMultiUnretested('s0', capitalizeFirst(items), items);
-    }
-    if (text.startsWith('Could we repeat ') && text.endsWith('?')) {
-      final items = text.substring('Could we repeat '.length, text.length - 1);
-      return _l10n.nlgVisitMultiUnretested(
-        'other',
-        capitalizeFirst(items),
-        items,
-      );
-    }
-    return text;
   }
 
   @override
   String visitOverflowQuestion(OverflowPlan overflow, {int maxWords = 26}) {
-    final text = _en.visitOverflowQuestion(overflow, maxWords: maxWords);
-    final critPrefix = 'Do we also need to urgently check ';
-    final nonCritPrefix = 'Could we also check ';
-    if (text.startsWith(critPrefix) && text.endsWith('?')) {
-      return _l10n.nlgVisitOverflowQuestion(
-        'critical',
-        text.substring(critPrefix.length, text.length - 1),
-      );
-    }
-    if (text.startsWith(nonCritPrefix) && text.endsWith('?')) {
-      return _l10n.nlgVisitOverflowQuestion(
-        'outside',
-        text.substring(nonCritPrefix.length, text.length - 1),
-      );
-    }
-    return text;
+    final items = EnglishNarrativeStrings(locale: locale)
+        .visitOverflowItems(overflow, maxWords: maxWords);
+    return _l10n.nlgVisitOverflowQuestion(overflow.severity.name, items);
   }
 
   @override
@@ -1406,7 +1326,13 @@ class L10nNarrativeStrings implements NarrativeStrings {
             h.unit.trim().toLowerCase() == 'steps')
         ? ''
         : h.unit;
-    return '${formatNumericToken(h.previousAverage, locale: locale)} to ${formatValueUnit(h.currentAverage, u, locale: locale)}';
+    return formatValueSpan(
+      h.previousAverage,
+      u,
+      h.currentAverage,
+      u,
+      locale: locale,
+    );
   }
 
   @override

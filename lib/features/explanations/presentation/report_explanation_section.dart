@@ -147,6 +147,38 @@ class _ReportExplanationSectionState
                         height: 1.35,
                       ),
                     ),
+                    if (narrative.notableShiftCount > 0 ||
+                        narrative.improvedCount > 0 ||
+                        narrative.unknownCount > 0) ...[
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        children: [
+                          if (narrative.notableShiftCount > 0)
+                            _SummarySignalPill(
+                              icon: Icons.show_chart_rounded,
+                              label: l10n.explanationsPillNotableShifts(
+                                narrative.notableShiftCount,
+                              ),
+                            ),
+                          if (narrative.improvedCount > 0)
+                            _SummarySignalPill(
+                              icon: Icons.check_circle_outline_rounded,
+                              label: l10n.explanationsPillImproved(
+                                narrative.improvedCount,
+                              ),
+                            ),
+                          if (narrative.unknownCount > 0)
+                            _SummarySignalPill(
+                              icon: Icons.help_outline_rounded,
+                              label: l10n.explanationsPillMissingRanges(
+                                narrative.unknownCount,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
                     if (visibleItems.isNotEmpty) ...[
                       const SizedBox(height: 12),
                       SegmentedListGroup(
@@ -208,6 +240,40 @@ class _ReportExplanationSectionState
                 );
               },
             ),
+      ),
+    );
+  }
+}
+
+class _SummarySignalPill extends StatelessWidget {
+  const _SummarySignalPill({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(context.layoutTokens.chipRadius),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: colors.onSurfaceVariant),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: colors.onSurfaceVariant,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -27,13 +27,13 @@ const Map<String, (String, GrammaticalNumber)> _metricLayPhraseByCode = {
   '1968-7': ('liver marker bilirubin', _s),
   '718-7': ('oxygen-carrying hemoglobin', _s),
   '20509-6': ('oxygen-carrying hemoglobin', _s),
-  '6690-2': ('immune white blood cells', _p),
-  '26464-8': ('immune white blood cells', _p),
-  '777-3': ('clotting platelets', _p),
-  '26515-7': ('clotting platelets', _p),
+  '6690-2': ('white blood cells', _p),
+  '26464-8': ('white blood cells', _p),
+  '777-3': ('platelets', _p),
+  '26515-7': ('platelets', _p),
   '4548-4': ('average blood sugar (HbA1c)', _s),
   '17856-6': ('average blood sugar (HbA1c)', _s),
-  '2345-7': ('fasting blood sugar', _s),
+  '2345-7': ('blood sugar (glucose)', _s),
   '2339-0': ('blood sugar (glucose)', _s),
   '1558-6': ('fasting blood sugar', _s),
   '41653-7': ('blood sugar (glucose)', _s),
@@ -45,10 +45,10 @@ const Map<String, (String, GrammaticalNumber)> _metricLayPhraseByCode = {
   '3016-3': ('thyroid hormone TSH', _s),
   '3024-7': ('thyroid hormone Free T4', _s),
   '3051-0': ('thyroid hormone Free T3', _s),
-  '2823-3': ('electrolyte potassium', _s),
-  '6298-4': ('electrolyte potassium', _s),
-  '2951-2': ('electrolyte sodium', _s),
-  '2947-0': ('electrolyte sodium', _s),
+  '2823-3': ('potassium', _s),
+  '6298-4': ('potassium', _s),
+  '2951-2': ('sodium', _s),
+  '2947-0': ('sodium', _s),
 };
 
 const Map<String, (String, GrammaticalNumber)> _metricLayPhraseByName = {
@@ -60,12 +60,12 @@ const Map<String, (String, GrammaticalNumber)> _metricLayPhraseByName = {
   'alp': ('liver enzyme ALP', _s),
   'alkaline phosphatase': ('liver enzyme ALP', _s),
   'total bilirubin': ('liver marker bilirubin', _s),
-  'direct bilirubin': ('liver marker bilirubin', _s),
+  'direct bilirubin': ('direct bilirubin', _s),
   'hemoglobin': ('oxygen-carrying hemoglobin', _s),
-  'white blood cell count': ('immune white blood cells', _p),
-  'wbc': ('immune white blood cells', _p),
-  'platelet count': ('clotting platelets', _p),
-  'platelets': ('clotting platelets', _p),
+  'white blood cell count': ('white blood cells', _p),
+  'wbc': ('white blood cells', _p),
+  'platelet count': ('platelets', _p),
+  'platelets': ('platelets', _p),
   'hemoglobin a1c': ('average blood sugar (HbA1c)', _s),
   'hba1c': ('average blood sugar (HbA1c)', _s),
   'fasting glucose': ('fasting blood sugar', _s),
@@ -76,8 +76,9 @@ const Map<String, (String, GrammaticalNumber)> _metricLayPhraseByName = {
   'triglycerides': ('blood fats (triglycerides)', _p),
   'tsh': ('thyroid hormone TSH', _s),
   'free t4': ('thyroid hormone Free T4', _s),
-  'potassium': ('electrolyte potassium', _s),
-  'sodium': ('electrolyte sodium', _s),
+  'free t3': ('thyroid hormone Free T3', _s),
+  'potassium': ('potassium', _s),
+  'sodium': ('sodium', _s),
 };
 
 (String, GrammaticalNumber)? resolveLayMetricPhrase(
@@ -230,7 +231,7 @@ String formatValueSpan(
 }) {
   final huCurr = humanizeUnit(currUnit);
   final huPrev = prevUnit.isNotEmpty ? humanizeUnit(prevUnit) : huCurr;
-  if (huPrev.isNotEmpty && huCurr.isNotEmpty && huPrev != huCurr) {
+  if (huPrev.isNotEmpty && huPrev != huCurr) {
     return '${formatValueUnit(prevValue, prevUnit, locale: locale)} to ${formatValueUnit(currValue, currUnit, locale: locale)}';
   }
   if (huCurr == '%') {
@@ -255,14 +256,16 @@ String formatParsedRangeLay(
   String fallbackText = '',
   String unit = '',
   String locale = 'en_US',
+  bool forceUnit = false,
 }) {
   final parsedU = humanizeUnit(parsed.unit);
   final obsU = humanizeUnit(unit);
+  final effectiveU = parsedU.isNotEmpty ? parsedU : (forceUnit ? obsU : '');
   final String unitSuffix;
-  if (parsedU == '%' || obsU == '%') {
+  if (parsedU == '%' || (parsedU.isEmpty && obsU == '%')) {
     unitSuffix = '%';
-  } else if (parsedU.isNotEmpty && parsedU != obsU) {
-    unitSuffix = ' $parsedU';
+  } else if (effectiveU.isNotEmpty && (forceUnit || effectiveU != obsU)) {
+    unitSuffix = ' $effectiveU';
   } else {
     unitSuffix = '';
   }
@@ -285,8 +288,10 @@ String formatParsedRangeLay(
     final hi = _formatRangeNum(parsed.high!, locale: locale);
     return 'normal $lo–$hi$unitSuffix';
   }
-  final r = fallbackText.trim();
-  return r.isNotEmpty ? 'normal $r' : '';
+  final r = humanizeUnit(fallbackText.trim());
+  if (r.isEmpty) return '';
+  if (r.toLowerCase().startsWith('normal ')) return r;
+  return 'normal $r';
 }
 
 GrammaticalNumber metricNumber(String name) =>
@@ -323,8 +328,9 @@ String capitalizeFirst(String text) {
 }
 
 String stripInnerParens(String name) {
-  if (name.endsWith(')') && name.contains(' (')) {
-    return name.replaceFirst(' (', ' ').substring(0, name.length - 1);
+  final open = name.indexOf(' (');
+  if (name.endsWith(')') && open >= 0) {
+    return name.substring(open + 2, name.length - 1);
   }
   return name;
 }
@@ -502,16 +508,20 @@ abstract interface class NarrativeStrings {
     bool hasSalientHomeChange = false,
     HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   });
-  String visitHba1cOnlySummary();
+  String visitHba1cOnlySummary({bool hasSalientHomeChange = false});
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
     bool hasNonActionableOnlyLabs = false,
+    bool hasSalientHomeChange = false,
   });
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
     bool hasNonActionableOnlyLabs = false,
   });
-  String visitQuietSummary({bool hasNonActionableOnlyLabs = false});
+  String visitQuietSummary({
+    bool hasNonActionableOnlyLabs = false,
+    bool hasNoLabs = false,
+  });
   String visitSingleShiftQuestion(
     NormalizedObservation obs,
     int frameIndex, {
@@ -767,8 +777,8 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     List<NormalizedObservation> shifts,
   ) {
     final prefix = totalCount == 1
-        ? 'Your result remained within range'
-        : 'All $totalCount results remained within range';
+        ? 'Your result is within range'
+        : 'All $totalCount results are within range';
     if (shifts.length == 1) {
       final o = shifts.first;
       final edge = o.changeDirection == NlgChangeDirection.down
@@ -888,12 +898,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         return '$subject tested ${obs.value.toLowerCase()} and $bePast flagged critical$prevP.';
       }
       final val = formatValueUnit(obs.value, obs.unit, locale: locale);
+      final isMixedUnit =
+          obs.previousUnit.isNotEmpty &&
+          normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit);
       final rngTxt = useRef
           ? formatParsedRangeLay(
               obs.parsedRange,
               fallbackText: obs.rangeText,
               unit: obs.unit,
               locale: locale,
+              forceUnit: isMixedUnit,
             )
           : '';
       final rng = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
@@ -901,16 +915,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         return '$subject $bePres critically outside range at $val$rng.';
       }
       final dirWord = obs.direction == Direction.high ? 'high' : 'low';
+      final alignedChange =
+          (obs.direction == Direction.high &&
+              obs.changeDirection == NlgChangeDirection.up) ||
+          (obs.direction == Direction.low &&
+              obs.changeDirection == NlgChangeDirection.down);
       if (obs.previousValue != null &&
+          alignedChange &&
           (obs.trajectory == TrajectoryKind.worsening ||
-              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
-                  ((obs.direction == Direction.high &&
-                          obs.changeDirection == NlgChangeDirection.up) ||
-                      (obs.direction == Direction.low &&
-                          obs.changeDirection == NlgChangeDirection.down))))) {
-        final verb = obs.changeDirection == NlgChangeDirection.up
-            ? 'rose'
-            : 'dropped';
+              obs.trajectory == TrajectoryKind.newlyAbnormal)) {
+        final verb = obs.direction == Direction.high ? 'rose' : 'dropped';
         return '$subject $verb critically $dirWord ${_prevPairText(obs)}$rng.';
       }
       if (obs.previousValue != null &&
@@ -925,12 +939,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     }
 
     final val = formatValueUnit(obs.value, obs.unit, locale: locale);
+    final isMixedUnit =
+        obs.previousUnit.isNotEmpty &&
+        normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit);
     final rngTxt = useRef
         ? formatParsedRangeLay(
             obs.parsedRange,
             fallbackText: obs.rangeText,
             unit: obs.unit,
             locale: locale,
+            forceUnit: isMixedUnit,
           )
         : '';
     final rng = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
@@ -1141,8 +1159,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     return '${listItems(tokens)} $be $directionWord';
   }
 
-  @override
-  String reportClusterBullet(ObservationCluster cluster, {int maxWords = 34}) {
+  ({String kind, String lead, String body}) reportClusterParts(
+    ObservationCluster cluster, {
+    int maxWords = 34,
+  }) {
     final obsAll = cluster.allObservations;
     final isUrine = cluster.causeId == CauseId.urinaryFindings;
     final lead = topicFrame(
@@ -1158,7 +1178,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         ('abnormal', cluster.abnormalBucket),
     ];
 
-    String render(bool incRef, bool incPrev) {
+    ({String kind, String lead, String body}) build(bool incRef, bool incPrev) {
       final clauses = [
         for (final (dw, bObs) in buckets)
           _reportBucketClause(
@@ -1183,27 +1203,45 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       } else {
         body = '${clauses[0]}, ${clauses[1]}, and ${clauses[2]}';
       }
-      if (clauses.length == 1 &&
-          isUrine &&
-          (clauses.first.startsWith('detected ') ||
-              clauses.first.startsWith('tested '))) {
+      if (clauses.length == 1 && isUrine) {
         if (clauses.first.startsWith('tested ')) {
-          return 'Urine tests were ${clauses.first.substring('tested '.length)}.';
+          return (
+            kind: 'urineTested',
+            lead: lead,
+            body: clauses.first.substring('tested '.length),
+          );
         }
-        return 'Urine tests ${clauses.first}.';
+        if (clauses.first.startsWith('detected ')) {
+          return (kind: 'urineDetected', lead: lead, body: clauses.first);
+        }
       }
-      return '$lead $body.';
+      return (kind: 'cluster', lead: lead, body: body);
     }
 
     final attempts = cluster.includeReferenceRange
         ? const [(true, true), (false, true), (true, false), (false, false)]
         : const [(false, true), (false, false)];
-    var line = '';
+    var parts = build(false, false);
     for (final (incRef, incPrev) in attempts) {
-      line = render(incRef, incPrev);
-      if (_wordCount(line) <= maxWords) return line;
+      parts = build(incRef, incPrev);
+      final line = switch (parts.kind) {
+        'urineTested' => 'Urine tests were ${parts.body}.',
+        'urineDetected' => 'Urine tests ${parts.body}.',
+        _ => '${parts.lead} ${parts.body}.',
+      };
+      if (_wordCount(line) <= maxWords) return parts;
     }
-    return line;
+    return parts;
+  }
+
+  @override
+  String reportClusterBullet(ObservationCluster cluster, {int maxWords = 34}) {
+    final parts = reportClusterParts(cluster, maxWords: maxWords);
+    return switch (parts.kind) {
+      'urineTested' => 'Urine tests were ${parts.body}.',
+      'urineDetected' => 'Urine tests ${parts.body}.',
+      _ => '${parts.lead} ${parts.body}.',
+    };
   }
 
   String _compactOverflowObsToken(
@@ -1252,13 +1290,12 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     return '$dirPrefix$name (${formatValueUnit(obs.value, obs.unit, locale: locale)})';
   }
 
-  @override
-  String reportOverflowBullet(OverflowPlan overflow, {int maxWords = 34}) {
+  String reportOverflowItems(OverflowPlan overflow, {int maxWords = 34}) {
     final prefix = overflow.severity == Severity.critical
         ? 'Also critically flagged'
         : 'Also outside range';
     final obsAll = overflow.allObservations;
-    var line = '';
+    var items = '';
     for (final (incDir, incVal) in const [
       (true, true),
       (true, false),
@@ -1273,10 +1310,26 @@ class EnglishNarrativeStrings implements NarrativeStrings {
             firstPerson: false,
           ),
       ];
-      line = '$prefix: ${listItems(tokens)}.';
-      if (_wordCount(line) <= maxWords) return line;
+      items = listItems(tokens);
+      if (_wordCount('$prefix: $items.') <= maxWords) return items;
     }
-    return line;
+    return items;
+  }
+
+  @override
+  String reportOverflowBullet(OverflowPlan overflow, {int maxWords = 34}) {
+    final prefix = overflow.severity == Severity.critical
+        ? 'Also critically flagged'
+        : 'Also outside range';
+    return '$prefix: ${reportOverflowItems(overflow, maxWords: maxWords)}.';
+  }
+
+  String reportImprovedMultiItems(List<NormalizedObservation> improved) {
+    final parts = [
+      for (final o in improved)
+        '${stripInnerParens(_shortAcronymGlossByCode[o.canonicalCode] ?? inSentenceMetricName(o.name))} (${formatValueUnit(o.value, o.unit, locale: locale)})',
+    ];
+    return capitalizeFirst(listItems(parts));
   }
 
   @override
@@ -1289,16 +1342,14 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       final subject = layPhraseForSolo != null
           ? capitalizeFirst(layPhraseForSolo.$1)
           : sentenceStartMetricName(o.name);
-      if (o.previousValue != null && o.previousValue != o.value) {
+      if (o.previousValue != null &&
+          (o.previousValue != o.value ||
+              normalizeUnit(o.previousUnit) != normalizeUnit(o.unit))) {
         return '$subject improved ${_prevPairText(o)}, back in range.';
       }
       return '$subject (${formatValueUnit(o.value, o.unit, locale: locale)}) returned to normal.';
     }
-    final parts = [
-      for (final o in improved)
-        '${stripInnerParens(_shortAcronymGlossByCode[o.canonicalCode] ?? inSentenceMetricName(o.name))} (${formatValueUnit(o.value, o.unit, locale: locale)})',
-    ];
-    return '${capitalizeFirst(listItems(parts))} returned to normal.';
+    return '${reportImprovedMultiItems(improved)} returned to normal.';
   }
 
   @override
@@ -1500,8 +1551,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   }
 
   @override
-  String visitHba1cOnlySummary() =>
-      'Your HbA1c and home glucose averages differ — review at this visit.';
+  String visitHba1cOnlySummary({bool hasSalientHomeChange = false}) =>
+      hasSalientHomeChange
+      ? 'Your HbA1c and home glucose averages differ — review at this visit. A home vital also shifted noticeably.'
+      : 'Your HbA1c and home glucose averages differ — review at this visit.';
 
   String _visitTrendMetricName(InRangeTrend trend) {
     if (trend.isHba1c) return 'HbA1c';
@@ -1514,12 +1567,17 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
     bool hasNonActionableOnlyLabs = false,
+    bool hasSalientHomeChange = false,
   }) {
     final names = [for (final t in trends) _visitTrendMetricName(t)];
     final prefix = hasNonActionableOnlyLabs
         ? 'Your labs needed no follow-up'
         : 'Your results stayed in range';
-    return '$prefix, though ${listItems(names)} shifted — worth watching.';
+    final base =
+        '$prefix, though ${listItems(names)} shifted — worth watching.';
+    return hasSalientHomeChange
+        ? '$base A home vital also shifted noticeably.'
+        : base;
   }
 
   @override
@@ -1537,10 +1595,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   }
 
   @override
-  String visitQuietSummary({bool hasNonActionableOnlyLabs = false}) =>
-      hasNonActionableOnlyLabs
-      ? 'Your labs needed no follow-up since your last visit.'
-      : 'Your lab results stayed steady since your last visit.';
+  String visitQuietSummary({
+    bool hasNonActionableOnlyLabs = false,
+    bool hasNoLabs = false,
+  }) {
+    if (hasNonActionableOnlyLabs) {
+      return 'Your labs needed no follow-up since your last visit.';
+    }
+    if (hasNoLabs) return 'No lab changes in this period.';
+    return 'Your lab results stayed steady since your last visit.';
+  }
 
   String _visitMetricName(NormalizedObservation obs) =>
       obs.isHba1c ? 'HbA1c' : inSentenceMetricName(obs.name);
@@ -1629,11 +1693,21 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     return includeVal ? '$subj $bePres $side at $val' : '$subj $bePres $side';
   }
 
-  String _visitNonCritTail(int frameIndex) => const [
-    '— should we follow up?',
-    '— should we look into that?',
-    '— should we talk about that?',
-  ][frameIndex % 3];
+  String visitCriticalUrineBase(NormalizedObservation obs) {
+    final valL = obs.value.toLowerCase();
+    final analyte = _urineAnalyteWord(obs.urineAnalyteKind);
+    if (obs.urineAnalyteKind == UrineAnalyteKind.blood &&
+        obs.qualitativeGrade == QualitativeGradeKind.small) {
+      return 'a small amount of blood was detected in my urine';
+    }
+    if (_isQualQuantityGrade(obs.qualitativeGrade)) {
+      final verb = _urineAnalyteNumber(obs.urineAnalyteKind) == _p
+          ? 'were'
+          : 'was';
+      return '$valL $analyte $verb detected in my urine';
+    }
+    return '$analyte tested $valL in my urine';
+  }
 
   @override
   String visitSingleShiftQuestion(
@@ -1645,6 +1719,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     final (subj, num) = _visitSubject(obs);
     final isPlural = num == _p;
     final bePres = isPlural ? 'are' : 'is';
+    final bePast = isPlural ? 'were' : 'was';
     final pronObj = isPlural ? 'them' : 'it';
 
     // Dispatch on (severity, trajectory) BEFORE numeric vs. qualitative.
@@ -1652,42 +1727,30 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       if (obs.isQualitative) {
         final valL = obs.value.toLowerCase();
         if (obs.urineAnalyteKind != UrineAnalyteKind.none) {
-          final analyte = _urineAnalyteWord(obs.urineAnalyteKind);
           final prevP = (obs.previousValue != null && !compact)
               ? ' (previously ${obs.previousValue!.toLowerCase()})'
               : '';
-          final String base;
-          if (obs.urineAnalyteKind == UrineAnalyteKind.blood &&
-              obs.qualitativeGrade == QualitativeGradeKind.small) {
-            base = 'a small amount of blood was detected in my urine';
-          } else if (_isQualQuantityGrade(obs.qualitativeGrade)) {
-            final verb = _urineAnalyteNumber(obs.urineAnalyteKind) == _p
-                ? 'were'
-                : 'was';
-            base = '$valL $analyte $verb detected in my urine';
-          } else {
-            base = '$analyte tested $valL in my urine';
-          }
+          final base = visitCriticalUrineBase(obs);
           return '${capitalizeFirst(base)} and flagged critical$prevP — do I need urgent follow-up?';
         }
-        return '${capitalizeFirst(subj)} tested $valL and was flagged critical — do I need urgent follow-up?';
+        return '${capitalizeFirst(subj)} tested $valL and $bePast flagged critical — do I need urgent follow-up?';
       }
       final val = formatValueUnit(obs.value, obs.unit, locale: locale);
       if (obs.direction != Direction.high && obs.direction != Direction.low) {
         return '${capitalizeFirst(subj)} $bePres critically outside range at $val — do I need urgent follow-up?';
       }
       final dirWord = obs.direction == Direction.high ? 'high' : 'low';
+      final alignedChange =
+          (obs.direction == Direction.high &&
+              obs.changeDirection == NlgChangeDirection.up) ||
+          (obs.direction == Direction.low &&
+              obs.changeDirection == NlgChangeDirection.down);
       if (obs.previousValue != null &&
           !compact &&
+          alignedChange &&
           (obs.trajectory == TrajectoryKind.worsening ||
-              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
-                  ((obs.direction == Direction.high &&
-                          obs.changeDirection == NlgChangeDirection.up) ||
-                      (obs.direction == Direction.low &&
-                          obs.changeDirection == NlgChangeDirection.down))))) {
-        final verb = obs.changeDirection == NlgChangeDirection.up
-            ? 'rose'
-            : 'dropped';
+              obs.trajectory == TrajectoryKind.newlyAbnormal)) {
+        final verb = obs.direction == Direction.high ? 'rose' : 'dropped';
         return (frameIndex % 2 == 0)
             ? '${capitalizeFirst(subj)} $verb critically $dirWord ${_prevPairText(obs)} — do I need urgent follow-up?'
             : 'How urgently should we act since $subj $verb critically $dirWord ${_prevPairText(obs)}?';
@@ -1810,8 +1873,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         : 'are low';
   }
 
-  @override
-  String visitMultiShiftQuestion(
+  ({String variant, String body}) visitMultiShiftParts(
     ObservationCluster cluster,
     int frameIndex, {
     required bool compact,
@@ -1819,7 +1881,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   }) {
     final isCrit = cluster.severity == Severity.critical;
 
-    String render(bool includeVal) {
+    String renderBody(bool includeVal) {
       final bucketParts = <String>[];
       final hasOppositePair =
           cluster.highBucket.isNotEmpty &&
@@ -1901,12 +1963,22 @@ class EnglishNarrativeStrings implements NarrativeStrings {
           if (allUrineQual) {
             final items = [
               for (final o in cluster.abnormalBucket)
-                _compactOverflowObsToken(
-                  o,
-                  includeDir: false,
-                  includeVal: includeVal,
-                  firstPerson: true,
-                ),
+                () {
+                  final analyte = _urineAnalyteWord(o.urineAnalyteKind);
+                  if (!includeVal) return analyte;
+                  final valL = o.value.toLowerCase();
+                  if (o.urineAnalyteKind == UrineAnalyteKind.blood &&
+                      o.qualitativeGrade == QualitativeGradeKind.small) {
+                    return 'a small amount of blood';
+                  }
+                  if (_isQualQuantityGrade(o.qualitativeGrade)) {
+                    return '$valL $analyte';
+                  }
+                  if (o.qualitativeGrade == QualitativeGradeKind.positive) {
+                    return analyte;
+                  }
+                  return '$analyte ($valL)';
+                }(),
             ];
             final critTail = isCrit ? ' (critically abnormal)' : '';
             bucketParts.add(
@@ -1935,38 +2007,69 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         }
       }
 
-      final String body;
-      if (bucketParts.length == 1) {
-        body = bucketParts.first;
-      } else if (bucketParts.length == 2) {
+      if (bucketParts.length == 1) return bucketParts.first;
+      if (bucketParts.length == 2) {
         final conn =
             (cluster.highBucket.isNotEmpty && cluster.lowBucket.isNotEmpty)
             ? ' while '
             : ' and ';
-        body = '${bucketParts[0]}$conn${bucketParts[1]}';
-      } else {
-        body = '${bucketParts[0]}, ${bucketParts[1]}, and ${bucketParts[2]}';
+        return '${bucketParts[0]}$conn${bucketParts[1]}';
       }
-
-      if (isCrit) {
-        return '${capitalizeFirst(body)} — do I need urgent follow-up?';
-      }
-      final slot = frameIndex % 4;
-      if (slot == 1 && !body.startsWith('urine ')) {
-        return 'Could we review why $body?';
-      }
-      if (slot == 2) {
-        return '${capitalizeFirst(body)} — should we look into that?';
-      }
-      if (slot == 3 && !body.startsWith('urine ')) {
-        return 'Should we check why $body?';
-      }
-      return '${capitalizeFirst(body)} ${_visitNonCritTail(frameIndex)}';
+      return '${bucketParts[0]}, ${bucketParts[1]}, and ${bucketParts[2]}';
     }
 
-    var q = render(!compact);
-    if (_wordCount(q) > maxWords) q = render(false);
-    return q;
+    ({String variant, String body}) wrap(String body) {
+      if (isCrit) return (variant: 'critical', body: body);
+      final slot = frameIndex % 4;
+      if (slot == 1 && !body.startsWith('urine ')) {
+        return (variant: 's1', body: body);
+      }
+      if (slot == 2) return (variant: 's2', body: body);
+      if (slot == 3 && !body.startsWith('urine ')) {
+        return (variant: 's3', body: body);
+      }
+      return (variant: 'tail${frameIndex % 3}', body: body);
+    }
+
+    String formatEnglish(({String variant, String body}) p) =>
+        switch (p.variant) {
+          'critical' =>
+            '${capitalizeFirst(p.body)} — do I need urgent follow-up?',
+          's1' => 'Could we review why ${p.body}?',
+          's2' => '${capitalizeFirst(p.body)} — should we look into that?',
+          's3' => 'Should we check why ${p.body}?',
+          'tail0' => '${capitalizeFirst(p.body)} — should we follow up?',
+          'tail1' => '${capitalizeFirst(p.body)} — should we look into that?',
+          _ => '${capitalizeFirst(p.body)} — should we talk about that?',
+        };
+
+    final full = wrap(renderBody(!compact));
+    if (_wordCount(formatEnglish(full)) <= maxWords) return full;
+    return wrap(renderBody(false));
+  }
+
+  @override
+  String visitMultiShiftQuestion(
+    ObservationCluster cluster,
+    int frameIndex, {
+    required bool compact,
+    int maxWords = 26,
+  }) {
+    final p = visitMultiShiftParts(
+      cluster,
+      frameIndex,
+      compact: compact,
+      maxWords: maxWords,
+    );
+    return switch (p.variant) {
+      'critical' => '${capitalizeFirst(p.body)} — do I need urgent follow-up?',
+      's1' => 'Could we review why ${p.body}?',
+      's2' => '${capitalizeFirst(p.body)} — should we look into that?',
+      's3' => 'Should we check why ${p.body}?',
+      'tail0' => '${capitalizeFirst(p.body)} — should we follow up?',
+      'tail1' => '${capitalizeFirst(p.body)} — should we look into that?',
+      _ => '${capitalizeFirst(p.body)} — should we talk about that?',
+    };
   }
 
   @override
@@ -2007,13 +2110,17 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       Direction.low => ('low at $val', 'low'),
       _ => ('outside range at $val', 'abnormal'),
     };
+    if (compact) {
+      return (frameIndex % 2 == 0)
+          ? 'Should we recheck my $side ${_visitMetricName(obs)}?'
+          : 'Could we repeat $subj?';
+    }
     return (frameIndex % 2 == 0)
         ? 'Should we recheck my $side ${_visitMetricName(obs)} ($val)?'
         : 'Could we repeat $subj, which $bePast $flagTxt?';
   }
 
-  @override
-  String visitMultiUnretestedQuestion(
+  ({String variant, String items}) visitMultiUnretestedParts(
     List<NormalizedObservation> obsList,
     int frameIndex, {
     required bool compact,
@@ -2053,22 +2160,32 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     final rendered = hasUrineQual
         ? listItems(items)
         : 'my $adj${listItems(items)}';
-    if (isCritical) {
-      return '${capitalizeFirst(rendered)} were critically flagged — should we recheck them right away?';
-    }
-    return (frameIndex % 2 == 0)
-        ? 'Should we recheck $rendered?'
-        : 'Could we repeat $rendered?';
+    if (isCritical) return (variant: 'critical', items: rendered);
+    return (variant: frameIndex % 2 == 0 ? 's0' : 'other', items: rendered);
   }
 
   @override
-  String visitOverflowQuestion(OverflowPlan overflow, {int maxWords = 26}) {
+  String visitMultiUnretestedQuestion(
+    List<NormalizedObservation> obsList,
+    int frameIndex, {
+    required bool compact,
+  }) {
+    final p = visitMultiUnretestedParts(obsList, frameIndex, compact: compact);
+    return switch (p.variant) {
+      'critical' =>
+        '${capitalizeFirst(p.items)} were critically flagged — should we recheck them right away?',
+      's0' => 'Should we recheck ${p.items}?',
+      _ => 'Could we repeat ${p.items}?',
+    };
+  }
+
+  String visitOverflowItems(OverflowPlan overflow, {int maxWords = 26}) {
     final prefix = overflow.severity == Severity.critical
         ? 'Do we also need to urgently check'
         : 'Could we also check';
     final shifts = overflow.shiftObservations;
     final unret = overflow.unretestedObservations;
-    var line = '';
+    var items = '';
     for (final (incDir, incVal) in const [
       (true, true),
       (true, false),
@@ -2115,10 +2232,18 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         final myPrefix = (shiftsAllUrine && !firstUnretIsUrine) ? 'my ' : '';
         combinedTokens.add('${myPrefix}earlier ${listItems(unretTokens)}');
       }
-      line = '$prefix ${listItems(combinedTokens)}?';
-      if (_wordCount(line) <= maxWords) return line;
+      items = listItems(combinedTokens);
+      if (_wordCount('$prefix $items?') <= maxWords) return items;
     }
-    return line;
+    return items;
+  }
+
+  @override
+  String visitOverflowQuestion(OverflowPlan overflow, {int maxWords = 26}) {
+    final prefix = overflow.severity == Severity.critical
+        ? 'Do we also need to urgently check'
+        : 'Could we also check';
+    return '$prefix ${visitOverflowItems(overflow, maxWords: maxWords)}?';
   }
 
   @override
@@ -2250,7 +2375,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         (kind == HomeMetricKind.steps && unit.trim().toLowerCase() == 'steps')
         ? ''
         : unit;
-    return '${formatNumericToken(prevAvg, locale: locale)} to ${formatValueUnit(currAvg, u, locale: locale)}';
+    return formatValueSpan(prevAvg, u, currAvg, u, locale: locale);
   }
 
   String _homeClause(

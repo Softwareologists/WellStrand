@@ -720,6 +720,7 @@ class ReportMicroPlan {
     this.notableInRangeShifts = const [],
     this.aroundGroups = const [],
     this.hasExtraCriticalAreas = false,
+    this.hasOtherOutsideInSameArea = false,
     this.summaryKind = ReportSummaryKind.allNormal,
     this.seed = 0,
   });
@@ -740,6 +741,7 @@ class ReportMicroPlan {
   final List<NormalizedObservation> notableInRangeShifts;
   final List<AroundContextGroup> aroundGroups;
   final bool hasExtraCriticalAreas;
+  final bool hasOtherOutsideInSameArea;
   final ReportSummaryKind summaryKind;
   final int seed;
 }
@@ -766,6 +768,7 @@ class VisitMicroPlan {
     this.hasHba1cDiscordance = false,
     this.hasSalientHomeChange = false,
     this.hasNonActionableOnlyLabs = false,
+    this.hasNoLabs = false,
     this.summaryKind = VisitSummaryKind.quiet,
     this.seed = 0,
     this.homeChangeSummaryKind = HomeChangeSummaryKind.none,
@@ -784,6 +787,7 @@ class VisitMicroPlan {
   final bool hasHba1cDiscordance;
   final bool hasSalientHomeChange;
   final bool hasNonActionableOnlyLabs;
+  final bool hasNoLabs;
   final VisitSummaryKind summaryKind;
   final int seed;
   final HomeChangeSummaryKind homeChangeSummaryKind;
@@ -813,12 +817,20 @@ class ReportNarrative {
     required this.highlights,
     this.summaryKind = ReportSummaryKind.allNormal,
     this.highlightItems = const [],
+    this.improvedCount = 0,
+    this.notableShiftCount = 0,
+    this.unknownCount = 0,
+    this.nonActionableCount = 0,
   });
 
   final String summary;
   final List<String> highlights;
   final ReportSummaryKind summaryKind;
   final List<ReportHighlight> highlightItems;
+  final int improvedCount;
+  final int notableShiftCount;
+  final int unknownCount;
+  final int nonActionableCount;
 
   String toWireText() => [
     'SUMMARY:',
@@ -845,11 +857,19 @@ class VisitNarrative {
     required this.summary,
     required this.questions,
     this.summaryKind = VisitSummaryKind.quiet,
+    this.hasHba1cDiscordance = false,
+    this.hasSalientHomeChange = false,
+    this.inRangeTrendCount = 0,
+    this.trackingGapCount = 0,
   });
 
   final String summary;
   final List<VisitQuestionItem> questions;
   final VisitSummaryKind summaryKind;
+  final bool hasHba1cDiscordance;
+  final bool hasSalientHomeChange;
+  final int inRangeTrendCount;
+  final int trackingGapCount;
 
   String toWireText() => [
     'SUMMARY:',

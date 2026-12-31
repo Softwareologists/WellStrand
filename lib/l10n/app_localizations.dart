@@ -3876,6 +3876,24 @@ abstract class AppLocalizations {
   /// **'Show fewer'**
   String get explanationsShowFewerHighlights;
 
+  /// No description provided for @explanationsPillNotableShifts.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 in-range shift} other{{count} in-range shifts}}'**
+  String explanationsPillNotableShifts(int count);
+
+  /// No description provided for @explanationsPillImproved.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 back in range} other{{count} back in range}}'**
+  String explanationsPillImproved(int count);
+
+  /// No description provided for @explanationsPillMissingRanges.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 missing range} other{{count} missing ranges}}'**
+  String explanationsPillMissingRanges(int count);
+
   /// No description provided for @explanationsDisclaimer.
   ///
   /// In en, this message translates to:
@@ -4229,6 +4247,30 @@ abstract class AppLocalizations {
   /// **'Show fewer'**
   String get visitPrepShowFewerChanges;
 
+  /// No description provided for @visitPrepPillHba1cGap.
+  ///
+  /// In en, this message translates to:
+  /// **'HbA1c vs home glucose'**
+  String get visitPrepPillHba1cGap;
+
+  /// No description provided for @visitPrepPillTrends.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 trend to watch} other{{count} trends to watch}}'**
+  String visitPrepPillTrends(int count);
+
+  /// No description provided for @nlgVisitSummaryAlsoHomeVital.
+  ///
+  /// In en, this message translates to:
+  /// **'A home vital also shifted noticeably.'**
+  String get nlgVisitSummaryAlsoHomeVital;
+
+  /// No description provided for @nlgVisitQuietNoLabs.
+  ///
+  /// In en, this message translates to:
+  /// **'No lab changes in this period.'**
+  String get nlgVisitQuietNoLabs;
+
   /// No description provided for @visitPrepEditQuestionTooltip.
   ///
   /// In en, this message translates to:
@@ -4536,7 +4578,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgReportNotableShiftSummarySingle.
   ///
   /// In en, this message translates to:
-  /// **'{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metric} shifted close to the {edge, select, lower{lower} other{upper}} limit.'**
+  /// **'{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metric} shifted close to the {edge, select, lower{lower} other{upper}} limit.'**
   String nlgReportNotableShiftSummarySingle(
     int totalCount,
     String metric,
@@ -4546,13 +4588,13 @@ abstract class AppLocalizations {
   /// No description provided for @nlgReportNotableShiftSummaryMulti.
   ///
   /// In en, this message translates to:
-  /// **'{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metrics} shifted close to a range limit.'**
+  /// **'{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metrics} shifted close to a range limit.'**
   String nlgReportNotableShiftSummaryMulti(int totalCount, String metrics);
 
   /// No description provided for @nlgReportNotableShiftSummaryMore.
   ///
   /// In en, this message translates to:
-  /// **'{totalCount, plural, =1{Your result remained within range} other{All {totalCount} results remained within range}}, though {metrics}, and other results shifted close to a range limit.'**
+  /// **'{totalCount, plural, =1{Your result is within range} other{All {totalCount} results are within range}}, though {metrics}, and other results shifted close to a range limit.'**
   String nlgReportNotableShiftSummaryMore(int totalCount, String metrics);
 
   /// No description provided for @nlgReportAllNormalSummary.

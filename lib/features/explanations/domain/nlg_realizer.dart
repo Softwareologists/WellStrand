@@ -69,7 +69,9 @@ ReportNarrative realizeReportStructured(
     ReportSummaryKind.critical => strings.reportCriticalSummary(
       plan.criticalAreas,
       plan.criticalDirection,
-      plan.outsideAreas.length + (plan.hasExtraOutsideAreas ? 1 : 0),
+      plan.outsideAreas.length +
+          (plan.hasExtraOutsideAreas ? 1 : 0) +
+          (plan.hasOtherOutsideInSameArea && plan.outsideAreas.isEmpty ? 1 : 0),
       hasExtraCritical: plan.hasExtraCriticalAreas,
     ),
     ReportSummaryKind.outside => strings.reportOutsideSummary(
@@ -198,6 +200,10 @@ ReportNarrative realizeReportStructured(
     highlights: [for (final h in highlightItems) h.text],
     summaryKind: plan.summaryKind,
     highlightItems: highlightItems,
+    improvedCount: plan.improvedToNormal.length,
+    notableShiftCount: plan.notableInRangeShifts.length,
+    unknownCount: plan.unknownCount,
+    nonActionableCount: plan.nonActionableNoteItems.length,
   );
 }
 
@@ -278,6 +284,17 @@ String _realizeVisitCluster(
   );
 }
 
+String _leadingStem(String text) {
+  final words = text
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .take(3)
+      .join(' ');
+  return words;
+}
+
 String _ensureQuestionMark(String text) =>
     text.endsWith('?') ? text : '${text.replaceFirst(RegExp(r'\.+$'), '')}?';
 
@@ -317,12 +334,15 @@ VisitNarrative realizeVisitStructured(
       hasSalientHomeChange: plan.hasSalientHomeChange,
       homeChangeSummaryKind: plan.homeChangeSummaryKind,
     ),
-    VisitSummaryKind.hba1cOnly => strings.visitHba1cOnlySummary(),
+    VisitSummaryKind.hba1cOnly => strings.visitHba1cOnlySummary(
+      hasSalientHomeChange: plan.hasSalientHomeChange,
+    ),
     VisitSummaryKind.trendsOnly => strings.visitTrendsOnlySummary(
       plan.extraSlots
           .firstWhere((s) => s.kind == VisitExtraSlotKind.trends)
           .trends,
       hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
+      hasSalientHomeChange: plan.hasSalientHomeChange,
     ),
     VisitSummaryKind.homesOnly => strings.visitHomesOnlySummary(
       plan.extraSlots
@@ -332,6 +352,7 @@ VisitNarrative realizeVisitStructured(
     ),
     VisitSummaryKind.quiet => strings.visitQuietSummary(
       hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
+      hasNoLabs: plan.hasNoLabs,
     ),
   };
 
@@ -341,24 +362,40 @@ VisitNarrative realizeVisitStructured(
       plan.shiftAreas.isNotEmpty ||
       plan.unretestedAreas.isNotEmpty;
 
+  String? prevStem;
   for (var slotIdx = 0; slotIdx < plan.questions.length; slotIdx++) {
     final qplan = plan.questions[slotIdx];
-    final frame = plan.seed + slotIdx;
+    final baseFrame = plan.seed + slotIdx;
     if (qplan.cluster != null) {
       final cluster = qplan.cluster!;
       final kind = cluster.sourceKind == ObservationSourceKind.visitUnretested
           ? VisitQuestionKind.notRetested
           : VisitQuestionKind.labChange;
-      final text = _realizeVisitCluster(
+      var text = _realizeVisitCluster(
         cluster,
-        frameIndex: frame,
+        frameIndex: baseFrame,
         strings: strings,
       );
+      if (prevStem != null && _leadingStem(text) == prevStem) {
+        for (var bump = 1; bump <= 3; bump++) {
+          final alt = _realizeVisitCluster(
+            cluster,
+            frameIndex: baseFrame + bump,
+            strings: strings,
+          );
+          if (_leadingStem(alt) != prevStem) {
+            text = alt;
+            break;
+          }
+        }
+      }
+      final finalText = _ensureQuestionMark(text);
+      prevStem = _leadingStem(finalText);
       questions.add(
         VisitQuestionItem(
           id: _clusterQuestionId(cluster),
           kind: kind,
-          text: _ensureQuestionMark(text),
+          text: finalText,
         ),
       );
     } else if (qplan.extraSlot != null) {
@@ -374,36 +411,64 @@ VisitNarrative realizeVisitStructured(
         qid = 'hba1cDifference:${slot.hba1c!.date}';
         qkind = VisitQuestionKind.hba1cDifference;
       } else if (slot.kind == VisitExtraSlotKind.trends) {
-        text = strings.visitTrendsQuestion(
-          slot.trends,
-          frameIndex: frame,
-          compact: false,
-        );
-        if (_wordCount(text) > maxVisitQuestionWords) {
-          text = strings.visitTrendsQuestion(
+        String renderTrend(int frame) {
+          var t = strings.visitTrendsQuestion(
             slot.trends,
             frameIndex: frame,
-            compact: true,
+            compact: false,
           );
+          if (_wordCount(t) > maxVisitQuestionWords) {
+            t = strings.visitTrendsQuestion(
+              slot.trends,
+              frameIndex: frame,
+              compact: true,
+            );
+          }
+          return t;
+        }
+
+        text = renderTrend(baseFrame);
+        if (prevStem != null && _leadingStem(text) == prevStem) {
+          for (var bump = 1; bump <= 3; bump++) {
+            final alt = renderTrend(baseFrame + bump);
+            if (_leadingStem(alt) != prevStem) {
+              text = alt;
+              break;
+            }
+          }
         }
         final names = [for (final t in slot.trends) t.test.toLowerCase()]
           ..sort();
         qid = 'inRangeTrends:${names.join(',')}';
         qkind = VisitQuestionKind.inRangeTrend;
       } else if (slot.kind == VisitExtraSlotKind.homes) {
-        text = strings.visitHomesQuestion(
-          slot.homes,
-          hasActionable: hasActionable,
-          frameIndex: frame,
-          compact: false,
-        );
-        if (_wordCount(text) > maxVisitQuestionWords) {
-          text = strings.visitHomesQuestion(
+        String renderHome(int frame) {
+          var t = strings.visitHomesQuestion(
             slot.homes,
             hasActionable: hasActionable,
             frameIndex: frame,
-            compact: true,
+            compact: false,
           );
+          if (_wordCount(t) > maxVisitQuestionWords) {
+            t = strings.visitHomesQuestion(
+              slot.homes,
+              hasActionable: hasActionable,
+              frameIndex: frame,
+              compact: true,
+            );
+          }
+          return t;
+        }
+
+        text = renderHome(baseFrame);
+        if (prevStem != null && _leadingStem(text) == prevStem) {
+          for (var bump = 1; bump <= 3; bump++) {
+            final alt = renderHome(baseFrame + bump);
+            if (_leadingStem(alt) != prevStem) {
+              text = alt;
+              break;
+            }
+          }
         }
         final names = [for (final h in slot.homes) h.metric.toLowerCase()]
           ..sort();
@@ -434,13 +499,9 @@ VisitNarrative realizeVisitStructured(
         qid = 'routine';
         qkind = VisitQuestionKind.routine;
       }
-      questions.add(
-        VisitQuestionItem(
-          id: qid,
-          kind: qkind,
-          text: _ensureQuestionMark(text),
-        ),
-      );
+      final finalText = _ensureQuestionMark(text);
+      prevStem = _leadingStem(finalText);
+      questions.add(VisitQuestionItem(id: qid, kind: qkind, text: finalText));
     } else if (qplan.overflow != null) {
       final overflow = qplan.overflow!;
       final codes = [
@@ -457,24 +518,38 @@ VisitNarrative realizeVisitStructured(
       } else {
         qkind = VisitQuestionKind.mixedOverflow;
       }
-      final text = strings.visitOverflowQuestion(
-        overflow,
-        maxWords: maxVisitQuestionWords,
+      final finalText = _ensureQuestionMark(
+        strings.visitOverflowQuestion(
+          overflow,
+          maxWords: maxVisitQuestionWords,
+        ),
       );
+      prevStem = _leadingStem(finalText);
       questions.add(
         VisitQuestionItem(
           id: 'overflow:${overflow.severity.name}:${codes.join(',')}',
           kind: qkind,
-          text: _ensureQuestionMark(text),
+          text: finalText,
         ),
       );
     }
   }
 
+  final inRangeTrendCount = plan.extraSlots
+      .where((s) => s.kind == VisitExtraSlotKind.trends)
+      .fold<int>(0, (acc, s) => acc + s.trends.length);
+  final trackingGapCount = plan.extraSlots
+      .where((s) => s.kind == VisitExtraSlotKind.gap)
+      .length;
+
   return VisitNarrative(
     summary: summary,
     questions: questions,
     summaryKind: plan.summaryKind,
+    hasHba1cDiscordance: plan.hasHba1cDiscordance,
+    hasSalientHomeChange: plan.hasSalientHomeChange,
+    inRangeTrendCount: inRangeTrendCount,
+    trackingGapCount: trackingGapCount,
   );
 }
 

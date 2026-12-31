@@ -53,11 +53,15 @@ class VisitPrepNarrative {
     required this.summary,
     required this.summaryKind,
     required this.questions,
+    this.hasHba1cDiscordance = false,
+    this.inRangeTrendCount = 0,
   });
 
   final String summary;
   final VisitSummaryKind summaryKind;
   final List<VisitQuestion> questions;
+  final bool hasHba1cDiscordance;
+  final int inRangeTrendCount;
 }
 
 /// Generates a structured visit-prep summary and prioritized questions via the
@@ -77,6 +81,8 @@ VisitPrepNarrative buildVisitNarrative(
   return VisitPrepNarrative(
     summary: narrative.summary,
     summaryKind: narrative.summaryKind,
+    hasHba1cDiscordance: narrative.hasHba1cDiscordance,
+    inRangeTrendCount: narrative.inRangeTrendCount,
     questions: [
       for (final q in narrative.questions)
         VisitQuestion(id: q.id, kind: _mapQuestionKind(q.kind), text: q.text),
