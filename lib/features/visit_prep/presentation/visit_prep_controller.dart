@@ -172,6 +172,9 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
     final service = await ref.read(visitPrepServiceProvider.future);
+    if (_disposed || generation != _generation) {
+      throw StateError('Superseded visit load');
+    }
     final today = ref.read(visitPrepNowProvider)();
     final start = await service.start(profileId: _args.profileId, today: today);
     if (_disposed || generation != _generation) {
@@ -396,6 +399,7 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     VisitPrep visit, {
     AppLocalizations? l10n,
   }) async {
+    final gen = _generation;
     final service = await ref.read(visitPrepServiceProvider.future);
     final result = await service.save(visit);
     if (result is Failure<void>) {
@@ -407,7 +411,9 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
     final list = await service.repository.listForProfile(_args.profileId);
     _update(
       (s) => s.copyWith(
-        isSaved: true,
+        isSaved: (!_disposed && gen == _generation && s.visitId == visit.id)
+            ? true
+            : s.isSaved,
         savedVisits: list is Success<List<VisitPrep>> ? list.value : null,
       ),
     );

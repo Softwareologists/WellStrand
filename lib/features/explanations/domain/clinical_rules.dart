@@ -403,13 +403,11 @@ TriageDetail classifyResultTriageDetail(TriageInput item) {
       name: nameLower,
     );
     if (conv.compatible) {
-      if (status != 'high' &&
-          bounds.low != null &&
+      if (bounds.low != null &&
           _crossesLowStrict(conv.value, boundKind, bounds.low!)) {
         return (tier: TriageTier.critical, criticalSide: CriticalSide.low);
       }
-      if (status != 'low' &&
-          bounds.high != null &&
+      if (bounds.high != null &&
           _crossesHighStrict(conv.value, boundKind, bounds.high!)) {
         return (tier: TriageTier.critical, criticalSide: CriticalSide.high);
       }

@@ -814,7 +814,7 @@ class FactsDocumentBuilder {
   ) {
     final a = previous.value;
     final b = current.value;
-    if (a == null || b == null || previous.valueText == current.valueText) {
+    if (a == null || b == null) {
       return const ResultChange(direction: ChangeDirection.same, amount: '');
     }
     final allowUnitless = ClinicalMetadataRegistry.isUnitlessAllowed(
@@ -829,6 +829,9 @@ class FactsDocumentBuilder {
       current.unit,
       allowDimensionlessOne: allowUnitless,
     );
+    if (prevUnit == currUnit && previous.valueText == current.valueText) {
+      return const ResultChange(direction: ChangeDirection.same, amount: '');
+    }
     double prevInCurr = a;
     if (prevUnit != currUnit) {
       final conv = ClinicalMetadataRegistry.convertValue(
@@ -848,7 +851,7 @@ class FactsDocumentBuilder {
       canonicalCode: item.canonicalCode,
       unit: current.unit,
     );
-    if ((b - prevInCurr).abs() == 0) {
+    if ((double.tryParse(formattedDiff) ?? 0) == 0) {
       return const ResultChange(direction: ChangeDirection.same, amount: '');
     }
     return ResultChange(

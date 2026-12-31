@@ -416,7 +416,7 @@ abstract final class UnitParser {
     if (m != null) {
       final low = double.tryParse(m.group(1)!.replaceAll(',', ''));
       final high = double.tryParse(m.group(2)!.replaceAll(',', ''));
-      if (low != null && high != null) {
+      if (low != null && high != null && low <= high) {
         return (
           kind: RangeKind.pair,
           low: low,

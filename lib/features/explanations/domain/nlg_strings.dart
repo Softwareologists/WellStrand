@@ -2559,11 +2559,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
               : 'my $m averaged ${formatValueUnit(it.average, u, locale: locale)}';
         }(),
     ];
+    final isPlural =
+        items.length > 1 ||
+        (items.isNotEmpty &&
+            (items.first.metricKind == HomeMetricKind.steps ||
+                metricNumber(items.first.metric) == _p));
     if (compact) {
-      final verb = parts.length > 1 ? 'do' : 'does';
+      final verb = isPlural ? 'do' : 'does';
       return 'Between visits, how $verb ${listItems(parts)} look?';
     }
-    final pronDemo = parts.length > 1 ? 'do those' : 'does that';
+    final pronDemo = isPlural ? 'do those' : 'does that';
     return '${capitalizeFirst(listItems(parts))} between visits — $pronDemo look on track?';
   }
 

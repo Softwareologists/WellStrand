@@ -1295,6 +1295,28 @@ void main() {
           ], compact: true),
           'Between visits, how does my resting heart rate look?',
         );
+        expect(
+          arb.visitBetweenVisitsQuestion(const [
+            BetweenVisitMetric(
+              metric: 'Daily steps',
+              metricKind: HomeMetricKind.steps,
+              average: '7500',
+              unit: 'steps',
+            ),
+          ], compact: true),
+          'Between visits, how do my daily steps look?',
+        );
+        expect(
+          en.visitBetweenVisitsQuestion(const [
+            BetweenVisitMetric(
+              metric: 'Daily steps',
+              metricKind: HomeMetricKind.steps,
+              average: '7500',
+              unit: 'steps',
+            ),
+          ], compact: true),
+          'Between visits, how do my daily steps look?',
+        );
 
         expect(
           formatParsedRangeLay(
@@ -1529,6 +1551,53 @@ void main() {
       ) as Success<HbA1cComparison?>).value!;
       expect(cmp.homeAverageMgDl, closeTo(112, 0.001));
       expect(cmp.homeDays, 14);
+    });
+
+    test('adversarial audit regressions: urine isolation, HDL exclusion, inverted range, unknown Ratio, contradicting status panic bound', () {
+      expect(
+        ClinicalMetadataRegistry.criticalBoundsFor(
+          code: '2161-8',
+          name: 'Urine Creatinine',
+        ),
+        isNull,
+      );
+      expect(
+        ClinicalMetadataRegistry.criticalBoundsFor(
+          code: '2828-2',
+          name: 'Urine Potassium',
+        ),
+        isNull,
+      );
+      expect(ClinicalMetadataRegistry.lookup(name: 'non-HDL'), isNull);
+      expect(
+        ClinicalMetadataRegistry.lookup(name: 'chol / hdl ratio')?.isHdl ??
+            false,
+        isFalse,
+      );
+      expect(
+        ClinicalMetadataRegistry.convertValue(
+          value: 1,
+          fromUnit: '1',
+          toUnit: 'Ratio',
+          code: 'custom:foo',
+        ).compatible,
+        isFalse,
+      );
+      expect(
+        UnitParser.parseReferenceRangeRaw('10-5 mg/dL').kind,
+        RangeKind.none,
+      );
+      final glucoseCrit = classifyResultTriageDetail(
+        const TriageInput(
+          status: 'low',
+          value: '500',
+          unit: 'mg/dL',
+          canonicalCode: '2345-7',
+          name: 'Glucose',
+        ),
+      );
+      expect(glucoseCrit.tier, TriageTier.critical);
+      expect(glucoseCrit.criticalSide, CriticalSide.high);
     });
   });
 }

@@ -895,23 +895,21 @@ class L10nNarrativeStrings implements NarrativeStrings {
           : '';
       final parity = frameIndex % 2;
       String variant;
+      final alignedChange =
+          (obs.direction == Direction.high &&
+              obs.changeDirection == NlgChangeDirection.up) ||
+          (obs.direction == Direction.low &&
+              obs.changeDirection == NlgChangeDirection.down);
       if (obs.direction != Direction.high && obs.direction != Direction.low) {
         variant = 'other';
       } else if (obs.previousValue != null &&
           !compact &&
+          alignedChange &&
           (obs.trajectory == TrajectoryKind.worsening ||
-              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
-                  ((obs.direction == Direction.high &&
-                          obs.changeDirection == NlgChangeDirection.up) ||
-                      (obs.direction == Direction.low &&
-                          obs.changeDirection == NlgChangeDirection.down))))) {
+              obs.trajectory == TrajectoryKind.newlyAbnormal)) {
         variant = obs.direction == Direction.high
-            ? (obs.changeDirection == NlgChangeDirection.up
-                  ? 'worseningUp$parity'
-                  : 'worseningHighDropped$parity')
-            : (obs.changeDirection == NlgChangeDirection.down
-                  ? 'worseningDown$parity'
-                  : 'worseningLowRose$parity');
+            ? 'worseningUp$parity'
+            : 'worseningDown$parity';
       } else if (obs.previousValue != null &&
           !compact &&
           obs.trajectory == TrajectoryKind.partialImprovement) {
@@ -1423,11 +1421,16 @@ class L10nNarrativeStrings implements NarrativeStrings {
         }(),
     ];
     final joined = listItems(parts);
+    final isPlural =
+        items.length > 1 ||
+        (items.isNotEmpty &&
+            (items.first.metricKind == HomeMetricKind.steps ||
+                metricNumber(items.first.metric) == GrammaticalNumber.plural));
     return _l10n.nlgVisitBetweenVisitsQuestion(
       compact ? 'compact' : 'full',
       joined,
       capitalizeFirst(joined),
-      parts.length,
+      isPlural ? 2 : 1,
     );
   }
 

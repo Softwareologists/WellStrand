@@ -653,11 +653,12 @@ abstract final class ClinicalMetadataRegistry {
       if (byCode != null) return byCode;
     }
     final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty) return null;
+    if (nameKey.isEmpty || _isUrineName(nameKey)) return null;
     final exact = _byExactAlias[nameKey];
     if (exact != null) return exact;
     for (final (alias, rule) in _sortedAliases) {
       if (_aliasRegexByTerm[alias]!.hasMatch(nameKey)) {
+        if (rule.isHdl && _isExcludedHdlName(nameKey)) continue;
         return rule;
       }
     }
@@ -677,7 +678,7 @@ abstract final class ClinicalMetadataRegistry {
       if (byCode != null) return byCode.polarity;
     }
     final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty) return ClinicalPolarity.both;
+    if (nameKey.isEmpty || _isUrineName(nameKey)) return ClinicalPolarity.both;
     final exact = _byExactAlias[nameKey];
     if (exact != null) return exact.polarity;
     for (final (alias, rule) in _sortedAliases) {
@@ -698,11 +699,14 @@ abstract final class ClinicalMetadataRegistry {
       }
     }
     final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty) return null;
+    if (nameKey.isEmpty || _isUrineName(nameKey)) return null;
     final exact = _byExactAlias[nameKey];
     if (exact != null) return exact.criticalBounds;
     return lookup(name: nameKey)?.criticalBounds;
   }
+
+  static bool _isUrineName(String nameLower) =>
+      nameLower.contains('urine') || nameLower.contains('urinary');
 
   static bool isUnitlessAllowed({String? code, String? name}) {
     final rule = lookup(code: code, name: name);
@@ -843,7 +847,7 @@ abstract final class ClinicalMetadataRegistry {
     );
     if (fromCanon == toCanon) {
       if (fromCanon == 'Ratio' && rule == null) {
-        return (value: value, compatible: true);
+        return (value: value, compatible: false);
       }
       return (value: value, compatible: true);
     }
