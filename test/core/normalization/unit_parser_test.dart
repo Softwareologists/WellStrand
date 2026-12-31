@@ -175,4 +175,17 @@ void main() {
       },
     );
   });
+
+  test('reads numbers and ranges of 1000 and more without a comma', () {
+    expect(UnitParser.parseNumericBound('1500').value, 1500);
+    expect(UnitParser.parseNumericBound('1000.5').value, 1000.5);
+    expect(UnitParser.parseNumericBound('1,500').value, 1500);
+    final censored = UnitParser.parseValueWithOptionalUnit('>2000 pg/mL')!;
+    expect((censored.value, censored.unit), (2000, 'pg/mL'));
+
+    final pair = UnitParser.parseReferenceRangeRaw('150000 - 450000 /uL');
+    expect((pair.low, pair.high), (150000, 450000));
+    expect(pair.unitResult.unit, '/uL');
+    expect(UnitParser.parseReferenceRangeRaw('<= 1500 pg/mL').high, 1500);
+  });
 }

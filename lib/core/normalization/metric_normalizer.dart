@@ -6,6 +6,7 @@ import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_catalog.dart';
 import 'package:phr/core/normalization/section_classifier.dart';
+import 'package:phr/core/normalization/non_blood_loinc_codes.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/status_interpretation.dart';
 import 'package:phr/core/normalization/ucum_converter.dart';
@@ -231,10 +232,21 @@ class MetricNormalizer {
     return defined == effective;
   }
 
+  static Specimen _specimenOf(FhirCodeableConcept concept, Specimen stated) {
+    if (stated != Specimen.unknown) return stated;
+    for (final coding in concept.coding) {
+      if (coding.system != loincSystem) continue;
+      final specimen = specimenForCode(coding.code);
+      if (specimen != Specimen.unknown) return specimen;
+    }
+    return Specimen.unknown;
+  }
+
   MetricDefinition? resolveCode(
     FhirCodeableConcept concept, {
     Specimen specimen = Specimen.unknown,
   }) {
+    specimen = _specimenOf(concept, specimen);
     for (final coding in concept.coding) {
       if (coding.system == loincSystem || coding.system == localMetricSystem) {
         final match = _byLoinc[coding.code.toLowerCase()];

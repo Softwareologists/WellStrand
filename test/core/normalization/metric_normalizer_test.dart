@@ -1,10 +1,15 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/clinical_metadata.dart';
+import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/non_blood_loinc_codes.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
 
 void main() {
@@ -532,5 +537,127 @@ void main() {
     );
     expect(potassium.compatible, isTrue);
     expect(potassium.value, closeTo(6.2, 1e-6));
+  });
+
+  test('every bundled LOINC naming a known blood test in another specimen keeps that specimen', () {
+    final kb = LoincKnowledgeBase.parseGzip(
+      File('assets/loinc/loinc_lab_subset.tsv.gz').readAsBytesSync(),
+    );
+    final bloodCodes = {
+      for (final rule in ClinicalMetadataRegistry.rules) ...[
+        rule.primaryCode,
+        ...rule.alternateCodes,
+      ],
+      for (final definition in normalizer.definitions) definition.loincCode,
+    };
+    bool isBlood(LoincTerm term) =>
+        term.specimen == Specimen.blood || term.system.startsWith('PPP');
+    final components = {
+      for (final code in bloodCodes)
+        if (kb.byCode(code) case final term? when isBlood(term)) term.component,
+    }..remove('Glomerular filtration rate');
+
+    final wrong = [
+      for (final term in kb.terms)
+        if (!isBlood(term) &&
+            components.contains(term.component) &&
+            !bloodCodes.contains(term.code) &&
+            specimenForCode(term.code) != term.specimen)
+          '${term.code} ${term.longCommonName}',
+    ];
+    expect(components, hasLength(greaterThan(30)));
+    expect(wrong, isEmpty);
+
+    for (final rule in ClinicalMetadataRegistry.rules) {
+      if (rule.criticalBounds == null) continue;
+      for (final code in [rule.primaryCode, ...rule.alternateCodes]) {
+        final term = kb.byCode(code);
+        if (term == null) continue;
+        expect(isBlood(term), isTrue, reason: '$code is not a blood test');
+        expect(term.system, isNot(contains('BldCo')), reason: code);
+        final unit = term.exampleUcumUnits.firstOrNull;
+        if (unit == null) continue;
+        expect(
+          ClinicalMetadataRegistry.toCanonical(
+            value: 1,
+            unit: unit.startsWith('{') ? 'Ratio' : unit,
+            code: code,
+          ).compatible,
+          isTrue,
+          reason: '$code in $unit cannot be compared with its limits',
+        );
+      }
+    }
+  });
+
+  test('a urine LOINC without a specimen is not stored as the serum test', () {
+    final normalized = normalizer.normalizeObservation(
+      FhirObservation(
+        id: 'u1',
+        patientId: 'p1',
+        code: const FhirCodeableConcept(
+          text: 'Creatinine',
+          coding: [
+            FhirCoding(system: MetricNormalizer.loincSystem, code: '2161-8'),
+          ],
+        ),
+        effectiveDateTime: DateTime.utc(2026, 1, 10),
+        valueQuantity: const FhirQuantity(value: 110, unit: 'mg/dL'),
+        provenance: provenance,
+      ),
+    );
+    expect(normalized.canonicalCode, '2161-8');
+  });
+
+  test('"1" and "Ratio" are one unit only for tests measured as a ratio', () {
+    bool compatible(String from, String to, {String? code, String? name}) =>
+        ClinicalMetadataRegistry.convertValue(
+          value: 1.5,
+          fromUnit: from,
+          toUnit: to,
+          code: code,
+          name: name,
+        ).compatible;
+
+    expect(compatible('1', 'Ratio', code: '6301-6'), isTrue);
+    expect(compatible('1', 'Ratio', name: 'TC/HDL'), isTrue);
+    expect(compatible('1', 'Ratio', code: '2345-7'), isFalse);
+    expect(compatible('1', 'Ratio', code: '33914-3'), isFalse);
+    expect(compatible('1', 'Ratio', code: 'custom:foo'), isFalse);
+    expect(compatible('Ratio', 'ratio', code: 'custom:a_g'), isTrue);
+  });
+
+  test('HDL ratios and non-HDL never resolve to the HDL rule', () {
+    for (final name in [
+      'TC/HDL',
+      'TC:HDL',
+      'Chol/HDL',
+      'Cholesterol/HDL',
+      'LDL/HDL',
+      'LDL / HDL Ratio',
+      'HDL Ratio',
+      'nonhdl',
+      'Non-HDL',
+      'Non\u2013HDL Cholesterol',
+      'NonHDL Cholesterol',
+    ]) {
+      expect(ClinicalMetadataRegistry.isHdl(name: name), isFalse, reason: name);
+      expect(
+        ClinicalMetadataRegistry.polarityFor(name: name),
+        isNot(ClinicalPolarity.lowOnly),
+        reason: name,
+      );
+    }
+    expect(ClinicalMetadataRegistry.isHdl(name: 'HDL-C, Direct'), isTrue);
+  });
+
+  test('a hemoglobin printed in capitals as G/L means grams', () {
+    final converted = normalizer.convertValue(
+      loincCode: '718-7',
+      value: 135,
+      fromUnit: 'G/L',
+      toUnit: 'g/dL',
+    );
+    expect((converted as Success<double>).value, closeTo(13.5, 1e-9));
   });
 }

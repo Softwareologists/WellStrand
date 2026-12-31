@@ -220,14 +220,8 @@ class MetricResolver {
   /// report section gave none.
   static Specimen specimenFromLabel(String label, Specimen specimen) {
     if (specimen != Specimen.unknown) return specimen;
-    final words = normalizeMetricLabel(label).split(' ').toSet();
-    if (words.intersection(_urineWords).isNotEmpty) return Specimen.urine;
-    if (words.intersection(_stoolWords).isNotEmpty) return Specimen.stool;
-    return specimen;
+    return Specimen.namedIn(label);
   }
-
-  static const _urineWords = {'urine', 'urinary', 'ur'};
-  static const _stoolWords = {'stool', 'faecal', 'fecal', 'faeces', 'feces'};
 
   /// The label with specimen prefixes, regional spellings and filler words
   /// removed, as in "S. Haemoglobin level" to "hemoglobin".

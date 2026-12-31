@@ -5,7 +5,6 @@ import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/health_sync/health_data_type_registry.dart';
 import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
-import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
@@ -589,24 +588,13 @@ class FactsDocumentBuilder {
         final allNormalNumeric = lastThree.every(
           (p) => p.status == ResultStatus.normal && p.value != null,
         );
-        final firstUnit = UnitParser.canonicalize(
-          lastThree.first.unit,
-          allowDimensionlessOne: ClinicalMetadataRegistry.isUnitlessAllowed(
+        final sameUnit = lastThree.every(
+          (p) => ClinicalMetadataRegistry.areSameUnit(
+            p.unit,
+            lastThree.first.unit,
             code: entry.key,
             name: latest.canonicalDisplayName,
           ),
-        );
-        final sameUnit = lastThree.every(
-          (p) =>
-              UnitParser.canonicalize(
-                p.unit,
-                allowDimensionlessOne:
-                    ClinicalMetadataRegistry.isUnitlessAllowed(
-                      code: entry.key,
-                      name: latest.canonicalDisplayName,
-                    ),
-              ) ==
-              firstUnit,
         );
         final distinctValues =
             lastThree.first.valueText != lastThree.last.valueText;
@@ -817,23 +805,17 @@ class FactsDocumentBuilder {
     if (a == null || b == null) {
       return const ResultChange(direction: ChangeDirection.same, amount: '');
     }
-    final allowUnitless = ClinicalMetadataRegistry.isUnitlessAllowed(
+    final sameUnit = ClinicalMetadataRegistry.areSameUnit(
+      previous.unit,
+      current.unit,
       code: item.canonicalCode,
       name: item.canonicalDisplayName,
     );
-    final prevUnit = UnitParser.canonicalize(
-      previous.unit,
-      allowDimensionlessOne: allowUnitless,
-    );
-    final currUnit = UnitParser.canonicalize(
-      current.unit,
-      allowDimensionlessOne: allowUnitless,
-    );
-    if (prevUnit == currUnit && previous.valueText == current.valueText) {
+    if (sameUnit && previous.valueText == current.valueText) {
       return const ResultChange(direction: ChangeDirection.same, amount: '');
     }
     double prevInCurr = a;
-    if (prevUnit != currUnit) {
+    if (!sameUnit) {
       final conv = ClinicalMetadataRegistry.convertValue(
         value: a,
         fromUnit: previous.unit,

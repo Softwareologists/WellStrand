@@ -435,10 +435,9 @@ TrajectoryKind computeTrajectory({
 bool _isHba1cMetric(String code, String nameLower) =>
     _hba1cCodes.contains(code) || nameLower.contains('a1c');
 
-bool _isBloodGlucoseMetric(String code, String nameLower) {
-  if (nameLower.contains('urine')) return false;
-  return _bloodGlucoseCodes.contains(code) || nameLower.contains('glucose');
-}
+bool _isBloodGlucoseMetric(String code, String nameLower) =>
+    _bloodGlucoseCodes.contains(code) ||
+    ClinicalMetadataRegistry.isGlucose(code: code, name: nameLower);
 
 TrendDirection _mapTrendDirection(ChangeDirection dir) => switch (dir) {
   ChangeDirection.up => TrendDirection.up,
@@ -805,8 +804,12 @@ UnitComparison areUnitsCanonicallyComparable(
   final cTrim = currUnit.trim();
   if (pTrim.isNotEmpty &&
       cTrim.isNotEmpty &&
-      UnitParser.canonicalize(pTrim, allowDimensionlessOne: true) ==
-          UnitParser.canonicalize(cTrim, allowDimensionlessOne: true)) {
+      ClinicalMetadataRegistry.areSameUnit(
+        pTrim,
+        cTrim,
+        code: canonicalCode,
+        name: nameLower,
+      )) {
     return (prev: prevVal, curr: currVal, comparable: true);
   }
   final pC = ClinicalMetadataRegistry.toCanonical(
@@ -851,14 +854,12 @@ Direction? _assessPreviousOutOfRangeSide(
   );
   final sameUnit = (previousUnit.isNotEmpty || currentUnit.isNotEmpty)
       ? (previousUnit.isNotEmpty && currentUnit.isNotEmpty
-            ? UnitParser.canonicalize(
-                    previousUnit,
-                    allowDimensionlessOne: true,
-                  ) ==
-                  UnitParser.canonicalize(
-                    currentUnit,
-                    allowDimensionlessOne: true,
-                  )
+            ? ClinicalMetadataRegistry.areSameUnit(
+                previousUnit,
+                currentUnit,
+                code: canonicalCode,
+                name: testName,
+              )
             : allowUnitless)
       : true;
   var prevRange = prev.range.trim();
@@ -952,14 +953,14 @@ NonActionableReason _resolveNonActionableReason(
       (direction == Direction.high || s == 'high')) {
     return NonActionableReason.protectiveHighHdl;
   }
-  final isCreat =
-      canonicalCode == '2160-0' ||
-      canonicalCode == '38483-4' ||
-      (nameLower.contains('creatinine') &&
-          !nameLower.contains('clearance') &&
-          !nameLower.contains('ratio') &&
-          !nameLower.contains('urine'));
-  if (isCreat && (direction == Direction.low || s == 'low')) {
+  final isCreatinine =
+      !nameLower.contains('ratio') &&
+      ClinicalMetadataRegistry.lookup(
+            code: canonicalCode,
+            name: nameLower,
+          )?.primaryCode ==
+          '2160-0';
+  if (isCreatinine && (direction == Direction.low || s == 'low')) {
     return NonActionableReason.lowCreatinine;
   }
   return NonActionableReason.nonActionableSide;
@@ -1066,11 +1067,12 @@ NlgChangeDirection _resolveChangeDirection(
     );
     final sameUnit = (previousUnit.isNotEmpty || unit.isNotEmpty)
         ? (previousUnit.isNotEmpty && unit.isNotEmpty
-              ? UnitParser.canonicalize(
-                      previousUnit,
-                      allowDimensionlessOne: true,
-                    ) ==
-                    UnitParser.canonicalize(unit, allowDimensionlessOne: true)
+              ? ClinicalMetadataRegistry.areSameUnit(
+                  previousUnit,
+                  unit,
+                  code: canonicalCode,
+                  name: nameLower,
+                )
               : allowUnitless)
         : true;
     if (sameUnit && rawChange != null) {

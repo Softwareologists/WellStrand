@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/specimen.dart';
@@ -935,4 +936,31 @@ leaf_value=-1.0 2.0
     expect(LoincInt8Index.normalizeUnitToken('lakhs/cumm'), '10*5/ul');
     expect(LoincInt8Index.normalizeUnitToken('gm/dL'), 'g/dl');
   });
+
+  test(
+    'usual labels of tests with panic limits map to a LOINC that carries them',
+    () {
+      for (final label in [
+        'Potassium (K)',
+        'Sodium (Na)',
+        'Total Calcium',
+        'Total CO2',
+        'Magnesium',
+        'PT INR',
+        'Troponin I',
+        'Hematocrit (HCT)',
+      ]) {
+        final code = LoincAliasFastPath.resolve(label: label);
+        expect(
+          ClinicalMetadataRegistry.criticalBoundsFor(code),
+          isNotNull,
+          reason: '$label maps to $code',
+        );
+      }
+      expect(
+        LoincAliasFastPath.resolve(label: 'Total Thyroxine (T4)'),
+        '3026-2',
+      );
+    },
+  );
 }

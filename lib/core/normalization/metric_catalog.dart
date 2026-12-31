@@ -90,10 +90,7 @@ class MetricDefinition {
   );
 
   CriticalBounds? get criticalBounds =>
-      ClinicalMetadataRegistry.criticalBoundsFor(
-        code: loincCode,
-        name: canonicalName,
-      );
+      ClinicalMetadataRegistry.criticalBoundsFor(loincCode);
 }
 
 class MetricCatalog {
@@ -263,7 +260,11 @@ class MetricCatalog {
       displayDecimals: const {'g/dL': 1, 'g/L': 0},
       plausibleCanonicalMin: 3.0,
       plausibleCanonicalMax: 25.0,
-      toCanonicalConverters: {'g/dL': _identity, 'g/L': (v) => v / 10.0},
+      toCanonicalConverters: {
+        'g/dL': _identity,
+        'g/L': (v) => v / 10.0,
+        '10*9/L': (v) => v / 10.0,
+      },
       fromCanonicalConverters: {'g/dL': _identity, 'g/L': (v) => v * 10.0},
     ),
     MetricDefinition(

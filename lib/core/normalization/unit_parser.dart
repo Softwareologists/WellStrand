@@ -270,7 +270,7 @@ abstract final class UnitParser {
   }
 
   static const String _numTokenPart =
-      r'[-+]?(?:\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)';
+      r'[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)';
   static final RegExp _numBoundRegex = RegExp(
     '^\\s*(<=|>=|[<>\\u2264\\u2265])?\\s*($_numTokenPart)(?:\\s*(.+?))?\\s*\$',
   );

@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/non_blood_loinc_codes.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/ucum_converter.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/utils/result.dart';
@@ -24,7 +26,6 @@ class ClinicalMetricRule {
     this.molarMassGPerMol,
     this.allowsUnitless = false,
     this.isHdl = false,
-    this.isUrineOrQualitative = false,
     this.toCanonicalConverters = const {},
     this.fromCanonicalConverters = const {},
   });
@@ -38,7 +39,6 @@ class ClinicalMetricRule {
   final double? molarMassGPerMol;
   final bool allowsUnitless;
   final bool isHdl;
-  final bool isUrineOrQualitative;
   final Map<String, ClinicalUnitConverter> toCanonicalConverters;
   final Map<String, ClinicalUnitConverter> fromCanonicalConverters;
 }
@@ -69,9 +69,12 @@ const Map<String, double> _wbcFactors = {
   '/mm3': 0.001,
 };
 
+/// `10*9/L` is how `G/L` parses. Hemoglobin is never a count, so an all-caps
+/// report means grams.
 const Map<String, double> _hgbFactors = {
   'g/dL': 1.0,
   'g/L': 0.1,
+  '10*9/L': 0.1,
   'mmol/L': 1.6114,
 };
 
@@ -157,7 +160,20 @@ abstract final class ClinicalMetadataRegistry {
     // Glucose
     ClinicalMetricRule(
       primaryCode: '2345-7',
-      alternateCodes: const ['2339-0', '1558-6', '41653-7'],
+      alternateCodes: const [
+        '2339-0',
+        '1558-6',
+        '41653-7',
+        '14743-9',
+        '14749-6',
+        '15074-8',
+        '32016-8',
+        '39480-9',
+        '39481-7',
+        '41651-1',
+        '41652-9',
+        '74774-1',
+      ],
       canonicalUnit: 'mg/dL',
       nameAliases: const [
         'fasting glucose',
@@ -201,7 +217,19 @@ abstract final class ClinicalMetadataRegistry {
     // eGFR
     ClinicalMetricRule(
       primaryCode: '33914-3',
-      alternateCodes: const ['98979-8', '62238-1', '48643-1', '48642-3'],
+      alternateCodes: const [
+        '98979-8',
+        '62238-1',
+        '48643-1',
+        '48642-3',
+        '50044-7',
+        '50210-4',
+        '69405-9',
+        '70969-1',
+        '77147-7',
+        '88293-6',
+        '88294-4',
+      ],
       canonicalUnit: 'mL/min/1.73m2',
       nameAliases: const ['estimated gfr', 'egfr', 'gfr'],
       polarity: ClinicalPolarity.lowOnly,
@@ -213,7 +241,7 @@ abstract final class ClinicalMetadataRegistry {
     // Creatinine (serum)
     ClinicalMetricRule(
       primaryCode: '2160-0',
-      alternateCodes: const ['38483-4'],
+      alternateCodes: const ['38483-4', '14682-9', '21232-4', '59826-8'],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['serum creatinine', 'creatinine'],
       polarity: ClinicalPolarity.highOnly,
@@ -225,6 +253,14 @@ abstract final class ClinicalMetadataRegistry {
     // BUN
     ClinicalMetricRule(
       primaryCode: '3094-0',
+      alternateCodes: const [
+        '6299-2',
+        '14937-7',
+        '59570-2',
+        '12961-9',
+        '12962-7',
+        '12963-5',
+      ],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['blood urea nitrogen', 'bun'],
       polarity: ClinicalPolarity.highOnly,
@@ -235,7 +271,18 @@ abstract final class ClinicalMetadataRegistry {
     // Hemoglobin
     ClinicalMetricRule(
       primaryCode: '718-7',
-      alternateCodes: const ['20509-6'],
+      alternateCodes: const [
+        '20509-6',
+        '14775-1',
+        '30313-1',
+        '30350-3',
+        '30351-1',
+        '30352-9',
+        '55782-7',
+        '59260-0',
+        '76768-1',
+        '76769-9',
+      ],
       canonicalUnit: 'g/dL',
       nameAliases: const ['hemoglobin', 'haemoglobin', 'hgb'],
       polarity: ClinicalPolarity.both,
@@ -246,6 +293,7 @@ abstract final class ClinicalMetadataRegistry {
     // Hematocrit
     ClinicalMetricRule(
       primaryCode: '4544-3',
+      alternateCodes: const ['20570-8', '31100-1', '71833-8'],
       canonicalUnit: '%',
       nameAliases: const ['hematocrit', 'haematocrit', 'hct'],
       polarity: ClinicalPolarity.both,
@@ -263,7 +311,7 @@ abstract final class ClinicalMetadataRegistry {
     // WBC
     ClinicalMetricRule(
       primaryCode: '6690-2',
-      alternateCodes: const ['26464-8'],
+      alternateCodes: const ['26464-8', '49498-9', '804-5'],
       canonicalUnit: '10*3/uL',
       nameAliases: const ['white blood cell count', 'leukocytes', 'wbc'],
       polarity: ClinicalPolarity.both,
@@ -274,7 +322,7 @@ abstract final class ClinicalMetadataRegistry {
     // Platelets
     ClinicalMetricRule(
       primaryCode: '777-3',
-      alternateCodes: const ['26515-7'],
+      alternateCodes: const ['26515-7', '13056-7', '49497-1', '778-1'],
       canonicalUnit: '10*3/uL',
       nameAliases: const ['platelet count', 'platelets', 'plt'],
       polarity: ClinicalPolarity.both,
@@ -285,7 +333,13 @@ abstract final class ClinicalMetadataRegistry {
     // Electrolytes
     ClinicalMetricRule(
       primaryCode: '2823-3',
-      alternateCodes: const ['6298-4'],
+      alternateCodes: const [
+        '6298-4',
+        '32713-0',
+        '39789-3',
+        '39790-1',
+        '41656-0',
+      ],
       canonicalUnit: 'mmol/L',
       nameAliases: const ['potassium'],
       polarity: ClinicalPolarity.both,
@@ -295,7 +349,13 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '2951-2',
-      alternateCodes: const ['2947-0'],
+      alternateCodes: const [
+        '2947-0',
+        '32717-1',
+        '39791-9',
+        '39792-7',
+        '41657-8',
+      ],
       canonicalUnit: 'mmol/L',
       nameAliases: const ['sodium'],
       polarity: ClinicalPolarity.both,
@@ -305,6 +365,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '2075-0',
+      alternateCodes: const ['2069-3', '41649-5', '41650-3', '51590-8'],
       canonicalUnit: 'mmol/L',
       nameAliases: const ['chloride'],
       polarity: ClinicalPolarity.both,
@@ -314,6 +375,24 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '2028-9',
+      alternateCodes: const [
+        '1959-6',
+        '1960-4',
+        '1961-2',
+        '1963-8',
+        '14627-4',
+        '19229-4',
+        '16551-4',
+        '19223-7',
+        '2026-3',
+        '2027-1',
+        '20565-8',
+        '34728-6',
+        '41647-9',
+        '48391-7',
+        '51781-3',
+        '57920-1',
+      ],
       canonicalUnit: 'mmol/L',
       nameAliases: const ['bicarbonate', 'co2'],
       polarity: ClinicalPolarity.both,
@@ -323,6 +402,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '17861-6',
+      alternateCodes: const ['1996-8', '2000-8', '49765-1'],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['calcium'],
       polarity: ClinicalPolarity.both,
@@ -332,6 +412,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '19123-9',
+      alternateCodes: const ['21377-7', '2601-3'],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['magnesium'],
       polarity: ClinicalPolarity.both,
@@ -342,7 +423,7 @@ abstract final class ClinicalMetadataRegistry {
     // Coagulation
     ClinicalMetricRule(
       primaryCode: '6301-6',
-      alternateCodes: const ['34714-6'],
+      alternateCodes: const ['34714-6', '38875-1', '46418-0'],
       canonicalUnit: 'Ratio',
       nameAliases: const ['inr'],
       polarity: ClinicalPolarity.both,
@@ -354,7 +435,20 @@ abstract final class ClinicalMetadataRegistry {
     // Lactate
     ClinicalMetricRule(
       primaryCode: '2524-7',
-      alternateCodes: const ['32693-4'],
+      alternateCodes: const [
+        '32693-4',
+        '14118-4',
+        '19239-3',
+        '19240-1',
+        '2518-9',
+        '2519-7',
+        '30241-4',
+        '30242-2',
+        '32132-3',
+        '32133-1',
+        '51829-0',
+        '59032-3',
+      ],
       canonicalUnit: 'mmol/L',
       nameAliases: const ['lactic acid', 'lactate'],
       polarity: ClinicalPolarity.highOnly,
@@ -366,13 +460,19 @@ abstract final class ClinicalMetadataRegistry {
     const ClinicalMetricRule(
       primaryCode: '9830-1',
       canonicalUnit: 'Ratio',
-      nameAliases: ['total cholesterol/hdl ratio', 'ldl/hdl ratio'],
+      nameAliases: [
+        'cholesterol/hdl',
+        'chol/hdl',
+        'tc/hdl',
+        'tc:hdl',
+        'ldl/hdl',
+      ],
       polarity: ClinicalPolarity.highOnly,
     ),
     ClinicalMetricRule(
       primaryCode: '43396-1',
       canonicalUnit: 'mg/dL',
-      nameAliases: const ['non-hdl cholesterol', 'non hdl cholesterol'],
+      nameAliases: const ['non-hdl', 'non hdl', 'nonhdl'],
       polarity: ClinicalPolarity.highOnly,
       molarMassGPerMol: 386.65,
       toCanonicalConverters: _toConv(_cholesterolFactors),
@@ -409,6 +509,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '2571-8',
+      alternateCodes: const ['12951-0', '14927-8', '3043-7', '70218-3'],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['triglycerides'],
       polarity: ClinicalPolarity.highOnly,
@@ -420,7 +521,7 @@ abstract final class ClinicalMetadataRegistry {
     // Liver & Pancreas
     ClinicalMetricRule(
       primaryCode: '1742-6',
-      alternateCodes: const ['1743-4', '1744-2'],
+      alternateCodes: const ['1743-4', '1744-2', '76625-3'],
       canonicalUnit: 'U/L',
       nameAliases: const ['alt'],
       polarity: ClinicalPolarity.highOnly,
@@ -457,6 +558,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '1975-2',
+      alternateCodes: const ['14631-6', '42719-5'],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['total bilirubin'],
       polarity: ClinicalPolarity.highOnly,
@@ -477,6 +579,7 @@ abstract final class ClinicalMetadataRegistry {
     // Cardiac
     ClinicalMetricRule(
       primaryCode: '10839-9',
+      alternateCodes: const ['42757-5', '49563-0'],
       canonicalUnit: 'ng/mL',
       nameAliases: const ['troponin i', 'troponin'],
       polarity: ClinicalPolarity.highOnly,
@@ -486,6 +589,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '30934-4',
+      alternateCodes: const ['42637-9'],
       canonicalUnit: 'pg/mL',
       nameAliases: const ['nt-probnp', 'bnp'],
       polarity: ClinicalPolarity.highOnly,
@@ -496,6 +600,7 @@ abstract final class ClinicalMetadataRegistry {
     // Thyroid
     ClinicalMetricRule(
       primaryCode: '3016-3',
+      alternateCodes: const ['11579-0', '11580-8', '3015-5'],
       canonicalUnit: 'uIU/mL',
       nameAliases: const ['tsh'],
       polarity: ClinicalPolarity.both,
@@ -505,6 +610,7 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '3024-7',
+      alternateCodes: const ['14920-3', '6892-4'],
       canonicalUnit: 'ng/dL',
       nameAliases: const ['free t4'],
       polarity: ClinicalPolarity.both,
@@ -571,36 +677,31 @@ abstract final class ClinicalMetadataRegistry {
       toCanonicalConverters: _toConv(_percentOnlyFactors),
       fromCanonicalConverters: _fromConv(_percentOnlyFactors),
     ),
-    // Urine / Qualitative codes (excluded from name-fallback critical bounds)
+    // Urine dipstick tests, listed so their names never reach a blood rule.
     const ClinicalMetricRule(
       primaryCode: '5792-7',
       canonicalUnit: '',
       polarity: ClinicalPolarity.both,
-      isUrineOrQualitative: true,
     ),
     const ClinicalMetricRule(
       primaryCode: '5797-6',
       canonicalUnit: '',
       polarity: ClinicalPolarity.both,
-      isUrineOrQualitative: true,
     ),
     const ClinicalMetricRule(
       primaryCode: '5804-0',
       canonicalUnit: '',
       polarity: ClinicalPolarity.both,
-      isUrineOrQualitative: true,
     ),
     const ClinicalMetricRule(
       primaryCode: '5794-3',
       canonicalUnit: '',
       polarity: ClinicalPolarity.both,
-      isUrineOrQualitative: true,
     ),
     const ClinicalMetricRule(
       primaryCode: '5802-4',
       canonicalUnit: '',
       polarity: ClinicalPolarity.both,
-      isUrineOrQualitative: true,
     ),
   ];
 
@@ -611,7 +712,7 @@ abstract final class ClinicalMetadataRegistry {
       _buildSortedAliases();
   static final Map<String, RegExp> _aliasRegexByTerm = {
     for (final (alias, _) in _sortedAliases)
-      alias: RegExp('\\b${RegExp.escape(alias)}\\b', caseSensitive: false),
+      alias: RegExp('\\b${RegExp.escape(alias)}\\b(?!-\\d)'),
   };
 
   static Map<String, ClinicalMetricRule> _buildCodeIndex() {
@@ -646,14 +747,17 @@ abstract final class ClinicalMetadataRegistry {
     return list;
   }
 
+  /// The rule for a test: by its code, or by its name when the code has no
+  /// rule and is not known to come from another specimen than blood.
   static ClinicalMetricRule? lookup({String? code, String? name}) {
-    final codeKey = code?.trim().toLowerCase() ?? '';
-    if (codeKey.isNotEmpty) {
-      final byCode = _byCode[codeKey];
-      if (byCode != null) return byCode;
+    final byCode = _byCode[code?.trim().toLowerCase() ?? ''];
+    if (byCode != null) return byCode;
+    final nameKey = _nameKey(name);
+    if (nameKey.isEmpty ||
+        !_isBloodOrUnknown(specimenForCode(code)) ||
+        !_isBloodOrUnknown(Specimen.namedIn(nameKey))) {
+      return null;
     }
-    final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty || _isUrineName(nameKey)) return null;
     final exact = _byExactAlias[nameKey];
     if (exact != null) return exact;
     for (final (alias, rule) in _sortedAliases) {
@@ -665,69 +769,58 @@ abstract final class ClinicalMetadataRegistry {
     return null;
   }
 
-  static ClinicalMetricRule? lookupByCode(String? code) {
-    final codeKey = code?.trim().toLowerCase() ?? '';
-    if (codeKey.isEmpty) return null;
-    return _byCode[codeKey];
+  static ClinicalPolarity polarityFor({String? code, String? name}) =>
+      lookup(code: code, name: name)?.polarity ?? ClinicalPolarity.both;
+
+  /// Critical bounds apply only to a test identified by its LOINC code. A
+  /// name can cover a different analyte, as in "Ionized Calcium".
+  static CriticalBounds? criticalBoundsFor(String? code) =>
+      _byCode[code?.trim().toLowerCase() ?? '']?.criticalBounds;
+
+  static bool isUnitlessAllowed({String? code, String? name}) =>
+      lookup(code: code, name: name)?.allowsUnitless ?? false;
+
+  static bool isHdl({String? code, String? name}) =>
+      lookup(code: code, name: name)?.isHdl ?? false;
+
+  static bool isGlucose({String? code, String? name}) =>
+      lookup(code: code, name: name)?.primaryCode == '2345-7';
+
+  /// Whether two units mean the same for this test. "1" and "Ratio" are one
+  /// unit only for a test measured as a ratio.
+  static bool areSameUnit(String a, String b, {String? code, String? name}) {
+    final left = UnitParser.canonicalize(a, allowDimensionlessOne: true);
+    final right = UnitParser.canonicalize(b, allowDimensionlessOne: true);
+    return left == right &&
+        _isSameUnit(a.trim(), b.trim(), left, lookup(code: code, name: name));
   }
 
-  static ClinicalPolarity polarityFor({String? code, String? name}) {
-    final codeKey = code?.trim().toLowerCase() ?? '';
-    if (codeKey.isNotEmpty) {
-      final byCode = _byCode[codeKey];
-      if (byCode != null) return byCode.polarity;
-    }
-    final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty || _isUrineName(nameKey)) return ClinicalPolarity.both;
-    final exact = _byExactAlias[nameKey];
-    if (exact != null) return exact.polarity;
-    for (final (alias, rule) in _sortedAliases) {
-      if (_aliasRegexByTerm[alias]!.hasMatch(nameKey)) {
-        if (rule.isHdl && _isExcludedHdlName(nameKey)) continue;
-        return rule.polarity;
-      }
-    }
-    return ClinicalPolarity.both;
-  }
+  static bool _isSameUnit(
+    String a,
+    String b,
+    String canonical,
+    ClinicalMetricRule? rule,
+  ) =>
+      canonical != 'Ratio' ||
+      a.toLowerCase() == b.toLowerCase() ||
+      (rule != null &&
+          (rule.canonicalUnit == 'Ratio' ||
+              rule.toCanonicalConverters.containsKey('Ratio')));
 
-  static CriticalBounds? criticalBoundsFor({String? code, String? name}) {
-    final codeKey = code?.trim().toLowerCase() ?? '';
-    if (codeKey.isNotEmpty) {
-      final byCode = _byCode[codeKey];
-      if (byCode != null) {
-        return byCode.criticalBounds;
-      }
-    }
-    final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty || _isUrineName(nameKey)) return null;
-    final exact = _byExactAlias[nameKey];
-    if (exact != null) return exact.criticalBounds;
-    return lookup(name: nameKey)?.criticalBounds;
-  }
+  static bool _isBloodOrUnknown(Specimen specimen) =>
+      specimen == Specimen.blood || specimen == Specimen.unknown;
 
-  static bool _isUrineName(String nameLower) =>
-      nameLower.contains('urine') || nameLower.contains('urinary');
+  static String _nameKey(String? name) => (name ?? '')
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp('[\u2010-\u2015]'), '-');
 
-  static bool isUnitlessAllowed({String? code, String? name}) {
-    final rule = lookup(code: code, name: name);
-    return rule?.allowsUnitless ?? false;
-  }
+  static final RegExp _hdlExclusionRegex = RegExp(
+    r'\bnon[- ]?hdl|\bratio\b|\w\s*[/:]\s*hdl\b|\bhdl\w*\s*/|\bhdl:\w',
+  );
 
-  static bool isHdl({String? code, String? name}) {
-    final codeKey = code?.trim().toLowerCase() ?? '';
-    if (codeKey.isNotEmpty) {
-      final byCode = _byCode[codeKey];
-      if (byCode != null) return byCode.isHdl;
-    }
-    final nameKey = name?.trim().toLowerCase() ?? '';
-    if (nameKey.isEmpty) return false;
-    return nameKey.contains('hdl') && !_isExcludedHdlName(nameKey);
-  }
-
-  static bool _isExcludedHdlName(String nameLower) =>
-      nameLower.contains('non-hdl') ||
-      nameLower.contains('non hdl') ||
-      nameLower.contains('ratio');
+  static bool _isExcludedHdlName(String nameKey) =>
+      _hdlExclusionRegex.hasMatch(nameKey);
 
   static ClinicalConversion toCanonical({
     required double value,
@@ -846,10 +939,10 @@ abstract final class ClinicalMetadataRegistry {
       allowDimensionlessOne: true,
     );
     if (fromCanon == toCanon) {
-      if (fromCanon == 'Ratio' && rule == null) {
-        return (value: value, compatible: false);
-      }
-      return (value: value, compatible: true);
+      return (
+        value: value,
+        compatible: _isSameUnit(fromTrim, toTrim, fromCanon, rule),
+      );
     }
 
     if (rule != null && rule.canonicalUnit.isNotEmpty) {

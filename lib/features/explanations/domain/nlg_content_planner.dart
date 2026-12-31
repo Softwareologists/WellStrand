@@ -50,10 +50,7 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
 
   final targetUnit = pr.unit.isNotEmpty ? pr.unit : obs.unit;
   double prevInRng;
-  if (targetUnit.isNotEmpty &&
-      obs.previousUnit.isNotEmpty &&
-      UnitParser.canonicalize(obs.previousUnit, allowDimensionlessOne: true) !=
-          UnitParser.canonicalize(targetUnit, allowDimensionlessOne: true)) {
+  if (targetUnit.isNotEmpty && obs.previousUnit.isNotEmpty) {
     final conv = ClinicalMetadataRegistry.convertValue(
       value: prevRaw,
       fromUnit: obs.previousUnit,
@@ -68,10 +65,7 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
   }
 
   double currInRng;
-  if (targetUnit.isNotEmpty &&
-      obs.unit.isNotEmpty &&
-      UnitParser.canonicalize(obs.unit, allowDimensionlessOne: true) !=
-          UnitParser.canonicalize(targetUnit, allowDimensionlessOne: true)) {
+  if (targetUnit.isNotEmpty && obs.unit.isNotEmpty) {
     final conv = ClinicalMetadataRegistry.convertValue(
       value: currRaw,
       fromUnit: obs.unit,
@@ -225,13 +219,7 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
         if (!cmp.comparable) return false;
         final targetUnit = pr.unit.isNotEmpty ? pr.unit : cUnit;
         double pVal;
-        if (targetUnit.isNotEmpty &&
-            pUnit.isNotEmpty &&
-            UnitParser.canonicalize(pUnit, allowDimensionlessOne: true) !=
-                UnitParser.canonicalize(
-                  targetUnit,
-                  allowDimensionlessOne: true,
-                )) {
+        if (targetUnit.isNotEmpty && pUnit.isNotEmpty) {
           final conv = ClinicalMetadataRegistry.convertValue(
             value: pBound.value!,
             fromUnit: pUnit,
@@ -245,13 +233,7 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
           pVal = pBound.value!;
         }
         double cVal;
-        if (targetUnit.isNotEmpty &&
-            cUnit.isNotEmpty &&
-            UnitParser.canonicalize(cUnit, allowDimensionlessOne: true) !=
-                UnitParser.canonicalize(
-                  targetUnit,
-                  allowDimensionlessOne: true,
-                )) {
+        if (targetUnit.isNotEmpty && cUnit.isNotEmpty) {
           final conv = ClinicalMetadataRegistry.convertValue(
             value: cBound.value!,
             fromUnit: cUnit,

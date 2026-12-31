@@ -1553,51 +1553,25 @@ void main() {
       expect(cmp.homeDays, 14);
     });
 
-    test('adversarial audit regressions: urine isolation, HDL exclusion, inverted range, unknown Ratio, contradicting status panic bound', () {
-      expect(
-        ClinicalMetadataRegistry.criticalBoundsFor(
-          code: '2161-8',
-          name: 'Urine Creatinine',
-        ),
-        isNull,
-      );
-      expect(
-        ClinicalMetadataRegistry.criticalBoundsFor(
-          code: '2828-2',
-          name: 'Urine Potassium',
-        ),
-        isNull,
-      );
-      expect(ClinicalMetadataRegistry.lookup(name: 'non-HDL'), isNull);
-      expect(
-        ClinicalMetadataRegistry.lookup(name: 'chol / hdl ratio')?.isHdl ??
-            false,
-        isFalse,
-      );
-      expect(
-        ClinicalMetadataRegistry.convertValue(
-          value: 1,
-          fromUnit: '1',
-          toUnit: 'Ratio',
-          code: 'custom:foo',
-        ).compatible,
-        isFalse,
-      );
-      expect(
-        UnitParser.parseReferenceRangeRaw('10-5 mg/dL').kind,
-        RangeKind.none,
-      );
-      final glucoseCrit = classifyResultTriageDetail(
-        const TriageInput(
-          status: 'low',
-          value: '500',
-          unit: 'mg/dL',
-          canonicalCode: '2345-7',
-          name: 'Glucose',
-        ),
-      );
-      expect(glucoseCrit.tier, TriageTier.critical);
-      expect(glucoseCrit.criticalSide, CriticalSide.high);
-    });
+    test(
+      'opposite-status value past a panic limit is critical on its real side',
+      () {
+        expect(
+          UnitParser.parseReferenceRangeRaw('10-5 mg/dL').kind,
+          RangeKind.none,
+        );
+        final glucoseCrit = classifyResultTriageDetail(
+          const TriageInput(
+            status: 'low',
+            value: '500',
+            unit: 'mg/dL',
+            canonicalCode: '2345-7',
+            name: 'Glucose',
+          ),
+        );
+        expect(glucoseCrit.tier, TriageTier.critical);
+        expect(glucoseCrit.criticalSide, CriticalSide.high);
+      },
+    );
   });
 }

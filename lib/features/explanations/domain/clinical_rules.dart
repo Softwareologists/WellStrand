@@ -249,10 +249,7 @@ TriageDetail classifyResultTriageDetail(TriageInput item) {
     code: code,
     name: nameLower,
   );
-  final bounds = ClinicalMetadataRegistry.criticalBoundsFor(
-    code: code,
-    name: nameLower,
-  );
+  final bounds = ClinicalMetadataRegistry.criticalBoundsFor(code);
 
   if (status == 'normal') {
     if (rawValue != null) {

@@ -37,6 +37,37 @@ enum Specimen {
     return Specimen.other;
   }
 
+  /// The specimen a test name states itself, as in "Glucose, UA" or "CSF
+  /// Protein", or [unknown] when it states none.
+  static Specimen namedIn(String testName) {
+    final lower = testName.toLowerCase();
+    if (_urineMarkRegex.hasMatch(lower)) return Specimen.urine;
+    final words = lower.split(RegExp(r'[^a-z]+')).toSet();
+    if (words.intersection(_urineNameWords).isNotEmpty) return Specimen.urine;
+    if (words.contains('ua') && words.length > 1 && !words.contains('uric')) {
+      return Specimen.urine;
+    }
+    if (words.intersection(_stoolWords).isNotEmpty) return Specimen.stool;
+    if (words.intersection(_otherFluidWords).isNotEmpty) return Specimen.other;
+    return Specimen.unknown;
+  }
+
+  static final _urineMarkRegex = RegExp(r'\(u\)|^u[-.] ?[a-z]');
+  static const _urineNameWords = {..._urineWords, 'urinalysis', 'ur'};
+  static const _otherFluidWords = {
+    'csf',
+    'cerebrospinal',
+    'sweat',
+    'saliva',
+    'semen',
+    'sputum',
+    'synovial',
+    'pleural',
+    'peritoneal',
+    'ascitic',
+    'dialysate',
+  };
+
   static const _bloodWords = {'serum', 'plasma', 'blood', 'venous'};
   static const _urineWords = {'urine', 'urinary'};
   static const _stoolWords = {'stool', 'faeces', 'feces', 'faecal', 'fecal'};
