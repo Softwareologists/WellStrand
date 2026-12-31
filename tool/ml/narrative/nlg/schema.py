@@ -159,6 +159,57 @@ class HomeMetricPolarity(str, Enum):
     NEUTRAL = "neutral"
 
 
+class ClinicalPolarity(str, Enum):
+    HIGH_ONLY = "high_only"
+    LOW_ONLY = "low_only"
+    TWO_SIDED = "two_sided"
+
+
+class RangeKind(str, Enum):
+    NONE = "none"
+    PAIR = "pair"
+    UPPER = "upper"
+    LOWER = "lower"
+
+
+@dataclass(frozen=True)
+class ParsedRange:
+    kind: RangeKind = RangeKind.NONE
+    low: float | None = None
+    high: float | None = None
+    inclusive: bool = True
+    unit: str = ""
+
+
+class TrajectoryKind(str, Enum):
+    NONE = "none"
+    NEWLY_ABNORMAL = "newly_abnormal"
+    WORSENING = "worsening"
+    PARTIAL_IMPROVEMENT = "partial_improvement"
+    PERSISTENT = "persistent"
+    IMPROVED_TO_NORMAL = "improved_to_normal"
+
+
+class HomeMetricKind(str, Enum):
+    BLOOD_PRESSURE = "blood_pressure"
+    DIASTOLIC_BP = "diastolic_bp"
+    RESTING_HR = "resting_hr"
+    WEIGHT = "weight"
+    SLEEP = "sleep"
+    STEPS = "steps"
+    EXERCISE = "exercise"
+    OTHER = "other"
+
+
+class HomeChangeSummaryKind(str, Enum):
+    NONE = "none"
+    SINGLE_WEIGHT = "single_weight"
+    SINGLE_VITAL = "single_vital"
+    SINGLE_MEASUREMENT = "single_measurement"
+    MULTI_VITALS = "multi_vitals"
+    MULTI_MEASUREMENTS = "multi_measurements"
+
+
 @dataclass(frozen=True)
 class AroundContextItem:
     label: str
@@ -209,6 +260,8 @@ class InRangeTrend:
     panel: str = "Other Results"
     canonical_code: str = ""
     points: tuple[TrendPoint, ...] = ()
+    parsed_range: ParsedRange = ParsedRange()
+    polarity: ClinicalPolarity = ClinicalPolarity.TWO_SIDED
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -250,6 +303,7 @@ class HomeMetricChange:
     is_clinically_salient: bool = False
     direction: ChangeDirection = ChangeDirection.SAME
     is_high_acuity_vital: bool = False
+    metric_kind: HomeMetricKind = HomeMetricKind.OTHER
 
     def to_dict(self) -> dict[str, Any]:
         out: dict[str, Any] = {
@@ -409,6 +463,9 @@ class NormalizedObservation:
     is_hba1c: bool = False
     is_blood_glucose: bool = False
     cbc_lineage: CbcLineage = CbcLineage.NONE
+    parsed_range: ParsedRange = ParsedRange()
+    polarity: ClinicalPolarity = ClinicalPolarity.TWO_SIDED
+    trajectory: TrajectoryKind = TrajectoryKind.NONE
 
 
 @dataclass(frozen=True)
@@ -439,6 +496,7 @@ class VisitContentPlan:
     hba1c: Hba1cDiscordance | None = None
     between_visits: tuple[BetweenVisitMetric, ...] = ()
     gaps: tuple[TrackingGap, ...] = ()
+    has_non_actionable_only_labs: bool = False
 
 
 @dataclass(frozen=True)
@@ -540,6 +598,15 @@ class ReportMicroPlan:
 
 
 @dataclass(frozen=True)
+class VisitQuestionPlan:
+    """Single ordered visit question item emitted by Stage 3."""
+
+    cluster: ObservationCluster | None = None
+    extra_slot: VisitExtraSlot | None = None
+    overflow: OverflowPlan | None = None
+
+
+@dataclass(frozen=True)
 class VisitMicroPlan:
     """Stage 3 microplan for visit_prep (strictly <= 4 question slots)."""
 
@@ -557,6 +624,8 @@ class VisitMicroPlan:
     has_non_actionable_only_labs: bool = False
     summary_kind: VisitSummaryKind = VisitSummaryKind.QUIET
     seed: int = 0
+    home_change_summary_kind: HomeChangeSummaryKind = HomeChangeSummaryKind.NONE
+    questions: tuple[VisitQuestionPlan, ...] = ()
 
 
 @dataclass(frozen=True)

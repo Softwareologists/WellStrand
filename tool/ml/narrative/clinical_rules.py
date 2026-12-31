@@ -474,19 +474,154 @@ def _crosses_high_strict(value: float, bound_kind: BoundKind, limit: float) -> b
     return (bound_kind in {"exact", "gte"} and value > limit) or (bound_kind == "gt" and value >= limit)
 
 
+def from_canonical_value(
+    code: str,
+    name_lower: str,
+    canon_value: float,
+    target_unit_lower: str,
+) -> tuple[float, bool]:
+    """Convert canonical conventional value to target unit; handle affine HbA1c inverse."""
+    conv_code = code if code in _UNIT_CONVERTERS_BY_CODE else _NAME_TO_CONV_CODE.get(name_lower, "")
+    unit_norm = normalize_unit(target_unit_lower)
+    if not conv_code or not unit_norm:
+        return canon_value, False
+    if conv_code in {"4548-4", "17856-6"} and unit_norm == "mmol/mol":
+        return (canon_value - 2.152) / 0.09148, True
+    factor = _UNIT_CONVERTERS_BY_CODE[conv_code].get(unit_norm)
+    if factor is None or factor == 0.0:
+        return canon_value, False
+    return canon_value / factor, True
+
+
+def resolve_clinical_polarity(code: str, name_lower: str) -> Literal["high_only", "low_only", "two_sided"]:
+    """Return canonical clinical polarity for an analyte."""
+    if _is_high_only(code, name_lower):
+        return "high_only"
+    if _is_low_only(code, name_lower):
+        return "low_only"
+    return "two_sided"
+
+
+def _build_known_unit_tokens() -> frozenset[str]:
+    tokens: set[str] = {
+        "%",
+        "u/l",
+        "iu/l",
+        "k/ul",
+        "m/ul",
+        "g/dl",
+        "g/l",
+        "mg/dl",
+        "ug/dl",
+        "ug/l",
+        "ng/dl",
+        "ng/ml",
+        "ng/l",
+        "pg/ml",
+        "uiu/ml",
+        "miu/l",
+        "mu/l",
+        "uu/ml",
+        "meq/l",
+        "mmol/l",
+        "umol/l",
+        "pmol/l",
+        "mmol/mol",
+        "ml/min",
+        "ml/min/1.73m2",
+        "10*3/ul",
+        "103/ul",
+        "10e3/ul",
+        "10x3/ul",
+        "10*6/ul",
+        "106/ul",
+        "10e6/ul",
+        "10x6/ul",
+        "10*9/l",
+        "109/l",
+        "10e9/l",
+        "10x9/l",
+        "10*12/l",
+        "1012/l",
+        "10e12/l",
+        "fl",
+        "pg",
+        "mm/hr",
+        "sec",
+        "s",
+        "ratio",
+        "inr",
+        "l/l",
+    }
+    for conv_map in _UNIT_CONVERTERS_BY_CODE.values():
+        tokens.update(conv_map.keys())
+    return frozenset(tokens)
+
+
+_KNOWN_UNIT_TOKENS: frozenset[str] = _build_known_unit_tokens()
+
+
 def _extract_range_unit(range_text: str) -> str:
+    """Extract only a known leading unit token from range tail; ignore qualifiers like `(fasting)`."""
     rng = range_text.strip()
     m = _RANGE_PAIR_RE.match(rng)
     if m:
-        end_idx = m.end(2)
-        return rng[end_idx:].strip()
+        tail = rng[m.end(2) :].strip()
+    else:
+        m_up = _RANGE_UPPER_RE.match(rng)
+        if m_up:
+            tail = rng[m_up.end(2) :].strip()
+        else:
+            m_lo = _RANGE_LOWER_RE.match(rng)
+            if m_lo:
+                tail = rng[m_lo.end(2) :].strip()
+            else:
+                return ""
+    if not tail or tail.startswith("("):
+        return ""
+    # Handle leading compound forms like "10*3/uL (adult)" or "mg/dL fasting" or "% optimal".
+    if tail.startswith("%"):
+        return "%"
+    first_tok = tail.split("(", 1)[0].strip().split()[0].rstrip(",;.")
+    if not first_tok:
+        return ""
+    if normalize_unit(first_tok) in _KNOWN_UNIT_TOKENS:
+        return first_tok
+    # Handle space-separated known unit like "mL/min/1.73 m2"
+    parts = tail.split("(", 1)[0].strip().split()
+    if len(parts) >= 2:
+        joined = "".join(parts[:2]).rstrip(",;.")
+        if normalize_unit(joined) in _KNOWN_UNIT_TOKENS:
+            return f"{parts[0]} {parts[1]}".rstrip(",;.")
+    return ""
+
+
+def parse_reference_range_raw(
+    range_text: str,
+) -> tuple[Literal["none", "pair", "upper", "lower"], float | None, float | None, bool, str]:
+    """Parse reference range into (kind, low, high, inclusive, unit)."""
+    rng = range_text.strip()
+    if not rng:
+        return ("none", None, None, True, "")
+    unit = _extract_range_unit(rng)
+    m = _RANGE_PAIR_RE.match(rng)
+    if m:
+        return (
+            "pair",
+            float(m.group(1).replace(",", "")),
+            float(m.group(2).replace(",", "")),
+            True,
+            unit,
+        )
     m_up = _RANGE_UPPER_RE.match(rng)
     if m_up:
-        return rng[m_up.end(2) :].strip()
+        inclusive = m_up.group(1) in {"<=", "≤"}
+        return ("upper", None, float(m_up.group(2).replace(",", "")), inclusive, unit)
     m_lo = _RANGE_LOWER_RE.match(rng)
     if m_lo:
-        return rng[m_lo.end(2) :].strip()
-    return ""
+        inclusive = m_lo.group(1) in {">=", "≥"}
+        return ("lower", float(m_lo.group(2).replace(",", "")), None, inclusive, unit)
+    return ("none", None, None, True, "")
 
 
 def _convert_value_to_range_unit(
@@ -504,16 +639,25 @@ def _convert_value_to_range_unit(
     if ru_norm == "%":
         if not item_unit:
             return v, True
-        return (v, normalize_unit(item_unit) == "%")
+        if normalize_unit(item_unit) == "%":
+            return v, True
+        # Allow HbA1c mmol/mol -> % via canonical/inverse conversion.
+        v_canon, v_ok = to_canonical_value(code, name_lower, v, item_unit.lower())
+        if v_ok:
+            converted, r_ok = from_canonical_value(code, name_lower, v_canon, "%")
+            if r_ok:
+                return converted, True
+        return v, False
     if not item_unit:
         return v, True
     iu_norm = normalize_unit(item_unit)
     if iu_norm == ru_norm:
         return v, True
     v_canon, v_ok = to_canonical_value(code, name_lower, v, item_unit.lower())
-    r_one_canon, r_ok = to_canonical_value(code, name_lower, 1.0, range_unit.lower())
-    if v_ok and r_ok and r_one_canon != 0.0:
-        return v_canon / r_one_canon, True
+    if v_ok:
+        converted, r_ok = from_canonical_value(code, name_lower, v_canon, range_unit.lower())
+        if r_ok:
+            return converted, True
     return v, False
 
 
@@ -732,20 +876,14 @@ def classify_result_triage_detail(item: dict[str, Any]) -> tuple[TriageTier, Cri
     if status == "high":
         if _is_low_only(code, name_lower):
             if _is_hdl(code, name_lower) and raw_value is not None:
-                # Only treat HDL as safe/non-actionable when upper-bounded <= 100 mg/dL.
-                # Unbounded `>80` could exceed 100 mg/dL and must remain actionable.
+                # Only treat HDL as safe/non-actionable when upper-bounded <= 100 mg/dL
+                # with a compatible unit. Fail safe to actionable otherwise.
                 if bound_kind in {"exact", "lt", "lte"}:
                     canon_hdl, compat = _to_canonical_value(code, name_lower, raw_value, unit_lower)
                     if compat and canon_hdl <= EXTREME_HIGH_HDL_MG_DL:
                         return ("non_actionable_side", None)
-                    if compat and canon_hdl > EXTREME_HIGH_HDL_MG_DL and bound_kind == "exact":
-                        return ("actionable", None)
-                    return ("non_actionable_side", None)
-                canon_hdl, compat = _to_canonical_value(code, name_lower, raw_value, unit_lower)
-                if compat and _crosses_high_strict(canon_hdl, bound_kind, EXTREME_HIGH_HDL_MG_DL):
                     return ("actionable", None)
-                if bound_kind in {"gt", "gte"}:
-                    return ("actionable", None)
+                return ("actionable", None)
             return ("non_actionable_side", None)
         return ("actionable", None)
 

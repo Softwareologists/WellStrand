@@ -12,12 +12,9 @@ from typing import Any
 
 from narrative.clinical_rules import (
     EXTREME_HIGH_HDL_MG_DL,
-    _RANGE_LOWER_RE,
-    _RANGE_PAIR_RE,
-    _RANGE_UPPER_RE,
-    _is_high_only,
-    _is_low_only,
+    from_canonical_value,
     is_hdl,
+    normalize_unit,
     parse_numeric_bound,
     to_canonical_value,
 )
@@ -26,11 +23,12 @@ from narrative.nlg.cause_registry import (
     load_medlineplus_index,
 )
 from narrative.nlg.normalizer import (
-    _are_units_canonically_comparable,
+    are_units_canonically_comparable,
     context_key,
     is_abnormal_vital,
     metric_dedup_key,
     normalize_home_metric,
+    normalize_in_range_trend,
     normalize_observation,
     normalize_visit_change,
     parse_fact_date,
@@ -40,12 +38,14 @@ from narrative.nlg.schema import (
     AroundContextItem,
     BetweenVisitMetric,
     CauseId,
+    ClinicalPolarity,
     Hba1cDiscordance,
     HomeMetricChange,
     HomeMetricPolarity,
     InRangeTrend,
     NormalizedObservation,
     ObservationSourceKind,
+    RangeKind,
     ReportContentPlan,
     Severity,
     TrackingGap,
@@ -67,7 +67,8 @@ def _is_notable_in_range_shift(obs: NormalizedObservation) -> bool:
     """
     if obs.severity != Severity.NORMAL or obs.improved_to_normal or obs.is_qualitative:
         return False
-    if obs.previous_value is None or not obs.range_text:
+    pr = obs.parsed_range
+    if obs.previous_value is None or pr.kind == RangeKind.NONE:
         return False
     prev_raw, p_kind = parse_numeric_bound(obs.previous_value)
     curr_raw, c_kind = parse_numeric_bound(obs.value)
@@ -76,53 +77,52 @@ def _is_notable_in_range_shift(obs: NormalizedObservation) -> bool:
 
     code = obs.canonical_code
     name_l = obs.name.lower()
-    prev, curr, comparable = _are_units_canonically_comparable(
+    prev_canon, curr_canon, comparable = are_units_canonically_comparable(
         code, name_l, prev_raw, obs.previous_unit, curr_raw, obs.unit
     )
-    if not comparable or prev <= 0:
+    if not comparable or prev_canon <= 0:
         return False
-    # Range text is authored in current unit; convert prev into current unit when needed.
-    if obs.previous_unit and obs.unit and obs.previous_unit.strip().lower() != obs.unit.strip().lower():
-        c_one, c_ok = to_canonical_value(code, name_l, 1.0, obs.unit.lower())
-        if not c_ok or c_one == 0.0:
+    # Convert values into the reference range's unit (defaults to current unit when range omits one).
+    target_unit = pr.unit or obs.unit
+    if target_unit and obs.previous_unit and normalize_unit(obs.previous_unit) != normalize_unit(target_unit):
+        prev_in_rng, p_ok = from_canonical_value(code, name_l, prev_canon, target_unit.lower())
+        if not p_ok:
             return False
-        prev_in_curr = prev / c_one
-        curr_in_curr = curr_raw
     else:
-        prev_in_curr = prev_raw
-        curr_in_curr = curr_raw
+        prev_in_rng = prev_raw
+    if target_unit and obs.unit and normalize_unit(obs.unit) != normalize_unit(target_unit):
+        curr_in_rng, c_ok = from_canonical_value(code, name_l, curr_canon, target_unit.lower())
+        if not c_ok:
+            return False
+    else:
+        curr_in_rng = curr_raw
 
-    high_only = _is_high_only(code, name_l)
-    low_only = _is_low_only(code, name_l)
-    rng = obs.range_text.strip()
+    high_only = obs.polarity == ClinicalPolarity.HIGH_ONLY
+    low_only = obs.polarity == ClinicalPolarity.LOW_ONLY
 
-    m_pair = _RANGE_PAIR_RE.match(rng)
-    if m_pair:
-        lo = float(m_pair.group(1).replace(",", ""))
-        hi = float(m_pair.group(2).replace(",", ""))
+    if pr.kind == RangeKind.PAIR and pr.low is not None and pr.high is not None:
+        lo, hi = pr.low, pr.high
         span = hi - lo
         if span <= 0:
             return False
-        if abs(curr_in_curr - prev_in_curr) / span < _NOTABLE_SHIFT_MIN_SPAN_FRAC:
+        if abs(curr_in_rng - prev_in_rng) / span < _NOTABLE_SHIFT_MIN_SPAN_FRAC:
             return False
-        if curr_in_curr < prev_in_curr and not high_only and lo <= curr_in_curr and (curr_in_curr - lo) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * span:
+        if curr_in_rng < prev_in_rng and not high_only and lo <= curr_in_rng and (curr_in_rng - lo) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * span:
             return True
-        if curr_in_curr > prev_in_curr and not low_only and curr_in_curr <= hi and (hi - curr_in_curr) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * span:
+        if curr_in_rng > prev_in_rng and not low_only and curr_in_rng <= hi and (hi - curr_in_rng) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * span:
             return True
         return False
 
-    if abs(curr_in_curr - prev_in_curr) / abs(prev_in_curr) < _NOTABLE_SHIFT_MIN_REL:
+    if prev_in_rng == 0 or abs(curr_in_rng - prev_in_rng) / abs(prev_in_rng) < _NOTABLE_SHIFT_MIN_REL:
         return False
 
-    m_up = _RANGE_UPPER_RE.match(rng)
-    if m_up and not low_only:
-        hi = float(m_up.group(2).replace(",", ""))
-        return hi > 0 and curr_in_curr > prev_in_curr and curr_in_curr <= hi and (hi - curr_in_curr) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * hi
+    if pr.kind == RangeKind.UPPER and pr.high is not None and not low_only:
+        hi = pr.high
+        return hi > 0 and curr_in_rng > prev_in_rng and curr_in_rng <= hi and (hi - curr_in_rng) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * hi
 
-    m_lo = _RANGE_LOWER_RE.match(rng)
-    if m_lo and not high_only:
-        lo = float(m_lo.group(2).replace(",", ""))
-        return lo > 0 and curr_in_curr < prev_in_curr and lo <= curr_in_curr and (curr_in_curr - lo) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * lo
+    if pr.kind == RangeKind.LOWER and pr.low is not None and not high_only:
+        lo = pr.low
+        return lo > 0 and curr_in_rng < prev_in_rng and lo <= curr_in_rng and (curr_in_rng - lo) <= _NOTABLE_SHIFT_MAX_EDGE_FRAC * lo
 
     return False
 
@@ -164,9 +164,9 @@ def _is_favorable_or_midrange_trend(trend: InRangeTrend) -> bool:
     d = trend.direction.strip().lower()
     code = trend.canonical_code.strip()
     name_l = trend.test.strip().lower()
-    if d == "down" and _is_high_only(code, name_l):
+    if d == "down" and trend.polarity == ClinicalPolarity.HIGH_ONLY:
         return True
-    if d == "up" and _is_low_only(code, name_l):
+    if d == "up" and trend.polarity == ClinicalPolarity.LOW_ONLY:
         if is_hdl(code, name_l):
             # Fail safe: only drop upward HDL when upper-bounded <= 100 mg/dL.
             if not trend.points:
@@ -182,23 +182,51 @@ def _is_favorable_or_midrange_trend(trend: InRangeTrend) -> bool:
             return canon_hdl <= EXTREME_HIGH_HDL_MG_DL
         return True
 
-    # Two-sided trends moving toward the reference midpoint and ending >25% away from the target limit.
-    if d in {"up", "down"} and trend.range_text and len(trend.points) >= 2:
-        m_pair = _RANGE_PAIR_RE.match(trend.range_text.strip())
-        if m_pair:
-            lo = float(m_pair.group(1).replace(",", ""))
-            hi = float(m_pair.group(2).replace(",", ""))
-            span = hi - lo
-            if span > 0:
-                p_val, p_kind = parse_numeric_bound(trend.points[0].value)
-                c_val, c_kind = parse_numeric_bound(trend.points[-1].value)
-                if p_val is not None and c_val is not None and p_kind == "exact" and c_kind == "exact":
-                    mid = (lo + hi) / 2.0
-                    moving_toward_mid = abs(c_val - mid) < abs(p_val - mid)
-                    if moving_toward_mid:
-                        edge_dist = (hi - c_val) if d == "up" else (c_val - lo)
-                        if edge_dist > _TREND_MIDRANGE_SAFE_EDGE_FRAC * span:
-                            return True
+    # Two-sided trends moving toward the reference midpoint on the same side of midpoint
+    # and ending >25% away from the target limit. Never suppress midpoint-crossing swings
+    # or adverse moves on one-sided analytes.
+    pr = trend.parsed_range
+    if (
+        trend.polarity == ClinicalPolarity.TWO_SIDED
+        and d in {"up", "down"}
+        and pr.kind == RangeKind.PAIR
+        and pr.low is not None
+        and pr.high is not None
+        and len(trend.points) >= 2
+    ):
+        lo, hi = pr.low, pr.high
+        span = hi - lo
+        if span > 0:
+            p_raw, p_kind = parse_numeric_bound(trend.points[0].value)
+            c_raw, c_kind = parse_numeric_bound(trend.points[-1].value)
+            if p_raw is not None and c_raw is not None and p_kind == "exact" and c_kind == "exact":
+                p_unit = (trend.points[0].unit or trend.unit).strip()
+                c_unit = (trend.points[-1].unit or trend.unit).strip()
+                p_canon, c_canon, comparable = are_units_canonically_comparable(
+                    code, name_l, p_raw, p_unit, c_raw, c_unit
+                )
+                if not comparable:
+                    return False
+                target_unit = pr.unit or c_unit
+                if target_unit and p_unit and normalize_unit(p_unit) != normalize_unit(target_unit):
+                    p_val, p_ok = from_canonical_value(code, name_l, p_canon, target_unit.lower())
+                    if not p_ok:
+                        return False
+                else:
+                    p_val = p_raw
+                if target_unit and c_unit and normalize_unit(c_unit) != normalize_unit(target_unit):
+                    c_val, c_ok = from_canonical_value(code, name_l, c_canon, target_unit.lower())
+                    if not c_ok:
+                        return False
+                else:
+                    c_val = c_raw
+                mid = (lo + hi) / 2.0
+                same_side = (p_val - mid) * (c_val - mid) >= 0
+                moving_toward_mid = abs(c_val - mid) < abs(p_val - mid)
+                if same_side and moving_toward_mid:
+                    edge_dist = (hi - c_val) if d == "up" else (c_val - lo)
+                    if edge_dist > _TREND_MIDRANGE_SAFE_EDGE_FRAC * span:
+                        return True
     return False
 
 
@@ -223,7 +251,7 @@ def determine_report_content(
     outside: list[NormalizedObservation] = []
     non_actionable: list[NormalizedObservation] = []
     improved: list[NormalizedObservation] = []
-    notable_shifts: list[NormalizedObservation] = []
+    normal_candidates: list[NormalizedObservation] = []
     normal_count = 0
     unknown_count = 0
     has_prior = False
@@ -242,10 +270,16 @@ def determine_report_content(
             normal_count += 1
             if obs.improved_to_normal:
                 improved.append(obs)
-            elif not critical and _is_notable_in_range_shift(obs):
-                notable_shifts.append(obs)
+            else:
+                normal_candidates.append(obs)
         else:
             unknown_count += 1
+
+    notable_shifts = (
+        ()
+        if critical
+        else tuple(obs for obs in normal_candidates if _is_notable_in_range_shift(obs))
+    )
 
     # Stage 2 rule: suppress non-actionable notes when actionable abnormal labs exist.
     selected_non_actionable: tuple[NormalizedObservation, ...] = (
@@ -268,7 +302,7 @@ def determine_report_content(
         non_actionable_observations=selected_non_actionable,
         improved_to_normal=tuple(improved),
         around_context=around,
-        notable_in_range_shifts=tuple(notable_shifts),
+        notable_in_range_shifts=notable_shifts,
     )
 
 
@@ -285,6 +319,7 @@ def determine_visit_content(
 
     critical: list[NormalizedObservation] = []
     outside: list[NormalizedObservation] = []
+    non_actionable_count = 0
     change_keys: set[str] = set()
 
     for raw in raw_changes:
@@ -297,11 +332,16 @@ def determine_visit_content(
             critical.append(obs)
         elif obs.severity == Severity.OUTSIDE:
             outside.append(obs)
+        elif obs.severity == Severity.NON_ACTIONABLE:
+            non_actionable_count += 1
 
     unretested: list[NormalizedObservation] = []
     seen_unret: set[str] = set()
     for raw_u in facts.get("unretested", ()):
         obs_u = normalize_observation(raw_u, source_kind=ObservationSourceKind.VISIT_UNRETESTED, mp_index=idx)
+        if obs_u.severity == Severity.NON_ACTIONABLE:
+            non_actionable_count += 1
+            continue
         if obs_u.severity not in {Severity.CRITICAL, Severity.OUTSIDE}:
             continue
         code_k = f"c:{obs_u.canonical_code}" if obs_u.canonical_code else ""
@@ -323,6 +363,7 @@ def determine_visit_content(
 
     has_critical_labs = bool(critical) or any(u.severity == Severity.CRITICAL for u in unretested)
     has_actionable_labs = bool(critical or outside or unretested)
+    has_non_actionable_only_labs = (non_actionable_count > 0) and not has_actionable_labs
 
     raw_hba1c = facts.get("hba1c") if isinstance(facts.get("hba1c"), dict) else None
     hba1c = (
@@ -338,7 +379,7 @@ def determine_visit_content(
             trend
             for raw_t in facts.get("inRangeTrends", ())
             if isinstance(raw_t, dict)
-            and not _is_favorable_or_midrange_trend(trend := InRangeTrend.from_dict(raw_t))
+            and not _is_favorable_or_midrange_trend(trend := normalize_in_range_trend(raw_t))
         )
     )
 
@@ -359,6 +400,11 @@ def determine_visit_content(
         home_changes = all_home_changes
 
     all_home_keys = _expand_bp_coverage({metric_dedup_key(h.metric) for h in all_home_changes})
+    raw_between_keys = {
+        metric_dedup_key(str(b.get("metric", "")))
+        for b in facts.get("betweenVisits", ())
+        if isinstance(b, dict)
+    }
     is_quiet_visit = (
         not has_actionable_labs
         and hba1c is None
@@ -374,9 +420,7 @@ def determine_visit_content(
         if is_quiet_visit
         else ()
     )
-    covered_metric_keys = _expand_bp_coverage(
-        all_home_keys | {metric_dedup_key(b.metric) for b in between_filtered}
-    )
+    covered_metric_keys = _expand_bp_coverage(all_home_keys | raw_between_keys)
     gaps_filtered = (
         ()
         if has_critical_labs
@@ -396,4 +440,5 @@ def determine_visit_content(
         hba1c=hba1c,
         between_visits=between_filtered,
         gaps=gaps_filtered,
+        has_non_actionable_only_labs=has_non_actionable_only_labs,
     )

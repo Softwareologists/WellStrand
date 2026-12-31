@@ -170,7 +170,7 @@ def realize_report(
 
 def _cluster_question_id(cluster: ObservationCluster) -> str:
     codes = ",".join(sorted((o.canonical_code or o.name.lower()) for o in cluster.all_observations))
-    prefix = "notRetested" if cluster.source_kind == "visit_unretested" else "labChange"
+    prefix = "notRetested" if cluster.source_kind == ObservationSourceKind.VISIT_UNRETESTED else "labChange"
     return f"{prefix}:{cluster.cause_id.value}:{codes}"
 
 
@@ -183,7 +183,7 @@ def _realize_visit_cluster(
     obs_all = cluster.all_observations
     compact = cluster.budget == LengthBudget.COMPACT or not cluster.include_values
 
-    if cluster.source_kind == "visit_unretested":
+    if cluster.source_kind == ObservationSourceKind.VISIT_UNRETESTED:
         if len(obs_all) == 1:
             q = strings.visit_single_unretested_question(obs_all[0], frame_index, compact=compact)
             if _word_count(q) > MAX_VISIT_QUESTION_WORDS and not compact:
@@ -225,6 +225,7 @@ def realize_visit_structured(
             has_extra_critical=plan.has_extra_critical_areas,
             has_hba1c_discordance=plan.has_hba1c_discordance,
             has_salient_home_change=plan.has_salient_home_change,
+            home_change_summary_kind=plan.home_change_summary_kind,
         )
     elif plan.summary_kind == VisitSummaryKind.SHIFTS_AND_UNRETESTED:
         summary = strings.visit_shifts_and_unretested_summary(
@@ -233,6 +234,7 @@ def realize_visit_structured(
             plan.has_extra_areas,
             has_hba1c_discordance=plan.has_hba1c_discordance,
             has_salient_home_change=plan.has_salient_home_change,
+            home_change_summary_kind=plan.home_change_summary_kind,
         )
     elif plan.summary_kind == VisitSummaryKind.SHIFTS_ONLY:
         summary = strings.visit_shifts_only_summary(
@@ -240,6 +242,7 @@ def realize_visit_structured(
             plan.has_extra_areas,
             has_hba1c_discordance=plan.has_hba1c_discordance,
             has_salient_home_change=plan.has_salient_home_change,
+            home_change_summary_kind=plan.home_change_summary_kind,
         )
     elif plan.summary_kind == VisitSummaryKind.UNRETESTED_ONLY:
         summary = strings.visit_unretested_only_summary(
@@ -247,12 +250,16 @@ def realize_visit_structured(
             plan.has_extra_areas,
             has_hba1c_discordance=plan.has_hba1c_discordance,
             has_salient_home_change=plan.has_salient_home_change,
+            home_change_summary_kind=plan.home_change_summary_kind,
         )
     elif plan.summary_kind == VisitSummaryKind.HBA1C_ONLY:
         summary = strings.visit_hba1c_only_summary()
     elif plan.summary_kind == VisitSummaryKind.TRENDS_ONLY:
         trends = next(s.trends for s in plan.extra_slots if s.kind == VisitExtraSlotKind.TRENDS)
-        summary = strings.visit_trends_only_summary(trends)
+        summary = strings.visit_trends_only_summary(
+            trends,
+            has_non_actionable_only_labs=plan.has_non_actionable_only_labs,
+        )
     elif plan.summary_kind == VisitSummaryKind.HOMES_ONLY:
         homes = next(s.homes for s in plan.extra_slots if s.kind == VisitExtraSlotKind.HOMES)
         summary = strings.visit_homes_only_summary(
@@ -263,77 +270,74 @@ def realize_visit_structured(
         summary = strings.visit_quiet_summary()
 
     questions: list[VisitQuestionItem] = []
-    slot_idx = 0
-    for cluster in plan.question_clusters:
-        kind = "notRetested" if cluster.source_kind == ObservationSourceKind.VISIT_UNRETESTED else "labChange"
-        text = _realize_visit_cluster(cluster, frame_index=plan.seed + slot_idx, strings=strings)
-        slot_idx += 1
-        questions.append(
-            VisitQuestionItem(
-                id=_cluster_question_id(cluster),
-                kind=kind,
-                text=_ensure_question_mark(text),
-            )
-        )
-
     has_actionable = bool(plan.critical_areas or plan.shift_areas or plan.unretested_areas)
-    for slot in plan.extra_slots:
+    for slot_idx, qplan in enumerate(plan.questions):
         frame = plan.seed + slot_idx
-        slot_idx += 1
-        if slot.kind == VisitExtraSlotKind.HBA1C and slot.hba1c is not None:
-            text = strings.visit_hba1c_question(slot.hba1c, compact=False)
-            if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
-                text = strings.visit_hba1c_question(slot.hba1c, compact=True)
-            qid = f"hba1cDifference:{slot.hba1c.date}"
-            qkind = "hba1cDifference"
-        elif slot.kind == VisitExtraSlotKind.TRENDS:
-            text = strings.visit_trends_question(slot.trends, frame_index=frame, compact=False)
-            if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
-                text = strings.visit_trends_question(slot.trends, frame_index=frame, compact=True)
-            qid = "inRangeTrends:" + ",".join(sorted(t.test.lower() for t in slot.trends))
-            qkind = "inRangeTrend"
-        elif slot.kind == VisitExtraSlotKind.HOMES:
-            text = strings.visit_homes_question(slot.homes, has_actionable=has_actionable, frame_index=frame, compact=False)
-            if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
-                text = strings.visit_homes_question(slot.homes, has_actionable=has_actionable, frame_index=frame, compact=True)
-            qid = "homeMetricChange:" + ",".join(sorted(h.metric.lower() for h in slot.homes))
-            qkind = "homeMetricChange"
-        elif slot.kind == VisitExtraSlotKind.BETWEEN_VISITS:
-            text = strings.visit_between_visits_question(slot.between_visits, compact=False)
-            if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
-                text = strings.visit_between_visits_question(slot.between_visits, compact=True)
-            qid = "betweenVisits"
-            qkind = "betweenVisits"
-        elif slot.kind == VisitExtraSlotKind.GAP and slot.gap is not None:
-            text = strings.visit_gap_question(slot.gap, compact=False)
-            if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
-                text = strings.visit_gap_question(slot.gap, compact=True)
-            qid = f"gap:{slot.gap.metric.lower()}"
-            qkind = "gap"
-        else:
-            text = strings.visit_routine_question()
-            qid = "routine"
-            qkind = "routine"
-        questions.append(VisitQuestionItem(id=qid, kind=qkind, text=_ensure_question_mark(text)))
-
-    # Always emit catch-all overflow questions LAST so they never appear mid-list.
-    for overflow in plan.merged_overflow_plans:
-        codes = sorted(o.canonical_code or o.name.lower() for o in overflow.all_observations)
-        if overflow.shift_observations and not overflow.unretested_observations:
-            qkind = "labChange"
-        elif overflow.unretested_observations and not overflow.shift_observations:
-            qkind = "notRetested"
-        else:
-            qkind = "mixedOverflow"
-        text = strings.visit_overflow_question(overflow, max_words=MAX_VISIT_QUESTION_WORDS)
-        slot_idx += 1
-        questions.append(
-            VisitQuestionItem(
-                id=f"overflow:{overflow.severity.value}:{','.join(codes)}",
-                kind=qkind,
-                text=_ensure_question_mark(text),
+        if qplan.cluster is not None:
+            cluster = qplan.cluster
+            kind = "notRetested" if cluster.source_kind == ObservationSourceKind.VISIT_UNRETESTED else "labChange"
+            text = _realize_visit_cluster(cluster, frame_index=frame, strings=strings)
+            questions.append(
+                VisitQuestionItem(
+                    id=_cluster_question_id(cluster),
+                    kind=kind,
+                    text=_ensure_question_mark(text),
+                )
             )
-        )
+        elif qplan.extra_slot is not None:
+            slot = qplan.extra_slot
+            if slot.kind == VisitExtraSlotKind.HBA1C and slot.hba1c is not None:
+                text = strings.visit_hba1c_question(slot.hba1c, compact=False)
+                if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
+                    text = strings.visit_hba1c_question(slot.hba1c, compact=True)
+                qid = f"hba1cDifference:{slot.hba1c.date}"
+                qkind = "hba1cDifference"
+            elif slot.kind == VisitExtraSlotKind.TRENDS:
+                text = strings.visit_trends_question(slot.trends, frame_index=frame, compact=False)
+                if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
+                    text = strings.visit_trends_question(slot.trends, frame_index=frame, compact=True)
+                qid = "inRangeTrends:" + ",".join(sorted(t.test.lower() for t in slot.trends))
+                qkind = "inRangeTrend"
+            elif slot.kind == VisitExtraSlotKind.HOMES:
+                text = strings.visit_homes_question(slot.homes, has_actionable=has_actionable, frame_index=frame, compact=False)
+                if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
+                    text = strings.visit_homes_question(slot.homes, has_actionable=has_actionable, frame_index=frame, compact=True)
+                qid = "homeMetricChange:" + ",".join(sorted(h.metric.lower() for h in slot.homes))
+                qkind = "homeMetricChange"
+            elif slot.kind == VisitExtraSlotKind.BETWEEN_VISITS:
+                text = strings.visit_between_visits_question(slot.between_visits, compact=False)
+                if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
+                    text = strings.visit_between_visits_question(slot.between_visits, compact=True)
+                qid = "betweenVisits"
+                qkind = "betweenVisits"
+            elif slot.kind == VisitExtraSlotKind.GAP and slot.gap is not None:
+                text = strings.visit_gap_question(slot.gap, compact=False)
+                if _word_count(text) > MAX_VISIT_QUESTION_WORDS:
+                    text = strings.visit_gap_question(slot.gap, compact=True)
+                qid = f"gap:{slot.gap.metric.lower()}"
+                qkind = "gap"
+            else:
+                text = strings.visit_routine_question()
+                qid = "routine"
+                qkind = "routine"
+            questions.append(VisitQuestionItem(id=qid, kind=qkind, text=_ensure_question_mark(text)))
+        elif qplan.overflow is not None:
+            overflow = qplan.overflow
+            codes = sorted(o.canonical_code or o.name.lower() for o in overflow.all_observations)
+            if overflow.shift_observations and not overflow.unretested_observations:
+                qkind = "labChange"
+            elif overflow.unretested_observations and not overflow.shift_observations:
+                qkind = "notRetested"
+            else:
+                qkind = "mixedOverflow"
+            text = strings.visit_overflow_question(overflow, max_words=MAX_VISIT_QUESTION_WORDS)
+            questions.append(
+                VisitQuestionItem(
+                    id=f"overflow:{overflow.severity.value}:{','.join(codes)}",
+                    kind=qkind,
+                    text=_ensure_question_mark(text),
+                )
+            )
 
     return VisitNarrative(summary=summary, questions=tuple(questions))
 

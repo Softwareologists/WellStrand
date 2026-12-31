@@ -105,8 +105,6 @@ MEDLINEPLUS_PAGE_CAUSE_MAP: dict[str, CauseId] = {
     "prothrombin-time-test-and-inr-ptinr": CauseId.COAGULATION,
     "coagulation-factor-tests": CauseId.COAGULATION,
     "d-dimer-test": CauseId.COAGULATION,
-    "c-reactive-protein-crp-test": CauseId.INFLAMMATION_MARKERS,
-    "erythrocyte-sedimentation-rate-esr": CauseId.INFLAMMATION_MARKERS,
     "procalcitonin-test": CauseId.INFLAMMATION_MARKERS,
     "globulin-test": CauseId.HEPATIC_FUNCTION,
     "ferritin-blood-test": CauseId.IRON_STUDIES,
@@ -119,7 +117,7 @@ MEDLINEPLUS_PAGE_CAUSE_MAP: dict[str, CauseId] = {
     "lactate-test": CauseId.METABOLIC_MARKERS,
     "lipase-tests": CauseId.PANCREATIC_ENZYMES,
     "amylase-test": CauseId.PANCREATIC_ENZYMES,
-    "creatine-kinase-test": CauseId.CARDIAC_MARKERS,
+    "creatine-kinase-test": CauseId.OTHER_CLINICAL,
     "hepatitis-testing": CauseId.HEPATIC_FUNCTION,
 }
 
@@ -219,10 +217,25 @@ _CBC_LINEAGE_BY_CODE: dict[str, CbcLineage] = {
     "20509-6": CbcLineage.RBC,
     "4544-3": CbcLineage.RBC,
     "789-8": CbcLineage.RBC,
+    "787-2": CbcLineage.RBC,     # MCV
+    "785-6": CbcLineage.RBC,     # MCH
+    "786-4": CbcLineage.RBC,     # MCHC
+    "788-0": CbcLineage.RBC,     # RDW
     "6690-2": CbcLineage.WBC,
     "26464-8": CbcLineage.WBC,
+    "751-8": CbcLineage.WBC,     # Neutrophils (#)
+    "770-8": CbcLineage.WBC,     # Neutrophils (%)
+    "731-0": CbcLineage.WBC,     # Lymphocytes (#)
+    "736-9": CbcLineage.WBC,     # Lymphocytes (%)
+    "742-7": CbcLineage.WBC,     # Monocytes (#)
+    "5905-5": CbcLineage.WBC,    # Monocytes (%)
+    "711-2": CbcLineage.WBC,     # Eosinophils (#)
+    "713-8": CbcLineage.WBC,     # Eosinophils (%)
+    "704-7": CbcLineage.WBC,     # Basophils (#)
+    "706-2": CbcLineage.WBC,     # Basophils (%)
     "777-3": CbcLineage.PLATELET,
     "26515-7": CbcLineage.PLATELET,
+    "32623-1": CbcLineage.PLATELET,  # MPV
 }
 
 _VITAMIN_SUBGROUP_BY_CODE: dict[str, str] = {
@@ -290,24 +303,6 @@ PANEL_CAUSE_FALLBACK: dict[str, CauseId] = {
     "Urine Analysis": CauseId.URINARY_FINDINGS,
 }
 
-# Compatibility re-exports: English lay phrases moved to `strings.py` (Stage 4)
-# and `resolve_summary_area` moved to `microplanner.py` (Stage 3).
-from narrative.nlg.strings import (  # noqa: E402,F401
-    METRIC_LAY_PHRASE_BY_CODE,
-    METRIC_LAY_PHRASE_BY_NAME,
-    resolve_lay_metric_phrase,
-)
-
-
-def resolve_summary_area(
-    cause_id: CauseId,
-    observations: Sequence[NormalizedObservation],
-) -> SummaryArea:
-    from narrative.nlg.microplanner import resolve_summary_area as _impl
-
-    return _impl(cause_id, observations)
-
-
 def _default_medlineplus_path() -> Path:
     return Path(__file__).resolve().parents[4] / "assets" / "medlineplus" / "lab_tests.json.gz"
 
@@ -344,11 +339,11 @@ class MedlinePlusIndex:
         if cause_a is not None and cause_b is not None:
             if cause_a != cause_b or cause_a == CauseId.OTHER_CLINICAL:
                 return False
-            # Do not equate distinct CBC lineages (RBC vs WBC vs Platelets).
+            # Do not equate distinct or unknown CBC lineages (RBC vs WBC vs Platelets).
             if cause_a == CauseId.HEMATOLOGIC_CELLS:
                 lin_a = _CBC_LINEAGE_BY_CODE.get(code_a, CbcLineage.NONE)
                 lin_b = _CBC_LINEAGE_BY_CODE.get(code_b, CbcLineage.NONE)
-                if lin_a != CbcLineage.NONE and lin_b != CbcLineage.NONE and lin_a != lin_b:
+                if lin_a == CbcLineage.NONE or lin_b == CbcLineage.NONE or lin_a != lin_b:
                     return False
             # Do not equate unrelated vitamins (Vitamin D vs Vitamin B12).
             if cause_a == CauseId.VITAMINS_NUTRIENTS:
@@ -359,7 +354,13 @@ class MedlinePlusIndex:
             return True
         pid_a = self.page_id_for(code_a)
         pid_b = self.page_id_for(code_b)
-        return bool(pid_a and pid_b and pid_a == pid_b)
+        if pid_a and pid_b and pid_a == pid_b:
+            if pid_a == "complete-blood-count-cbc":
+                lin_a = _CBC_LINEAGE_BY_CODE.get(code_a, CbcLineage.NONE)
+                lin_b = _CBC_LINEAGE_BY_CODE.get(code_b, CbcLineage.NONE)
+                return lin_a != CbcLineage.NONE and lin_a == lin_b
+            return True
+        return False
 
 
 @lru_cache(maxsize=2)

@@ -26,7 +26,9 @@ from narrative.nlg.schema import (
     AroundContextItem,
     CauseId,
     Direction,
+    HomeChangeSummaryKind,
     HomeMetricChange,
+    HomeMetricKind,
     InRangeTrend,
     LengthBudget,
     NormalizedObservation,
@@ -45,14 +47,12 @@ from narrative.nlg.schema import (
     VisitExtraSlot,
     VisitExtraSlotKind,
     VisitMicroPlan,
+    VisitQuestionPlan,
     VisitSummaryKind,
 )
 
 MAX_REPORT_HIGHLIGHTS = 5
 MAX_VISIT_QUESTIONS = 4
-MAX_REPORT_BULLET_WORDS = 34
-MAX_VISIT_QUESTION_WORDS = 26
-REPORT_TOTAL_WORD_BUDGET = 124
 MAX_SUMMARY_CRITICAL_AREAS = 3
 MAX_SUMMARY_NONCRIT_AREAS = 4
 MAX_SUMMARY_TRUNCATED_AREAS = 3
@@ -416,114 +416,6 @@ def _build_overflow_plans(clusters: Sequence[ObservationCluster]) -> tuple[Overf
     return tuple(plans)
 
 
-def _estimate_report_cluster_words(
-    cluster: ObservationCluster,
-    *,
-    include_ref: bool,
-    include_lay_gloss: bool,
-) -> int:
-    obs_all = cluster.all_observations
-    if len(obs_all) == 1:
-        o = obs_all[0]
-        base = len(o.name.split()) + (11 if o.previous_value is not None else 8)
-        gloss_extra = 2 if (include_lay_gloss and not o.is_qualitative) else 0
-        ref_extra = 2 if (include_ref and o.range_text and not o.is_qualitative) else 0
-        return base + gloss_extra + ref_extra
-    if all(o.is_qualitative for o in obs_all):
-        return 6 + sum(len(o.name.split()) + 1 for o in obs_all)
-    words = 5
-    for o in obs_all:
-        words += len(o.name.split()) + (5 if o.previous_value is not None else 4)
-        if include_ref and o.range_text and not o.is_qualitative:
-            words += 2
-    return words
-
-
-def _apply_report_budgets(
-    clusters: Sequence[ObservationCluster],
-    *,
-    extra_bullet_words: int,
-) -> tuple[ObservationCluster, ...]:
-    """Drop reference ranges before layperson glosses when estimated report words exceed budget."""
-    budgeted = [
-        replace(
-            c,
-            budget=LengthBudget.STANDARD,
-            include_reference_range=True,
-            include_lay_gloss=True,
-        )
-        for c in clusters
-    ]
-
-    for i, c in enumerate(budgeted):
-        if _estimate_report_cluster_words(c, include_ref=True, include_lay_gloss=True) > MAX_REPORT_BULLET_WORDS:
-            c = replace(c, budget=LengthBudget.COMPACT, include_reference_range=False, include_lay_gloss=True)
-            if (
-                len(c.all_observations) == 1
-                and _estimate_report_cluster_words(c, include_ref=False, include_lay_gloss=True) > MAX_REPORT_BULLET_WORDS
-            ):
-                c = replace(c, include_lay_gloss=False)
-            budgeted[i] = c
-
-    def _total_est() -> int:
-        return (
-            18
-            + extra_bullet_words
-            + sum(
-                _estimate_report_cluster_words(
-                    c,
-                    include_ref=c.include_reference_range,
-                    include_lay_gloss=c.include_lay_gloss,
-                )
-                for c in budgeted
-            )
-        )
-
-    if _total_est() > REPORT_TOTAL_WORD_BUDGET:
-        for i in range(len(budgeted) - 1, -1, -1):
-            c = budgeted[i]
-            if c.severity == Severity.CRITICAL or not c.include_reference_range:
-                continue
-            budgeted[i] = replace(c, budget=LengthBudget.COMPACT, include_reference_range=False)
-            if _total_est() <= REPORT_TOTAL_WORD_BUDGET:
-                break
-
-    if _total_est() > REPORT_TOTAL_WORD_BUDGET:
-        for i in range(len(budgeted) - 1, -1, -1):
-            c = budgeted[i]
-            if c.severity == Severity.CRITICAL or not c.include_lay_gloss or len(c.all_observations) > 1:
-                continue
-            budgeted[i] = replace(c, include_lay_gloss=False)
-            if _total_est() <= REPORT_TOTAL_WORD_BUDGET:
-                break
-
-    return tuple(budgeted)
-
-
-def _estimate_visit_cluster_words(cluster: ObservationCluster, *, include_values: bool) -> int:
-    obs_all = cluster.all_observations
-    if len(obs_all) == 1:
-        o = obs_all[0]
-        extra = 14 if (include_values and o.previous_value is not None) else 10
-        if o.severity == Severity.CRITICAL and o.source_kind == ObservationSourceKind.VISIT_UNRETESTED and o.date:
-            extra += 6
-        return len(o.name.split()) + extra
-    words = 8
-    for o in obs_all:
-        if include_values:
-            words += len(o.name.split()) + (2 if o.is_qualitative else 3)
-        else:
-            words += len(o.name.split()) + 1
-    return words
-
-
-def _apply_visit_budget(cluster: ObservationCluster) -> ObservationCluster:
-    est_with_vals = _estimate_visit_cluster_words(cluster, include_values=True)
-    if est_with_vals <= MAX_VISIT_QUESTION_WORDS:
-        return replace(cluster, budget=LengthBudget.STANDARD, include_values=True)
-    return replace(cluster, budget=LengthBudget.COMPACT, include_values=False)
-
-
 def _group_around_context(items: Sequence[AroundContextItem]) -> tuple[AroundContextGroup, ...]:
     grouped: dict[str, list[AroundContextItem]] = {}
     for it in items[:MAX_AROUND_CONTEXT_ITEMS]:
@@ -541,7 +433,55 @@ def _is_high_acuity_home_slot(slot: VisitExtraSlot) -> bool:
 
 
 def _is_bp_home_metric(item: HomeMetricChange) -> bool:
-    return metric_dedup_key(item.metric) in {"bp", "diastolic_bp"}
+    return item.metric_kind in {HomeMetricKind.BLOOD_PRESSURE, HomeMetricKind.DIASTOLIC_BP}
+
+
+def _salient_slot_rank(slot: VisitExtraSlot) -> int:
+    """Rank salient non-lab slots by clinical acuity (BP > elevated HbA1c > weight/RHR > borderline HbA1c)."""
+    if slot.kind == VisitExtraSlotKind.HOMES and any(
+        _is_bp_home_metric(h) and h.is_clinically_salient for h in slot.homes
+    ):
+        return 0
+    if slot.kind == VisitExtraSlotKind.HBA1C:
+        pct: float | None = None
+        if slot.hba1c is not None and slot.hba1c.hba1c_percent:
+            try:
+                pct = float(slot.hba1c.hba1c_percent.strip().rstrip("%"))
+            except ValueError:
+                pct = None
+        if pct is None or pct >= 6.5:
+            return 1
+        return 3
+    if slot.kind == VisitExtraSlotKind.HOMES and any(
+        h.is_high_acuity_vital and h.is_clinically_salient for h in slot.homes
+    ):
+        return 2
+    return 4
+
+
+def _resolve_home_change_summary_kind(extra_slots: Sequence[VisitExtraSlot]) -> HomeChangeSummaryKind:
+    salient_homes = [
+        h
+        for s in extra_slots
+        if s.kind == VisitExtraSlotKind.HOMES
+        for h in s.homes
+        if h.is_clinically_salient
+    ]
+    if not salient_homes:
+        return HomeChangeSummaryKind.NONE
+    if len(salient_homes) == 1:
+        kind = salient_homes[0].metric_kind
+        if kind == HomeMetricKind.WEIGHT:
+            return HomeChangeSummaryKind.SINGLE_WEIGHT
+        if kind in {HomeMetricKind.BLOOD_PRESSURE, HomeMetricKind.DIASTOLIC_BP, HomeMetricKind.RESTING_HR}:
+            return HomeChangeSummaryKind.SINGLE_VITAL
+        return HomeChangeSummaryKind.SINGLE_MEASUREMENT
+    if all(
+        h.metric_kind in {HomeMetricKind.BLOOD_PRESSURE, HomeMetricKind.DIASTOLIC_BP, HomeMetricKind.RESTING_HR}
+        for h in salient_homes
+    ):
+        return HomeChangeSummaryKind.MULTI_VITALS
+    return HomeChangeSummaryKind.MULTI_MEASUREMENTS
 
 
 def _trend_priority(trend: InRangeTrend, mp_index: MedlinePlusIndex) -> tuple[int, str]:
@@ -589,16 +529,41 @@ def _slice_visit_summary_areas(
             else:
                 flat_unrets.append(a)
 
-    # Check if deduplication actually brought the total back down cleanly.
     if shift_areas and unret_areas:
         n_shift = min(len(flat_shifts), 2)
         n_unret = min(len(flat_unrets), MAX_SUMMARY_TRUNCATED_AREAS - n_shift)
         if n_shift + n_unret < MAX_SUMMARY_TRUNCATED_AREAS:
             n_shift = min(len(flat_shifts), MAX_SUMMARY_TRUNCATED_AREAS - n_unret)
-        return tuple(flat_shifts[:n_shift]), tuple(flat_unrets[:n_unret]), True
+        kept_combined = sorted(
+            [*flat_shifts[:n_shift], *flat_unrets[:n_unret]],
+            key=lambda a: CAUSE_REGISTRY[a.cause_id].priority,
+        )
+        dropped = (
+            n_shift < len(flat_shifts)
+            or n_unret < len(flat_unrets)
+            or len(kept_combined) < len(shift_areas) + len(unret_areas)
+        )
+        if dropped:
+            # Place priority-sorted flattened list in shift_areas so Stage 4 renders clinical priority order;
+            # summary_kind is resolved from pre-slice shift/unretested presence.
+            return tuple(kept_combined), (), True
+        return tuple(flat_shifts[:n_shift]), tuple(flat_unrets[:n_unret]), False
     if flat_shifts:
-        return tuple(flat_shifts[:MAX_SUMMARY_TRUNCATED_AREAS]), (), True
-    return (), tuple(flat_unrets[:MAX_SUMMARY_TRUNCATED_AREAS]), True
+        kept = flat_shifts[:MAX_SUMMARY_TRUNCATED_AREAS]
+        return tuple(kept), (), len(kept) < len(shift_areas)
+    kept = flat_unrets[:MAX_SUMMARY_TRUNCATED_AREAS]
+    return (), tuple(kept), len(kept) < len(unret_areas)
+
+
+def _expand_covered_area_keys(
+    areas: Sequence[SummaryArea],
+) -> set[tuple[CauseId, SummaryAreaKey, tuple[str, ...], bool]]:
+    keys = {_summary_area_identity(a) for a in areas}
+    # LIPID_LEVELS ("cholesterol and triglycerides") covers both single-lipid sub-areas.
+    if any(a.key == SummaryAreaKey.LIPID_LEVELS for a in areas):
+        for sub_key in (SummaryAreaKey.CHOLESTEROL, SummaryAreaKey.TRIGLYCERIDES):
+            keys.add((CauseId.LIPID_METABOLISM, sub_key, (), False))
+    return keys
 
 
 def _resolve_report_summary_kind(
@@ -618,9 +583,6 @@ def _resolve_report_summary_kind(
         return ReportSummaryKind.CRITICAL
     if outside_areas:
         return ReportSummaryKind.OUTSIDE
-    # Notable in-range shifts take precedence over benign non-actionable notes.
-    if notable_shifts:
-        return ReportSummaryKind.NOTABLE_SHIFT
     if non_act_notes and improved:
         return ReportSummaryKind.NON_ACTIONABLE_WITH_IMPROVED
     if non_act_notes:
@@ -633,23 +595,25 @@ def _resolve_report_summary_kind(
         return ReportSummaryKind.NORMAL_WITH_UNKNOWN
     if improved:
         return ReportSummaryKind.IMPROVED
+    if notable_shifts:
+        return ReportSummaryKind.NOTABLE_SHIFT
     return ReportSummaryKind.ALL_NORMAL
 
 
 def _resolve_visit_summary_kind(
     *,
     crit_areas: Sequence[SummaryArea],
-    shift_areas: Sequence[SummaryArea],
-    unret_areas: Sequence[SummaryArea],
+    has_shifts: bool,
+    has_unretested: bool,
     extra_slots: Sequence[VisitExtraSlot],
 ) -> VisitSummaryKind:
     if crit_areas:
         return VisitSummaryKind.CRITICAL
-    if shift_areas and unret_areas:
+    if has_shifts and has_unretested:
         return VisitSummaryKind.SHIFTS_AND_UNRETESTED
-    if shift_areas:
+    if has_shifts:
         return VisitSummaryKind.SHIFTS_ONLY
-    if unret_areas:
+    if has_unretested:
         return VisitSummaryKind.UNRETESTED_ONLY
     if any(s.kind == VisitExtraSlotKind.HBA1C for s in extra_slots):
         return VisitSummaryKind.HBA1C_ONLY
@@ -686,7 +650,7 @@ def plan_report_clusters(
     crit_areas = crit_areas_all[:MAX_SUMMARY_CRITICAL_AREAS]
 
     out_areas_all = _aggregate_summary_areas(outside_clusters)
-    crit_keys = {_summary_area_identity(a) for a in crit_areas_all}
+    crit_keys = _expand_covered_area_keys(crit_areas_all)
     out_areas_distinct = tuple(a for a in out_areas_all if _summary_area_identity(a) not in crit_keys)
     has_extra_out = len(out_areas_distinct) > MAX_SUMMARY_NONCRIT_AREAS
     out_areas = (
@@ -734,32 +698,19 @@ def plan_report_clusters(
         used_slots += 1
 
     notable_shifts: tuple[NormalizedObservation, ...] = ()
-    if (
-        not critical_clusters
-        and content_plan.notable_in_range_shifts
-        and used_slots < MAX_REPORT_HIGHLIGHTS
-    ):
+    if content_plan.notable_in_range_shifts and used_slots < MAX_REPORT_HIGHLIGHTS:
         notable_shifts = content_plan.notable_in_range_shifts
         used_slots += 1
 
     around_groups: tuple[AroundContextGroup, ...] = ()
-    if (
-        content_plan.around_context
-        and bool(kept_clusters or overflow_plans)
-        and not critical_clusters
-        and used_slots < MAX_REPORT_HIGHLIGHTS
-    ):
+    if content_plan.around_context and used_slots < MAX_REPORT_HIGHLIGHTS:
         around_groups = _group_around_context(content_plan.around_context)
         used_slots += 1
 
-    extra_bullet_words = (
-        len(overflow_plans) * 24
-        + len(non_act_notes) * 16
-        + (16 if improved else 0)
-        + (16 if notable_shifts else 0)
-        + (16 if around_groups else 0)
+    budgeted_clusters = tuple(
+        replace(c, budget=LengthBudget.STANDARD, include_reference_range=True, include_lay_gloss=True)
+        for c in kept_clusters
     )
-    budgeted_clusters = _apply_report_budgets(kept_clusters, extra_bullet_words=extra_bullet_words)
 
     summary_kind = _resolve_report_summary_kind(
         total_count=content_plan.total_count,
@@ -856,7 +807,7 @@ def plan_visit_clusters(
     crit_areas = crit_areas_all[:MAX_SUMMARY_CRITICAL_AREAS]
 
     shift_areas_all = _aggregate_summary_areas(out_clusters)
-    crit_keys = {_summary_area_identity(a) for a in crit_areas_all}
+    crit_keys = _expand_covered_area_keys(crit_areas_all)
     shift_areas_dedup = tuple(a for a in shift_areas_all if _summary_area_identity(a) not in crit_keys)
 
     higher_obs_ids = {
@@ -864,7 +815,7 @@ def plan_visit_clusters(
         for c in (*crit_all, *out_clusters)
         for o in c.all_observations
     }
-    higher_area_keys = crit_keys | {_summary_area_identity(a) for a in shift_areas_dedup}
+    higher_area_keys = _expand_covered_area_keys((*crit_areas_all, *shift_areas_dedup))
     unret_grouped: dict[CauseId, list[NormalizedObservation]] = {}
     unret_order: list[CauseId] = []
     for c in unret_out_clusters:
@@ -908,11 +859,18 @@ def plan_visit_clusters(
     if salient_homes:
         salient_slots.append(VisitExtraSlot(kind=VisitExtraSlotKind.HOMES, homes=tuple(salient_homes[:2])))
 
+    salient_slots.sort(key=_salient_slot_rank)
+
     # When >= 3 actionable lab clusters exist, reserve at most 1 non-lab slot,
-    # and only for HbA1c discordance or high-acuity vitals (BP, weight, RHR).
+    # except allow 2 when no critical labs exist and both HbA1c and a high-acuity
+    # home vital (e.g. Stage 2 BP / major weight change) are present.
     if len(raw_actionable) >= 3:
         reservable = [s for s in salient_slots if _is_high_acuity_home_slot(s)]
-        reserve_cap = 1
+        has_crit_raw = any(c.severity == Severity.CRITICAL for c in raw_actionable)
+        if not has_crit_raw and len(reservable) >= 2:
+            reserve_cap = 2
+        else:
+            reserve_cap = 1
     else:
         reservable = salient_slots
         reserve_cap = MAX_SALIENT_NONLAB_SLOTS
@@ -951,7 +909,9 @@ def plan_visit_clusters(
             noncrit_overflow = list(split_noncrit[keep_noncrit:])
         merged_overflow_plans = _build_overflow_plans([*crit_overflow, *noncrit_overflow])
 
-    question_clusters = tuple(_apply_visit_budget(c) for c in kept_clusters)
+    question_clusters = tuple(
+        replace(c, budget=LengthBudget.STANDARD, include_values=True) for c in kept_clusters
+    )
 
     used_slots = len(question_clusters) + len(merged_overflow_plans)
     extra_slots: list[VisitExtraSlot] = []
@@ -1011,12 +971,29 @@ def plan_visit_clusters(
         s.kind == VisitExtraSlotKind.HOMES and any(h.is_clinically_salient for h in s.homes)
         for s in extra_slots
     )
+    home_change_summary_kind = _resolve_home_change_summary_kind(extra_slots)
     summary_kind = _resolve_visit_summary_kind(
         crit_areas=crit_areas,
-        shift_areas=shift_areas,
-        unret_areas=unret_areas,
+        has_shifts=bool(shift_areas_dedup),
+        has_unretested=bool(unret_areas_dedup),
         extra_slots=extra_slots,
     )
+
+    ordered_questions: list[VisitQuestionPlan] = []
+    for c in question_clusters:
+        if c.severity == Severity.CRITICAL:
+            ordered_questions.append(VisitQuestionPlan(cluster=c))
+    for ov in merged_overflow_plans:
+        if ov.severity == Severity.CRITICAL:
+            ordered_questions.append(VisitQuestionPlan(overflow=ov))
+    for c in question_clusters:
+        if c.severity != Severity.CRITICAL:
+            ordered_questions.append(VisitQuestionPlan(cluster=c))
+    for slot in extra_slots:
+        ordered_questions.append(VisitQuestionPlan(extra_slot=slot))
+    for ov in merged_overflow_plans:
+        if ov.severity != Severity.CRITICAL:
+            ordered_questions.append(VisitQuestionPlan(overflow=ov))
 
     seed_parts = [
         f"{o.canonical_code or o.name}:{o.value}:{o.source_kind}"
@@ -1041,6 +1018,9 @@ def plan_visit_clusters(
         has_extra_critical_areas=has_extra_crit,
         has_hba1c_discordance=has_hba1c,
         has_salient_home_change=has_salient_home,
+        has_non_actionable_only_labs=content_plan.has_non_actionable_only_labs,
         summary_kind=summary_kind,
         seed=seed,
+        home_change_summary_kind=home_change_summary_kind,
+        questions=tuple(ordered_questions),
     )

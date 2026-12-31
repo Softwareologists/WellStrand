@@ -14,10 +14,13 @@ from typing import Any
 from narrative.clinical_rules import (
     classify_result_triage_detail,
     compare_value_to_range,
+    from_canonical_value,
     is_hdl,
     is_value_in_range,
     normalize_unit,
     parse_numeric_bound,
+    parse_reference_range_raw,
+    resolve_clinical_polarity,
     to_canonical_value,
 )
 from narrative.nlg.cause_registry import (
@@ -30,13 +33,19 @@ from narrative.nlg.schema import (
     AroundContextItem,
     BoundKind,
     ChangeDirection,
+    ClinicalPolarity,
     Direction,
     HomeMetricChange,
+    HomeMetricKind,
     HomeMetricPolarity,
+    InRangeTrend,
     NonActionableReason,
     NormalizedObservation,
     ObservationSourceKind,
+    ParsedRange,
+    RangeKind,
     Severity,
+    TrajectoryKind,
 )
 
 _FIRST_NUM_RE = re.compile(r"[-+]?\d+(?:,\d{3})*(?:\.\d+)?")
@@ -186,9 +195,97 @@ def _direction_from_delta(delta: float) -> ChangeDirection:
     return ChangeDirection.SAME
 
 
+_HOME_METRIC_KIND_MAP: dict[str, HomeMetricKind] = {
+    "bp": HomeMetricKind.BLOOD_PRESSURE,
+    "diastolic_bp": HomeMetricKind.DIASTOLIC_BP,
+    "rhr": HomeMetricKind.RESTING_HR,
+    "weight": HomeMetricKind.WEIGHT,
+    "sleep": HomeMetricKind.SLEEP,
+    "steps": HomeMetricKind.STEPS,
+    "exercise": HomeMetricKind.EXERCISE,
+}
+
+
+def resolve_home_metric_kind(raw_name: str) -> HomeMetricKind:
+    return _HOME_METRIC_KIND_MAP.get(metric_dedup_key(raw_name), HomeMetricKind.OTHER)
+
+
+def parse_reference_range(range_text: str) -> ParsedRange:
+    kind_s, low, high, inclusive, unit = parse_reference_range_raw(range_text)
+    return ParsedRange(
+        kind=RangeKind(kind_s),
+        low=low,
+        high=high,
+        inclusive=inclusive,
+        unit=unit,
+    )
+
+
+def compute_trajectory(
+    *,
+    severity: Severity,
+    direction: Direction,
+    change_direction: ChangeDirection,
+    previous_value: str | None,
+    previous_was_out_of_range: bool,
+    improved_to_normal: bool,
+    value: str,
+    unit: str,
+    previous_unit: str,
+    is_qualitative: bool,
+) -> TrajectoryKind:
+    if severity == Severity.NORMAL:
+        return TrajectoryKind.IMPROVED_TO_NORMAL if improved_to_normal else TrajectoryKind.NONE
+    if severity not in {Severity.CRITICAL, Severity.OUTSIDE}:
+        return TrajectoryKind.NONE
+    if previous_value is None:
+        return TrajectoryKind.NEWLY_ABNORMAL
+    if is_qualitative:
+        return (
+            TrajectoryKind.NEWLY_ABNORMAL
+            if previous_value.strip().lower() != value.strip().lower()
+            else TrajectoryKind.PERSISTENT
+        )
+    same_unit = not previous_unit or not unit or normalize_unit(previous_unit) == normalize_unit(unit)
+    same_val = (same_unit and previous_value.strip() == value.strip()) or (
+        change_direction == ChangeDirection.SAME
+    )
+    if same_val and previous_was_out_of_range:
+        return TrajectoryKind.PERSISTENT
+    aligned = (
+        (direction == Direction.HIGH and change_direction == ChangeDirection.UP)
+        or (direction == Direction.LOW and change_direction == ChangeDirection.DOWN)
+    )
+    if aligned:
+        return TrajectoryKind.WORSENING
+    partial_improve = (
+        (direction == Direction.HIGH and change_direction == ChangeDirection.DOWN)
+        or (direction == Direction.LOW and change_direction == ChangeDirection.UP)
+    )
+    if partial_improve and (severity == Severity.CRITICAL or previous_was_out_of_range):
+        return TrajectoryKind.PARTIAL_IMPROVEMENT
+    if previous_was_out_of_range:
+        return TrajectoryKind.PERSISTENT
+    return TrajectoryKind.NEWLY_ABNORMAL
+
+
+def normalize_in_range_trend(raw: dict[str, Any]) -> InRangeTrend:
+    """Stage 1: normalize an in-range trend with parsed range and clinical polarity."""
+    trend = InRangeTrend.from_dict(raw)
+    code = trend.canonical_code.strip()
+    name_l = trend.test.strip().lower()
+    return replace(
+        trend,
+        parsed_range=parse_reference_range(trend.range_text),
+        polarity=ClinicalPolarity(resolve_clinical_polarity(code, name_l)),
+    )
+
+
 def normalize_home_metric(item: HomeMetricChange) -> HomeMetricChange:
     """Stage 1: classify home metric direction, polarity, salience, and acuity tier."""
     key = metric_dedup_key(item.metric)
+    metric_kind = _HOME_METRIC_KIND_MAP.get(key, HomeMetricKind.OTHER)
+    item = replace(item, metric_kind=metric_kind)
     high_acuity = key in {"bp", "diastolic_bp", "weight", "rhr"}
 
     if key == "bp" and ("/" in item.current_average or "/" in item.previous_average):
@@ -396,7 +493,7 @@ def _compare_bounds(pv: float, p_kind: BoundKind | str, cv: float, c_kind: Bound
     return None
 
 
-def _are_units_canonically_comparable(
+def are_units_canonically_comparable(
     canonical_code: str,
     name_lower: str,
     prev_val: float,
@@ -416,6 +513,9 @@ def _are_units_canonically_comparable(
     if p_ok and c_ok:
         return p_c, c_c, True
     return prev_val, curr_val, False
+
+
+_are_units_canonically_comparable = are_units_canonically_comparable
 
 
 def _assess_previous_triage(
@@ -449,9 +549,11 @@ def _assess_previous_triage(
             if pv_num is not None:
                 name_l = test_name.strip().lower()
                 p_c, p_ok = to_canonical_value(canonical_code, name_l, pv_num, raw_prev_unit.lower())
-                c_one, c_ok = to_canonical_value(canonical_code, name_l, 1.0, current_unit.lower())
-                if p_ok and c_ok and c_one != 0.0:
-                    prev_probe_val = p_c / c_one
+                if p_ok:
+                    prev_probe_val, c_ok = from_canonical_value(canonical_code, name_l, p_c, current_unit.lower())
+                else:
+                    prev_probe_val, c_ok = pv_num, False
+                if p_ok and c_ok:
                     prefix = {"lt": "<", "lte": "<=", "gt": ">", "gte": ">="}.get(pv_kind, "")
                     prev_probe: dict[str, Any] = {
                         "test": test_name,
@@ -663,8 +765,12 @@ def normalize_observation(
     prev = item.get("previous") if isinstance(item.get("previous"), dict) else None
     prev_val = str(prev["value"]).strip() if prev is not None and prev.get("value") is not None else None
     prev_unit = str(prev.get("unit", "")).strip() if prev is not None else ""
-    if prev is not None and not prev_unit and unit and prev_val is not None:
-        prev_unit = unit
+    if prev is not None and not prev_unit and prev_val is not None:
+        prev_rng_unit = parse_reference_range(str(prev.get("range", "")).strip()).unit
+        if prev_rng_unit:
+            prev_unit = prev_rng_unit
+        elif unit:
+            prev_unit = unit
 
     prev_oor, prev_severity, prev_date = _assess_previous_triage(
         prev,
@@ -694,6 +800,20 @@ def normalize_observation(
         panel,
         direction=direction,
         mp_index=mp_index,
+    )
+    parsed_range = parse_reference_range(range_text)
+    polarity = ClinicalPolarity(resolve_clinical_polarity(canonical_code, name_lower))
+    trajectory = compute_trajectory(
+        severity=severity,
+        direction=direction,
+        change_direction=chg_dir,
+        previous_value=prev_val,
+        previous_was_out_of_range=prev_oor,
+        improved_to_normal=improved,
+        value=value,
+        unit=unit,
+        previous_unit=prev_unit,
+        is_qualitative=is_qual,
     )
     src = ObservationSourceKind(source_kind) if isinstance(source_kind, str) else source_kind
     return NormalizedObservation(
@@ -727,6 +847,9 @@ def normalize_observation(
         is_hba1c=_is_hba1c_metric(canonical_code, name_lower),
         is_blood_glucose=_is_blood_glucose_metric(canonical_code, name_lower),
         cbc_lineage=resolve_cbc_lineage(canonical_code, name),
+        parsed_range=parsed_range,
+        polarity=polarity,
+        trajectory=trajectory,
     )
 
 
@@ -745,6 +868,8 @@ def normalize_visit_change(
     }
     if prev.get("unit"):
         prev_dict["unit"] = prev.get("unit")
+    if prev.get("range"):
+        prev_dict["range"] = prev.get("range")
     raw_ctx = item.get("context")
     ctx_tuple = (
         tuple(str(c).strip() for c in raw_ctx if str(c).strip())
@@ -770,27 +895,6 @@ def normalize_visit_change(
         change_context=ctx_tuple,
     )
 
-
-# Thin compatibility wrappers for Stage 2 planners moved to `content_planner.py`.
-def determine_report_content(
-    facts: dict[str, Any],
-    *,
-    mp_index: MedlinePlusIndex | None = None,
-):
-    from narrative.nlg.content_planner import determine_report_content as _impl
-
-    return _impl(facts, mp_index=mp_index)
-
-
-def determine_visit_content(
-    facts: dict[str, Any],
-    *,
-    mp_index: MedlinePlusIndex | None = None,
-    today: date | None = None,
-):
-    from narrative.nlg.content_planner import determine_visit_content as _impl
-
-    return _impl(facts, mp_index=mp_index, today=today)
 
 _is_abnormal_vital = is_abnormal_vital
 _metric_dedup_key = metric_dedup_key
