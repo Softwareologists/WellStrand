@@ -126,6 +126,10 @@ enum HomeMetricKind {
   bloodPressure,
   diastolicBp,
   restingHr,
+  heartRate,
+  oxygenSaturation,
+  respiratoryRate,
+  bloodGlucose,
   weight,
   sleep,
   steps,
@@ -150,6 +154,9 @@ enum AroundContextMetricKind {
   steps,
   restingHeartRate,
   heartRate,
+  oxygenSaturation,
+  respiratoryRate,
+  bloodGlucose,
   exercise,
   weight,
   cycleDay,
@@ -247,6 +254,7 @@ class AroundContextItem {
   const AroundContextItem({
     required this.label,
     required this.value,
+    this.metricId = '',
     this.window = '',
     this.metricKind = AroundContextMetricKind.other,
     this.windowKind = AroundContextWindowKind.other,
@@ -255,6 +263,7 @@ class AroundContextItem {
 
   final String label;
   final String value;
+  final String metricId;
   final String window;
   final AroundContextMetricKind metricKind;
   final AroundContextWindowKind windowKind;
@@ -315,6 +324,7 @@ class InRangeTrend {
 class NlgHomeMetricChange {
   const NlgHomeMetricChange({
     required this.metric,
+    this.metricId = '',
     this.previousAverage = '',
     this.previousPeriod = '',
     this.currentAverage = '',
@@ -328,6 +338,7 @@ class NlgHomeMetricChange {
   });
 
   final String metric;
+  final String metricId;
   final String previousAverage;
   final String previousPeriod;
   final String currentAverage;
@@ -347,6 +358,7 @@ class NlgHomeMetricChange {
     HomeMetricKind? metricKind,
   }) => NlgHomeMetricChange(
     metric: metric,
+    metricId: metricId,
     previousAverage: previousAverage,
     previousPeriod: previousPeriod,
     currentAverage: currentAverage,
@@ -414,6 +426,7 @@ class Hba1cDiscordance {
 class BetweenVisitMetric {
   const BetweenVisitMetric({
     required this.metric,
+    this.metricId = '',
     this.average = '',
     this.unit = '',
     this.days,
@@ -423,6 +436,7 @@ class BetweenVisitMetric {
   });
 
   final String metric;
+  final String metricId;
   final String average;
   final String unit;
   final int? days;
@@ -434,11 +448,13 @@ class BetweenVisitMetric {
 class TrackingGap {
   const TrackingGap({
     required this.metric,
+    this.metricId = '',
     this.lastReading = '',
     this.metricKind = HomeMetricKind.other,
   });
 
   final String metric;
+  final String metricId;
   final String lastReading;
   final HomeMetricKind metricKind;
 }

@@ -353,7 +353,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
       if (obs.direction != Direction.high && obs.direction != Direction.low) {
         variant = 'other';
       } else if (obs.previousValue != null &&
-          obs.trajectory == TrajectoryKind.worsening) {
+          (obs.trajectory == TrajectoryKind.worsening ||
+              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                  ((obs.direction == Direction.high &&
+                          obs.changeDirection == NlgChangeDirection.up) ||
+                      (obs.direction == Direction.low &&
+                          obs.changeDirection == NlgChangeDirection.down))))) {
         variant = obs.direction == Direction.high
             ? (obs.changeDirection == NlgChangeDirection.up
                   ? 'worseningUp'
@@ -452,7 +457,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
       variant = obs.direction == Direction.high
           ? 'persistentHigh'
           : 'persistentLow';
-    } else if (obs.trajectory == TrajectoryKind.worsening &&
+    } else if ((obs.trajectory == TrajectoryKind.worsening ||
+            (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                ((obs.direction == Direction.high &&
+                        obs.changeDirection == NlgChangeDirection.up) ||
+                    (obs.direction == Direction.low &&
+                        obs.changeDirection == NlgChangeDirection.down)))) &&
         obs.previousValue != null &&
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       variant = obs.direction == Direction.high
@@ -902,7 +912,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
         variant = 'other';
       } else if (obs.previousValue != null &&
           !compact &&
-          obs.trajectory == TrajectoryKind.worsening) {
+          (obs.trajectory == TrajectoryKind.worsening ||
+              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                  ((obs.direction == Direction.high &&
+                          obs.changeDirection == NlgChangeDirection.up) ||
+                      (obs.direction == Direction.low &&
+                          obs.changeDirection == NlgChangeDirection.down))))) {
         variant = obs.direction == Direction.high
             ? (obs.changeDirection == NlgChangeDirection.up
                   ? 'worseningUp$parity'
@@ -994,7 +1009,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
     }
 
     final val = formatValueUnit(obs.value, obs.unit, locale: locale);
-    if (obs.trajectory == TrajectoryKind.worsening &&
+    if ((obs.trajectory == TrajectoryKind.worsening ||
+            (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                ((obs.direction == Direction.high &&
+                        obs.changeDirection == NlgChangeDirection.up) ||
+                    (obs.direction == Direction.low &&
+                        obs.changeDirection == NlgChangeDirection.down)))) &&
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       final hasSpan = !compact && obs.previousValue != null;
       final span = hasSpan

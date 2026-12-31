@@ -449,6 +449,10 @@ CanonicalConversion toCanonicalValue(
       ? code
       : (_nameToConvCode[nameLower] ?? '');
   final unitNorm = normalizeUnit(unitLower);
+  if (unitNorm.isEmpty &&
+      (code == '6301-6' || code == '34714-6' || nameLower == 'inr')) {
+    return (value: value, compatible: true);
+  }
   if (convCode.isEmpty || unitNorm.isEmpty) {
     return (value: value, compatible: false);
   }
@@ -543,12 +547,18 @@ Set<String> _buildKnownUnitTokens() {
     'g/dl',
     'g/l',
     'mg/dl',
+    'mg/l',
     'ug/dl',
     'ug/l',
+    'ug/ml',
     'ng/dl',
     'ng/ml',
     'ng/l',
     'pg/ml',
+    'mg/g',
+    'mg/mmol',
+    'mmhg',
+    'mm[hg]',
     'uiu/ml',
     'miu/l',
     'mu/l',
@@ -556,6 +566,7 @@ Set<String> _buildKnownUnitTokens() {
     'meq/l',
     'mmol/l',
     'umol/l',
+    'nmol/l',
     'pmol/l',
     'mmol/mol',
     'ml/min',
@@ -895,15 +906,18 @@ TriageDetail classifyResultTriageDetail(Map<String, Object?> item) {
   final boundKind = bound.boundKind;
 
   if (status == 'normal') {
-    if (rawValue != null && rangeText.isNotEmpty) {
-      final inRng = isValueInRange(
-        item['value'],
-        rangeText,
-        unit: unitLower,
-        code: code,
-        nameLower: nameLower,
-      );
-      if (inRng == false) {
+    if (rawValue != null) {
+      final shouldCheckCritical = rangeText.isEmpty
+          ? true
+          : isValueInRange(
+                  item['value'],
+                  rangeText,
+                  unit: unitLower,
+                  code: code,
+                  nameLower: nameLower,
+                ) ==
+                false;
+      if (shouldCheckCritical) {
         final bounds = _lookupCriticalBounds(code, nameLower);
         if (bounds != null) {
           final (critLow, critHigh) = bounds;
@@ -995,6 +1009,26 @@ TriageDetail classifyResultTriageDetail(Map<String, Object?> item) {
           nameLower: nameLower,
         );
         if (conv.compatible && conv.value >= parsed.low!) {
+          return (tier: TriageTier.normal, criticalSide: null);
+        }
+      }
+    }
+    if (inRng == null &&
+        _isHighOnly(code, nameLower) &&
+        (boundKind == BoundKind.lt || boundKind == BoundKind.lte)) {
+      final parsed = parseReferenceRangeRaw(rangeText);
+      if (parsed.kind == RangeKind.pair &&
+          parsed.low != null &&
+          parsed.low! <= 0 &&
+          parsed.high != null) {
+        final conv = _convertValueToRangeUnit(
+          rawValue,
+          unitLower,
+          parsed.unit,
+          code: code,
+          nameLower: nameLower,
+        );
+        if (conv.compatible && conv.value <= parsed.high!) {
           return (tier: TriageTier.normal, criticalSide: null);
         }
       }

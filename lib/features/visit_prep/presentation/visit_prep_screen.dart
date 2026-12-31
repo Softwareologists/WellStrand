@@ -682,7 +682,9 @@ class _SavedVisits extends StatelessWidget {
 /// The same mapping the report detail screen applies to an interpretation.
 ObservationInterpretation? _interpretationOf(ResultStatus status) =>
     switch (status) {
+      ResultStatus.criticalLow => ObservationInterpretation.criticalLow,
       ResultStatus.low => ObservationInterpretation.low,
+      ResultStatus.criticalHigh => ObservationInterpretation.criticalHigh,
       ResultStatus.high => ObservationInterpretation.high,
       ResultStatus.abnormal => ObservationInterpretation.abnormal,
       ResultStatus.normal => ObservationInterpretation.normal,

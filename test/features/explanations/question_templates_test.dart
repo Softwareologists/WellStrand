@@ -49,7 +49,7 @@ void main() {
     );
   });
 
-  test('not-retested waits 90 days', () async {
+  test('not-retested waits 90 days for pre-period labs', () async {
     await fx.labResult(
       'Hemoglobin',
       DateTime(2026, 1, 1),
@@ -58,7 +58,7 @@ void main() {
       low: 12,
       high: 16,
     );
-    final start = DateTime(2025, 12, 1);
+    final start = DateTime(2026, 2, 1);
     final end = DateTime(2026, 6, 1);
 
     expect(await questions(start, end, DateTime(2026, 1, 1 + 89)), [
@@ -67,6 +67,25 @@ void main() {
     final after90 = await questions(start, end, DateTime(2026, 1, 1 + 91));
     expect(after90.single, contains('hemoglobin'));
     expect(after90.single, contains('11.2 g/dL'));
+  });
+
+  test('a new single-reading abnormal lab in the visit period surfaces immediately', () async {
+    await fx.labResult(
+      'Hemoglobin',
+      DateTime(2026, 11, 10),
+      11.2,
+      'g/dL',
+      low: 12,
+      high: 16,
+    );
+
+    final asked = await questions(
+      DateTime(2026, 10, 1),
+      DateTime(2026, 11, 20),
+      DateTime(2026, 11, 20),
+    );
+    expect(asked.single, contains('hemoglobin'));
+    expect(asked.single, contains('11.2 g/dL'));
   });
 
   test(
@@ -131,16 +150,17 @@ void main() {
       await fx.home('blood_glucose', DateTime(2026, 11, 10 - day, 8), 110);
     }
 
+    final asked = await questions(
+      DateTime(2026, 10, 1),
+      DateTime(2026, 11, 20),
+      DateTime(2026, 11, 20),
+    );
     expect(
-      await questions(
-        DateTime(2026, 10, 1),
-        DateTime(2026, 11, 20),
-        DateTime(2026, 11, 20),
-      ),
-      [
+      asked,
+      contains(
         'My HbA1c of 7.0% points to an average glucose around 154 mg/dL, '
-            'while my 90-day home average is 110 mg/dL — why might they differ?',
-      ],
+        'while my 90-day home average is 110 mg/dL — why might they differ?',
+      ),
     );
   });
 

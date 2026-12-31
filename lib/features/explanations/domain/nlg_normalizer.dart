@@ -128,12 +128,42 @@ double? _extractFloat(String raw) {
   return double.tryParse(m.group(0)!.replaceAll(',', ''));
 }
 
-String metricDedupKey(String rawName) {
+String metricDedupKey(String rawName, {String metricId = ''}) {
+  switch (metricId.trim().toLowerCase()) {
+    case 'steps':
+      return 'steps';
+    case 'sleep_duration':
+      return 'sleep';
+    case 'body_weight':
+      return 'weight';
+    case 'resting_heart_rate':
+      return 'rhr';
+    case 'heart_rate':
+      return 'hr';
+    case 'oxygen_saturation':
+      return 'spo2';
+    case 'respiratory_rate':
+      return 'resp_rate';
+    case 'blood_glucose':
+      return 'blood_glucose';
+    case 'exercise_minutes':
+      return 'exercise';
+    case 'blood_pressure_diastolic':
+      return 'diastolic_bp';
+    case 'blood_pressure_systolic':
+      return 'bp';
+  }
   final n = rawName.trim().toLowerCase();
   if (n.contains('step')) return 'steps';
   if (n.contains('sleep')) return 'sleep';
   if (n.contains('weight')) return 'weight';
-  if (n.contains('resting heart') || n == 'heart rate') return 'rhr';
+  if (n.contains('resting heart')) return 'rhr';
+  if (n == 'heart rate' || n.contains('heart rate (daily average)')) {
+    return 'hr';
+  }
+  if (n.contains('oxygen saturation') || n.contains('spo2')) return 'spo2';
+  if (n.contains('respiratory rate')) return 'resp_rate';
+  if (n.contains('blood glucose') || n == 'glucose') return 'blood_glucose';
   if (n.contains('exercise')) return 'exercise';
   if (n.contains('diastolic')) return 'diastolic_bp';
   if (n.contains('blood pressure') ||
@@ -144,11 +174,11 @@ String metricDedupKey(String rawName) {
   return n;
 }
 
-String contextKey(String rawLabel) {
+String contextKey(String rawLabel, {String metricId = ''}) {
   final n = rawLabel.trim().toLowerCase();
   if (n.contains('cycle day') || n == 'cycle') return 'cycle_day';
   if (n.contains('rhr')) return 'rhr';
-  final key = metricDedupKey(rawLabel);
+  final key = metricDedupKey(rawLabel, metricId: metricId);
   return key == 'diastolic_bp' ? 'bp' : key;
 }
 
@@ -156,16 +186,47 @@ const Map<String, HomeMetricKind> _homeMetricKindMap = {
   'bp': HomeMetricKind.bloodPressure,
   'diastolic_bp': HomeMetricKind.diastolicBp,
   'rhr': HomeMetricKind.restingHr,
+  'hr': HomeMetricKind.heartRate,
+  'spo2': HomeMetricKind.oxygenSaturation,
+  'resp_rate': HomeMetricKind.respiratoryRate,
+  'blood_glucose': HomeMetricKind.bloodGlucose,
   'weight': HomeMetricKind.weight,
   'sleep': HomeMetricKind.sleep,
   'steps': HomeMetricKind.steps,
   'exercise': HomeMetricKind.exercise,
 };
 
-HomeMetricKind resolveHomeMetricKind(String rawName) =>
-    _homeMetricKindMap[metricDedupKey(rawName)] ?? HomeMetricKind.other;
+HomeMetricKind resolveHomeMetricKind(String rawName, {String metricId = ''}) =>
+    _homeMetricKindMap[metricDedupKey(rawName, metricId: metricId)] ??
+    HomeMetricKind.other;
 
-AroundContextMetricKind resolveAroundContextMetricKind(String label) {
+AroundContextMetricKind resolveAroundContextMetricKind(
+  String label, {
+  String metricId = '',
+}) {
+  switch (metricId.trim().toLowerCase()) {
+    case 'sleep_duration':
+      return AroundContextMetricKind.sleep;
+    case 'blood_pressure_systolic':
+    case 'blood_pressure_diastolic':
+      return AroundContextMetricKind.bloodPressure;
+    case 'steps':
+      return AroundContextMetricKind.steps;
+    case 'resting_heart_rate':
+      return AroundContextMetricKind.restingHeartRate;
+    case 'heart_rate':
+      return AroundContextMetricKind.heartRate;
+    case 'oxygen_saturation':
+      return AroundContextMetricKind.oxygenSaturation;
+    case 'respiratory_rate':
+      return AroundContextMetricKind.respiratoryRate;
+    case 'blood_glucose':
+      return AroundContextMetricKind.bloodGlucose;
+    case 'exercise_minutes':
+      return AroundContextMetricKind.exercise;
+    case 'body_weight':
+      return AroundContextMetricKind.weight;
+  }
   final ll = label.trim().toLowerCase();
   if (ll.contains('sleep')) return AroundContextMetricKind.sleep;
   if (ll.contains('blood pressure')) {
@@ -176,6 +237,15 @@ AroundContextMetricKind resolveAroundContextMetricKind(String label) {
     return AroundContextMetricKind.restingHeartRate;
   }
   if (ll.contains('heart rate')) return AroundContextMetricKind.heartRate;
+  if (ll.contains('oxygen saturation') || ll.contains('spo2')) {
+    return AroundContextMetricKind.oxygenSaturation;
+  }
+  if (ll.contains('respiratory rate')) {
+    return AroundContextMetricKind.respiratoryRate;
+  }
+  if (ll.contains('blood glucose')) {
+    return AroundContextMetricKind.bloodGlucose;
+  }
   if (ll.contains('exercise')) return AroundContextMetricKind.exercise;
   if (ll.contains('weight')) return AroundContextMetricKind.weight;
   if (ll.contains('cycle day')) return AroundContextMetricKind.cycleDay;
@@ -224,8 +294,9 @@ QualitativeGradeKind resolveQualitativeGrade(String value) =>
 AroundContextItem normalizeAroundContextItem(Map<String, Object?> raw) {
   final label = (raw['label'] ?? '').toString();
   final value = (raw['value'] ?? '').toString();
+  final metricId = (raw['metricId'] ?? '').toString();
   final window = (raw['window'] ?? '').toString();
-  final metricKind = resolveAroundContextMetricKind(label);
+  final metricKind = resolveAroundContextMetricKind(label, metricId: metricId);
   final windowKind = resolveAroundContextWindowKind(window);
   final normalizedValue = metricKind == AroundContextMetricKind.cycleDay
       ? value.replaceFirst(_dayPrefixRe, '').trim()
@@ -233,6 +304,7 @@ AroundContextItem normalizeAroundContextItem(Map<String, Object?> raw) {
   return AroundContextItem(
     label: label,
     value: value,
+    metricId: metricId,
     window: window,
     metricKind: metricKind,
     windowKind: windowKind,
@@ -242,6 +314,7 @@ AroundContextItem normalizeAroundContextItem(Map<String, Object?> raw) {
 
 BetweenVisitMetric normalizeBetweenVisitMetric(Map<String, Object?> raw) {
   final metric = (raw['metric'] ?? '').toString();
+  final metricId = (raw['metricId'] ?? '').toString();
   final daysRaw = raw['days'];
   int? days;
   if (daysRaw != null && daysRaw.toString().trim().isNotEmpty) {
@@ -249,26 +322,29 @@ BetweenVisitMetric normalizeBetweenVisitMetric(Map<String, Object?> raw) {
   }
   return BetweenVisitMetric(
     metric: metric,
+    metricId: metricId,
     average: (raw['average'] ?? '').toString(),
     unit: (raw['unit'] ?? '').toString(),
     days: days,
     minValue: (raw['min'] ?? '').toString(),
     maxValue: (raw['max'] ?? '').toString(),
-    metricKind: resolveHomeMetricKind(metric),
+    metricKind: resolveHomeMetricKind(metric, metricId: metricId),
   );
 }
 
 TrackingGap normalizeTrackingGap(Map<String, Object?> raw) {
   final metric = (raw['metric'] ?? '').toString();
+  final metricId = (raw['metricId'] ?? '').toString();
   return TrackingGap(
     metric: metric,
+    metricId: metricId,
     lastReading: (raw['lastReading'] ?? '').toString(),
-    metricKind: resolveHomeMetricKind(metric),
+    metricKind: resolveHomeMetricKind(metric, metricId: metricId),
   );
 }
 
 bool isAbnormalVital(AroundContextItem item) {
-  final key = metricDedupKey(item.label);
+  final key = metricDedupKey(item.label, metricId: item.metricId);
   final val = item.value.trim();
   if (val.isEmpty) return false;
   if (key == 'bp' || key == 'diastolic_bp') {
@@ -286,6 +362,12 @@ bool isAbnormalVital(AroundContextItem item) {
   final num = _extractFloat(val);
   if (num == null) return false;
   if (key == 'rhr') return num >= 100.0 || num < 50.0;
+  if (key == 'spo2') return num < 94.0;
+  if (key == 'resp_rate') return num < 12.0 || num > 20.0;
+  if (key == 'blood_glucose') {
+    final mgDl = val.toLowerCase().contains('mmol') ? num * 18.0182 : num;
+    return mgDl < 70.0 || mgDl >= 180.0;
+  }
   if (key == 'sleep') {
     final hrs = val.toLowerCase().contains('min') ? num / 60.0 : num;
     return hrs < 6.0 || hrs > 10.0;
@@ -355,7 +437,11 @@ TrajectoryKind computeTrajectory({
           changeDirection == NlgChangeDirection.up) ||
       (direction == Direction.low &&
           changeDirection == NlgChangeDirection.down);
-  if (aligned) return TrajectoryKind.worsening;
+  if (aligned) {
+    return previousWasOutOfRange
+        ? TrajectoryKind.worsening
+        : TrajectoryKind.newlyAbnormal;
+  }
   final partialImprove =
       (direction == Direction.high &&
           changeDirection == NlgChangeDirection.down) ||
@@ -422,6 +508,7 @@ NlgHomeMetricChange normalizeHomeMetricFromMap(Map<String, Object?> data) =>
     normalizeHomeMetric(
       NlgHomeMetricChange(
         metric: (data['metric'] ?? '').toString(),
+        metricId: (data['metricId'] ?? '').toString(),
         previousAverage: (data['previousAverage'] ?? '').toString(),
         previousPeriod: (data['previousPeriod'] ?? '').toString(),
         currentAverage: (data['currentAverage'] ?? '').toString(),
@@ -431,11 +518,17 @@ NlgHomeMetricChange normalizeHomeMetricFromMap(Map<String, Object?> data) =>
     );
 
 NlgHomeMetricChange normalizeHomeMetric(NlgHomeMetricChange item) {
-  final key = metricDedupKey(item.metric);
+  final key = metricDedupKey(item.metric, metricId: item.metricId);
   final metricKind = _homeMetricKindMap[key] ?? HomeMetricKind.other;
   final current = item.copyWith(metricKind: metricKind);
   final highAcuity =
-      key == 'bp' || key == 'diastolic_bp' || key == 'weight' || key == 'rhr';
+      key == 'bp' ||
+      key == 'diastolic_bp' ||
+      key == 'weight' ||
+      key == 'rhr' ||
+      key == 'spo2' ||
+      key == 'resp_rate' ||
+      key == 'blood_glucose';
 
   if (key == 'bp' &&
       (current.currentAverage.contains('/') ||
@@ -627,6 +720,64 @@ NlgHomeMetricChange normalizeHomeMetric(NlgHomeMetricChange item) {
       );
     }
     return current.copyWith(direction: chgDir, isHighAcuityVital: true);
+  }
+
+  if (key == 'spo2') {
+    if (curr < 94.0 || (prev >= 95.0 && delta <= -3.0)) {
+      return current.copyWith(
+        polarity: HomeMetricPolarity.adverse,
+        isClinicallySalient: true,
+        direction: chgDir,
+        isHighAcuityVital: curr < 90.0,
+      );
+    }
+    if (prev < 94.0 && delta > 0 && curr >= 94.0) {
+      return current.copyWith(
+        polarity: HomeMetricPolarity.benignImprovement,
+        isClinicallySalient: false,
+        direction: chgDir,
+        isHighAcuityVital: false,
+      );
+    }
+    return current.copyWith(direction: chgDir, isHighAcuityVital: false);
+  }
+
+  if (key == 'resp_rate') {
+    if (curr < 12.0 || curr > 20.0) {
+      return current.copyWith(
+        polarity: HomeMetricPolarity.adverse,
+        isClinicallySalient: true,
+        direction: chgDir,
+        isHighAcuityVital: curr >= 24.0 || curr < 10.0,
+      );
+    }
+    return current.copyWith(direction: chgDir, isHighAcuityVital: false);
+  }
+
+  if (key == 'blood_glucose') {
+    final unitLower = current.unit.trim().toLowerCase();
+    final isMmol = unitLower.contains('mmol');
+    final prevMg = isMmol ? prev * 18.0182 : prev;
+    final currMg = isMmol ? curr * 18.0182 : curr;
+    if (currMg < 70.0 || currMg >= 180.0) {
+      return current.copyWith(
+        polarity: HomeMetricPolarity.adverse,
+        isClinicallySalient: true,
+        direction: chgDir,
+        isHighAcuityVital: currMg < 54.0 || currMg >= 250.0,
+      );
+    }
+    if ((prevMg >= 180.0 || prevMg < 70.0) &&
+        currMg >= 70.0 &&
+        currMg < 180.0) {
+      return current.copyWith(
+        polarity: HomeMetricPolarity.benignImprovement,
+        isClinicallySalient: false,
+        direction: chgDir,
+        isHighAcuityVital: false,
+      );
+    }
+    return current.copyWith(direction: chgDir, isHighAcuityVital: false);
   }
 
   if (key == 'weight' && rel >= 0.05) {

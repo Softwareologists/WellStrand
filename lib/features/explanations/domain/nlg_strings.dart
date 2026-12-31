@@ -382,6 +382,9 @@ String _aroundMetricLabel(AroundContextMetricKind kind, String rawLabel) =>
       AroundContextMetricKind.steps => 'steps',
       AroundContextMetricKind.restingHeartRate => 'resting heart rate',
       AroundContextMetricKind.heartRate => 'heart rate',
+      AroundContextMetricKind.oxygenSaturation => 'oxygen saturation',
+      AroundContextMetricKind.respiratoryRate => 'respiratory rate',
+      AroundContextMetricKind.bloodGlucose => 'blood glucose',
       AroundContextMetricKind.exercise => 'exercise',
       AroundContextMetricKind.weight => 'weight',
       AroundContextMetricKind.cycleDay => 'cycle day',
@@ -899,7 +902,12 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       }
       final dirWord = obs.direction == Direction.high ? 'high' : 'low';
       if (obs.previousValue != null &&
-          obs.trajectory == TrajectoryKind.worsening) {
+          (obs.trajectory == TrajectoryKind.worsening ||
+              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                  ((obs.direction == Direction.high &&
+                          obs.changeDirection == NlgChangeDirection.up) ||
+                      (obs.direction == Direction.low &&
+                          obs.changeDirection == NlgChangeDirection.down))))) {
         final verb = obs.changeDirection == NlgChangeDirection.up
             ? 'rose'
             : 'dropped';
@@ -932,7 +940,12 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       final side = obs.direction == Direction.high ? 'above' : 'below';
       return '$subject stayed $side range at $val$rng.';
     }
-    if (obs.trajectory == TrajectoryKind.worsening &&
+    if ((obs.trajectory == TrajectoryKind.worsening ||
+            (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                ((obs.direction == Direction.high &&
+                        obs.changeDirection == NlgChangeDirection.up) ||
+                    (obs.direction == Direction.low &&
+                        obs.changeDirection == NlgChangeDirection.down)))) &&
         obs.previousValue != null &&
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       final verb = obs.direction == Direction.high ? 'rose' : 'fell';
@@ -1666,7 +1679,12 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       final dirWord = obs.direction == Direction.high ? 'high' : 'low';
       if (obs.previousValue != null &&
           !compact &&
-          obs.trajectory == TrajectoryKind.worsening) {
+          (obs.trajectory == TrajectoryKind.worsening ||
+              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                  ((obs.direction == Direction.high &&
+                          obs.changeDirection == NlgChangeDirection.up) ||
+                      (obs.direction == Direction.low &&
+                          obs.changeDirection == NlgChangeDirection.down))))) {
         final verb = obs.changeDirection == NlgChangeDirection.up
             ? 'rose'
             : 'dropped';
@@ -1721,7 +1739,12 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     }
 
     final val = formatValueUnit(obs.value, obs.unit, locale: locale);
-    if (obs.trajectory == TrajectoryKind.worsening &&
+    if ((obs.trajectory == TrajectoryKind.worsening ||
+            (obs.trajectory == TrajectoryKind.newlyAbnormal &&
+                ((obs.direction == Direction.high &&
+                        obs.changeDirection == NlgChangeDirection.up) ||
+                    (obs.direction == Direction.low &&
+                        obs.changeDirection == NlgChangeDirection.down)))) &&
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       final verb = obs.direction == Direction.high ? 'rose' : 'fell';
       final verbIng = obs.direction == Direction.high ? 'rising' : 'dropping';

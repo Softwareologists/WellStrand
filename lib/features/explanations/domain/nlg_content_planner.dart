@@ -34,7 +34,8 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
       currRaw == null ||
       obs.previousBoundKind != BoundKind.exact ||
       obs.valueBoundKind != BoundKind.exact ||
-      prevRaw <= 0) {
+      (pr.kind != RangeKind.pair && prevRaw <= 0) ||
+      (pr.kind == RangeKind.pair && prevRaw < 0)) {
     return false;
   }
 
@@ -48,17 +49,28 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
     currRaw,
     obs.unit,
   );
-  if (!cmp.comparable || cmp.prev <= 0) return false;
+  if (!cmp.comparable ||
+      (pr.kind != RangeKind.pair && cmp.prev <= 0) ||
+      (pr.kind == RangeKind.pair && cmp.prev < 0)) {
+    return false;
+  }
 
   final targetUnit = pr.unit.isNotEmpty ? pr.unit : obs.unit;
   double prevInRng;
   if (targetUnit.isNotEmpty &&
       obs.previousUnit.isNotEmpty &&
       normalizeUnit(obs.previousUnit) != normalizeUnit(targetUnit)) {
+    final prevCanon = toCanonicalValue(
+      code,
+      nameL,
+      prevRaw,
+      obs.previousUnit.toLowerCase(),
+    );
+    if (!prevCanon.compatible) return false;
     final conv = fromCanonicalValue(
       code,
       nameL,
-      cmp.prev,
+      prevCanon.value,
       targetUnit.toLowerCase(),
     );
     if (!conv.compatible) return false;
@@ -71,10 +83,17 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
   if (targetUnit.isNotEmpty &&
       obs.unit.isNotEmpty &&
       normalizeUnit(obs.unit) != normalizeUnit(targetUnit)) {
+    final currCanon = toCanonicalValue(
+      code,
+      nameL,
+      currRaw,
+      obs.unit.toLowerCase(),
+    );
+    if (!currCanon.compatible) return false;
     final conv = fromCanonicalValue(
       code,
       nameL,
-      cmp.curr,
+      currCanon.value,
       targetUnit.toLowerCase(),
     );
     if (!conv.compatible) return false;
@@ -230,10 +249,17 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
         if (targetUnit.isNotEmpty &&
             pUnit.isNotEmpty &&
             normalizeUnit(pUnit) != normalizeUnit(targetUnit)) {
+          final pCanon = toCanonicalValue(
+            code,
+            nameL,
+            pBound.value!,
+            pUnit.toLowerCase(),
+          );
+          if (!pCanon.compatible) return false;
           final conv = fromCanonicalValue(
             code,
             nameL,
-            cmp.prev,
+            pCanon.value,
             targetUnit.toLowerCase(),
           );
           if (!conv.compatible) return false;
@@ -245,10 +271,17 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
         if (targetUnit.isNotEmpty &&
             cUnit.isNotEmpty &&
             normalizeUnit(cUnit) != normalizeUnit(targetUnit)) {
+          final cCanon = toCanonicalValue(
+            code,
+            nameL,
+            cBound.value!,
+            cUnit.toLowerCase(),
+          );
+          if (!cCanon.compatible) return false;
           final conv = fromCanonicalValue(
             code,
             nameL,
-            cmp.curr,
+            cCanon.value,
             targetUnit.toLowerCase(),
           );
           if (!conv.compatible) return false;
@@ -419,6 +452,7 @@ VisitContentPlan determineVisitContent(
       continue;
     }
     if (obsU.severity != Severity.critical &&
+        uMap['isNewInPeriod'] != true &&
         effectiveToday != null &&
         obsU.date.isNotEmpty) {
       final parsedD = parseFactDate(obsU.date);
@@ -477,13 +511,16 @@ VisitContentPlan determineVisitContent(
   }
 
   final allHomeKeys = _expandBpCoverage({
-    for (final h in allHomeChanges) metricDedupKey(h.metric),
+    for (final h in allHomeChanges)
+      metricDedupKey(h.metric, metricId: h.metricId),
   });
   final rawBetween = [
     for (final b in _asList(facts['betweenVisits']))
       if (_asMap(b) case final m?) normalizeBetweenVisitMetric(m),
   ];
-  final rawBetweenKeys = {for (final b in rawBetween) metricDedupKey(b.metric)};
+  final rawBetweenKeys = {
+    for (final b in rawBetween) metricDedupKey(b.metric, metricId: b.metricId),
+  };
 
   final isQuietVisit =
       !hasActionableLabs &&
@@ -494,7 +531,10 @@ VisitContentPlan determineVisitContent(
   final betweenFiltered = isQuietVisit
       ? [
           for (final b in rawBetween)
-            if (!allHomeKeys.contains(metricDedupKey(b.metric))) b,
+            if (!allHomeKeys.contains(
+              metricDedupKey(b.metric, metricId: b.metricId),
+            ))
+              b,
         ]
       : const <BetweenVisitMetric>[];
 
@@ -509,7 +549,9 @@ VisitContentPlan determineVisitContent(
           for (final g in _asList(facts['notRecordedRecently']))
             if (_asMap(g) case final m?)
               if (normalizeTrackingGap(m) case final gap
-                  when !coveredMetricKeys.contains(metricDedupKey(gap.metric)))
+                  when !coveredMetricKeys.contains(
+                    metricDedupKey(gap.metric, metricId: gap.metricId),
+                  ))
                 gap,
         ];
 
@@ -560,6 +602,7 @@ ReportContentPlan determineReportContentFromFacts(
     'aroundThisTest': [
       for (final line in facts.around)
         {
+          'metricId': line.metricId,
           'label': line.label,
           'value': line.formattedValue,
           'window': line.window,
@@ -613,8 +656,11 @@ VisitContentPlan determineVisitContentFromFacts(
             if (u.latest.range.isNotEmpty) 'range': u.latest.range,
             'status': u.latest.status.name,
             'date': formatFactDate(u.latest.date),
+            if (u.isNewInPeriod) 'isNewInPeriod': true,
           },
       ],
+    if (facts.inRangeTrends.isNotEmpty)
+      'inRangeTrends': [for (final t in facts.inRangeTrends) t.toJson()],
     if (facts.homeChanges.isNotEmpty)
       'homeMetricChanges': [for (final h in facts.homeChanges) h.toJson()],
     if (facts.hba1c != null)

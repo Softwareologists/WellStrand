@@ -229,7 +229,9 @@ String visitGapText(
 }
 
 String visitStatusLabel(ResultStatus status) => switch (status) {
+  ResultStatus.criticalLow => 'Very low',
   ResultStatus.low => 'Low',
+  ResultStatus.criticalHigh => 'Very high',
   ResultStatus.high => 'High',
   ResultStatus.abnormal => 'Abnormal',
   ResultStatus.normal => 'Normal',
