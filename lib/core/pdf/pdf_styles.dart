@@ -103,9 +103,15 @@ abstract final class PdfStyle {
   /// Shortens UCUM spellings such as `mm[Hg]` and `/min` for readers.
   static String humanizeUnits(String raw) => unit_display.humanizeUnits(raw);
 
+  static final RegExp _superscriptDigits = RegExp(r'[\u2070\u2074-\u2079]');
+
   /// Standard PDF Type1 Helvetica supports WinAnsi/Latin-1 only; normalize common Unicode symbols.
   static String safe(String raw) {
     return raw
+        .replaceAllMapped(
+          _superscriptDigits,
+          (m) => '^${m[0]!.codeUnitAt(0) - 0x2070}',
+        )
         .replaceAll('\r\n', ' ')
         .replaceAll('\n', ' ')
         .replaceAll('\r', ' ')

@@ -2086,11 +2086,12 @@
       "noteCount": { "type": "int" }
     }
   },
-  "nlgReportNonActionableWithImprovedSummary": "No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
+  "nlgReportNonActionableWithImprovedSummary": "No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}{unknownCount, plural, =0{} =1{ 1 result lacked a range.} other{ {unknownCount} results lacked ranges.}}",
   "@nlgReportNonActionableWithImprovedSummary": {
     "placeholders": {
       "noteCount": { "type": "int" },
-      "improvedCount": { "type": "int" }
+      "improvedCount": { "type": "int" },
+      "unknownCount": { "type": "int" }
     }
   },
   "nlgReportUnknownWithImprovedNoNormal": "Reference ranges were missing, so range status could not be checked. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
@@ -2365,24 +2366,24 @@
     }
   },
   "nlgVisitHba1cOnlySummary": "Your HbA1c and home glucose averages differ — review at this visit.",
-  "nlgVisitTrendsOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} other{Your results stayed in range}}, though {names} shifted — worth watching.",
+  "nlgVisitTrendsOnlySummary": "{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} unranged{Some lab results have no range to compare with} other{Your results stayed in range}}, though {names} shifted — worth watching.",
   "@nlgVisitTrendsOnlySummary": {
     "placeholders": {
-      "nonActionable": { "type": "String" },
+      "labState": { "type": "String" },
       "names": { "type": "String" }
     }
   },
-  "nlgVisitHomesOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} noLabs{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
+  "nlgVisitHomesOnlySummary": "{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} unranged{Some lab results have no range to compare with} none{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
   "@nlgVisitHomesOnlySummary": {
     "placeholders": {
-      "nonActionable": { "type": "String" },
+      "labState": { "type": "String" },
       "names": { "type": "String" }
     }
   },
-  "nlgVisitQuietSummary": "{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} noLabs{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}",
+  "nlgVisitQuietSummary": "{labState, select, nonUrgent{Your labs needed no follow-up since your last visit.} outsideNotDue{An out-of-range lab result needs no retest yet.} unranged{Some lab results have no range to compare with.} none{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}",
   "@nlgVisitQuietSummary": {
     "placeholders": {
-      "nonActionable": { "type": "String" }
+      "labState": { "type": "String" }
     }
   },
   "nlgVisitSingleCriticalQual": "{subject} tested {value} and {number, select, many{were} other{was}} flagged critical — do I need urgent follow-up?",

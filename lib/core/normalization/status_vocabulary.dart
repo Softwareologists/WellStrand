@@ -28,6 +28,10 @@ class StatusReading {
 
   bool get isOrdered => ranks.isNotEmpty;
   bool get isCountRange => midpoint != null;
+
+  /// Neither a healthy nor an abnormal answer, so never an expected value.
+  bool get isInconclusive =>
+      const {'Borderline', 'Indeterminate', 'Equivocal'}.contains(canonical);
 }
 
 class _Term {

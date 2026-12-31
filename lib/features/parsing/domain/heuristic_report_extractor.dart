@@ -794,7 +794,8 @@ class HeuristicReportExtractor implements ReportExtractor {
           !ReportTextUtils.flagTokenRegex.hasMatch(cell) &&
           _looksLikeUnit(cell)) {
         unit = cell;
-      } else if (rawRangeText == null && ReportTextUtils.isStatusText(cell)) {
+      } else if (rawRangeText == null &&
+          ReportTextUtils.isExpectedStatus(cell)) {
         rawRangeText = cell;
       }
     }

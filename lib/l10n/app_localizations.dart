@@ -4518,10 +4518,11 @@ abstract class AppLocalizations {
   /// No description provided for @nlgReportNonActionableWithImprovedSummary.
   ///
   /// In en, this message translates to:
-  /// **'No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}'**
+  /// **'No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}{unknownCount, plural, =0{} =1{ 1 result lacked a range.} other{ {unknownCount} results lacked ranges.}}'**
   String nlgReportNonActionableWithImprovedSummary(
     int noteCount,
     int improvedCount,
+    int unknownCount,
   );
 
   /// No description provided for @nlgReportUnknownWithImprovedNoNormal.
@@ -4839,20 +4840,20 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitTrendsOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
-  String nlgVisitTrendsOnlySummary(String nonActionable, String names);
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} unranged{Some lab results have no range to compare with} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
+  String nlgVisitTrendsOnlySummary(String labState, String names);
 
   /// No description provided for @nlgVisitHomesOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up} noLabs{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
-  String nlgVisitHomesOnlySummary(String nonActionable, String names);
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} unranged{Some lab results have no range to compare with} none{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
+  String nlgVisitHomesOnlySummary(String labState, String names);
 
   /// No description provided for @nlgVisitQuietSummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} noLabs{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}'**
-  String nlgVisitQuietSummary(String nonActionable);
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up since your last visit.} outsideNotDue{An out-of-range lab result needs no retest yet.} unranged{Some lab results have no range to compare with.} none{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}'**
+  String nlgVisitQuietSummary(String labState);
 
   /// No description provided for @nlgVisitSingleCriticalQual.
   ///

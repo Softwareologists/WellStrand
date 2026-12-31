@@ -546,6 +546,25 @@ class ReportContentPlan {
   final List<NormalizedObservation> notableInRangeShifts;
 }
 
+/// What a visit summary may say about the labs it raises no question about.
+enum VisitLabState {
+  /// Every numeric result from the period is in range.
+  steady,
+
+  /// Results are outside their range only on a side that needs no action.
+  nonUrgent,
+
+  /// An out-of-range result was recent enough, or retested since, so no
+  /// question asks for it.
+  outsideNotDue,
+
+  /// A numeric result from the period has no range to compare with.
+  unranged,
+
+  /// The period has no lab results.
+  none,
+}
+
 class VisitContentPlan {
   const VisitContentPlan({
     required this.criticalChanges,
@@ -556,8 +575,7 @@ class VisitContentPlan {
     this.hba1c,
     this.betweenVisits = const [],
     this.gaps = const [],
-    this.hasNonActionableOnlyLabs = false,
-    this.hasAnyLabs = false,
+    this.labState = VisitLabState.none,
   });
 
   final List<NormalizedObservation> criticalChanges;
@@ -568,8 +586,7 @@ class VisitContentPlan {
   final Hba1cDiscordance? hba1c;
   final List<BetweenVisitMetric> betweenVisits;
   final List<TrackingGap> gaps;
-  final bool hasNonActionableOnlyLabs;
-  final bool hasAnyLabs;
+  final VisitLabState labState;
 }
 
 class AroundContextGroup {
@@ -758,8 +775,7 @@ class VisitMicroPlan {
     this.hasExtraCriticalAreas = false,
     this.hasHba1cDiscordance = false,
     this.hasSalientHomeChange = false,
-    this.hasNonActionableOnlyLabs = false,
-    this.hasNoLabs = false,
+    this.labState = VisitLabState.none,
     this.summaryKind = VisitSummaryKind.quiet,
     this.seed = 0,
     this.homeChangeSummaryKind = HomeChangeSummaryKind.none,
@@ -777,8 +793,7 @@ class VisitMicroPlan {
   final bool hasExtraCriticalAreas;
   final bool hasHba1cDiscordance;
   final bool hasSalientHomeChange;
-  final bool hasNonActionableOnlyLabs;
-  final bool hasNoLabs;
+  final VisitLabState labState;
   final VisitSummaryKind summaryKind;
   final int seed;
   final HomeChangeSummaryKind homeChangeSummaryKind;

@@ -5,6 +5,7 @@ import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/health_sync/health_data_type_registry.dart';
 import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
@@ -96,6 +97,16 @@ class ResultPoint {
   final bool isCensoredNumeric;
 
   String get valueWithUnit => unit.isEmpty ? valueText : '$valueText $unit';
+
+  ResultPoint withStatus(ResultStatus status) => ResultPoint(
+    valueText: valueText,
+    unit: unit,
+    date: date,
+    status: status,
+    value: value,
+    range: range,
+    isCensoredNumeric: isCensoredNumeric,
+  );
 
   Map<String, Object?> toJson() => {
     'value': valueText,
@@ -215,12 +226,17 @@ class UnretestedResult {
     required this.canonicalCode,
     required this.latest,
     this.isNewInPeriod = false,
+    this.hasLaterResult = false,
   });
 
   final String test;
   final String canonicalCode;
   final ResultPoint latest;
   final bool isNewInPeriod;
+
+  /// The test was repeated after the visit period, so asking to recheck it
+  /// would be wrong.
+  final bool hasLaterResult;
 
   Map<String, Object?> toJson() => {
     'test': test,
@@ -231,6 +247,7 @@ class UnretestedResult {
     'status': latest.status.name,
     'date': formatFactDate(latest.date),
     if (isNewInPeriod) 'isNewInPeriod': true,
+    if (hasLaterResult) 'hasLaterResult': true,
   };
 }
 
@@ -385,7 +402,8 @@ class VisitFacts {
   const VisitFacts({
     required this.start,
     required this.end,
-    this.totalLabCount = 0,
+    this.periodLabCount = 0,
+    this.unrangedLabCount = 0,
     this.changes = const [],
     this.qualitativeChanges = const [],
     this.unretested = const [],
@@ -398,7 +416,12 @@ class VisitFacts {
 
   final DateTime start;
   final DateTime end;
-  final int totalLabCount;
+
+  /// Lab tests with a result inside the period.
+  final int periodLabCount;
+
+  /// Those among [periodLabCount] whose latest number has no usable range.
+  final int unrangedLabCount;
   final List<VisitTestChange> changes;
 
   /// Tests whose last two results include text such as Negative or Positive.
@@ -537,7 +560,8 @@ class FactsDocumentBuilder {
     final qualitativeChanges = <VisitTestChange>[];
     final unretested = <UnretestedResult>[];
     final inRangeTrends = <VisitInRangeTrend>[];
-    var totalLabCount = 0;
+    var periodLabCount = 0;
+    var unrangedLabCount = 0;
     Hba1cFact? hba1c;
     IndexedObservation? latestHba1c;
     for (final entry in series.entries) {
@@ -546,38 +570,31 @@ class FactsDocumentBuilder {
           if (readingTime(o).isBefore(cutoff)) o,
       ];
       if (upToEnd.isEmpty) continue;
-      totalLabCount++;
       final latest = upToEnd.last;
       final laterExists = entry.value.length > upToEnd.length;
       final latestPoint = _point(latest);
-      if (!laterExists) {
-        final triage = classifyResultTriageDetail(
-          TriageInput(
-            status: latestPoint.status.name,
-            value: latestPoint.valueText,
-            unit: latestPoint.unit,
-            rangeText: latestPoint.range,
+      final tier = _triage(latest, latestPoint).tier;
+      final isInPeriod = !localDay(readingTime(latest)).isBefore(startDay);
+      if (isInPeriod) {
+        periodLabCount++;
+        final isNumeric =
+            latestPoint.value != null || latestPoint.isCensoredNumeric;
+        if (isNumeric && tier == TriageTier.unknown) unrangedLabCount++;
+      }
+      final isFlagged =
+          tier == TriageTier.critical ||
+          tier == TriageTier.actionable ||
+          tier == TriageTier.nonActionableSide;
+      if (isFlagged && (!laterExists || isInPeriod)) {
+        unretested.add(
+          UnretestedResult(
+            test: latest.canonicalDisplayName,
             canonicalCode: entry.key,
-            name: latest.canonicalDisplayName,
+            latest: latestPoint,
+            isNewInPeriod: upToEnd.length == 1 && isInPeriod,
+            hasLaterResult: laterExists,
           ),
         );
-        final isFlagged =
-            triage.tier == TriageTier.critical ||
-            triage.tier == TriageTier.actionable ||
-            triage.tier == TriageTier.nonActionableSide;
-        if (isFlagged) {
-          final isNewInPeriod =
-              upToEnd.length == 1 &&
-              !localDay(readingTime(latest)).isBefore(startDay);
-          unretested.add(
-            UnretestedResult(
-              test: latest.canonicalDisplayName,
-              canonicalCode: entry.key,
-              latest: latestPoint,
-              isNewInPeriod: isNewInPeriod,
-            ),
-          );
-        }
       }
       if (upToEnd.length >= 3) {
         final lastThree = [
@@ -708,7 +725,8 @@ class FactsDocumentBuilder {
       VisitFacts(
         start: startDay,
         end: endDay,
-        totalLabCount: totalLabCount,
+        periodLabCount: periodLabCount,
+        unrangedLabCount: unrangedLabCount,
         changes: _outOfRangeFirst(changes),
         qualitativeChanges: qualitativeChanges,
         unretested: unretested,
@@ -782,17 +800,82 @@ class FactsDocumentBuilder {
                   high: f.displayRefHigh,
                   unit: unit,
                   canonicalCode: item.canonicalCode,
-                  fallbackRawText: primaryRefText,
+                  fallbackRawText: _withSourceUnit(
+                    primaryRefText,
+                    sourceUnit: item.originalUnit ?? '',
+                    shownUnit: unit,
+                  ),
                 ));
-    return ResultPoint(
-      valueText: f.formattedValue,
+    final labStatus = resultStatus(item);
+    final point = ResultPoint(
+      valueText: f.isCensoredNumeric
+          ? UnitParser.withoutInlineUnit(f.formattedValue)
+          : f.formattedValue,
       unit: unit,
       date: readingTime(item),
-      status: resultStatus(item),
+      status: labStatus,
       value: f.isQualitative ? null : f.displayValue,
       range: range,
       isCensoredNumeric: f.isCensoredNumeric,
     );
+    return point.withStatus(_reportedStatus(item, point));
+  }
+
+  TriageDetail _triage(IndexedObservation item, ResultPoint point) =>
+      classifyResultTriageDetail(
+        TriageInput(
+          status: point.status.name,
+          value: point.valueText,
+          unit: point.unit,
+          rangeText: point.range,
+          canonicalCode: item.canonicalCode,
+          name: item.canonicalDisplayName,
+        ),
+      );
+
+  /// The lab's own status, raised to critical past a panic limit and filled in
+  /// from the printed range when the lab gave none, so that tables, badges and
+  /// sentences agree.
+  ResultStatus _reportedStatus(IndexedObservation item, ResultPoint point) {
+    final detail = _triage(item, point);
+    if (detail.tier == TriageTier.critical && detail.criticalSide != null) {
+      return detail.criticalSide == CriticalSide.high
+          ? ResultStatus.criticalHigh
+          : ResultStatus.criticalLow;
+    }
+    if (point.status != ResultStatus.unknown) return point.status;
+    if (detail.tier == TriageTier.normal) return ResultStatus.normal;
+    final side = compareValueToRange(
+      point.valueText,
+      point.range,
+      unit: point.unit,
+      code: item.canonicalCode,
+      nameLower: item.canonicalDisplayName.toLowerCase(),
+    );
+    return switch (side) {
+      CriticalSide.high => ResultStatus.high,
+      CriticalSide.low => ResultStatus.low,
+      null => ResultStatus.unknown,
+    };
+  }
+
+  /// A printed range without a unit is in the unit the lab reported, which
+  /// must be named once the value is shown in another one.
+  static String? _withSourceUnit(
+    String? rangeText, {
+    required String sourceUnit,
+    required String shownUnit,
+  }) {
+    if (rangeText == null || sourceUnit.isEmpty) return rangeText;
+    final parsed = UnitParser.parseReferenceRangeRaw(rangeText);
+    final isSameUnit =
+        UnitParser.canonicalize(sourceUnit) ==
+        UnitParser.canonicalize(shownUnit);
+    return parsed.kind == RangeKind.none ||
+            parsed.unitResult.status != RangeUnitStatus.none ||
+            isSameUnit
+        ? rangeText
+        : '${rangeText.trim()} $sourceUnit';
   }
 
   ResultChange _change(

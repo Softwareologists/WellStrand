@@ -117,6 +117,32 @@ void main() {
     expect(draft.warnings, isNotEmpty);
   });
 
+  test('an inconclusive verdict is not read as the expected result', () async {
+    const doc = IngestedPdfDocument(
+      fileName: 'serology.pdf',
+      sha256: 'serology',
+      sizeBytes: 10,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 1,
+          width: 595,
+          height: 842,
+          fullText: 'HBsAg   1.0   Equivocal\nVDRL   Reactive   Non-reactive',
+          blocks: [],
+          isLikelyScanned: false,
+        ),
+      ],
+    );
+    final result = await ParsingPipeline(
+      extractors: [HeuristicReportExtractor(MetricNormalizer())],
+    ).extract(doc);
+    final draft = (result as Success<ParsedReportDraft>).value;
+    expect(
+      {for (final o in draft.observations) o.rawLabel: o.rawReferenceText},
+      {'HBsAg': null, 'VDRL': 'Non-reactive'},
+    );
+  });
+
   test(
     'returns ParsingFailure when no extractor yields any observations',
     () async {

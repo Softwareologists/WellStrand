@@ -786,7 +786,9 @@ ReportMicroPlan planReportClusters(
   if (keptClusters.isEmpty &&
       overflowPlans.isEmpty &&
       contentPlan.nonActionableObservations.isNotEmpty) {
-    nonActNotes = contentPlan.nonActionableObservations.take(2).toList();
+    nonActNotes = contentPlan.nonActionableObservations
+        .take(maxReportHighlights)
+        .toList();
     usedSlots += nonActNotes.length;
   }
 
@@ -1227,8 +1229,7 @@ VisitMicroPlan planVisitClusters(
     hasExtraCriticalAreas: hasExtraCrit,
     hasHba1cDiscordance: hasHba1c,
     hasSalientHomeChange: hasSalientHome,
-    hasNonActionableOnlyLabs: contentPlan.hasNonActionableOnlyLabs,
-    hasNoLabs: !contentPlan.hasAnyLabs,
+    labState: contentPlan.labState,
     summaryKind: summaryKind,
     seed: seed,
     homeChangeSummaryKind: homeChangeSummaryKind,

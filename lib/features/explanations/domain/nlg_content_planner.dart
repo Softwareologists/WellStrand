@@ -336,6 +336,12 @@ int _daysBetweenDates(DateTime earlier, DateTime later) {
   return b.difference(a).inDays;
 }
 
+/// Two specimens of one analyte share a printed name, so a name identifies a
+/// test only when it has no code.
+String _testKey(NormalizedObservation obs) => obs.canonicalCode.isNotEmpty
+    ? 'c:${obs.canonicalCode}'
+    : 'n:${obs.name.toLowerCase()}';
+
 VisitContentPlan determineVisitContent(
   VisitFacts facts, {
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
@@ -348,11 +354,11 @@ VisitContentPlan determineVisitContent(
   final outside = <NormalizedObservation>[];
   var nonActionableCount = 0;
   final changeKeys = <String>{};
+  var hasOutsideNotDue = false;
 
   for (final raw in rawChanges) {
     final obs = normalizeVisitChange(raw, mpIndex: mpIndex);
-    if (obs.canonicalCode.isNotEmpty) changeKeys.add('c:${obs.canonicalCode}');
-    if (obs.name.isNotEmpty) changeKeys.add('n:${obs.name.toLowerCase()}');
+    changeKeys.add(_testKey(obs));
     if (obs.severity == Severity.critical) {
       critical.add(obs);
     } else if (obs.severity == Severity.outside) {
@@ -374,26 +380,24 @@ VisitContentPlan determineVisitContent(
         obsU.severity != Severity.outside) {
       continue;
     }
-    final codeK = obsU.canonicalCode.isNotEmpty
-        ? 'c:${obsU.canonicalCode}'
-        : '';
-    final nameK = obsU.name.isNotEmpty ? 'n:${obsU.name.toLowerCase()}' : '';
-    if ((codeK.isNotEmpty && changeKeys.contains(codeK)) ||
-        (nameK.isNotEmpty && changeKeys.contains(nameK))) {
-      continue;
-    }
-    if ((codeK.isNotEmpty && seenUnret.contains(codeK)) ||
-        (nameK.isNotEmpty && seenUnret.contains(nameK))) {
+    final key = _testKey(obsU);
+    if (changeKeys.contains(key) || seenUnret.contains(key)) continue;
+    if (rawU.hasLaterResult) {
+      if (obsU.severity == Severity.critical) {
+        critical.add(obsU);
+      } else {
+        hasOutsideNotDue = true;
+      }
       continue;
     }
     if (obsU.severity != Severity.critical &&
         !rawU.isNewInPeriod &&
         _daysBetweenDates(rawU.latest.date, effectiveToday) <=
             _retestAfterDays) {
+      hasOutsideNotDue = true;
       continue;
     }
-    if (codeK.isNotEmpty) seenUnret.add(codeK);
-    if (nameK.isNotEmpty) seenUnret.add(nameK);
+    seenUnret.add(key);
     unretested.add(obsU);
   }
 
@@ -402,7 +406,6 @@ VisitContentPlan determineVisitContent(
       unretested.any((u) => u.severity == Severity.critical);
   final hasActionableLabs =
       critical.isNotEmpty || outside.isNotEmpty || unretested.isNotEmpty;
-  final hasNonActionableOnlyLabs = nonActionableCount > 0 && !hasActionableLabs;
 
   final hba1c = (facts.hba1c != null && facts.hba1c!.exceedsMargin)
       ? Hba1cDiscordance.fromFact(facts.hba1c!)
@@ -485,14 +488,15 @@ VisitContentPlan determineVisitContent(
               gap,
         ];
 
-  final hasAnyLabs =
-      facts.totalLabCount > 0 ||
-      facts.changes.isNotEmpty ||
-      facts.qualitativeChanges.isNotEmpty ||
-      facts.unretested.isNotEmpty ||
-      facts.inRangeTrends.isNotEmpty ||
-      facts.hba1c != null ||
-      nonActionableCount > 0;
+  final labState = hasOutsideNotDue
+      ? VisitLabState.outsideNotDue
+      : facts.unrangedLabCount > 0
+      ? VisitLabState.unranged
+      : nonActionableCount > 0
+      ? VisitLabState.nonUrgent
+      : facts.periodLabCount > 0
+      ? VisitLabState.steady
+      : VisitLabState.none;
 
   return VisitContentPlan(
     criticalChanges: critical,
@@ -503,7 +507,6 @@ VisitContentPlan determineVisitContent(
     hba1c: hba1c,
     betweenVisits: betweenFiltered,
     gaps: gapsFiltered,
-    hasNonActionableOnlyLabs: hasNonActionableOnlyLabs,
-    hasAnyLabs: hasAnyLabs,
+    labState: labState,
   );
 }

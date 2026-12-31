@@ -341,6 +341,14 @@ abstract final class UnitParser {
     return (value: val, boundKind: boundKind, unit: unit);
   }
 
+  /// The bound and number of a censored value, as in `<15` from
+  /// `<15 mL/min/1.73m2`. Other text comes back unchanged.
+  static String withoutInlineUnit(String raw) {
+    if (parseValueWithOptionalUnit(raw)?.unit == null) return raw;
+    final match = _numBoundRegex.firstMatch(raw.trim())!;
+    return '${match.group(1) ?? ''}${match.group(2)}';
+  }
+
   static RangeUnitResult extractRangeUnit(String rangeText) {
     final rng = rangeText.trim();
     if (rng.isEmpty) return (status: RangeUnitStatus.none, unit: '');

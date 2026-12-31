@@ -1307,6 +1307,8 @@ NormalizedObservation normalizeUnretested(
   name: item.test,
   canonicalCode: item.canonicalCode,
   current: item.latest,
-  sourceKind: ObservationSourceKind.visitUnretested,
+  sourceKind: item.hasLaterResult
+      ? ObservationSourceKind.visitChange
+      : ObservationSourceKind.visitUnretested,
   mpIndex: mpIndex,
 );

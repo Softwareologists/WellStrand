@@ -85,6 +85,7 @@ ReportNarrative realizeReportStructured(
       strings.reportNonActionableWithImprovedSummary(
         plan.nonActionableNoteItems.length,
         plan.improvedToNormal.length,
+        unknownCount: plan.unknownCount,
       ),
     ReportSummaryKind.nonActionableOnly =>
       strings.reportNonActionableOnlySummary(
@@ -340,7 +341,7 @@ VisitNarrative realizeVisitStructured(
       plan.extraSlots
           .firstWhere((s) => s.kind == VisitExtraSlotKind.trends)
           .trends,
-      hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
+      labState: plan.labState,
       hasSalientHomeChange: plan.hasSalientHomeChange,
       homeChangeSummaryKind: plan.homeChangeSummaryKind,
     ),
@@ -348,12 +349,10 @@ VisitNarrative realizeVisitStructured(
       plan.extraSlots
           .firstWhere((s) => s.kind == VisitExtraSlotKind.homes)
           .homes,
-      hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
-      hasNoLabs: plan.hasNoLabs,
+      labState: plan.labState,
     ),
     VisitSummaryKind.quiet => strings.visitQuietSummary(
-      hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
-      hasNoLabs: plan.hasNoLabs,
+      labState: plan.labState,
     ),
   };
 

@@ -171,10 +171,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
   @override
   String reportNonActionableWithImprovedSummary(
     int nonActionableCount,
-    int improvedCount,
-  ) => _l10n.nlgReportNonActionableWithImprovedSummary(
+    int improvedCount, {
+    int unknownCount = 0,
+  }) => _l10n.nlgReportNonActionableWithImprovedSummary(
     nonActionableCount,
     improvedCount,
+    unknownCount,
   );
 
   @override
@@ -777,7 +779,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
   @override
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
     bool hasSalientHomeChange = false,
     HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   }) {
@@ -790,7 +792,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
               ),
     ];
     final base = _l10n.nlgVisitTrendsOnlySummary(
-      _boolKey(hasNonActionableOnlyLabs),
+      labState.name,
       listItems(names),
     );
     final tail = _visitExtraSignalTail(
@@ -807,8 +809,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
   @override
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
+    VisitLabState labState = VisitLabState.steady,
   }) {
     final names = [
       for (final h in homes)
@@ -819,21 +820,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
           _ => inSentenceMetricName(h.metric),
         },
     ];
-    final mode = hasNonActionableOnlyLabs
-        ? 'yes'
-        : (hasNoLabs ? 'noLabs' : 'no');
-    return _l10n.nlgVisitHomesOnlySummary(mode, listItems(names));
+    return _l10n.nlgVisitHomesOnlySummary(labState.name, listItems(names));
   }
 
   @override
-  String visitQuietSummary({
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
-  }) {
-    final mode = hasNonActionableOnlyLabs
-        ? 'yes'
-        : (hasNoLabs ? 'noLabs' : 'no');
-    return _l10n.nlgVisitQuietSummary(mode);
+  String visitQuietSummary({VisitLabState labState = VisitLabState.steady}) {
+    return _l10n.nlgVisitQuietSummary(labState.name);
   }
 
   @override

@@ -2975,6 +2975,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String nlgReportNonActionableWithImprovedSummary(
     int noteCount,
     int improvedCount,
+    int unknownCount,
   ) {
     String _temp0 = intl.Intl.pluralLogic(
       noteCount,
@@ -2988,7 +2989,14 @@ class AppLocalizationsEn extends AppLocalizations {
       other: 'Previously out-of-range results returned to normal.',
       one: 'A previously out-of-range result returned to normal.',
     );
-    return 'No results needed action; $_temp0 listed below. $_temp1';
+    String _temp2 = intl.Intl.pluralLogic(
+      unknownCount,
+      locale: localeName,
+      other: ' $unknownCount results lacked ranges.',
+      one: ' 1 result lacked a range.',
+      zero: '',
+    );
+    return 'No results needed action; $_temp0 listed below. $_temp1$_temp2';
   }
 
   @override
@@ -3562,29 +3570,35 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your HbA1c and home glucose averages differ — review at this visit.';
 
   @override
-  String nlgVisitTrendsOnlySummary(String nonActionable, String names) {
-    String _temp0 = intl.Intl.selectLogic(nonActionable, {
-      'yes': 'Your labs needed no follow-up',
+  String nlgVisitTrendsOnlySummary(String labState, String names) {
+    String _temp0 = intl.Intl.selectLogic(labState, {
+      'nonUrgent': 'Your labs needed no follow-up',
+      'outsideNotDue': 'An out-of-range lab result needs no retest yet',
+      'unranged': 'Some lab results have no range to compare with',
       'other': 'Your results stayed in range',
     });
     return '$_temp0, though $names shifted — worth watching.';
   }
 
   @override
-  String nlgVisitHomesOnlySummary(String nonActionable, String names) {
-    String _temp0 = intl.Intl.selectLogic(nonActionable, {
-      'yes': 'Your labs needed no follow-up',
-      'noLabs': 'No lab results in this period',
+  String nlgVisitHomesOnlySummary(String labState, String names) {
+    String _temp0 = intl.Intl.selectLogic(labState, {
+      'nonUrgent': 'Your labs needed no follow-up',
+      'outsideNotDue': 'An out-of-range lab result needs no retest yet',
+      'unranged': 'Some lab results have no range to compare with',
+      'none': 'No lab results in this period',
       'other': 'Your labs stayed in range',
     });
     return '$_temp0, while $names shifted — worth talking about.';
   }
 
   @override
-  String nlgVisitQuietSummary(String nonActionable) {
-    String _temp0 = intl.Intl.selectLogic(nonActionable, {
-      'yes': 'Your labs needed no follow-up since your last visit.',
-      'noLabs': 'No lab changes in this period.',
+  String nlgVisitQuietSummary(String labState) {
+    String _temp0 = intl.Intl.selectLogic(labState, {
+      'nonUrgent': 'Your labs needed no follow-up since your last visit.',
+      'outsideNotDue': 'An out-of-range lab result needs no retest yet.',
+      'unranged': 'Some lab results have no range to compare with.',
+      'none': 'No lab changes in this period.',
       'other': 'Your lab results stayed steady since your last visit.',
     });
     return '$_temp0';

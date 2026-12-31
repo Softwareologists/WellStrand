@@ -615,7 +615,7 @@ void main() {
         final facts = VisitFacts(
           start: start,
           end: end,
-          totalLabCount: labCount,
+          periodLabCount: labCount,
           changes: [
             if (hasCrit)
               VisitTestChange(
@@ -1242,34 +1242,39 @@ void main() {
         final end = DateTime(2026, 12, 1);
 
         expect(
-          arb.visitQuietSummary(hasNoLabs: true),
+          arb.visitQuietSummary(labState: VisitLabState.none),
           'No lab changes in this period.',
         );
         expect(
-          en.visitQuietSummary(hasNoLabs: true),
+          en.visitQuietSummary(labState: VisitLabState.none),
           'No lab changes in this period.',
         );
+        const weight = [
+          NlgHomeMetricChange(
+            metric: 'Weight',
+            metricKind: HomeMetricKind.weight,
+          ),
+        ];
+        for (final state in VisitLabState.values) {
+          expect(
+            arb.visitQuietSummary(labState: state),
+            en.visitQuietSummary(labState: state),
+          );
+          expect(
+            arb.visitHomesOnlySummary(weight, labState: state),
+            en.visitHomesOnlySummary(weight, labState: state),
+          );
+          expect(
+            arb.visitTrendsOnlySummary(const [
+              InRangeTrend(test: 'TSH'),
+            ], labState: state),
+            en.visitTrendsOnlySummary(const [
+              InRangeTrend(test: 'TSH'),
+            ], labState: state),
+          );
+        }
         expect(
-          arb.visitHomesOnlySummary([
-            const NlgHomeMetricChange(
-              metric: 'Weight',
-              metricKind: HomeMetricKind.weight,
-            ),
-          ], hasNoLabs: true),
-          en.visitHomesOnlySummary([
-            const NlgHomeMetricChange(
-              metric: 'Weight',
-              metricKind: HomeMetricKind.weight,
-            ),
-          ], hasNoLabs: true),
-        );
-        expect(
-          en.visitHomesOnlySummary([
-            const NlgHomeMetricChange(
-              metric: 'Weight',
-              metricKind: HomeMetricKind.weight,
-            ),
-          ], hasNoLabs: true),
+          en.visitHomesOnlySummary(weight, labState: VisitLabState.none),
           contains('No lab results in this period'),
         );
 

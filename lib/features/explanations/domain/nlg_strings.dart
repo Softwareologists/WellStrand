@@ -271,6 +271,11 @@ String selectReportCriticalVariant(NormalizedObservation obs) {
   return obs.direction == Direction.high ? 'high' : 'low';
 }
 
+final RegExp _leadingNormalRegex = RegExp(
+  r'^normal\b\s*[:\-\u2013]?\s*',
+  caseSensitive: false,
+);
+
 ({String unitSuffix, String? formattedFallback}) prepareParsedRangeLay(
   ParsedRange parsed, {
   String fallbackText = '',
@@ -291,9 +296,7 @@ String selectReportCriticalVariant(NormalizedObservation obs) {
   final r = humanizeUnit(fallbackText.trim());
   final cleanedFallback = r.isEmpty
       ? null
-      : (r.toLowerCase().startsWith('normal ')
-            ? r.substring('normal '.length).trim()
-            : r);
+      : r.replaceFirst(_leadingNormalRegex, '');
   return (unitSuffix: unitSuffix, formattedFallback: cleanedFallback);
 }
 
@@ -481,8 +484,9 @@ abstract interface class NarrativeStrings {
   });
   String reportNonActionableWithImprovedSummary(
     int nonActionableCount,
-    int improvedCount,
-  );
+    int improvedCount, {
+    int unknownCount = 0,
+  });
   String reportUnknownWithImprovedSummary(
     int normalCount,
     int unknownCount,
@@ -566,19 +570,15 @@ abstract interface class NarrativeStrings {
   });
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
     bool hasSalientHomeChange = false,
     HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   });
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
+    VisitLabState labState = VisitLabState.steady,
   });
-  String visitQuietSummary({
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
-  });
+  String visitQuietSummary({VisitLabState labState = VisitLabState.steady});
   String visitSingleShiftQuestion(
     NormalizedObservation obs,
     int frameIndex, {
@@ -738,15 +738,21 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   @override
   String reportNonActionableWithImprovedSummary(
     int nonActionableCount,
-    int improvedCount,
-  ) {
+    int improvedCount, {
+    int unknownCount = 0,
+  }) {
     final note = nonActionableCount == 1
         ? 'a non-urgent note is'
         : 'non-urgent notes are';
     final imp = improvedCount == 1
         ? 'A previously out-of-range result returned to normal.'
         : 'Previously out-of-range results returned to normal.';
-    return 'No results needed action; $note listed below. $imp';
+    final unranged = switch (unknownCount) {
+      0 => '',
+      1 => ' 1 result lacked a range.',
+      _ => ' $unknownCount results lacked ranges.',
+    };
+    return 'No results needed action; $note listed below. $imp$unranged';
   }
 
   @override
@@ -1170,7 +1176,8 @@ class EnglishNarrativeStrings implements NarrativeStrings {
             clauses.add('tested ${listItems(posPhrases)}');
           }
         }
-        return '${clauses.join(' and ')}$sharedPrevTail';
+        final flag = severity == Severity.critical ? ', flagged critical' : '';
+        return '${clauses.join(' and ')}$sharedPrevTail$flag';
       }
       final tokens = [
         for (final o in obsList)
@@ -1184,7 +1191,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       ];
       final plural =
           obsList.length > 1 || metricNumber(obsList.first.name) == _p;
-      return '${listItems(tokens)} ${plural ? 'were' : 'was'} abnormal';
+      final word = severity == Severity.critical
+          ? 'critically abnormal'
+          : 'abnormal';
+      return '${listItems(tokens)} ${plural ? 'were' : 'was'} $word';
     }
     final tokens = [
       for (final o in obsList)
@@ -1624,14 +1634,13 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   @override
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
     bool hasSalientHomeChange = false,
     HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   }) {
     final names = [for (final t in trends) _visitTrendMetricName(t)];
-    final prefix = hasNonActionableOnlyLabs
-        ? 'Your labs needed no follow-up'
-        : 'Your results stayed in range';
+    final prefix =
+        _unsettledLabsClause(labState) ?? 'Your results stayed in range';
     final base = '$prefix, though ${listItems(names)} shifted — worth watching';
     final tail = _visitExtraSignalTail(
       hasSalientHomeChange: hasSalientHomeChange,
@@ -1643,31 +1652,38 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   @override
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
+    VisitLabState labState = VisitLabState.steady,
   }) {
     final names = [
       for (final h in homes) _friendlyHomeMetric(h.metricKind, h.metric),
     ];
-    final prefix = hasNonActionableOnlyLabs
-        ? 'Your labs needed no follow-up'
-        : (hasNoLabs
-              ? 'No lab results in this period'
-              : 'Your labs stayed in range');
+    final prefix = labState == VisitLabState.none
+        ? 'No lab results in this period'
+        : _unsettledLabsClause(labState) ?? 'Your labs stayed in range';
     return '$prefix, while ${listItems(names)} shifted — worth talking about.';
   }
 
   @override
-  String visitQuietSummary({
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
-  }) {
-    if (hasNonActionableOnlyLabs) {
-      return 'Your labs needed no follow-up since your last visit.';
-    }
-    if (hasNoLabs) return 'No lab changes in this period.';
-    return 'Your lab results stayed steady since your last visit.';
+  String visitQuietSummary({VisitLabState labState = VisitLabState.steady}) {
+    return switch (labState) {
+      VisitLabState.nonUrgent =>
+        'Your labs needed no follow-up since your last visit.',
+      VisitLabState.none => 'No lab changes in this period.',
+      VisitLabState.outsideNotDue ||
+      VisitLabState.unranged => '${_unsettledLabsClause(labState)}.',
+      VisitLabState.steady =>
+        'Your lab results stayed steady since your last visit.',
+    };
   }
+
+  /// The opening that replaces "stayed in range" when that is not true.
+  String? _unsettledLabsClause(VisitLabState state) => switch (state) {
+    VisitLabState.nonUrgent => 'Your labs needed no follow-up',
+    VisitLabState.outsideNotDue =>
+      'An out-of-range lab result needs no retest yet',
+    VisitLabState.unranged => 'Some lab results have no range to compare with',
+    VisitLabState.steady || VisitLabState.none => null,
+  };
 
   String _visitMetricName(NormalizedObservation obs) =>
       obs.isHba1c ? 'HbA1c' : inSentenceMetricName(obs.name);

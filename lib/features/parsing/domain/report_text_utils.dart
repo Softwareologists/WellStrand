@@ -55,6 +55,10 @@ class ReportTextUtils {
   static bool isStatusText(String text) =>
       StatusVocabulary.isStatus(text, allowInterpretationBands: false);
 
+  /// Whether [text] can be the result a reference column asks for.
+  static bool isExpectedStatus(String text) =>
+      isStatusText(text) && !StatusVocabulary.parse(text)!.isInconclusive;
+
   static bool isCountRange(String text) => StatusVocabulary.isCountRange(text);
 
   /// Whether a whole table cell is a printed abnormal flag such as "H".
