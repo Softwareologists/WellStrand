@@ -568,6 +568,20 @@ void main() {
     expect(components, hasLength(greaterThan(30)));
     expect(wrong, isEmpty);
 
+    final silent = [
+      for (final term in kb.terms)
+        if (term.component.split('^').first == 'Glucose' &&
+            term.specimen == Specimen.blood &&
+            !term.system.contains(RegExp('BldCo|dot')) &&
+            term.exampleUcumUnits.any({'mg/dL', 'mmol/L'}.contains) &&
+            ClinicalMetadataRegistry.criticalBoundsFor(term.code) == null)
+          term.code,
+    ];
+    expect(silent, isEmpty, reason: 'blood glucose without panic limits');
+    for (final code in ['3048-6', '33256-9', '46099-8', '29349-8']) {
+      expect(ClinicalMetadataRegistry.criticalBoundsFor(code), isNotNull);
+    }
+
     for (final rule in ClinicalMetadataRegistry.rules) {
       if (rule.criticalBounds == null) continue;
       for (final code in [rule.primaryCode, ...rule.alternateCodes]) {
@@ -627,6 +641,12 @@ void main() {
     expect(compatible('Ratio', 'ratio', code: 'custom:a_g'), isTrue);
   });
 
+  test('UA after a serum word is uric acid, elsewhere urinalysis', () {
+    expect(Specimen.namedIn('S. UA'), Specimen.unknown);
+    expect(Specimen.namedIn('Serum UA'), Specimen.unknown);
+    expect(Specimen.namedIn('Glucose, UA'), Specimen.urine);
+  });
+
   test('HDL ratios and non-HDL never resolve to the HDL rule', () {
     for (final name in [
       'TC/HDL',
@@ -649,6 +669,7 @@ void main() {
       );
     }
     expect(ClinicalMetadataRegistry.isHdl(name: 'HDL-C, Direct'), isTrue);
+    expect(ClinicalMetadataRegistry.isHdl(name: 'Cholesterol: HDL'), isTrue);
   });
 
   test('a hemoglobin printed in capitals as G/L means grams', () {

@@ -4828,19 +4828,19 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitTrendsOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} unranged{Some lab results have no range to compare with} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} retestedLater{An out-of-range lab result was retested after this period} unranged{Some lab results have no range to compare with} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
   String nlgVisitTrendsOnlySummary(String labState, String names);
 
   /// No description provided for @nlgVisitHomesOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} unranged{Some lab results have no range to compare with} none{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} retestedLater{An out-of-range lab result was retested after this period} unranged{Some lab results have no range to compare with} none{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
   String nlgVisitHomesOnlySummary(String labState, String names);
 
   /// No description provided for @nlgVisitQuietSummary.
   ///
   /// In en, this message translates to:
-  /// **'{labState, select, nonUrgent{Your labs needed no follow-up since your last visit.} outsideNotDue{An out-of-range lab result needs no retest yet.} unranged{Some lab results have no range to compare with.} none{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}'**
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up since your last visit.} outsideNotDue{An out-of-range lab result needs no retest yet.} retestedLater{An out-of-range lab result was retested after this period.} unranged{Some lab results have no range to compare with.} none{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}'**
   String nlgVisitQuietSummary(String labState);
 
   /// No description provided for @nlgVisitSingleCriticalQual.

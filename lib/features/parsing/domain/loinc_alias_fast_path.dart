@@ -286,7 +286,8 @@ abstract final class LoincAliasFastPath {
       }
     }
 
-    if (specimen != Specimen.urine) {
+    final isPressure = normU.startsWith('mm[hg') || normU == 'kpa';
+    if (specimen != Specimen.urine && !isPressure) {
       final direct = _bloodCoreAliases[key];
       if (direct != null) return direct;
       final nqKey = cleanKey(LoincInt8Index.normalizeClinicalQuery(label));

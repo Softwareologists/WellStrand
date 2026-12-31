@@ -554,9 +554,11 @@ enum VisitLabState {
   /// Results are outside their range only on a side that needs no action.
   nonUrgent,
 
-  /// An out-of-range result was recent enough, or retested since, so no
-  /// question asks for it.
+  /// An out-of-range result is too recent for a question to ask for a retest.
   outsideNotDue,
+
+  /// An out-of-range result has a newer one from after the period.
+  retestedLater,
 
   /// A numeric result from the period has no range to compare with.
   unranged,

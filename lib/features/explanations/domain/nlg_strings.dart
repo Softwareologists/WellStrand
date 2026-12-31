@@ -1670,6 +1670,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         'Your labs needed no follow-up since your last visit.',
       VisitLabState.none => 'No lab changes in this period.',
       VisitLabState.outsideNotDue ||
+      VisitLabState.retestedLater ||
       VisitLabState.unranged => '${_unsettledLabsClause(labState)}.',
       VisitLabState.steady =>
         'Your lab results stayed steady since your last visit.',
@@ -1681,6 +1682,8 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     VisitLabState.nonUrgent => 'Your labs needed no follow-up',
     VisitLabState.outsideNotDue =>
       'An out-of-range lab result needs no retest yet',
+    VisitLabState.retestedLater =>
+      'An out-of-range lab result was retested after this period',
     VisitLabState.unranged => 'Some lab results have no range to compare with',
     VisitLabState.steady || VisitLabState.none => null,
   };

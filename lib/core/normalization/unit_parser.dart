@@ -270,7 +270,7 @@ abstract final class UnitParser {
   }
 
   static const String _numTokenPart =
-      r'[-+]?(?:\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)';
+      r'[-+]?(?:\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)';
   static final RegExp _numBoundRegex = RegExp(
     '^\\s*(<=|>=|[<>\\u2264\\u2265])?\\s*($_numTokenPart)(?:\\s*(.+?))?\\s*\$',
   );
@@ -347,6 +347,27 @@ abstract final class UnitParser {
     if (parseValueWithOptionalUnit(raw)?.unit == null) return raw;
     final match = _numBoundRegex.firstMatch(raw.trim())!;
     return '${match.group(1) ?? ''}${match.group(2)}';
+  }
+
+  /// Names [unit] as the unit of a printed range that has none, ahead of any
+  /// remark: `<100 (desirable)` becomes `<100 mg/dL (desirable)`. A range that
+  /// names a unit, or is not one, comes back unchanged.
+  static String withRangeUnit(String rangeText, String unit) {
+    final range = rangeText.trim();
+    final parsed = parseReferenceRangeRaw(range);
+    if (unit.trim().isEmpty ||
+        parsed.kind == RangeKind.none ||
+        parsed.unitResult.status != RangeUnitStatus.none) {
+      return rangeText;
+    }
+    final match =
+        _rangePairRegex.firstMatch(range) ??
+        _rangeUpperRegex.firstMatch(range) ??
+        _rangeLowerRegex.firstMatch(range)!;
+    final remark = match.group(3) ?? '';
+    final limits = range.substring(0, range.length - remark.length).trim();
+    return '$limits ${unit.trim()} ${remark.replaceFirst(RegExp(r'^[.,;]+'), '')}'
+        .trim();
   }
 
   static RangeUnitResult extractRangeUnit(String rangeText) {

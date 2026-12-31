@@ -1,3 +1,4 @@
+import 'package:phr/core/normalization/blood_glucose_loinc_codes.dart';
 import 'package:phr/core/normalization/non_blood_loinc_codes.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/ucum_converter.dart';
@@ -160,20 +161,7 @@ abstract final class ClinicalMetadataRegistry {
     // Glucose
     ClinicalMetricRule(
       primaryCode: '2345-7',
-      alternateCodes: const [
-        '2339-0',
-        '1558-6',
-        '41653-7',
-        '14743-9',
-        '14749-6',
-        '15074-8',
-        '32016-8',
-        '39480-9',
-        '39481-7',
-        '41651-1',
-        '41652-9',
-        '74774-1',
-      ],
+      alternateCodes: bloodGlucoseLoincCodes,
       canonicalUnit: 'mg/dL',
       nameAliases: const [
         'fasting glucose',
@@ -241,7 +229,16 @@ abstract final class ClinicalMetadataRegistry {
     // Creatinine (serum)
     ClinicalMetricRule(
       primaryCode: '2160-0',
-      alternateCodes: const ['38483-4', '14682-9', '21232-4', '59826-8'],
+      alternateCodes: const [
+        '38483-4',
+        '14682-9',
+        '21232-4',
+        '59826-8',
+        '11041-1',
+        '11042-9',
+        '16188-5',
+        '40248-7',
+      ],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['serum creatinine', 'creatinine'],
       polarity: ClinicalPolarity.highOnly,
@@ -260,6 +257,8 @@ abstract final class ClinicalMetadataRegistry {
         '12961-9',
         '12962-7',
         '12963-5',
+        '11064-3',
+        '11065-0',
       ],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['blood urea nitrogen', 'bun'],
@@ -282,6 +281,7 @@ abstract final class ClinicalMetadataRegistry {
         '59260-0',
         '76768-1',
         '76769-9',
+        '48725-6',
       ],
       canonicalUnit: 'g/dL',
       nameAliases: const ['hemoglobin', 'haemoglobin', 'hgb'],
@@ -311,7 +311,13 @@ abstract final class ClinicalMetadataRegistry {
     // WBC
     ClinicalMetricRule(
       primaryCode: '6690-2',
-      alternateCodes: const ['26464-8', '49498-9', '804-5'],
+      alternateCodes: const [
+        '26464-8',
+        '49498-9',
+        '804-5',
+        '12227-5',
+        '33256-9',
+      ],
       canonicalUnit: '10*3/uL',
       nameAliases: const ['white blood cell count', 'leukocytes', 'wbc'],
       polarity: ClinicalPolarity.both,
@@ -339,6 +345,7 @@ abstract final class ClinicalMetadataRegistry {
         '39789-3',
         '39790-1',
         '41656-0',
+        '29349-8',
       ],
       canonicalUnit: 'mmol/L',
       nameAliases: const ['potassium'],
@@ -402,7 +409,13 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '17861-6',
-      alternateCodes: const ['1996-8', '2000-8', '49765-1'],
+      alternateCodes: const [
+        '1996-8',
+        '2000-8',
+        '49765-1',
+        '29265-6',
+        '46099-8',
+      ],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['calcium'],
       polarity: ClinicalPolarity.both,
@@ -509,7 +522,14 @@ abstract final class ClinicalMetadataRegistry {
     ),
     ClinicalMetricRule(
       primaryCode: '2571-8',
-      alternateCodes: const ['12951-0', '14927-8', '3043-7', '70218-3'],
+      alternateCodes: const [
+        '12951-0',
+        '14927-8',
+        '3043-7',
+        '70218-3',
+        '1644-4',
+        '3048-6',
+      ],
       canonicalUnit: 'mg/dL',
       nameAliases: const ['triglycerides'],
       polarity: ClinicalPolarity.highOnly,
@@ -600,7 +620,7 @@ abstract final class ClinicalMetadataRegistry {
     // Thyroid
     ClinicalMetricRule(
       primaryCode: '3016-3',
-      alternateCodes: const ['11579-0', '11580-8', '3015-5'],
+      alternateCodes: const ['11579-0', '11580-8', '3015-5', '14999-7'],
       canonicalUnit: 'uIU/mL',
       nameAliases: const ['tsh'],
       polarity: ClinicalPolarity.both,
@@ -816,7 +836,7 @@ abstract final class ClinicalMetadataRegistry {
       .replaceAll(RegExp('[\u2010-\u2015]'), '-');
 
   static final RegExp _hdlExclusionRegex = RegExp(
-    r'\bnon[- ]?hdl|\bratio\b|\w\s*[/:]\s*hdl\b|\bhdl\w*\s*/|\bhdl:\w',
+    r'\bnon[- ]?hdl|\bratio\b|\w\s*/\s*hdl\b|\w:hdl\b|\bhdl\w*\s*/|\bhdl:\w',
   );
 
   static bool _isExcludedHdlName(String nameKey) =>

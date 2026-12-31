@@ -355,6 +355,7 @@ VisitContentPlan determineVisitContent(
   var nonActionableCount = 0;
   final changeKeys = <String>{};
   var hasOutsideNotDue = false;
+  var hasRetestedLater = false;
 
   for (final raw in rawChanges) {
     final obs = normalizeVisitChange(raw, mpIndex: mpIndex);
@@ -386,7 +387,7 @@ VisitContentPlan determineVisitContent(
       if (obsU.severity == Severity.critical) {
         critical.add(obsU);
       } else {
-        hasOutsideNotDue = true;
+        hasRetestedLater = true;
       }
       continue;
     }
@@ -490,6 +491,8 @@ VisitContentPlan determineVisitContent(
 
   final labState = hasOutsideNotDue
       ? VisitLabState.outsideNotDue
+      : hasRetestedLater
+      ? VisitLabState.retestedLater
       : facts.unrangedLabCount > 0
       ? VisitLabState.unranged
       : nonActionableCount > 0

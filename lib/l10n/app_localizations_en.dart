@@ -3567,6 +3567,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(labState, {
       'nonUrgent': 'Your labs needed no follow-up',
       'outsideNotDue': 'An out-of-range lab result needs no retest yet',
+      'retestedLater':
+          'An out-of-range lab result was retested after this period',
       'unranged': 'Some lab results have no range to compare with',
       'other': 'Your results stayed in range',
     });
@@ -3578,6 +3580,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(labState, {
       'nonUrgent': 'Your labs needed no follow-up',
       'outsideNotDue': 'An out-of-range lab result needs no retest yet',
+      'retestedLater':
+          'An out-of-range lab result was retested after this period',
       'unranged': 'Some lab results have no range to compare with',
       'none': 'No lab results in this period',
       'other': 'Your labs stayed in range',
@@ -3590,6 +3594,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(labState, {
       'nonUrgent': 'Your labs needed no follow-up since your last visit.',
       'outsideNotDue': 'An out-of-range lab result needs no retest yet.',
+      'retestedLater':
+          'An out-of-range lab result was retested after this period.',
       'unranged': 'Some lab results have no range to compare with.',
       'none': 'No lab changes in this period.',
       'other': 'Your lab results stayed steady since your last visit.',

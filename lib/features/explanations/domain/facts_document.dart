@@ -866,16 +866,13 @@ class FactsDocumentBuilder {
     required String sourceUnit,
     required String shownUnit,
   }) {
-    if (rangeText == null || sourceUnit.isEmpty) return rangeText;
-    final parsed = UnitParser.parseReferenceRangeRaw(rangeText);
+    if (rangeText == null) return null;
     final isSameUnit =
         UnitParser.canonicalize(sourceUnit) ==
         UnitParser.canonicalize(shownUnit);
-    return parsed.kind == RangeKind.none ||
-            parsed.unitResult.status != RangeUnitStatus.none ||
-            isSameUnit
+    return isSameUnit
         ? rangeText
-        : '${rangeText.trim()} $sourceUnit';
+        : UnitParser.withRangeUnit(rangeText, sourceUnit);
   }
 
   ResultChange _change(

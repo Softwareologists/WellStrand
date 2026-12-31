@@ -103,14 +103,20 @@ abstract final class PdfStyle {
   /// Shortens UCUM spellings such as `mm[Hg]` and `/min` for readers.
   static String humanizeUnits(String raw) => unit_display.humanizeUnits(raw);
 
-  static final RegExp _superscriptDigits = RegExp(r'[\u2070\u2074-\u2079]');
+  static const _superscripts =
+      '\u2070\u00B9\u00B2\u00B3\u2074\u2075\u2076\u2077\u2078\u2079';
+
+  /// A raised number with a digit the PDF font cannot draw.
+  static final RegExp _superscriptNumber = RegExp(
+    r'[\u00B9\u00B2\u00B3]*[\u2070\u2074-\u2079][\u00B9\u00B2\u00B3\u2070\u2074-\u2079]*',
+  );
 
   /// Standard PDF Type1 Helvetica supports WinAnsi/Latin-1 only; normalize common Unicode symbols.
   static String safe(String raw) {
     return raw
         .replaceAllMapped(
-          _superscriptDigits,
-          (m) => '^${m[0]!.codeUnitAt(0) - 0x2070}',
+          _superscriptNumber,
+          (m) => '^${m[0]!.split('').map(_superscripts.indexOf).join()}',
         )
         .replaceAll('\r\n', ' ')
         .replaceAll('\n', ' ')

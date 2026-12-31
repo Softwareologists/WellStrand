@@ -961,6 +961,7 @@ leaf_value=-1.0 2.0
         LoincAliasFastPath.resolve(label: 'Total Thyroxine (T4)'),
         '3026-2',
       );
+      expect(LoincAliasFastPath.resolve(label: 'CO2', unit: 'mmHg'), isNull);
     },
   );
 }

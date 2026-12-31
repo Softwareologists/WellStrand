@@ -44,7 +44,9 @@ enum Specimen {
     if (_urineMarkRegex.hasMatch(lower)) return Specimen.urine;
     final words = lower.split(RegExp(r'[^a-z]+')).toSet();
     if (words.intersection(_urineNameWords).isNotEmpty) return Specimen.urine;
-    if (words.contains('ua') && words.length > 1 && !words.contains('uric')) {
+    if (words.contains('ua') &&
+        words.length > 1 &&
+        words.intersection(_uricAcidWords).isEmpty) {
       return Specimen.urine;
     }
     if (words.intersection(_stoolWords).isNotEmpty) return Specimen.stool;
@@ -54,6 +56,7 @@ enum Specimen {
 
   static final _urineMarkRegex = RegExp(r'\(u\)|^u[-.] ?[a-z]');
   static const _urineNameWords = {..._urineWords, 'urinalysis', 'ur'};
+  static const _uricAcidWords = {'uric', 'serum', 'plasma', 's'};
   static const _otherFluidWords = {
     'csf',
     'cerebrospinal',

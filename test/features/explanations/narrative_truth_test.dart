@@ -3,6 +3,7 @@ import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/pdf/pdf_styles.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/nlg_pipeline.dart';
@@ -90,6 +91,33 @@ void main() {
     });
   });
 
+  for (final range in ['< 100 (desirable)', '<100 desirable', '70 - 99.']) {
+    test(
+      'a high glucose shown in mmol/L stays high against "$range"',
+      () async {
+        final si = await ExplanationsFixture.create(system: UnitSystem.si);
+        addTearDown(si.close);
+        await si.report(
+          'r',
+          DateTime(2026, 6, 14),
+          (reportId) => [
+            si.labObservation(
+              'Glucose',
+              DateTime(2026, 6, 14),
+              130,
+              'mg/dL',
+              rangeText: range,
+              reportId: reportId,
+            ),
+          ],
+        );
+        final point = (await si.reportFacts('r')).results.single.current;
+        expect(point.unit, 'mmol/L');
+        expect(point.status, ResultStatus.high);
+      },
+    );
+  }
+
   group('a visit never calls labs steady', () {
     final start = DateTime(2026, 4, 1);
     final end = DateTime(2026, 4, 30);
@@ -106,6 +134,22 @@ void main() {
       expect(
         await visit(start, end),
         contains('An out-of-range lab result needs no retest yet.'),
+      );
+    });
+
+    test('when an out-of-range result was retested after the period', () async {
+      for (final (month, value) in [(4, 180.0), (6, 190.0)]) {
+        await fx.labResult(
+          'LDL',
+          DateTime(2026, month, 10),
+          value,
+          'mg/dL',
+          high: 100,
+        );
+      }
+      expect(
+        await visit(start, end),
+        contains('An out-of-range lab result was retested after this period.'),
       );
     });
 
@@ -283,5 +327,6 @@ void main() {
 
   test('a PDF prints powers of ten its font has no glyph for', () {
     expect(PdfStyle.safe('150 \u00d710\u2079/L'), '150 \u00d710^9/L');
+    expect(PdfStyle.safe('10\u00b9\u2070/L'), '10^10/L');
   });
 }

@@ -7,7 +7,9 @@ import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
 
-final RegExp _firstNumRe = RegExp(r'[-+]?\d+(?:,\d{3})*(?:\.\d+)?');
+final RegExp _firstNumRe = RegExp(
+  r'[-+]?\d+(?:(?:,\d{2,3})*,\d{3})?(?:\.\d+)?',
+);
 final RegExp _bpPairRe = RegExp(r'(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)');
 final RegExp _dayPrefixRe = RegExp(r'^day\s+', caseSensitive: false);
 

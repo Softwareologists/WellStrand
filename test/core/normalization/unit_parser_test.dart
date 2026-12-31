@@ -180,6 +180,7 @@ void main() {
     expect(UnitParser.parseNumericBound('1500').value, 1500);
     expect(UnitParser.parseNumericBound('1000.5').value, 1000.5);
     expect(UnitParser.parseNumericBound('1,500').value, 1500);
+    expect(UnitParser.parseNumericBound('1,50,000').value, 150000);
     final censored = UnitParser.parseValueWithOptionalUnit('>2000 pg/mL')!;
     expect((censored.value, censored.unit), (2000, 'pg/mL'));
 
