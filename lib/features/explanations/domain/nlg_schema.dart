@@ -728,7 +728,6 @@ class ReportMicroPlan {
     this.notableInRangeShifts = const [],
     this.aroundGroups = const [],
     this.hasExtraCriticalAreas = false,
-    this.hasOtherOutsideInSameArea = false,
     this.summaryKind = ReportSummaryKind.allNormal,
     this.seed = 0,
   });
@@ -749,7 +748,6 @@ class ReportMicroPlan {
   final List<NormalizedObservation> notableInRangeShifts;
   final List<AroundContextGroup> aroundGroups;
   final bool hasExtraCriticalAreas;
-  final bool hasOtherOutsideInSameArea;
   final ReportSummaryKind summaryKind;
   final int seed;
 }

@@ -9,9 +9,6 @@ import 'package:phr/features/insights/domain/health_insight_models.dart';
 
 final RegExp _firstNumRe = RegExp(r'[-+]?\d+(?:,\d{3})*(?:\.\d+)?');
 final RegExp _bpPairRe = RegExp(r'(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)');
-final RegExp _isoDateRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
-final RegExp _dmyDateRe = RegExp(r'^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$');
-final RegExp _mdyDateRe = RegExp(r'^([A-Za-z]+)\s+(\d{1,2})\s+(\d{4})$');
 final RegExp _dayPrefixRe = RegExp(r'^day\s+', caseSensitive: false);
 
 const Set<String> _hba1cCodes = {'4548-4', '17856-6'};
@@ -21,76 +18,6 @@ const Set<String> _bloodGlucoseCodes = {
   '1558-6',
   '41653-7',
 };
-
-const Map<String, int> _monthMap = {
-  'jan': 1,
-  'january': 1,
-  'feb': 2,
-  'february': 2,
-  'mar': 3,
-  'march': 3,
-  'apr': 4,
-  'april': 4,
-  'may': 5,
-  'jun': 6,
-  'june': 6,
-  'jul': 7,
-  'july': 7,
-  'aug': 8,
-  'august': 8,
-  'sep': 9,
-  'sept': 9,
-  'september': 9,
-  'oct': 10,
-  'october': 10,
-  'nov': 11,
-  'november': 11,
-  'dec': 12,
-  'december': 12,
-};
-
-DateTime? _tryBuildDate(int year, int month, int day) {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  final d = DateTime(year, month, day);
-  if (d.year != year || d.month != month || d.day != day) return null;
-  return d;
-}
-
-DateTime? parseFactDate(String raw) {
-  final t = raw.trim().replaceAll(',', '');
-  if (t.isEmpty) return null;
-  final mIso = _isoDateRe.firstMatch(t);
-  if (mIso != null) {
-    return _tryBuildDate(
-      int.parse(mIso.group(1)!),
-      int.parse(mIso.group(2)!),
-      int.parse(mIso.group(3)!),
-    );
-  }
-  final mDmy = _dmyDateRe.firstMatch(t);
-  if (mDmy != null) {
-    final month = _monthMap[mDmy.group(2)!.toLowerCase()];
-    if (month != null) {
-      return _tryBuildDate(
-        int.parse(mDmy.group(3)!),
-        month,
-        int.parse(mDmy.group(1)!),
-      );
-    }
-  }
-  final mMdy = _mdyDateRe.firstMatch(t);
-  if (mMdy != null) {
-    final month = _monthMap[mMdy.group(1)!.toLowerCase()];
-    if (month != null) {
-      return _tryBuildDate(
-        int.parse(mMdy.group(3)!),
-        month,
-        int.parse(mMdy.group(2)!),
-      );
-    }
-  }
-  return null;
-}
 
 double? _extractFloat(String raw) {
   final m = _firstNumRe.firstMatch(raw);

@@ -1965,8 +1965,6 @@
       }
     }
   },
-  "nlgVisitSummaryAlsoHomeVital": "A home vital also shifted noticeably.",
-  "nlgVisitQuietNoLabs": "No lab changes in this period.",
   "visitPrepEditQuestionTooltip": "Edit question",
   "visitPrepQuestionKindLabChange": "Lab change",
   "visitPrepQuestionKindFollowUp": "Follow-up",

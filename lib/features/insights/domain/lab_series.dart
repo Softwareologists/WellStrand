@@ -38,19 +38,13 @@ bool _shouldReplaceSameDay(
 /// Builds deduplicated non-home lab series keyed by `canonicalCode`, sorted
 /// oldest-first with at most one reading per `(canonicalCode, localDay)`.
 Map<String, List<IndexedObservation>> buildDeduplicatedLabSeries(
-  List<IndexedObservation> all, {
-  DateTime? onOrBefore,
-  bool Function(IndexedObservation)? predicate,
-}) {
+  List<IndexedObservation> all,
+) {
   final byCodeDay = <String, Map<DateTime, IndexedObservation>>{};
   for (final item in all) {
     if (HomeReadings.isHomeSource(item.observation.provenance.sourceType)) {
       continue;
     }
-    if (onOrBefore != null && readingTime(item).isAfter(onOrBefore)) {
-      continue;
-    }
-    if (predicate != null && !predicate(item)) continue;
     final day = localDay(readingTime(item));
     final perDay = byCodeDay.putIfAbsent(item.canonicalCode, () => {});
     final existing = perDay[day];

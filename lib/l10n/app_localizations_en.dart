@@ -2682,13 +2682,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get nlgVisitSummaryAlsoHomeVital =>
-      'A home vital also shifted noticeably.';
-
-  @override
-  String get nlgVisitQuietNoLabs => 'No lab changes in this period.';
-
-  @override
   String get visitPrepEditQuestionTooltip => 'Edit question';
 
   @override

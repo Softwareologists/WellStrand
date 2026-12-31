@@ -4259,18 +4259,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 trend to watch} other{{count} trends to watch}}'**
   String visitPrepPillTrends(int count);
 
-  /// No description provided for @nlgVisitSummaryAlsoHomeVital.
-  ///
-  /// In en, this message translates to:
-  /// **'A home vital also shifted noticeably.'**
-  String get nlgVisitSummaryAlsoHomeVital;
-
-  /// No description provided for @nlgVisitQuietNoLabs.
-  ///
-  /// In en, this message translates to:
-  /// **'No lab changes in this period.'**
-  String get nlgVisitQuietNoLabs;
-
   /// No description provided for @visitPrepEditQuestionTooltip.
   ///
   /// In en, this message translates to:

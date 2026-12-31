@@ -739,10 +739,6 @@ ReportMicroPlan planReportClusters(
     for (final a in outAreasAll)
       if (!critKeys.contains(_summaryAreaIdentity(a))) a,
   ];
-  final hasOtherOutsideInSameArea =
-      criticalClusters.isNotEmpty &&
-      outsideClusters.isNotEmpty &&
-      outAreasAll.length > outAreasDistinct.length;
   final hasExtraOut = outAreasDistinct.length > maxSummaryNonCritAreas;
   final outAreas = outAreasDistinct
       .take(hasExtraOut ? maxSummaryTruncatedAreas : maxSummaryNonCritAreas)
@@ -858,7 +854,6 @@ ReportMicroPlan planReportClusters(
     notableInRangeShifts: notableShifts,
     aroundGroups: aroundGroups,
     hasExtraCriticalAreas: hasExtraCrit,
-    hasOtherOutsideInSameArea: hasOtherOutsideInSameArea,
     summaryKind: summaryKind,
     seed: seed,
   );
