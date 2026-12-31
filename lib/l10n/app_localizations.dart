@@ -3879,8 +3879,8 @@ abstract class AppLocalizations {
   /// No description provided for @explanationsDisclaimer.
   ///
   /// In en, this message translates to:
-  /// **'{appName} explains your results in plain words. It doesn\'t give medical advice. Talk to your doctor about what your results mean for you.'**
-  String explanationsDisclaimer(String appName);
+  /// **'This is not medical advice. Consult your doctor.'**
+  String get explanationsDisclaimer;
 
   /// No description provided for @explanationsWhatMeasuresTitle.
   ///

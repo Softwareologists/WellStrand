@@ -561,9 +561,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   final String locale;
 
   @override
-  String get disclaimer =>
-      'WellStrand explains your results in plain words. It doesn\'t give '
-      'medical advice. Talk to your doctor about what your results mean for you.';
+  String get disclaimer => 'This is not medical advice. Consult your doctor.';
 
   @override
   String listItems(List<String> items, {String conjunction = 'and'}) {

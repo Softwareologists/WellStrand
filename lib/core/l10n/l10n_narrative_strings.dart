@@ -1,4 +1,3 @@
-import 'package:phr/core/brand.dart';
 import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
@@ -15,7 +14,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
   String get locale => _l10n.localeName;
 
   @override
-  String get disclaimer => _l10n.explanationsDisclaimer(Brand.name);
+  String get disclaimer => _l10n.explanationsDisclaimer;
 
   String _numKey(GrammaticalNumber n) =>
       n == GrammaticalNumber.plural ? 'many' : 'singular';

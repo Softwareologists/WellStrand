@@ -2389,9 +2389,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get explanationsShowFewerHighlights => 'Show fewer';
 
   @override
-  String explanationsDisclaimer(String appName) {
-    return '$appName explains your results in plain words. It doesn\'t give medical advice. Talk to your doctor about what your results mean for you.';
-  }
+  String get explanationsDisclaimer =>
+      'This is not medical advice. Consult your doctor.';
 
   @override
   String get explanationsWhatMeasuresTitle => 'What this test measures';

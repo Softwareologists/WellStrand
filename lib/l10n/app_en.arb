@@ -1687,14 +1687,7 @@
     }
   },
   "explanationsShowFewerHighlights": "Show fewer",
-  "explanationsDisclaimer": "{appName} explains your results in plain words. It doesn't give medical advice. Talk to your doctor about what your results mean for you.",
-  "@explanationsDisclaimer": {
-    "placeholders": {
-      "appName": {
-        "type": "String"
-      }
-    }
-  },
+  "explanationsDisclaimer": "This is not medical advice. Consult your doctor.",
   "explanationsWhatMeasuresTitle": "What this test measures",
   "explanationsYourResultTitle": "Your result",
   "explanationsWhatResultsMeanTitle": "What results can mean",

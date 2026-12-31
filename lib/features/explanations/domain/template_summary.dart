@@ -32,5 +32,4 @@ String templateReportSummary(
 }
 
 const String explanationDisclaimer =
-    'WellStrand explains your results in plain words. It doesn\'t give '
-    'medical advice. Talk to your doctor about what your results mean for you.';
+    'This is not medical advice. Consult your doctor.';
