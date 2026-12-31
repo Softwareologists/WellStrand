@@ -159,10 +159,32 @@ def _run_pytorch(
 
 
 def _load_model_config_dims(model_dir: Path, preset_hf_id: str, arch: str) -> dict[str, int]:
+    cfg_path = model_dir / "config.json"
+    if cfg_path.exists():
+        raw = json.loads(cfg_path.read_text(encoding="utf-8"))
+        if arch == "seq2seq":
+            return {
+                "num_layers": int(raw["num_decoder_layers"]),
+                "n_heads": int(raw["num_heads"]),
+                "head_dim": int(raw["d_kv"]),
+                "decoder_start_token_id": int(raw.get("decoder_start_token_id") or 0),
+                "eos_token_id": int(raw.get("eos_token_id") or 1),
+            }
+        n_attn = int(raw["num_attention_heads"])
+        n_kv = int(raw.get("num_key_value_heads", n_attn))
+        head_dim = int(raw.get("head_dim", int(raw["hidden_size"]) // n_attn))
+        eos_raw = raw.get("eos_token_id")
+        eos_id = int(eos_raw[0]) if isinstance(eos_raw, (list, tuple)) else int(eos_raw or 0)
+        return {
+            "num_layers": int(raw["num_hidden_layers"]),
+            "n_kv_heads": n_kv,
+            "head_dim": head_dim,
+            "eos_token_id": eos_id,
+        }
+
     from transformers import AutoConfig
 
-    cfg_source = str(model_dir) if (model_dir / "config.json").exists() else preset_hf_id
-    cfg = AutoConfig.from_pretrained(cfg_source)
+    cfg = AutoConfig.from_pretrained(preset_hf_id)
     if arch == "seq2seq":
         return {
             "num_layers": int(cfg.num_decoder_layers),
@@ -209,8 +231,8 @@ def _run_onnx(
     sess_opts = ort.SessionOptions()
     sess_opts.intra_op_num_threads = max(1, cpu_threads)
     sess_opts.inter_op_num_threads = 1
-    sess_opts.enable_mem_pattern = True
-    sess_opts.enable_cpu_mem_arena = True
+    sess_opts.enable_mem_pattern = False
+    sess_opts.enable_cpu_mem_arena = False
 
     preds: list[dict[str, Any]] = []
     if preset.arch == "seq2seq":

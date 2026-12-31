@@ -83,7 +83,7 @@ CAUSAL_SYSTEM_HEADER = (
 
 
 _SEQ2SEQ_NL_TOKEN = "<nl>"
-_SEQ2SEQ_NL_RE = re.compile(r"\s*<nl>\s*")
+_SEQ2SEQ_NL_RE = re.compile(r"\s*(?:<nl>|nl>)\s*")
 
 
 def encode_seq2seq_target(text: str) -> str:

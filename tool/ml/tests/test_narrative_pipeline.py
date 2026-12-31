@@ -365,6 +365,7 @@ def test_train_presets_are_apache_and_qwen_disables_thinking() -> None:
     assert src == "summarize report:\nfoo"
     assert "<nl>" in tgt
     assert decode_seq2seq_output(tgt) == "SUMMARY:\nLine one.\nHIGHLIGHTS:\n- Bullet."
+    assert decode_seq2seq_output("SUMMARY: nl> Hello. nl> HIGHLIGHTS: nl> - Item.") == "SUMMARY:\nHello.\nHIGHLIGHTS:\n- Item."
 
     qwen_prompt = format_causal_prompt(MODEL_PRESETS["qwen3-0.6b"], "summarize report:\nfoo")
     assert "<think>\n\n</think>\n\n" in qwen_prompt

@@ -22,7 +22,14 @@ def _gzip_size(path: Path) -> int:
     return len(gzip.compress(data, compresslevel=6))
 
 
-def _quantize_both(fp32_path: Path, qint8_path: Path, int4_path: Path, *, block_size: int = 32) -> dict[str, Any]:
+def _quantize_both(
+    fp32_path: Path,
+    qint8_path: Path,
+    int4_path: Path,
+    *,
+    block_size: int = 32,
+    quantize_gather: bool = True,
+) -> dict[str, Any]:
     from onnxruntime.quantization import QuantType, quantize_dynamic
     from onnxruntime.quantization.matmul_nbits_quantizer import (
         DefaultWeightOnlyQuantConfig,
@@ -34,23 +41,35 @@ def _quantize_both(fp32_path: Path, qint8_path: Path, int4_path: Path, *, block_
         model_input=str(fp32_path),
         model_output=str(qint8_path),
         weight_type=QuantType.QInt8,
-        per_channel=False,
+        per_channel=True,
     )
-    try:
+    if quantize_gather:
+        try:
+            qcfg = DefaultWeightOnlyQuantConfig(
+                block_size=block_size,
+                is_symmetric=False,
+                quant_format=QuantFormat.QOperator,
+                op_types_to_quantize=("MatMul", "Gather"),
+                bits=4,
+            )
+            q = MatMulNBitsQuantizer(model=str(fp32_path), algo_config=qcfg)
+            q.process()
+            int4_ops = "MatMul+Gather"
+        except Exception:
+            qcfg = DefaultWeightOnlyQuantConfig(
+                block_size=block_size,
+                is_symmetric=False,
+                quant_format=QuantFormat.QOperator,
+                op_types_to_quantize=("MatMul",),
+                bits=4,
+            )
+            q = MatMulNBitsQuantizer(model=str(fp32_path), algo_config=qcfg)
+            q.process()
+            int4_ops = "MatMul"
+    else:
         qcfg = DefaultWeightOnlyQuantConfig(
             block_size=block_size,
-            is_symmetric=True,
-            quant_format=QuantFormat.QOperator,
-            op_types_to_quantize=("MatMul", "Gather"),
-            bits=4,
-        )
-        q = MatMulNBitsQuantizer(model=str(fp32_path), algo_config=qcfg)
-        q.process()
-        int4_ops = "MatMul+Gather"
-    except Exception:
-        qcfg = DefaultWeightOnlyQuantConfig(
-            block_size=block_size,
-            is_symmetric=True,
+            is_symmetric=False,
             quant_format=QuantFormat.QOperator,
             op_types_to_quantize=("MatMul",),
             bits=4,
@@ -68,7 +87,13 @@ def _quantize_both(fp32_path: Path, qint8_path: Path, int4_path: Path, *, block_
     }
 
 
-def _export_seq2seq(ckpt_dir: Path, out_dir: Path, *, block_size: int = 32) -> dict[str, Any]:
+def _export_seq2seq(
+    ckpt_dir: Path,
+    out_dir: Path,
+    *,
+    block_size: int = 32,
+    quantize_gather: bool = True,
+) -> dict[str, Any]:
     import numpy as np
     import onnxruntime as ort
     import torch
@@ -228,8 +253,20 @@ def _export_seq2seq(ckpt_dir: Path, out_dir: Path, *, block_size: int = 32) -> d
         dynamo=False,
     )
 
-    enc_sizes = _quantize_both(enc_fp32, out_dir / "encoder_qint8.onnx", out_dir / "encoder_int4.onnx", block_size=block_size)
-    dec_sizes = _quantize_both(dec_fp32, out_dir / "decoder_qint8.onnx", out_dir / "decoder_int4.onnx", block_size=block_size)
+    enc_sizes = _quantize_both(
+        enc_fp32,
+        out_dir / "encoder_qint8.onnx",
+        out_dir / "encoder_int4.onnx",
+        block_size=block_size,
+        quantize_gather=quantize_gather,
+    )
+    dec_sizes = _quantize_both(
+        dec_fp32,
+        out_dir / "decoder_qint8.onnx",
+        out_dir / "decoder_int4.onnx",
+        block_size=block_size,
+        quantize_gather=quantize_gather,
+    )
     shutil.rmtree(fp32_dir, ignore_errors=True)
 
     probe = "summarize report:\nreport: Routine Labs | date: 12 Jun 2026 | total: 10 | out_of_range: 1 | in_range: 9"
@@ -276,7 +313,14 @@ def _export_seq2seq(ckpt_dir: Path, out_dir: Path, *, block_size: int = 32) -> d
     return {"encoder": enc_sizes, "decoder": dec_sizes, "parity": parity}
 
 
-def _export_causal(preset_name: str, ckpt_dir: Path, out_dir: Path, *, block_size: int = 32) -> dict[str, Any]:
+def _export_causal(
+    preset_name: str,
+    ckpt_dir: Path,
+    out_dir: Path,
+    *,
+    block_size: int = 32,
+    quantize_gather: bool = True,
+) -> dict[str, Any]:
     import numpy as np
     import onnxruntime as ort
     import torch
@@ -354,7 +398,13 @@ def _export_causal(preset_name: str, ckpt_dir: Path, out_dir: Path, *, block_siz
         dynamo=False,
     )
 
-    sizes = _quantize_both(fp32_path, out_dir / "model_qint8.onnx", out_dir / "model_int4.onnx", block_size=block_size)
+    sizes = _quantize_both(
+        fp32_path,
+        out_dir / "model_qint8.onnx",
+        out_dir / "model_int4.onnx",
+        block_size=block_size,
+        quantize_gather=quantize_gather,
+    )
     shutil.rmtree(fp32_dir, ignore_errors=True)
 
     probe = format_causal_prompt(
@@ -419,6 +469,7 @@ def export_model(
     ckpt_dir: Path,
     out_dir: Path,
     block_size: int = 32,
+    quantize_gather: bool = True,
 ) -> dict[str, Any]:
     if preset_name not in MODEL_PRESETS:
         raise ValueError(f"Unknown preset {preset_name!r}. Choose from: {sorted(MODEL_PRESETS)}")
@@ -426,19 +477,23 @@ def export_model(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     if preset.arch == "seq2seq":
-        report = _export_seq2seq(ckpt_dir, out_dir, block_size=block_size)
+        report = _export_seq2seq(ckpt_dir, out_dir, block_size=block_size, quantize_gather=quantize_gather)
     else:
-        report = _export_causal(preset_name, ckpt_dir, out_dir, block_size=block_size)
+        report = _export_causal(preset_name, ckpt_dir, out_dir, block_size=block_size, quantize_gather=quantize_gather)
 
     tok_json = ckpt_dir / "tokenizer.json"
     if tok_json.exists():
         shutil.copy2(tok_json, out_dir / "tokenizer.json")
+    cfg_json = ckpt_dir / "config.json"
+    if cfg_json.exists():
+        shutil.copy2(cfg_json, out_dir / "config.json")
     manifest = {
         "preset": preset_name,
         "hf_id": preset.hf_id,
         "arch": preset.arch,
         "license": preset.license,
         "block_size": block_size,
+        "quantize_gather": quantize_gather,
         "tokenizer_bytes": int((out_dir / "tokenizer.json").stat().st_size) if (out_dir / "tokenizer.json").exists() else 0,
         **report,
     }
@@ -452,6 +507,7 @@ def main() -> None:
     parser.add_argument("--ckpt-dir", type=Path, required=True)
     parser.add_argument("--out-dir", type=Path, default=None)
     parser.add_argument("--block-size", type=int, default=32)
+    parser.add_argument("--no-quantize-gather", action="store_true")
     args = parser.parse_args()
 
     out_dir = args.out_dir or (Path("checkpoints/narrative_exported") / args.preset)
@@ -460,6 +516,7 @@ def main() -> None:
         ckpt_dir=args.ckpt_dir,
         out_dir=out_dir,
         block_size=args.block_size,
+        quantize_gather=not args.no_quantize_gather,
     )
     print(json.dumps(manifest, indent=2))
 
