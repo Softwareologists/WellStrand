@@ -1142,4 +1142,543 @@ void main() {
       },
     );
   });
+
+  group('Exhaustive state-space property invariants', () {
+    int wc(String s) =>
+        s.trim().isEmpty ? 0 : s.trim().split(RegExp(r'\s+')).length;
+
+    String stem3(String text) => text
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(3)
+        .join(' ');
+
+    test('all 2^6 report signal masks satisfy consistency, EN/ARB parity, and caps', () async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      const en = EnglishNarrativeStrings();
+      final arb = L10nNarrativeStrings(l10n);
+
+      for (var mask = 0; mask < 64; mask++) {
+        final hasCrit = (mask & 1) != 0;
+        final hasOut = (mask & 2) != 0;
+        final hasNonAct = (mask & 4) != 0;
+        final hasImp = (mask & 8) != 0;
+        final hasShift = (mask & 16) != 0;
+        final hasUnk = (mask & 32) != 0;
+
+        final results = <Map<String, Object?>>[
+          if (hasCrit)
+            {
+              'test': 'Potassium',
+              'canonicalCode': '2823-3',
+              'value': '6.5',
+              'unit': 'mmol/L',
+              'range': '3.5-5.1',
+              'status': 'high',
+            },
+          if (hasOut)
+            {
+              'test': 'ALT',
+              'canonicalCode': '1742-6',
+              'value': '72',
+              'unit': 'U/L',
+              'range': '7-55',
+              'status': 'high',
+            },
+          if (hasNonAct)
+            {
+              'test': 'HDL Cholesterol',
+              'canonicalCode': '2085-9',
+              'value': '78',
+              'unit': 'mg/dL',
+              'range': '40-60',
+              'status': 'high',
+            },
+          if (hasImp)
+            {
+              'test': 'LDL Cholesterol',
+              'canonicalCode': '13457-7',
+              'value': '90',
+              'unit': 'mg/dL',
+              'range': '<100',
+              'status': 'normal',
+              'previous': {
+                'value': '145',
+                'unit': 'mg/dL',
+                'date': '10 Jun 2026',
+                'status': 'high',
+              },
+            },
+          if (hasShift)
+            {
+              'test': 'Hemoglobin A1c',
+              'canonicalCode': '4548-4',
+              'value': '5.55',
+              'unit': '%',
+              'range': '4.0-5.6',
+              'status': 'normal',
+              'previous': {
+                'value': '4.7',
+                'unit': '%',
+                'date': '10 Jun 2026',
+                'status': 'normal',
+              },
+            },
+          if (hasUnk)
+            {
+              'test': 'Custom Marker',
+              'canonicalCode': 'custom:marker',
+              'value': '12',
+              'unit': 'U/L',
+              'status': 'unknown',
+            },
+        ];
+        final facts = {'resultCount': results.length, 'results': results};
+        final enRes = generateReportStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: en,
+        );
+        final arbRes = generateReportStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: arb,
+        );
+
+        expect(arbRes.summary, enRes.summary, reason: 'mask=$mask summary');
+        expect(
+          arbRes.highlights,
+          enRes.highlights,
+          reason: 'mask=$mask highlights',
+        );
+        expect(enRes.summary.trim(), isNotEmpty, reason: 'mask=$mask');
+        expect(enRes.highlights.length, lessThanOrEqualTo(6));
+        for (final h in enRes.highlights) {
+          expect(h.trim(), isNotEmpty);
+          expect(h, isNot(contains('%%')));
+          expect(wc(h), lessThanOrEqualTo(36), reason: 'mask=$mask: $h');
+        }
+        if (hasCrit) {
+          expect(enRes.summaryKind, ReportSummaryKind.critical);
+        } else if (hasOut) {
+          expect(enRes.summaryKind, ReportSummaryKind.outside);
+        } else if (hasShift) {
+          expect(
+            enRes.summaryKind,
+            ReportSummaryKind.notableShift,
+            reason: 'mask=$mask notable shift must not be buried',
+          );
+        }
+        if (!hasCrit &&
+            !hasOut &&
+            !hasNonAct &&
+            !hasImp &&
+            !hasShift &&
+            !hasUnk) {
+          expect(enRes.summaryKind, ReportSummaryKind.empty);
+        }
+      }
+    });
+
+    test('all 2^7 visit signal masks satisfy consistency, EN/ARB parity, stem hygiene, and caps', () async {
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      const en = EnglishNarrativeStrings();
+      final arb = L10nNarrativeStrings(l10n);
+      final today = DateTime(2026, 12, 15);
+
+      for (var mask = 0; mask < 128; mask++) {
+        final hasCrit = (mask & 1) != 0;
+        final hasShift = (mask & 2) != 0;
+        final hasUnret = (mask & 4) != 0;
+        final hasA1c = (mask & 8) != 0;
+        final hasTrend = (mask & 16) != 0;
+        final hasHome = (mask & 32) != 0;
+        final hasGap = (mask & 64) != 0;
+
+        final facts = <String, Object?>{
+          'period': {'start': '15 Jun 2026', 'end': '15 Dec 2026'},
+          'changes': [
+            if (hasCrit)
+              {
+                'test': 'Potassium',
+                'canonicalCode': '2823-3',
+                'previous': {
+                  'value': '4.2',
+                  'unit': 'mmol/L',
+                  'date': '15 Jun 2026',
+                  'status': 'normal',
+                },
+                'latest': {
+                  'value': '6.5',
+                  'unit': 'mmol/L',
+                  'date': '01 Dec 2026',
+                  'status': 'high',
+                },
+                'status': 'high',
+                'range': '3.5-5.1',
+              },
+            if (hasShift)
+              {
+                'test': 'Hemoglobin',
+                'canonicalCode': '718-7',
+                'previous': {
+                  'value': '12.6',
+                  'unit': 'g/dL',
+                  'date': '15 Jun 2026',
+                  'status': 'normal',
+                },
+                'latest': {
+                  'value': '10.4',
+                  'unit': 'g/dL',
+                  'date': '01 Dec 2026',
+                  'status': 'low',
+                },
+                'status': 'low',
+                'range': '12-16',
+              },
+          ],
+          if (hasUnret)
+            'unretested': [
+              {
+                'test': 'Ferritin',
+                'canonicalCode': '2276-4',
+                'value': '8',
+                'unit': 'ng/mL',
+                'range': '15-150',
+                'date': '01 Jul 2026',
+                'status': 'low',
+              },
+            ],
+          if (hasA1c)
+            'hba1c': {
+              'hba1cPercent': '7.4',
+              'date': '01 Dec 2026',
+              'estimatedAverageGlucose': '166',
+              'homeAverageGlucose': '196',
+              'glucoseUnit': 'mg/dL',
+              'homeReadingsWindow': '90 days',
+              'exceedsMargin': true,
+            },
+          if (hasTrend)
+            'inRangeTrends': [
+              {
+                'test': 'TSH',
+                'canonicalCode': '3016-3',
+                'direction': 'up',
+                'unit': 'uIU/mL',
+                'range': '0.4-4.0',
+                'points': [
+                  {'value': '1.2', 'date': '01 Jan 2026'},
+                  {'value': '2.4', 'date': '15 Jun 2026'},
+                  {'value': '3.8', 'date': '01 Dec 2026'},
+                ],
+              },
+            ],
+          if (hasHome)
+            'homeMetricChanges': [
+              {
+                'metricId': 'resting_heart_rate',
+                'metric': 'Resting heart rate',
+                'previousAverage': '64',
+                'currentAverage': '78',
+                'unit': 'bpm',
+              },
+            ],
+          if (hasGap)
+            'notRecordedRecently': [
+              {
+                'metricId': 'body_weight',
+                'metric': 'Weight',
+                'lastReading': '10 Aug 2026',
+              },
+            ],
+        };
+
+        final enRes = generateVisitStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: en,
+          today: today,
+        );
+        final arbRes = generateVisitStructured(
+          facts,
+          mpIndex: mpIndex,
+          strings: arb,
+          today: today,
+        );
+
+        expect(arbRes.summary, enRes.summary, reason: 'mask=$mask summary');
+        expect(
+          [for (final q in arbRes.questions) q.text],
+          [for (final q in enRes.questions) q.text],
+          reason: 'mask=$mask questions',
+        );
+        expect(enRes.questions.length, inInclusiveRange(1, 4));
+        final ids = <String>{};
+        String? prev;
+        for (final q in enRes.questions) {
+          expect(ids.add(q.id), isTrue, reason: 'mask=$mask dup id ${q.id}');
+          expect(q.text.endsWith('?'), isTrue, reason: 'mask=$mask: ${q.text}');
+          expect(q.text, isNot(contains('??')));
+          expect(q.text, isNot(contains('?.')));
+          final s = stem3(q.text);
+          if (prev != null && q.kind != VisitQuestionKind.mixedOverflow) {
+            expect(
+              s,
+              isNot(equals(prev)),
+              reason: 'mask=$mask stem repeat: $s',
+            );
+          }
+          prev = s;
+        }
+        if (hasCrit) {
+          expect(enRes.summaryKind, VisitSummaryKind.critical);
+        }
+        if (!hasCrit &&
+            !hasShift &&
+            !hasUnret &&
+            !hasA1c &&
+            hasTrend &&
+            hasHome) {
+          expect(enRes.summary, contains('home vital'));
+        }
+        if (!hasCrit && !hasShift && !hasUnret && hasA1c && hasHome) {
+          expect(enRes.summary, contains('home vital'));
+        }
+        if (!hasCrit &&
+            !hasShift &&
+            !hasUnret &&
+            !hasA1c &&
+            !hasTrend &&
+            !hasHome) {
+          expect(enRes.summary, isNot(contains('lab results stayed steady')));
+        }
+      }
+    });
+
+    test('unit, triage, and priority regressions stay closed', () {
+      // Unitless INR > 5.0 triggers critical.
+      final inr = generateReportStructured({
+        'resultCount': 1,
+        'results': [
+          {
+            'test': 'INR',
+            'canonicalCode': '6301-6',
+            'value': '6.5',
+            'unit': '',
+            'status': 'high',
+          },
+        ],
+      }, mpIndex: mpIndex);
+      expect(inr.summaryKind, ReportSummaryKind.critical);
+
+      // K+ 7.2 mislabeled normal with empty range still triggers critical.
+      final k = generateReportStructured({
+        'resultCount': 1,
+        'results': [
+          {
+            'test': 'Potassium',
+            'canonicalCode': '2823-3',
+            'value': '7.2',
+            'unit': 'mmol/L',
+            'range': '',
+            'status': 'normal',
+          },
+        ],
+      }, mpIndex: mpIndex);
+      expect(k.summaryKind, ReportSummaryKind.critical);
+
+      // HbA1c % with mmol/mol range never renders '%'.
+      final rng = formatParsedRangeLay(
+        const ParsedRange(
+          kind: RangeKind.pair,
+          low: 20,
+          high: 42,
+          unit: 'mmol/mol',
+        ),
+        unit: '%',
+      );
+      expect(rng, isNot(contains('%')));
+      expect(rng, contains('mmol/mol'));
+
+      // Mixed-unit span includes range unit.
+      final mixed = generateReportStructured({
+        'resultCount': 1,
+        'results': [
+          {
+            'test': 'Fasting Glucose',
+            'canonicalCode': '1558-6',
+            'value': '11.5',
+            'unit': 'mmol/L',
+            'range': '3.9-5.5',
+            'status': 'high',
+            'previous': {
+              'value': '95',
+              'unit': 'mg/dL',
+              'date': '10 Jun 2026',
+              'status': 'normal',
+            },
+          },
+        ],
+      }, mpIndex: mpIndex);
+      expect(mixed.highlights.single, contains('mmol/L)'));
+
+      // CRP < 0.5 in 0.0-5.0 with unknown status triages normal.
+      final crp = classifyResultTriageDetail({
+        'test': 'CRP',
+        'canonicalCode': '1988-5',
+        'value': '<0.5',
+        'unit': 'mg/L',
+        'range': '0.0-5.0',
+        'status': 'unknown',
+      });
+      expect(crp.tier, TriageTier.normal);
+
+      // Notable shift beats improvedToNormal on slot 5.
+      final slot5 = planReportClusters(
+        determineReportContent({
+          'resultCount': 6,
+          'results': [
+            {
+              'test': 'Hemoglobin',
+              'canonicalCode': '718-7',
+              'value': '10.8',
+              'unit': 'g/dL',
+              'range': '12-16',
+              'status': 'low',
+            },
+            {
+              'test': 'TSH',
+              'canonicalCode': '3016-3',
+              'value': '6.5',
+              'unit': 'uIU/mL',
+              'range': '0.4-4.0',
+              'status': 'high',
+            },
+            {
+              'test': 'Ferritin',
+              'canonicalCode': '2276-4',
+              'value': '9',
+              'unit': 'ng/mL',
+              'range': '15-150',
+              'status': 'low',
+            },
+            {
+              'test': 'Vitamin D',
+              'canonicalCode': '1989-3',
+              'value': '16',
+              'unit': 'ng/mL',
+              'range': '30-100',
+              'status': 'low',
+            },
+            {
+              'test': 'LDL Cholesterol',
+              'canonicalCode': '13457-7',
+              'value': '90',
+              'unit': 'mg/dL',
+              'range': '<100',
+              'status': 'normal',
+              'previous': {'value': '145', 'unit': 'mg/dL', 'status': 'high'},
+            },
+            {
+              'test': 'Hemoglobin A1c',
+              'canonicalCode': '4548-4',
+              'value': '5.55',
+              'unit': '%',
+              'range': '4.0-5.6',
+              'status': 'normal',
+              'previous': {'value': '4.7', 'unit': '%', 'status': 'normal'},
+            },
+          ],
+        }, mpIndex: mpIndex),
+        mpIndex: mpIndex,
+      );
+      expect(slot5.notableInRangeShifts, isNotEmpty);
+      expect(slot5.improvedToNormal, isEmpty);
+
+      // 140 -> 115 g/L against 12-16 g/dL converts properly without false shift.
+      final hbConv = determineReportContent({
+        'resultCount': 1,
+        'results': [
+          {
+            'test': 'Hemoglobin',
+            'canonicalCode': '718-7',
+            'value': '125',
+            'unit': 'g/L',
+            'range': '12.0-16.0 g/dL',
+            'status': 'normal',
+            'previous': {'value': '155', 'unit': 'g/L', 'status': 'normal'},
+          },
+        ],
+      }, mpIndex: mpIndex);
+      expect(hbConv.notableInRangeShifts, hasLength(1));
+
+      // Salient weight change beats inRangeTrends.
+      final weightPlan = planVisitClusters(
+        determineVisitContent({
+          'period': {'start': '15 Jun 2026', 'end': '15 Dec 2026'},
+          'changes': [
+            {
+              'test': 'Hemoglobin',
+              'canonicalCode': '718-7',
+              'previous': {'value': '12.6', 'unit': 'g/dL', 'status': 'normal'},
+              'latest': {'value': '10.4', 'unit': 'g/dL', 'status': 'low'},
+              'status': 'low',
+              'range': '12-16',
+            },
+            {
+              'test': 'ALT',
+              'canonicalCode': '1742-6',
+              'previous': {'value': '38', 'unit': 'U/L', 'status': 'normal'},
+              'latest': {'value': '78', 'unit': 'U/L', 'status': 'high'},
+              'status': 'high',
+              'range': '7-55',
+            },
+            {
+              'test': 'TSH',
+              'canonicalCode': '3016-3',
+              'previous': {
+                'value': '2.1',
+                'unit': 'uIU/mL',
+                'status': 'normal',
+              },
+              'latest': {'value': '6.2', 'unit': 'uIU/mL', 'status': 'high'},
+              'status': 'high',
+              'range': '0.4-4.0',
+            },
+          ],
+          'homeMetricChanges': [
+            {
+              'metricId': 'body_weight',
+              'metric': 'Body weight',
+              'previousAverage': '70',
+              'currentAverage': '75',
+              'unit': 'kg',
+            },
+          ],
+          'inRangeTrends': [
+            {
+              'test': 'Sodium',
+              'canonicalCode': '2951-2',
+              'direction': 'up',
+              'unit': 'mmol/L',
+              'range': '135-145',
+              'points': [
+                {'value': '137', 'date': '01 Jan 2026'},
+                {'value': '140', 'date': '15 Jun 2026'},
+                {'value': '143', 'date': '01 Dec 2026'},
+              ],
+            },
+          ],
+        }, mpIndex: mpIndex),
+        mpIndex: mpIndex,
+      );
+      expect(
+        weightPlan.extraSlots.any((s) => s.kind == VisitExtraSlotKind.homes),
+        isTrue,
+      );
+    });
+  });
 }
