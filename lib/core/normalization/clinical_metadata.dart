@@ -741,10 +741,7 @@ abstract final class ClinicalMetadataRegistry {
           ? (value: value, compatible: true)
           : (value: value, compatible: false);
     }
-    final canon = UnitParser.canonicalize(
-      trimmed,
-      allowDimensionlessOne: rule.allowsUnitless,
-    );
+    final canon = UnitParser.canonicalize(trimmed, allowDimensionlessOne: true);
     final fn = rule.toCanonicalConverters[canon];
     if (fn != null) {
       return (value: fn(value), compatible: true);
@@ -777,10 +774,7 @@ abstract final class ClinicalMetadataRegistry {
           ? (value: value, compatible: true)
           : (value: value, compatible: false);
     }
-    final canon = UnitParser.canonicalize(
-      trimmed,
-      allowDimensionlessOne: rule.allowsUnitless,
-    );
+    final canon = UnitParser.canonicalize(trimmed, allowDimensionlessOne: true);
     final fn = rule.fromCanonicalConverters[canon];
     if (fn != null) {
       return (value: fn(value), compatible: true);

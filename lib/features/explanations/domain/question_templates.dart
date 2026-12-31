@@ -72,7 +72,7 @@ VisitPrepNarrative buildVisitNarrative(
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
   NarrativeStrings strings = const EnglishNarrativeStrings(),
 }) {
-  final narrative = generateVisitStructuredFromFacts(
+  final narrative = generateVisitStructured(
     facts,
     mpIndex: mpIndex,
     strings: strings,

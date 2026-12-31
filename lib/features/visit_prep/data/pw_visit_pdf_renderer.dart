@@ -206,43 +206,39 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
     ],
   );
 
-  pw.Widget _betweenTable(
-    VisitPdfData data,
-    VisitPdfStrings strings,
-  ) => pw.Table(
-    border: pw.TableBorder.all(color: PdfStyle.border, width: 0.5),
-    children: [
-      pw.TableRow(
-        decoration: const pw.BoxDecoration(color: PdfStyle.surfaceAlt),
+  pw.Widget _betweenTable(VisitPdfData data, VisitPdfStrings strings) =>
+      pw.Table(
+        border: pw.TableBorder.all(color: PdfStyle.border, width: 0.5),
         children: [
-          for (final h in [
-            strings.colMetric,
-            strings.colAverage,
-            strings.colMin,
-            strings.colMax,
-            strings.colDays,
-          ])
-            PdfStyle.headerCell(h),
+          pw.TableRow(
+            decoration: const pw.BoxDecoration(color: PdfStyle.surfaceAlt),
+            children: [
+              for (final h in [
+                strings.colMetric,
+                strings.colAverage,
+                strings.colMin,
+                strings.colMax,
+                strings.colDays,
+              ])
+                PdfStyle.headerCell(h),
+            ],
+          ),
+          for (final m in data.betweenVisits)
+            pw.TableRow(
+              children: [
+                PdfStyle.cell(m.metric, bold: true),
+                PdfStyle.cell(
+                  PdfStyle.humanizeUnits(visitValueWithUnit(m.average, m.unit)),
+                ),
+                PdfStyle.cell(
+                  PdfStyle.humanizeUnits(visitValueWithUnit(m.min, m.unit)),
+                ),
+                PdfStyle.cell(
+                  PdfStyle.humanizeUnits(visitValueWithUnit(m.max, m.unit)),
+                ),
+                PdfStyle.cell('${m.days}'),
+              ],
+            ),
         ],
-      ),
-      for (final m in data.betweenVisits)
-        pw.TableRow(
-          children: [
-            PdfStyle.cell('${m['metric']}', bold: true),
-            PdfStyle.cell(
-              PdfStyle.humanizeUnits(
-                visitValueWithUnit(m['average'], m['unit']),
-              ),
-            ),
-            PdfStyle.cell(
-              PdfStyle.humanizeUnits(visitValueWithUnit(m['min'], m['unit'])),
-            ),
-            PdfStyle.cell(
-              PdfStyle.humanizeUnits(visitValueWithUnit(m['max'], m['unit'])),
-            ),
-            PdfStyle.cell('${m['days']}'),
-          ],
-        ),
-    ],
-  );
+      );
 }

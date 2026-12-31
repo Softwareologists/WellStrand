@@ -1,4 +1,5 @@
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
+import 'package:phr/features/explanations/domain/facts_document.dart';
 
 enum Severity { critical, outside, nonActionable, normal, unknown }
 
@@ -288,7 +289,7 @@ class InRangeTrend {
     this.canonicalCode = '',
     this.points = const [],
     this.parsedRange = const ParsedRange(),
-    this.polarity = ClinicalPolarity.twoSided,
+    this.polarity = ClinicalPolarity.both,
     this.isHba1c = false,
   });
 
@@ -393,32 +394,20 @@ class Hba1cDiscordance {
   final bool exceedsMargin;
   final int? homeWindowDays;
 
-  factory Hba1cDiscordance.fromMap(Map<String, Object?> data) {
-    final win = (data['homeReadingsWindow'] ?? '').toString();
-    int? days;
-    if (win.isNotEmpty) {
-      for (final tok in win.split(RegExp(r'\s+'))) {
-        final parsed = int.tryParse(tok);
-        if (parsed != null) {
-          days = parsed;
-          break;
-        }
-      }
-    }
-    final pctRaw = (data['hba1cPercent'] ?? '').toString().trim();
+  factory Hba1cDiscordance.fromFact(Hba1cFact fact) {
+    final pctRaw = fact.percent.trim();
     final pct = pctRaw.endsWith('%')
         ? pctRaw.substring(0, pctRaw.length - 1).trim()
         : pctRaw;
     return Hba1cDiscordance(
       hba1cPercent: pct,
-      date: (data['date'] ?? '').toString(),
-      estimatedAverageGlucose: (data['estimatedAverageGlucose'] ?? '')
-          .toString(),
-      homeAverageGlucose: (data['homeAverageGlucose'] ?? '').toString(),
-      glucoseUnit: (data['glucoseUnit'] ?? '').toString(),
-      homeReadingsWindow: win,
-      exceedsMargin: data['exceedsMargin'] != false,
-      homeWindowDays: days,
+      date: formatFactDate(fact.date),
+      estimatedAverageGlucose: fact.estimatedAverageGlucose,
+      homeAverageGlucose: fact.homeAverageGlucose,
+      glucoseUnit: fact.glucoseUnit,
+      homeReadingsWindow: '90 days before',
+      exceedsMargin: fact.exceedsMargin,
+      homeWindowDays: 90,
     );
   }
 }
@@ -490,7 +479,7 @@ class NormalizedObservation {
     this.isBloodGlucose = false,
     this.cbcLineage = CbcLineage.none,
     this.parsedRange = const ParsedRange(),
-    this.polarity = ClinicalPolarity.twoSided,
+    this.polarity = ClinicalPolarity.both,
     this.trajectory = TrajectoryKind.none,
     this.urineAnalyteKind = UrineAnalyteKind.none,
     this.qualitativeGrade = QualitativeGradeKind.none,
@@ -568,6 +557,7 @@ class VisitContentPlan {
     this.betweenVisits = const [],
     this.gaps = const [],
     this.hasNonActionableOnlyLabs = false,
+    this.hasAnyLabs = false,
   });
 
   final List<NormalizedObservation> criticalChanges;
@@ -579,6 +569,7 @@ class VisitContentPlan {
   final List<BetweenVisitMetric> betweenVisits;
   final List<TrackingGap> gaps;
   final bool hasNonActionableOnlyLabs;
+  final bool hasAnyLabs;
 }
 
 class AroundContextGroup {

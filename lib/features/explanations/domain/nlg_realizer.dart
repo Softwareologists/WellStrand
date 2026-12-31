@@ -69,9 +69,7 @@ ReportNarrative realizeReportStructured(
     ReportSummaryKind.critical => strings.reportCriticalSummary(
       plan.criticalAreas,
       plan.criticalDirection,
-      plan.outsideAreas.length +
-          (plan.hasExtraOutsideAreas ? 1 : 0) +
-          (plan.hasOtherOutsideInSameArea && plan.outsideAreas.isEmpty ? 1 : 0),
+      plan.outsideAreas.length + (plan.hasExtraOutsideAreas ? 1 : 0),
       hasExtraCritical: plan.hasExtraCriticalAreas,
     ),
     ReportSummaryKind.outside => strings.reportOutsideSummary(

@@ -1,5 +1,5 @@
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/features/explanations/domain/clinical_rules.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';
 
@@ -452,7 +452,14 @@ class L10nNarrativeStrings implements NarrativeStrings {
             obs.unit,
             forceUnit:
                 obs.previousUnit.isNotEmpty &&
-                normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit),
+                UnitParser.canonicalize(
+                      obs.previousUnit,
+                      allowDimensionlessOne: true,
+                    ) !=
+                    UnitParser.canonicalize(
+                      obs.unit,
+                      allowDimensionlessOne: true,
+                    ),
           )
         : '';
     final rngClause = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
@@ -539,7 +546,14 @@ class L10nNarrativeStrings implements NarrativeStrings {
           : sentenceStartMetricName(o.name);
       if (o.previousValue != null &&
           (o.previousValue != o.value ||
-              normalizeUnit(o.previousUnit) != normalizeUnit(o.unit))) {
+              UnitParser.canonicalize(
+                    o.previousUnit,
+                    allowDimensionlessOne: true,
+                  ) !=
+                  UnitParser.canonicalize(
+                    o.unit,
+                    allowDimensionlessOne: true,
+                  ))) {
         return _l10n.nlgReportImprovedBulletSolo(
           'span',
           subject,

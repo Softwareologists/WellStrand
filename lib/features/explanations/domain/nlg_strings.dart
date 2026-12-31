@@ -1,5 +1,5 @@
 import 'package:intl/intl.dart';
-import 'package:phr/features/explanations/domain/clinical_rules.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 
 final RegExp _plainCapitalizedWordRe = RegExp(r'^[A-Z][a-z]+$');
@@ -900,7 +900,11 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       final val = formatValueUnit(obs.value, obs.unit, locale: locale);
       final isMixedUnit =
           obs.previousUnit.isNotEmpty &&
-          normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit);
+          UnitParser.canonicalize(
+                obs.previousUnit,
+                allowDimensionlessOne: true,
+              ) !=
+              UnitParser.canonicalize(obs.unit, allowDimensionlessOne: true);
       final rngTxt = useRef
           ? formatParsedRangeLay(
               obs.parsedRange,
@@ -941,7 +945,11 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     final val = formatValueUnit(obs.value, obs.unit, locale: locale);
     final isMixedUnit =
         obs.previousUnit.isNotEmpty &&
-        normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit);
+        UnitParser.canonicalize(
+              obs.previousUnit,
+              allowDimensionlessOne: true,
+            ) !=
+            UnitParser.canonicalize(obs.unit, allowDimensionlessOne: true);
     final rngTxt = useRef
         ? formatParsedRangeLay(
             obs.parsedRange,
@@ -1344,7 +1352,14 @@ class EnglishNarrativeStrings implements NarrativeStrings {
           : sentenceStartMetricName(o.name);
       if (o.previousValue != null &&
           (o.previousValue != o.value ||
-              normalizeUnit(o.previousUnit) != normalizeUnit(o.unit))) {
+              UnitParser.canonicalize(
+                    o.previousUnit,
+                    allowDimensionlessOne: true,
+                  ) !=
+                  UnitParser.canonicalize(
+                    o.unit,
+                    allowDimensionlessOne: true,
+                  ))) {
         return '$subject improved ${_prevPairText(o)}, back in range.';
       }
       return '$subject (${formatValueUnit(o.value, o.unit, locale: locale)}) returned to normal.';

@@ -672,7 +672,9 @@ ReportSummaryKind _resolveReportSummaryKind({
   if (totalCount == 0) return ReportSummaryKind.empty;
   if (criticalAreas.isNotEmpty) return ReportSummaryKind.critical;
   if (outsideAreas.isNotEmpty) return ReportSummaryKind.outside;
-  if (notableShifts.isNotEmpty) return ReportSummaryKind.notableShift;
+  if (notableShifts.isNotEmpty && unknownCount == 0 && nonActNotes.isEmpty) {
+    return ReportSummaryKind.notableShift;
+  }
   if (nonActNotes.isNotEmpty && improved.isNotEmpty) {
     return ReportSummaryKind.nonActionableWithImproved;
   }
@@ -1226,10 +1228,7 @@ VisitMicroPlan planVisitClusters(
     hasHba1cDiscordance: hasHba1c,
     hasSalientHomeChange: hasSalientHome,
     hasNonActionableOnlyLabs: contentPlan.hasNonActionableOnlyLabs,
-    hasNoLabs:
-        critAll.isEmpty &&
-        nonCritAll.isEmpty &&
-        !contentPlan.hasNonActionableOnlyLabs,
+    hasNoLabs: !contentPlan.hasAnyLabs,
     summaryKind: summaryKind,
     seed: seed,
     homeChangeSummaryKind: homeChangeSummaryKind,

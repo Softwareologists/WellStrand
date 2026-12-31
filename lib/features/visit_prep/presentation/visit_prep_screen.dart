@@ -851,11 +851,11 @@ class _BetweenVisitsSection extends StatelessWidget {
 
   final VisitFacts facts;
 
-  String _support(AppLocalizations l10n, Map<String, Object?> m) {
-    final days = l10n.visitPrepDayCount((m['days'] as num).toInt());
-    final range = '${m['min']}' == '${m['max']}'
+  String _support(AppLocalizations l10n, BetweenVisitFact m) {
+    final days = l10n.visitPrepDayCount(m.days);
+    final range = m.min == m.max
         ? l10n.visitPrepSameEveryDay
-        : '${m['min']}–${m['max']}';
+        : '${m.min}–${m.max}';
     return '$range · $days';
   }
 
@@ -884,17 +884,15 @@ class _BetweenVisitsSection extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${m['metric']}',
+                            m.metric,
                             style: theme.textTheme.titleSmall,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           visitValueWithUnit(
-                            m['average'],
-                            m['unit'] == null
-                                ? null
-                                : humanizeUnits('${m['unit']}'),
+                            m.average,
+                            m.unit.isEmpty ? null : humanizeUnits(m.unit),
                           ),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],
