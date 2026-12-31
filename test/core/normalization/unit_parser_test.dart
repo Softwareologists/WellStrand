@@ -62,6 +62,72 @@ void main() {
       expect(UnitParser.canonicalize('mEq/L'), 'mEq/L');
       expect(UnitParser.canonicalize('Ratio'), 'Ratio');
       expect(UnitParser.canonicalize('%'), '%');
+      expect(UnitParser.canonicalize('inr'), 'Ratio');
+      expect(UnitParser.canonicalize('G/L'), '10*9/L');
+      expect(UnitParser.canonicalize('G/l'), '10*9/L');
+      expect(UnitParser.canonicalize('T/L'), '10*12/L');
+      expect(UnitParser.canonicalize('T/l'), '10*12/L');
+      expect(UnitParser.canonicalize('g/L'), 'g/L');
+      expect(UnitParser.canonicalize('g/l'), 'g/L');
+      expect(UnitParser.canonicalize('mL/min/{1.73_m2}'), 'mL/min/1.73m2');
+      expect(UnitParser.parse('1'), isNull);
+      expect(UnitParser.canonicalize('1'), '1');
+      expect(
+        UnitParser.canonicalize('1', allowDimensionlessOne: true),
+        'Ratio',
+      );
+      expect(UnitParser.canonicalize('103/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('10x3/uL'), '10*3/uL');
+      expect(UnitParser.canonicalize('109/L'), '10*9/L');
+      expect(UnitParser.canonicalize('10x9/L'), '10*9/L');
+      expect(UnitParser.canonicalize('106/uL'), '10*6/uL');
+      expect(UnitParser.canonicalize('1012/L'), '10*12/L');
+      expect(UnitParser.parse('103/80'), isNull);
+    });
+  });
+
+  group('UnitParser range and bound parsing', () {
+    test('parses leading-decimal bounds and tri-state range units', () {
+      expect(UnitParser.parseNumericBound('<.01'), (
+        value: 0.01,
+        boundKind: BoundKind.lt,
+      ));
+      expect(UnitParser.parseNumericBound('>= 60 mL/min/1.73m2'), (
+        value: 60.0,
+        boundKind: BoundKind.gte,
+      ));
+
+      final pairNoSpace = UnitParser.parseReferenceRangeRaw('70-99mg/dL');
+      expect(pairNoSpace.kind, RangeKind.pair);
+      expect(pairNoSpace.low, 70);
+      expect(pairNoSpace.high, 99);
+      expect(pairNoSpace.unitResult, (
+        status: RangeUnitStatus.known,
+        unit: 'mg/dL',
+      ));
+
+      final upperNoSpace = UnitParser.parseReferenceRangeRaw('<200mg/dL');
+      expect(upperNoSpace.kind, RangeKind.upper);
+      expect(upperNoSpace.high, 200);
+      expect(upperNoSpace.inclusive, isFalse);
+      expect(upperNoSpace.unitResult, (
+        status: RangeUnitStatus.known,
+        unit: 'mg/dL',
+      ));
+
+      expect(UnitParser.extractRangeUnit('4.0-11.0 K/mcL'), (
+        status: RangeUnitStatus.known,
+        unit: '10*3/uL',
+      ));
+      expect(
+        UnitParser.extractRangeUnit('4.0-11.0 bogus/xyz').status,
+        RangeUnitStatus.unknown,
+      );
+      expect(
+        UnitParser.extractRangeUnit('70-99 normal').status,
+        RangeUnitStatus.none,
+      );
+      expect(UnitParser.extractRangeUnit('70-99').status, RangeUnitStatus.none);
     });
   });
 

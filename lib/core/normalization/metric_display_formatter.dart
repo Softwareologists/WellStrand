@@ -1,6 +1,7 @@
 import 'package:equatable/equatable.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/utils/result.dart';
 
@@ -16,6 +17,8 @@ class FormattedMetricReading extends Equatable {
     this.reportedDisplay,
     this.isUnconvertible = false,
     this.isQualitative = false,
+    this.isCensoredNumeric = false,
+    this.displayRangeText,
   });
 
   final double? displayValue;
@@ -28,6 +31,8 @@ class FormattedMetricReading extends Equatable {
   final String? reportedDisplay;
   final bool isUnconvertible;
   final bool isQualitative;
+  final bool isCensoredNumeric;
+  final String? displayRangeText;
 
   @override
   List<Object?> get props => [
@@ -41,6 +46,8 @@ class FormattedMetricReading extends Equatable {
     reportedDisplay,
     isUnconvertible,
     isQualitative,
+    isCensoredNumeric,
+    displayRangeText,
   ];
 }
 
@@ -111,10 +118,38 @@ class MetricDisplayFormatter {
         item.normalizationStatus == ValueNormalizationStatus.qualitative) {
       final rawText = obs.valueString?.trim();
       final text = (rawText != null && rawText.isNotEmpty) ? rawText : '—';
+      final parsedCensored = rawText == null
+          ? null
+          : UnitParser.parseValueWithOptionalUnit(rawText);
+      final isCensored =
+          parsedCensored != null && parsedCensored.boundKind != BoundKind.exact;
+      final primaryRef = obs.referenceRange.isNotEmpty
+          ? obs.referenceRange.first
+          : null;
+      final resolvedUnit = _resolveEvidenceOnlyUnit(
+        item,
+        inlineUnit: parsedCensored?.unit,
+      );
+      final rangeText = primaryRef == null
+          ? null
+          : formatRange(
+              low: primaryRef.low?.value,
+              high: primaryRef.high?.value,
+              unit: primaryRef.low?.unit.trim().isNotEmpty == true
+                  ? primaryRef.low!.unit.trim()
+                  : (primaryRef.high?.unit.trim() ?? ''),
+              canonicalCode: item.canonicalCode,
+              fallbackRawText: primaryRef.text,
+            );
       return FormattedMetricReading(
         formattedValue: text,
         formattedValueWithUnit: text,
+        displayUnit: isCensored ? resolvedUnit : null,
         isQualitative: true,
+        isCensoredNumeric: isCensored,
+        displayRangeText: (rangeText != null && rangeText.isNotEmpty)
+            ? rangeText
+            : null,
       );
     }
 
@@ -340,6 +375,39 @@ class MetricDisplayFormatter {
     if (high != null) {
       return '≤ ${formatNumber(high, canonicalCode: canonicalCode, unit: unit)}$suffix';
     }
-    return '≥ ${formatNumber(low!, canonicalCode: canonicalCode, unit: unit)}$suffix';
+    if (low != null) {
+      return '≥ ${formatNumber(low, canonicalCode: canonicalCode, unit: unit)}$suffix';
+    }
+    return fallbackRawText?.trim() ?? '';
+  }
+
+  String? _resolveEvidenceOnlyUnit(
+    IndexedObservation item, {
+    String? inlineUnit,
+  }) {
+    if (inlineUnit != null && inlineUnit.trim().isNotEmpty) {
+      return inlineUnit.trim();
+    }
+    final orig = item.originalUnit?.trim();
+    if (orig != null && orig.isNotEmpty) return orig;
+    final norm = item.normalizedUnit?.trim();
+    if (norm != null && norm.isNotEmpty) return norm;
+    final obs = item.observation;
+    if (obs.referenceRange.isNotEmpty) {
+      final primary = obs.referenceRange.first;
+      final lowUnit = primary.low?.unit.trim();
+      if (lowUnit != null && lowUnit.isNotEmpty) return lowUnit;
+      final highUnit = primary.high?.unit.trim();
+      if (highUnit != null && highUnit.isNotEmpty) return highUnit;
+      final rawText = primary.text?.trim();
+      if (rawText != null && rawText.isNotEmpty) {
+        final extracted = UnitParser.extractRangeUnit(rawText);
+        if (extracted.status == RangeUnitStatus.known &&
+            extracted.unit.isNotEmpty) {
+          return extracted.unit;
+        }
+      }
+    }
+    return null;
   }
 }

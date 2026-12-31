@@ -3,6 +3,7 @@ import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 
@@ -453,5 +454,83 @@ void main() {
     expect(wbc.normalizedRefLow, closeTo(4.0, 1e-6));
     expect(wbc.normalizedRefHigh, closeTo(10.0, 1e-6));
     expect(wbc.interpretation, ObservationInterpretation.normal);
+  });
+
+  test('delegates clinical polarity, critical bounds, and non-UCUM fallbacks to ClinicalMetadataRegistry', () {
+    final crCl = ClinicalMetadataRegistry.polarityFor(
+      name: 'Creatinine Clearance',
+    );
+    expect(crCl, ClinicalPolarity.lowOnly);
+    expect(
+      ClinicalMetadataRegistry.polarityFor(
+        code: '2164-2',
+        name: 'Creatinine Clearance',
+      ),
+      ClinicalPolarity.lowOnly,
+    );
+    expect(
+      ClinicalMetadataRegistry.polarityFor(code: '2160-0', name: 'Creatinine'),
+      ClinicalPolarity.highOnly,
+    );
+    expect(
+      ClinicalMetadataRegistry.isHdl(name: 'Non-HDL Cholesterol'),
+      isFalse,
+    );
+    expect(
+      ClinicalMetadataRegistry.isHdl(name: 'Total Cholesterol/HDL Ratio'),
+      isFalse,
+    );
+    expect(ClinicalMetadataRegistry.isHdl(name: 'HDL Cholesterol'), isTrue);
+
+    expect(normalizer.definitionForCode('2345-7')!.criticalBounds?.low, 50.0);
+    expect(
+      normalizer.definitionForCode('2345-7')!.clinicalPolarity,
+      ClinicalPolarity.both,
+    );
+
+    final hct = ClinicalMetadataRegistry.convertValue(
+      value: 0.42,
+      fromUnit: '1',
+      toUnit: '%',
+      code: '4544-3',
+    );
+    expect(hct.compatible, isTrue);
+    expect(hct.value, closeTo(42.0, 1e-6));
+
+    final inrForward = ClinicalMetadataRegistry.convertValue(
+      value: 5.5,
+      fromUnit: '',
+      toUnit: 'Ratio',
+      code: '6301-6',
+    );
+    expect(inrForward.compatible, isTrue);
+    expect(inrForward.value, closeTo(5.5, 1e-6));
+
+    final inrReverse = ClinicalMetadataRegistry.convertValue(
+      value: 5.5,
+      fromUnit: 'Ratio',
+      toUnit: '',
+      code: '6301-6',
+    );
+    expect(inrReverse.compatible, isTrue);
+    expect(inrReverse.value, closeTo(5.5, 1e-6));
+
+    final egfrReverse = ClinicalMetadataRegistry.convertValue(
+      value: 14,
+      fromUnit: 'mL/min/1.73m2',
+      toUnit: '',
+      code: '33914-3',
+    );
+    expect(egfrReverse.compatible, isTrue);
+    expect(egfrReverse.value, closeTo(14.0, 1e-6));
+
+    final potassium = ClinicalMetadataRegistry.convertValue(
+      value: 6.2,
+      fromUnit: 'mEq/L',
+      toUnit: 'mmol/L',
+      code: '2823-3',
+    );
+    expect(potassium.compatible, isTrue);
+    expect(potassium.value, closeTo(6.2, 1e-6));
   });
 }

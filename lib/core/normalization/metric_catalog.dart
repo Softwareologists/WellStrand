@@ -1,3 +1,4 @@
+import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 
@@ -82,6 +83,17 @@ class MetricDefinition {
       (possibleCanonicalMin == null ||
           canonicalValue >= possibleCanonicalMin!) &&
       (possibleCanonicalMax == null || canonicalValue <= possibleCanonicalMax!);
+
+  ClinicalPolarity get clinicalPolarity => ClinicalMetadataRegistry.polarityFor(
+    code: loincCode,
+    name: canonicalName,
+  );
+
+  CriticalBounds? get criticalBounds =>
+      ClinicalMetadataRegistry.criticalBoundsFor(
+        code: loincCode,
+        name: canonicalName,
+      );
 }
 
 class MetricCatalog {

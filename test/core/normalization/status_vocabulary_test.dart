@@ -24,5 +24,21 @@ void main() {
     expect(StatusVocabulary.parse('2-4 /hpf')!.midpoint, 3);
     expect(StatusVocabulary.isStatus('2-4 /hpf'), isFalse);
     expect(StatusVocabulary.parse('12.5'), isNull);
+    expect(StatusVocabulary.isStatus('Borderline'), isTrue);
+    expect(
+      StatusVocabulary.isStatus('Borderline', allowInterpretationBands: false),
+      isFalse,
+    );
+    expect(
+      StatusVocabulary.isStatus(
+        'Indeterminate',
+        allowInterpretationBands: false,
+      ),
+      isTrue,
+    );
+    expect(
+      StatusVocabulary.isStatus('Equivocal', allowInterpretationBands: false),
+      isTrue,
+    );
   });
 }

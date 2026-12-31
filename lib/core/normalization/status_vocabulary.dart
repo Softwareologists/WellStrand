@@ -12,6 +12,7 @@ class StatusReading {
     required this.canonical,
     this.ranks = const {},
     this.midpoint,
+    this.isInterpretationBand = false,
   });
 
   final String printed;
@@ -23,16 +24,24 @@ class StatusReading {
   /// The middle of a printed count range such as "2-4 /hpf".
   final double? midpoint;
 
+  final bool isInterpretationBand;
+
   bool get isOrdered => ranks.isNotEmpty;
   bool get isCountRange => midpoint != null;
 }
 
 class _Term {
-  const _Term(this.canonical, this.synonyms, [this.ranks = const {}]);
+  const _Term(
+    this.canonical,
+    this.synonyms, [
+    this.ranks = const {},
+    this.isInterpretationBand = false,
+  ]);
 
   final String canonical;
   final List<String> synonyms;
   final Map<StatusScale, int> ranks;
+  final bool isInterpretationBand;
 }
 
 /// The printed status words the app understands, with the scales they sit on.
@@ -81,6 +90,9 @@ abstract final class StatusVocabulary {
     _Term('Reactive', ['reactive']),
     _Term('Normal', ['normal']),
     _Term('Abnormal', ['abnormal']),
+    _Term('Borderline', ['borderline'], {}, true),
+    _Term('Indeterminate', ['indeterminate']),
+    _Term('Equivocal', ['equivocal']),
   ];
 
   static const _descriptive = <String>{
@@ -172,6 +184,7 @@ abstract final class StatusVocabulary {
         printed: printed,
         canonical: term.canonical,
         ranks: term.ranks,
+        isInterpretationBand: term.isInterpretationBand,
       );
     }
     if (_descriptive.contains(key)) {
@@ -181,9 +194,11 @@ abstract final class StatusVocabulary {
   }
 
   /// Whether [text] is a status word, not a number or a count range.
-  static bool isStatus(String text) {
+  static bool isStatus(String text, {bool allowInterpretationBands = true}) {
     final reading = parse(text);
-    return reading != null && !reading.isCountRange;
+    if (reading == null || reading.isCountRange) return false;
+    if (!allowInterpretationBands && reading.isInterpretationBand) return false;
+    return true;
   }
 
   static bool isCountRange(String text) => parse(text)?.isCountRange ?? false;

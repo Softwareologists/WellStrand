@@ -52,7 +52,8 @@ class ReportTextUtils {
     caseSensitive: false,
   );
 
-  static bool isStatusText(String text) => StatusVocabulary.isStatus(text);
+  static bool isStatusText(String text) =>
+      StatusVocabulary.isStatus(text, allowInterpretationBands: false);
 
   static bool isCountRange(String text) => StatusVocabulary.isCountRange(text);
 

@@ -36,5 +36,21 @@ void main() {
       isNull,
     );
     expect(interpretStatus(value: 'Pale yellow'), isNull);
+    expect(
+      interpretStatus(value: 'Borderline'),
+      ObservationInterpretation.abnormal,
+    );
+    expect(
+      interpretStatus(value: 'Indeterminate'),
+      ObservationInterpretation.abnormal,
+    );
+    expect(
+      interpretStatus(value: 'Equivocal'),
+      ObservationInterpretation.abnormal,
+    );
+    expect(
+      interpretStatus(value: 'Borderline', printedFlag: 'N'),
+      ObservationInterpretation.normal,
+    );
   });
 }

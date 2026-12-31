@@ -2,6 +2,7 @@ import 'package:equatable/equatable.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_catalog.dart';
 import 'package:phr/core/normalization/section_classifier.dart';
@@ -281,14 +282,23 @@ class MetricNormalizer {
         to: def.canonicalUnit,
         molarMassGPerMol: def.molarMassGPerMol,
       );
-      if (viaUcum is! Success<double>) {
+      if (viaUcum is Success<double>) {
+        canonicalValue = viaUcum.value;
+      } else {
+        final viaRegistry = ClinicalMetadataRegistry.convertValue(
+          value: value,
+          fromUnit: fromUnit,
+          toUnit: toUnit,
+          code: def.loincCode,
+          name: def.canonicalName,
+        );
+        if (viaRegistry.compatible) return Success(viaRegistry.value);
         return Failure(
           ValidationFailure(
             'Unsupported source unit "$fromUnit" for ${def.canonicalName}.',
           ),
         );
       }
-      canonicalValue = viaUcum.value;
     }
 
     if (to == def.canonicalUnit) {
@@ -304,6 +314,14 @@ class MetricNormalizer {
       molarMassGPerMol: def.molarMassGPerMol,
     );
     if (viaUcum is Success<double>) return viaUcum;
+    final viaRegistry = ClinicalMetadataRegistry.convertValue(
+      value: value,
+      fromUnit: fromUnit,
+      toUnit: toUnit,
+      code: def.loincCode,
+      name: def.canonicalName,
+    );
+    if (viaRegistry.compatible) return Success(viaRegistry.value);
     return Failure(
       ValidationFailure(
         'Unsupported target unit "$toUnit" for ${def.canonicalName}.',

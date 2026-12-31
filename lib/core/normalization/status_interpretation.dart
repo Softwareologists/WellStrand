@@ -23,7 +23,10 @@ ObservationInterpretation? interpretStatus({
   final reading = StatusVocabulary.parse(value);
   if (reading == null || reading.isCountRange) return null;
   if (reading.canonical == 'Normal') return ObservationInterpretation.normal;
-  if (reading.canonical == 'Abnormal') {
+  if (reading.canonical == 'Abnormal' ||
+      reading.canonical == 'Borderline' ||
+      reading.canonical == 'Indeterminate' ||
+      reading.canonical == 'Equivocal') {
     return ObservationInterpretation.abnormal;
   }
   for (final expectedText in [referenceText, expectedStatus]) {
