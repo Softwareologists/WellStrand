@@ -362,7 +362,7 @@ class Hba1cDiscordance:
                     days = int(tok)
                     break
         return cls(
-            hba1c_percent=str(data.get("hba1cPercent", "")),
+            hba1c_percent=str(data.get("hba1cPercent", "")).strip().rstrip("%"),
             date=str(data.get("date", "")),
             estimated_average_glucose=str(data.get("estimatedAverageGlucose", "")),
             home_average_glucose=str(data.get("homeAverageGlucose", "")),

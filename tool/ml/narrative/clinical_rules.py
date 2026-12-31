@@ -840,10 +840,12 @@ def classify_result_triage_detail(item: dict[str, Any]) -> tuple[TriageTier, Cri
             return ("normal", None)
         # Low-only concern analytes (e.g., eGFR ">60" against a paired "60–150" range) are normal.
         if in_rng is None and _is_low_only(code, name_lower) and bound_kind in {"gt", "gte"}:
-            m_pair = _RANGE_PAIR_RE.match(range_text)
-            if m_pair:
-                low_limit = float(m_pair.group(1).replace(",", ""))
-                if raw_value >= low_limit:
+            r_kind, r_low, _r_high, _r_inc, r_unit = parse_reference_range_raw(range_text)
+            if r_kind == "pair" and r_low is not None:
+                converted_val, compatible = _convert_value_to_range_unit(
+                    raw_value, unit_lower, r_unit, code=code, name_lower=name_lower
+                )
+                if compatible and converted_val >= r_low:
                     return ("normal", None)
         if in_rng is False:
             inferred_side = compare_value_to_range(

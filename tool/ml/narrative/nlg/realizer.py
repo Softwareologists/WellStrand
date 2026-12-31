@@ -107,6 +107,7 @@ def realize_report_structured(
         summary = strings.report_non_actionable_only_summary(
             len(plan.non_actionable_note_items),
             normal_count=plan.normal_count,
+            unknown_count=plan.unknown_count,
         )
     elif plan.summary_kind == ReportSummaryKind.UNKNOWN_WITH_IMPROVED:
         summary = strings.report_unknown_with_improved_summary(

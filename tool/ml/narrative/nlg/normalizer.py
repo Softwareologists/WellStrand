@@ -298,7 +298,10 @@ def normalize_home_metric(item: HomeMetricChange) -> HomeMetricChange:
             p_sys, p_dia = float(m_prev.group(1)), float(m_prev.group(2))
             d_sys = c_sys - p_sys
             d_dia = c_dia - p_dia
-            chg_dir = _direction_from_delta(d_sys if d_sys != 0 else d_dia)
+            if (d_sys > 0 and d_dia < 0) or (d_sys < 0 and d_dia > 0):
+                chg_dir = ChangeDirection.SAME
+            else:
+                chg_dir = _direction_from_delta(d_sys if d_sys != 0 else d_dia)
             steep_sys_drop = (p_sys < 140.0 and d_sys <= -20.0) or (d_sys <= -15.0 and c_sys < 100.0)
             steep_dia_drop = (p_dia < 90.0 and d_dia <= -15.0) or (d_dia <= -10.0 and c_dia < 70.0)
             if (

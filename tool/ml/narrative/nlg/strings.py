@@ -291,6 +291,17 @@ def format_value_unit(value: str, unit: str) -> str:
     return f"{v} {u}"
 
 
+def format_value_span(prev_value: str, prev_unit: str, curr_value: str, curr_unit: str) -> str:
+    """Shared span formatter used by lab shifts, in-range trends, and notable shifts."""
+    hu_curr = humanize_unit(curr_unit)
+    hu_prev = humanize_unit(prev_unit) if prev_unit else hu_curr
+    if hu_prev and hu_curr and hu_prev != hu_curr:
+        return f"{format_value_unit(prev_value, prev_unit)} to {format_value_unit(curr_value, curr_unit)}"
+    if hu_curr == "%":
+        return f"{format_numeric_token(prev_value)}% to {format_value_unit(curr_value, curr_unit)}"
+    return f"{format_numeric_token(prev_value)} to {format_value_unit(curr_value, curr_unit)}"
+
+
 def _format_range_num(val: float) -> str:
     if val == int(val):
         return format_numeric_token(str(int(val)))
@@ -299,19 +310,26 @@ def _format_range_num(val: float) -> str:
 
 def format_parsed_range_lay(parsed: ParsedRange, fallback_text: str = "", unit: str = "") -> str:
     """Format a Stage 1 ParsedRange without re-parsing range strings in Stage 4."""
-    unit_pct = "%" if (humanize_unit(parsed.unit) == "%" or humanize_unit(unit) == "%") else ""
+    parsed_u = humanize_unit(parsed.unit)
+    obs_u = humanize_unit(unit)
+    if parsed_u == "%" or obs_u == "%":
+        unit_suffix = "%"
+    elif parsed_u and parsed_u != obs_u:
+        unit_suffix = f" {parsed_u}"
+    else:
+        unit_suffix = ""
     if parsed.kind == RangeKind.UPPER and parsed.high is not None:
         num = _format_range_num(parsed.high)
         if parsed.inclusive:
-            return f"normal {num}{unit_pct} or below"
-        return f"normal under {num}{unit_pct}"
+            return f"normal {num}{unit_suffix} or below"
+        return f"normal under {num}{unit_suffix}"
     if parsed.kind == RangeKind.LOWER and parsed.low is not None:
         num = _format_range_num(parsed.low)
         if parsed.inclusive:
-            return f"normal {num}{unit_pct} or above"
-        return f"normal over {num}{unit_pct}"
+            return f"normal {num}{unit_suffix} or above"
+        return f"normal over {num}{unit_suffix}"
     if parsed.kind == RangeKind.PAIR and parsed.low is not None and parsed.high is not None:
-        return f"normal {_format_range_num(parsed.low)}–{_format_range_num(parsed.high)}{unit_pct}"
+        return f"normal {_format_range_num(parsed.low)}–{_format_range_num(parsed.high)}{unit_suffix}"
     r = fallback_text.strip()
     return f"normal {r}" if r else ""
 
@@ -389,7 +407,12 @@ class NarrativeStrings(Protocol):
     def report_empty_summary(self) -> str: ...
     def report_unknown_only_summary(self) -> str: ...
     def report_normal_with_unknown_summary(self, normal_count: int, unknown_count: int) -> str: ...
-    def report_non_actionable_only_summary(self, count: int, normal_count: int = 0) -> str: ...
+    def report_non_actionable_only_summary(
+        self,
+        count: int,
+        normal_count: int = 0,
+        unknown_count: int = 0,
+    ) -> str: ...
     def report_non_actionable_with_improved_summary(self, non_actionable_count: int, improved_count: int) -> str: ...
     def report_unknown_with_improved_summary(
         self,
@@ -651,11 +674,24 @@ class EnglishNarrativeStrings:
         u_word = "lacked a range" if unknown_count == 1 else "lacked ranges"
         return f"{normal_count} {n_word} within range, while {unknown_count} {u_word}."
 
-    def report_non_actionable_only_summary(self, count: int, normal_count: int = 0) -> str:
+    def report_non_actionable_only_summary(
+        self,
+        count: int,
+        normal_count: int = 0,
+        unknown_count: int = 0,
+    ) -> str:
         note = "a non-urgent note is" if count == 1 else "non-urgent notes are"
-        if normal_count > 0:
-            res_w = "result is" if normal_count == 1 else "results are"
-            return f"All other {normal_count} {res_w} within range; {note} listed below."
+        if unknown_count > 0:
+            if normal_count > 0:
+                n_word = "result is" if normal_count == 1 else "results are"
+                u_word = "lacked a range" if unknown_count == 1 else "lacked ranges"
+                return f"{normal_count} {n_word} within range, {unknown_count} {u_word}, and {note} listed below."
+            u_word = "result lacked a range" if unknown_count == 1 else "results lacked ranges"
+            return f"{unknown_count} {u_word}; {note} listed below."
+        if normal_count == 1:
+            return f"The other result is within range; {note} listed below."
+        if normal_count > 1:
+            return f"All other {normal_count} results are within range; {note} listed below."
         return f"No results needed action; {note} listed below."
 
     def report_non_actionable_with_improved_summary(self, non_actionable_count: int, improved_count: int) -> str:
@@ -778,13 +814,7 @@ class EnglishNarrativeStrings:
 
     def _prev_pair_text(self, obs: NormalizedObservation) -> str:
         assert obs.previous_value is not None
-        curr_u = humanize_unit(obs.unit)
-        prev_u = humanize_unit(obs.previous_unit) if obs.previous_unit else curr_u
-        if prev_u and curr_u and prev_u != curr_u:
-            return f"from {format_value_unit(obs.previous_value, obs.previous_unit)} to {format_value_unit(obs.value, obs.unit)}"
-        if curr_u == "%":
-            return f"from {format_numeric_token(obs.previous_value)}% to {format_value_unit(obs.value, obs.unit)}"
-        return f"from {format_numeric_token(obs.previous_value)} to {format_value_unit(obs.value, obs.unit)}"
+        return f"from {format_value_span(obs.previous_value, obs.previous_unit or obs.unit, obs.value, obs.unit)}"
 
     def _qualitative_urine_report(self, obs: NormalizedObservation) -> str:
         key = obs.name.strip().lower()
@@ -799,6 +829,10 @@ class EnglishNarrativeStrings:
                 return f"{capitalize_first(val_l)} {analyte} {verb} detected in urine{prev_part}."
             return f"{capitalize_first(analyte)} tested {val_l} in urine{prev_part}."
         name = sentence_start_metric_name(obs.name)
+        if obs.trajectory == TrajectoryKind.PERSISTENT or (
+            obs.previous_value is not None and obs.previous_value.strip().lower() == val_l
+        ):
+            return f"{name} remained {val_l}."
         if obs.previous_value is not None:
             return f"{name} changed from {obs.previous_value.lower()} to {val_l}."
         return f"{name} tested {val_l}."
@@ -1437,6 +1471,7 @@ class EnglishNarrativeStrings:
         if obs.is_qualitative:
             key = obs.name.strip().lower()
             val_l = obs.value.lower()
+            is_crit = obs.severity == Severity.CRITICAL
             if key in _URINE_PATIENT_PHRASES:
                 analyte = strip_urine_prefix(obs.name)
                 prev_p = f" (previously {obs.previous_value.lower()})" if (obs.previous_value and not compact) else ""
@@ -1447,6 +1482,8 @@ class EnglishNarrativeStrings:
                     base = f"{val_l} {analyte} {verb} detected in my urine"
                 else:
                     base = f"{analyte} tested {val_l} in my urine"
+                if is_crit:
+                    return f"{capitalize_first(base)} and flagged critical{prev_p} — do I need urgent follow-up?"
                 slot = frame_index % 3
                 if slot == 0:
                     return f"{capitalize_first(base)}{prev_p} — should we check why?"
@@ -1454,6 +1491,12 @@ class EnglishNarrativeStrings:
                     return f"Could we check why {base}{prev_p}?"
                 return f"Should we follow up because {base}{prev_p}?"
             subj, _ = self._visit_subject(obs)
+            if is_crit:
+                return f"{capitalize_first(subj)} tested {val_l} and was flagged critical — do I need urgent follow-up?"
+            if obs.trajectory == TrajectoryKind.PERSISTENT or (
+                obs.previous_value is not None and obs.previous_value.strip().lower() == val_l
+            ):
+                return f"{capitalize_first(subj)} remained {val_l} — should we check why?"
             if obs.previous_value is not None and not compact:
                 return f"{capitalize_first(subj)} changed from {obs.previous_value.lower()} to {val_l} — should we check why?"
             return f"Should we check why {subj} tested {val_l}?"
@@ -1810,10 +1853,10 @@ class EnglishNarrativeStrings:
 
     def _trend_span(self, t: InRangeTrend, *, with_from: bool = True) -> str:
         pts = t.points
-        unit = humanize_unit(t.unit)
         if len(pts) >= 2 and pts[0].value and pts[-1].value:
-            p0 = f"{format_numeric_token(pts[0].value)}%" if unit == "%" else format_numeric_token(pts[0].value)
-            span = f"{p0} to {format_value_unit(pts[-1].value, unit)}"
+            u0 = pts[0].unit or t.unit
+            u1 = pts[-1].unit or t.unit
+            span = format_value_span(pts[0].value, u0, pts[-1].value, u1)
             return f"from {span}" if with_from else f"({span})"
         return ""
 

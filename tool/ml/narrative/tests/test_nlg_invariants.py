@@ -617,6 +617,188 @@ class TestStage2And3Invariants(unittest.TestCase):
         self.assertEqual(mp_rep.critical_areas[0].key, SummaryAreaKey.LIPID_LEVELS)
         self.assertEqual(mp_rep.outside_areas, ())
 
+    def test_censored_low_only_unknown_converts_range_unit(self) -> None:
+        tier, side = classify_result_triage_detail(
+            {
+                "test": "HDL Cholesterol",
+                "canonicalCode": "2085-9",
+                "value": ">20",
+                "unit": "mg/dL",
+                "range": "1.0-2.6 mmol/L",
+                "status": "unknown",
+            }
+        )
+        self.assertEqual((tier, side), ("unknown", None))
+
+    def test_critical_qualitative_visit_question_marks_critical(self) -> None:
+        facts = {
+            "changes": [
+                {
+                    "test": "Blood Culture",
+                    "panel": "Microbiology",
+                    "previous": {"value": "Negative", "status": "normal"},
+                    "latest": {"value": "Positive", "status": "critical"},
+                }
+            ]
+        }
+        narr = generate_visit_structured(facts)
+        self.assertIn("flagged critical", narr.questions[0].text)
+        self.assertIn("urgent follow-up", narr.questions[0].text)
+
+        urine_facts = {
+            "changes": [
+                {
+                    "test": "Urine Ketones",
+                    "canonicalCode": "5797-6",
+                    "panel": "Urine Analysis",
+                    "previous": {"value": "Negative", "status": "normal"},
+                    "latest": {"value": "Large", "status": "critical"},
+                }
+            ]
+        }
+        urine_narr = generate_visit_structured(urine_facts)
+        self.assertIn("flagged critical", urine_narr.questions[0].text)
+
+    def test_mixed_unit_trend_span_preserves_both_units(self) -> None:
+        facts = {
+            "inRangeTrends": [
+                {
+                    "test": "Fasting Glucose",
+                    "canonicalCode": "2345-7",
+                    "direction": "up",
+                    "unit": "mg/dL",
+                    "range": "70-99 mg/dL",
+                    "panel": "Blood Sugar & Metabolic",
+                    "points": [{"value": "4.2", "unit": "mmol/L"}, {"value": "96", "unit": "mg/dL"}],
+                }
+            ]
+        }
+        text = generate_visit_narrative(facts)
+        self.assertIn("4.2 mmol/L to 96 mg/dL", text)
+
+    def test_mixed_value_and_range_unit_preserved_in_report(self) -> None:
+        facts = {
+            "results": [
+                {
+                    "test": "Fasting Glucose",
+                    "canonicalCode": "2345-7",
+                    "panel": "Blood Sugar & Metabolic",
+                    "value": "7.5",
+                    "unit": "mmol/L",
+                    "range": "70-99 mg/dL",
+                    "status": "high",
+                }
+            ]
+        }
+        text = generate_report_narrative(facts)
+        self.assertIn("(normal 70–99 mg/dL)", text)
+
+    def test_persistent_non_urine_qualitative_says_remained(self) -> None:
+        rep_facts = {
+            "results": [
+                {
+                    "test": "Hepatitis B Surface Antigen",
+                    "panel": "Infectious Disease",
+                    "value": "Positive",
+                    "status": "abnormal",
+                    "previous": {"value": "Positive", "status": "abnormal"},
+                }
+            ]
+        }
+        self.assertIn("remained positive", generate_report_narrative(rep_facts))
+
+        vis_facts = {
+            "changes": [
+                {
+                    "test": "Hepatitis B Surface Antigen",
+                    "panel": "Infectious Disease",
+                    "previous": {"value": "Positive", "status": "abnormal"},
+                    "latest": {"value": "Positive", "status": "abnormal"},
+                }
+            ]
+        }
+        self.assertIn("remained positive", generate_visit_narrative(vis_facts))
+
+    def test_paired_bp_opposite_sign_renders_shifted(self) -> None:
+        facts = {
+            "homeMetricChanges": [
+                {"metric": "Blood Pressure", "previousAverage": "120/75", "currentAverage": "118/92", "unit": "mmHg"}
+            ]
+        }
+        text = generate_visit_narrative(facts)
+        self.assertIn("shifted", text)
+        self.assertNotIn("dropped", text)
+
+    def test_non_actionable_only_summary_truthful_with_unknown_and_singular_normal(self) -> None:
+        facts_with_unk = {
+            "results": [
+                {
+                    "test": "HDL Cholesterol",
+                    "canonicalCode": "2085-9",
+                    "panel": "Lipid Profile",
+                    "value": "75",
+                    "unit": "mg/dL",
+                    "range": "40-60",
+                    "status": "high",
+                },
+                {
+                    "test": "Sodium",
+                    "canonicalCode": "2951-2",
+                    "panel": "Electrolytes",
+                    "value": "140",
+                    "unit": "mmol/L",
+                    "range": "136-145",
+                    "status": "normal",
+                },
+                {"test": "Biomarker A", "value": "5", "unit": "U/L", "range": "", "status": "unknown"},
+                {"test": "Biomarker B", "value": "9", "unit": "U/L", "range": "", "status": "unknown"},
+            ]
+        }
+        summary_unk = generate_report_structured(facts_with_unk).summary
+        self.assertIn("2 lacked ranges", summary_unk)
+        self.assertNotIn("All other", summary_unk)
+
+        facts_one_norm = {
+            "results": [
+                {
+                    "test": "HDL Cholesterol",
+                    "canonicalCode": "2085-9",
+                    "panel": "Lipid Profile",
+                    "value": "75",
+                    "unit": "mg/dL",
+                    "range": "40-60",
+                    "status": "high",
+                },
+                {
+                    "test": "Sodium",
+                    "canonicalCode": "2951-2",
+                    "panel": "Electrolytes",
+                    "value": "140",
+                    "unit": "mmol/L",
+                    "range": "136-145",
+                    "status": "normal",
+                },
+            ]
+        }
+        summary_one = generate_report_structured(facts_one_norm).summary
+        self.assertIn("The other result is within range", summary_one)
+
+    def test_hba1c_percent_trailing_symbol_not_doubled(self) -> None:
+        facts = {
+            "hba1c": {
+                "hba1cPercent": "7.2%",
+                "date": "2026-07-01",
+                "estimatedAverageGlucose": "160",
+                "homeAverageGlucose": "195",
+                "glucoseUnit": "mg/dL",
+                "homeReadingsWindow": "90 days",
+                "exceedsMargin": True,
+            }
+        }
+        text = generate_visit_narrative(facts)
+        self.assertIn("7.2%", text)
+        self.assertNotIn("%%", text)
+
 
 class TestArchitectureContracts(unittest.TestCase):
     def _imports_in_file(self, path: Path) -> list[tuple[str, list[str]]]:
