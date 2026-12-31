@@ -744,70 +744,160 @@ void main() {
     expect(find.text('Marker 5'), findsNothing);
   });
 
-  test('VisitPrepController guards stale setPeriod, openSaved, startNewVisit, and refreshTemplateLanguage responses', () async {
-    final p1Started = Completer<void>();
-    final gate1 = Completer<void>();
-    final gate2 = Completer<void>();
-    final p1 = TimeRange(
-      start: DateTime(2026, 1, 1),
-      end: DateTime(2026, 3, 1),
+  group('VisitPrepController lifecycle', () {
+    late VisitPrepArgs args;
+    setUp(() => args = (profileId: profileId, profileName: 'Aarav'));
+    TimeRange range(int month) =>
+        TimeRange(start: DateTime(2026, month), end: DateTime(2026, month, 20));
+    VisitPrep saved(String id, int month) => VisitPrep(
+      id: id,
+      profileId: args.profileId,
+      visitDate: DateTime(2026, month, 21),
+      periodStart: range(month).start,
+      periodEnd: range(month).end,
+      questions: const [],
+      notes: 'notes of $id',
     );
-    final p2 = TimeRange(
-      start: DateTime(2026, 4, 1),
-      end: DateTime(2026, 6, 1),
-    );
-    final fakeFacts = _GatedFactsBuilder(
-      recordRepository: fhirRepo,
-      onVisit: (start, end) async {
-        if (start == p1.start) {
-          p1Started.complete();
-          await gate1.future;
-          return VisitFacts(start: start, end: end, totalLabCount: 11);
-        }
-        if (start == p2.start) {
-          await gate2.future;
-          return VisitFacts(start: start, end: end, totalLabCount: 22);
-        }
-        return VisitFacts(start: start, end: end, totalLabCount: 1);
+
+    late Future<VisitFacts> Function(DateTime start, DateTime end) onVisit;
+    late ProviderContainer container;
+    late ProviderSubscription<AsyncValue<VisitPrepState>> sub;
+    late List<AsyncValue<VisitPrepState>> seen;
+    late Completer<void> saveGate;
+
+    AsyncValue<VisitPrepState> current() =>
+        container.read(visitPrepControllerProvider(args));
+    VisitPrepController notifier() =>
+        container.read(visitPrepControllerProvider(args).notifier);
+
+    void open() {
+      onVisit = (start, end) async => VisitFacts(start: start, end: end);
+      seen = [];
+      saveGate = Completer<void>();
+      container = ProviderContainer(
+        retry: (_, _) => null,
+        overrides: [
+          visitFactsBuilderPortProvider.overrideWith(
+            (ref) async => _GatedFactsBuilder(
+              recordRepository: fhirRepo,
+              onVisit: (start, end) => onVisit(start, end),
+            ),
+          ),
+          visitPrepRepositoryPortProvider.overrideWithValue(
+            _GatedVisitRepository(visitRepo, () => saveGate.future),
+          ),
+          visitPdfRendererPortProvider.overrideWithValue(
+            const PwVisitPdfRenderer(),
+          ),
+          visitPdfSharePortProvider.overrideWithValue(share),
+          visitPrepNowProvider.overrideWithValue(() => DateTime(2026, 12, 15)),
+        ],
+      );
+      addTearDown(container.dispose);
+      sub = container.listen(
+        visitPrepControllerProvider(args),
+        (_, next) => seen.add(next),
+      );
+    }
+
+    test(
+      'Retry recovers from a failed load, and later edits still apply',
+      () async {
+        open();
+        final healthy = onVisit;
+        onVisit = (_, _) async => throw StateError('database busy');
+        await expectLater(
+          container.read(visitPrepControllerProvider(args).future),
+          throwsStateError,
+        );
+
+        onVisit = healthy;
+        container.invalidate(visitPrepControllerProvider(args));
+        await container.read(visitPrepControllerProvider(args).future);
+        notifier().setNotes('ask about sleep');
+        expect(current().requireValue.notes, 'ask about sleep');
       },
     );
-    final args = (profileId: profileId, profileName: 'Aarav');
-    final container = ProviderContainer(
-      overrides: [
-        visitFactsBuilderPortProvider.overrideWith((ref) async => fakeFacts),
-        visitPrepRepositoryPortProvider.overrideWithValue(visitRepo),
-        visitPdfRendererPortProvider.overrideWithValue(
-          const PwVisitPdfRenderer(),
-        ),
-        visitPrepNowProvider.overrideWithValue(() => DateTime(2026, 12, 15)),
-      ],
+
+    test(
+      'the newest of overlapping period, open and new-visit requests wins',
+      () async {
+        open();
+        await container.read(visitPrepControllerProvider(args).future);
+        final gates = {
+          for (final month in [1, 2, 3]) month: Completer<void>(),
+        };
+        final reached = {
+          for (final month in [1, 2, 3]) month: Completer<void>(),
+        };
+        onVisit = (start, end) async {
+          final gate = end.day == 20 ? gates[start.month] : null;
+          if (gate != null) {
+            reached[start.month]!.complete();
+            await gate.future;
+          }
+          return VisitFacts(start: start, end: end);
+        };
+
+        final period = notifier().setPeriod(range(1));
+        await reached[1]!.future;
+        final first = notifier().openSaved(saved('old', 2));
+        await reached[2]!.future;
+        final second = notifier().openSaved(saved('newer', 3));
+        await reached[3]!.future;
+        gates[3]!.complete();
+        await second;
+        gates[2]!.complete();
+        gates[1]!.complete();
+        await Future.wait([period, first]);
+        expect(current().requireValue.visitId, 'newer');
+        expect(current().requireValue.period, range(3));
+
+        final reopening = notifier().openSaved(saved('old', 5));
+        final fresh = notifier().startNewVisit();
+        await Future.wait([reopening, fresh]);
+        expect(current().requireValue.visitId, isNot('old'));
+        expect(current().requireValue.isSaved, isFalse);
+      },
     );
-    addTearDown(container.dispose);
-    final sub = container.listen(visitPrepControllerProvider(args), (_, _) {});
-    addTearDown(sub.close);
 
-    final initial = await container.read(
-      visitPrepControllerProvider(args).future,
-    );
-    expect(initial.facts.totalLabCount, 1);
-
-    final notifier = container.read(visitPrepControllerProvider(args).notifier);
-    final f1 = notifier.setPeriod(p1);
-    await p1Started.future;
-    final f2 = notifier.setPeriod(p2);
-    final refresh = notifier.refreshTemplateLanguage(
-      const EnglishNarrativeStrings(),
+    test(
+      'opening a visit during the first load shows that visit, never an error',
+      () async {
+        open();
+        await notifier().openSaved(saved('chosen', 4));
+        await container.read(visitPrepControllerProvider(args).future);
+        await pumpEventQueue();
+        expect(current().requireValue.visitId, 'chosen');
+        expect(seen.where((state) => state.hasError), isEmpty);
+      },
     );
 
-    gate2.complete();
-    await f2;
-    await refresh;
-    gate1.complete();
-    await f1;
+    test(
+      'a language switch during a period load keeps the new period',
+      () async {
+        open();
+        await container.read(visitPrepControllerProvider(args).future);
+        final period = notifier().setPeriod(range(6));
+        await notifier().refreshTemplateLanguage(
+          const EnglishNarrativeStrings(),
+        );
+        await period;
+        expect(current().requireValue.period, range(6));
+      },
+    );
 
-    final settled = container.read(visitPrepControllerProvider(args)).value!;
-    expect(settled.period, p2);
-    expect(settled.facts.totalLabCount, 22);
+    test('a PDF export finishes after the user leaves the screen', () async {
+      open();
+      await container.read(visitPrepControllerProvider(args).future);
+      final export = notifier().exportPdf();
+      sub.close();
+      await container.pump();
+      saveGate.complete();
+      final outcome = await export;
+      expect(outcome.isError, isFalse);
+      expect(share.exported, hasLength(1));
+    });
   });
 }
 
@@ -827,6 +917,29 @@ class _GatedFactsBuilder extends Fake implements FactsDocumentBuilder {
     required DateTime start,
     required DateTime end,
   }) async => Success(await onVisit(start, end));
+}
+
+class _GatedVisitRepository implements VisitPrepRepository {
+  _GatedVisitRepository(this._inner, this._beforeSave);
+
+  final VisitPrepRepository _inner;
+  final Future<void> Function() _beforeSave;
+
+  @override
+  Future<Result<void>> save(VisitPrep visit) async {
+    await _beforeSave();
+    return _inner.save(visit);
+  }
+
+  @override
+  Future<Result<List<VisitPrep>>> listForProfile(String profileId) =>
+      _inner.listForProfile(profileId);
+
+  @override
+  Future<Result<VisitPrep?>> lastPrepared(
+    String profileId, {
+    required DateTime today,
+  }) => _inner.lastPrepared(profileId, today: today);
 }
 
 class _EmptyKnowledgeRepository implements LabTestKnowledgeRepository {
