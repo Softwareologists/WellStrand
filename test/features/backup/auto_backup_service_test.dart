@@ -550,4 +550,64 @@ void main() {
       isA<Success<BackupRestoreSummary>>(),
     );
   });
+
+  test('IoAutoBackupFileStore handles missing sidecar, duplicate timestamps, pruning, and concurrent overwrites', () async {
+    final storeTmp = Directory.systemTemp.createTempSync('auto_backup_store_');
+    addTearDown(() => storeTmp.deleteSync(recursive: true));
+    final root = Directory('${storeTmp.path}/auto-backup');
+    final fileStore = IoAutoBackupFileStore(
+      root: root,
+      staging: Directory('${storeTmp.path}/staging'),
+    );
+    Uint8List bytes(int n) => Uint8List.fromList(List.filled(n, 7));
+
+    final at = DateTime.utc(2026, 12, 18, 9, 30);
+    await fileStore.writeCurrent(bytes(5), at);
+    File('${root.path}/${Brand.fileSlug}.phrbackup.json').deleteSync();
+    expect((await fileStore.current())!.createdAt, isNull);
+
+    await fileStore.writeCurrent(bytes(1), at);
+    await fileStore.setCurrentAside();
+    await fileStore.writeCurrent(bytes(2), at);
+    await fileStore.setCurrentAside();
+    final earlier = await fileStore.earlier();
+    expect(earlier.length, 2);
+    expect(earlier.first.path, endsWith('-2.phrbackup'));
+    expect((await fileStore.read(earlier.first)).length, 2);
+    expect(await fileStore.current(), isNull);
+
+    for (var day = 1; day <= 3; day++) {
+      await fileStore.writeCurrent(bytes(100), DateTime.utc(2026, 12, day));
+      await fileStore.setCurrentAside();
+    }
+    await fileStore.writeCurrent(bytes(100), DateTime.utc(2026, 12, 4));
+    final total = await fileStore.totalBytes();
+    await fileStore.pruneEarlierTo(total - 1);
+    expect(await fileStore.current(), isNotNull);
+    await fileStore.pruneEarlierTo(0);
+    expect(await fileStore.earlier(), isEmpty);
+    expect(await fileStore.current(), isNotNull);
+
+    await fileStore.writeCurrent(bytes(10), DateTime.utc(2026, 12, 18, 9, 0));
+    var writing = true;
+    final writer = () async {
+      for (var i = 1; i <= 30; i++) {
+        await fileStore.writeCurrent(
+          bytes(10 + i),
+          DateTime.utc(2026, 12, 18, 9, 0, i),
+        );
+      }
+      writing = false;
+    }();
+    while (writing) {
+      final current = await fileStore.current();
+      expect(current, isNotNull);
+      expect(current!.createdAt, isNotNull);
+    }
+    await writer;
+    expect(
+      (await fileStore.current())!.createdAt,
+      DateTime.utc(2026, 12, 18, 9, 0, 30),
+    );
+  });
 }

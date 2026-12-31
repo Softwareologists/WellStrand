@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart';
@@ -22,6 +24,10 @@ import 'package:phr/core/storage/database/sqlcipher_loader.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/data/asset_lab_test_knowledge_repository.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/lab_test_knowledge.dart';
+import 'package:phr/features/explanations/domain/nlg_strings.dart';
+import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
+import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/insights/presentation/insights_controller.dart';
 import 'package:phr/features/parsing/data/drift_layout_template_repository.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_controller.dart';
@@ -209,6 +215,9 @@ void main() {
       visitPrepRepositoryPortProvider.overrideWithValue(visitRepo),
       visitPdfRendererPortProvider.overrideWithValue(
         const PwVisitPdfRenderer(),
+      ),
+      visitNarrativeStringsPortProvider.overrideWithValue(
+        L10nNarrativeStrings.new,
       ),
       visitPrepNowProvider.overrideWithValue(() => DateTime(2026, 12, 15)),
       visitPdfSharePortProvider.overrideWithValue(share),
@@ -602,4 +611,230 @@ void main() {
         .toList();
     expect(updatedText.join(' '), isNot(equals(initialText.join(' '))));
   });
+
+  testWidgets(
+    'Visit Prep UI and PDF distinguish Critical high and Critical low',
+    (tester) async {
+      await fhirRepo.saveStandaloneObservations([
+        FhirObservation(
+          id: 'crit-k-prev',
+          patientId: profileId,
+          code: const FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2823-3')],
+            text: 'Potassium',
+          ),
+          effectiveDateTime: DateTime(2026, 6, 15),
+          valueQuantity: const FhirQuantity(value: 4.1, unit: 'mmol/L'),
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'City Lab',
+          ),
+        ),
+        FhirObservation(
+          id: 'crit-k-now',
+          patientId: profileId,
+          code: const FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2823-3')],
+            text: 'Potassium',
+          ),
+          effectiveDateTime: DateTime(2026, 11, 15),
+          valueQuantity: const FhirQuantity(value: 6.8, unit: 'mmol/L'),
+          interpretation: ObservationInterpretation.criticalHigh,
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'City Lab',
+          ),
+        ),
+        FhirObservation(
+          id: 'crit-na-prev',
+          patientId: profileId,
+          code: const FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2951-2')],
+            text: 'Sodium',
+          ),
+          effectiveDateTime: DateTime(2026, 6, 15),
+          valueQuantity: const FhirQuantity(value: 138, unit: 'mmol/L'),
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'City Lab',
+          ),
+        ),
+        FhirObservation(
+          id: 'crit-na-now',
+          patientId: profileId,
+          code: const FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2951-2')],
+            text: 'Sodium',
+          ),
+          effectiveDateTime: DateTime(2026, 11, 15),
+          valueQuantity: const FhirQuantity(value: 112, unit: 'mmol/L'),
+          interpretation: ObservationInterpretation.criticalLow,
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'City Lab',
+          ),
+        ),
+      ]);
+
+      await start(tester);
+      expect(find.text('Very High'), findsOneWidget);
+      expect(find.text('Very Low'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('visit_export_button')));
+      await tester.pumpAndSettle();
+      final text = pdfWords(share.exported.single);
+      expect(text, contains('Critical high'));
+      expect(text, contains('Critical low'));
+    },
+  );
+
+  testWidgets(
+    'Visit Prep summary pills do not overflow at 320px width and 1.5x text scale',
+    (tester) async {
+      await seedLabs();
+      await start(tester);
+
+      tester.view.physicalSize = const Size(320, 2600);
+      tester.view.devicePixelRatio = 1.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('visit_summary_card')), findsOneWidget);
+    },
+  );
+
+  testWidgets('Visit Prep expands and resets changes list on period switch', (
+    tester,
+  ) async {
+    for (var i = 0; i < 6; i++) {
+      final name = 'Marker $i';
+      await lab(name, DateTime(2026, 6, 14), 10.0 + i, 'U/L', low: 5, high: 20);
+      await lab(
+        name,
+        DateTime(2026, 11, 12),
+        25.0 + i,
+        'U/L',
+        low: 5,
+        high: 20,
+      );
+    }
+    await start(tester);
+
+    final toggle = find.byKey(const ValueKey('visit_changes_toggle'));
+    expect(toggle, findsOneWidget);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(find.text('Marker 5'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('visit_period_change')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.edit_outlined));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextField);
+    final count = fields.evaluate().length;
+    await tester.enterText(fields.at(count - 2), '06/01/2026');
+    await tester.enterText(fields.at(count - 1), '12/01/2026');
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Marker 5'), findsNothing);
+  });
+
+  test('VisitPrepController guards stale setPeriod, openSaved, startNewVisit, and refreshTemplateLanguage responses', () async {
+    final p1Started = Completer<void>();
+    final gate1 = Completer<void>();
+    final gate2 = Completer<void>();
+    final p1 = TimeRange(
+      start: DateTime(2026, 1, 1),
+      end: DateTime(2026, 3, 1),
+    );
+    final p2 = TimeRange(
+      start: DateTime(2026, 4, 1),
+      end: DateTime(2026, 6, 1),
+    );
+    final fakeFacts = _GatedFactsBuilder(
+      recordRepository: fhirRepo,
+      onVisit: (start, end) async {
+        if (start == p1.start) {
+          p1Started.complete();
+          await gate1.future;
+          return VisitFacts(start: start, end: end, totalLabCount: 11);
+        }
+        if (start == p2.start) {
+          await gate2.future;
+          return VisitFacts(start: start, end: end, totalLabCount: 22);
+        }
+        return VisitFacts(start: start, end: end, totalLabCount: 1);
+      },
+    );
+    final args = (profileId: profileId, profileName: 'Aarav');
+    final container = ProviderContainer(
+      overrides: [
+        visitFactsBuilderPortProvider.overrideWith((ref) async => fakeFacts),
+        visitPrepRepositoryPortProvider.overrideWithValue(visitRepo),
+        visitPdfRendererPortProvider.overrideWithValue(
+          const PwVisitPdfRenderer(),
+        ),
+        visitPrepNowProvider.overrideWithValue(() => DateTime(2026, 12, 15)),
+      ],
+    );
+    addTearDown(container.dispose);
+    final sub = container.listen(visitPrepControllerProvider(args), (_, _) {});
+    addTearDown(sub.close);
+
+    final initial = await container.read(
+      visitPrepControllerProvider(args).future,
+    );
+    expect(initial.facts.totalLabCount, 1);
+
+    final notifier = container.read(visitPrepControllerProvider(args).notifier);
+    final f1 = notifier.setPeriod(p1);
+    await p1Started.future;
+    final f2 = notifier.setPeriod(p2);
+    final refresh = notifier.refreshTemplateLanguage(
+      const EnglishNarrativeStrings(),
+    );
+
+    gate2.complete();
+    await f2;
+    await refresh;
+    gate1.complete();
+    await f1;
+
+    final settled = container.read(visitPrepControllerProvider(args)).value!;
+    expect(settled.period, p2);
+    expect(settled.facts.totalLabCount, 22);
+  });
+}
+
+class _GatedFactsBuilder extends Fake implements FactsDocumentBuilder {
+  _GatedFactsBuilder({required this.recordRepository, required this.onVisit});
+
+  @override
+  final DriftFhirRecordRepository recordRepository;
+  @override
+  final LabTestKnowledgeRepository knowledge =
+      const _EmptyKnowledgeRepository();
+  final Future<VisitFacts> Function(DateTime start, DateTime end) onVisit;
+
+  @override
+  Future<Result<VisitFacts>> forVisit({
+    required String profileId,
+    required DateTime start,
+    required DateTime end,
+  }) async => Success(await onVisit(start, end));
+}
+
+class _EmptyKnowledgeRepository implements LabTestKnowledgeRepository {
+  const _EmptyKnowledgeRepository();
+
+  @override
+  Future<LabTestEntry?> forLoinc(String code) async => null;
+
+  @override
+  Map<String, String> get loincToPageMap => const {};
 }

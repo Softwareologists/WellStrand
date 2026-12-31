@@ -12,6 +12,7 @@ import 'package:phr/features/backup/domain/auto_backup_files.dart';
 import 'package:phr/features/backup/domain/backup_models.dart';
 import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
 import 'package:phr/features/backup/presentation/cloud_backup_screen.dart';
+import 'package:phr/features/backup/presentation/restore_backup_screen.dart';
 
 import '../../support/fake_auto_backup_service.dart';
 
@@ -252,4 +253,75 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets(
+    'RestoreBackupScreen disables actions during restore and shows generic error on failure',
+    (tester) async {
+      final gate = Completer<void>();
+      final service = _GatedRestoreService(gate);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            autoBackupServiceProvider.overrideWithValue(service),
+            initialPendingRestoreProvider.overrideWithValue(
+              const AutoBackupEntry(
+                path: '/b/x',
+                createdAt: null,
+                sizeBytes: 1,
+              ),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: RestoreBackupScreen(),
+          ),
+        ),
+      );
+
+      await tester.enterText(
+        find.byKey(const ValueKey('restore_backup_passphrase')),
+        'some passphrase',
+      );
+      await tester.tap(find.byKey(const ValueKey('restore_backup_restore')));
+      await tester.pump();
+
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.byKey(const ValueKey('restore_backup_restore')),
+            )
+            .onPressed,
+        isNull,
+      );
+      expect(
+        tester
+            .widget<TextButton>(
+              find.byKey(const ValueKey('restore_backup_start_fresh')),
+            )
+            .onPressed,
+        isNull,
+      );
+
+      gate.complete();
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Could not restore the backup. Try again.'),
+        findsOneWidget,
+      );
+    },
+  );
+}
+
+class _GatedRestoreService extends FakeAutoBackupService {
+  _GatedRestoreService(this._gate);
+
+  final Completer<void> _gate;
+
+  @override
+  Future<Result<BackupRestoreSummary>> restoreCurrent(String passphrase) async {
+    await _gate.future;
+    return const Failure(StorageFailure('disk error'));
+  }
 }

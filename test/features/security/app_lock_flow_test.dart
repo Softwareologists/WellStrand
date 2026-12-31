@@ -371,6 +371,64 @@ void main() {
       expect(screenSecurity.calls.last, isFalse);
     },
   );
+
+  test('blockScreenshots defaults to true, notifies port on load, and persists while PIN lock is disabled', () async {
+    final keyStore = _InMemorySecureKeyStore();
+    final screenSecurity = _RecordingScreenSecurityPort();
+    final service = AppLockService(
+      repository: SecureAppLockRepository(keyStore),
+      vaultKeyManager: VaultKeyManager(keyStore: keyStore),
+      biometricAuthClient: _StubBiometricAuthClient(),
+      pinCrypto: PinCrypto(iterations: 2000),
+      screenSecurity: screenSecurity,
+    );
+
+    final initial =
+        (await service.loadInitialState() as Success<AppLockState>).value;
+    expect(initial.blockScreenshots, isTrue);
+    expect(screenSecurity.calls, [true]);
+
+    final updated = (await service.setBlockScreenshots(
+      false,
+    ) as Success<AppLockConfig>).value;
+    expect(updated.blockScreenshots, isFalse);
+    expect(updated.isEnabled, isFalse);
+    expect(screenSecurity.calls, [true, false]);
+
+    final reloaded =
+        (await service.loadInitialState() as Success<AppLockState>).value;
+    expect(reloaded.blockScreenshots, isFalse);
+    expect(screenSecurity.calls, [true, false, false]);
+  });
+
+  test('blockScreenshots defaults to true, notifies port on load, and persists while PIN lock is disabled', () async {
+    final keyStore = _InMemorySecureKeyStore();
+    final screenSecurity = _RecordingScreenSecurityPort();
+    final service = AppLockService(
+      repository: SecureAppLockRepository(keyStore),
+      vaultKeyManager: VaultKeyManager(keyStore: keyStore),
+      biometricAuthClient: _StubBiometricAuthClient(),
+      pinCrypto: PinCrypto(iterations: 2000),
+      screenSecurity: screenSecurity,
+    );
+
+    final initial =
+        (await service.loadInitialState() as Success<AppLockState>).value;
+    expect(initial.blockScreenshots, isTrue);
+    expect(screenSecurity.calls, [true]);
+
+    final updated = (await service.setBlockScreenshots(
+      false,
+    ) as Success<AppLockConfig>).value;
+    expect(updated.blockScreenshots, isFalse);
+    expect(updated.isEnabled, isFalse);
+    expect(screenSecurity.calls, [true, false]);
+
+    final reloaded =
+        (await service.loadInitialState() as Success<AppLockState>).value;
+    expect(reloaded.blockScreenshots, isFalse);
+    expect(screenSecurity.calls, [true, false, false]);
+  });
 }
 
 class _RecordingScreenSecurityPort implements ScreenSecurityPort {

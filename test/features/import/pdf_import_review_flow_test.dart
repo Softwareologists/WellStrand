@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -8,6 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/app/app.dart';
+import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/drift_fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
@@ -1411,6 +1413,80 @@ void main() {
       );
     },
   );
+
+  for (final leave in ['discard', 'dispose']) {
+    test('$leave ignores the result of an in-flight extraction', () async {
+      final workflow = _HangingWorkflow();
+      final container = ProviderContainer(
+        overrides: [
+          pdfFilePickerPortProvider.overrideWithValue(_OnePdfPicker()),
+          reportImportWorkflowServicePortProvider.overrideWithValue(workflow),
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(pdfImportControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      final extraction = container
+          .read(pdfImportControllerProvider.notifier)
+          .pickAndExtract();
+      await workflow.started.future;
+
+      if (leave == 'discard') {
+        container.read(pdfImportControllerProvider.notifier).discard();
+      } else {
+        container.dispose();
+      }
+
+      workflow.release.complete();
+      expect(await extraction, isFalse);
+      if (leave == 'discard') {
+        expect(
+          container.read(pdfImportControllerProvider).stage,
+          PdfImportStage.idle,
+        );
+      }
+    });
+  }
+}
+
+class _OnePdfPicker implements PdfFilePicker {
+  @override
+  Future<Result<PickedPdfFile?>> pickPdf() async => Success(
+    PickedPdfFile(fileName: 'report.pdf', bytes: Uint8List.fromList([1, 2, 3])),
+  );
+}
+
+class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
+  final Completer<void> release = Completer<void>();
+  final Completer<void> started = Completer<void>();
+
+  @override
+  bool get canReadScannedPages => false;
+
+  @override
+  Future<Result<({IngestedPdfDocument document, bool defaultRetainPdf})>>
+  inspectDocument(PickedPdfFile file) async => const Success((
+    document: IngestedPdfDocument(
+      fileName: 'report.pdf',
+      sha256: 'h',
+      sizeBytes: 3,
+      pages: [],
+    ),
+    defaultRetainPdf: false,
+  ));
+
+  @override
+  Future<Result<({IngestedPdfDocument document, ParsedReportDraft draft})>>
+  runExtraction({
+    required IngestedPdfDocument document,
+    required Uint8List pdfBytes,
+    PatientDemographics? patient,
+  }) async {
+    started.complete();
+    await release.future;
+    return const Failure(ParsingFailure('stopped'));
+  }
 }
 
 class _StubLongReportExtractor implements ReportExtractor {

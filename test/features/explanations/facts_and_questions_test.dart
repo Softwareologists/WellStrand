@@ -4,17 +4,31 @@ import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/health_sync/health_data_type_registry.dart';
+import 'package:phr/core/health_sync/health_platform.dart';
+import 'package:phr/core/health_sync/health_record.dart';
+import 'package:phr/core/health_sync/health_record_mapper.dart';
 import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/normalization/clinical_metadata.dart';
+import 'package:phr/core/normalization/status_interpretation.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
+import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/data/asset_lab_test_knowledge_repository.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
+import 'package:phr/features/explanations/domain/clinical_rules.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_normalizer.dart';
 import 'package:phr/features/explanations/domain/nlg_pipeline.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
+import 'package:phr/features/insights/domain/health_insight_models.dart';
+import 'package:phr/features/insights/domain/home_readings.dart';
+import 'package:phr/features/parsing/domain/report_text_utils.dart';
 
 import 'explanations_fixture.dart';
 
@@ -783,6 +797,738 @@ void main() {
           expect(enRes.summary, isNot(contains('lab results stayed steady')));
         }
       }
+    });
+  });
+
+  group('Clinical safety blind-spot E2E scenarios', () {
+    test('single critical lab with null or mislabeled normal status is never dropped in Visit Prep', () async {
+      await fx.repo.saveStandaloneObservation(
+        FhirObservation(
+          id: 'k-null',
+          patientId: ExplanationsFixture.profileId,
+          code: const FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2823-3')],
+            text: 'Potassium',
+          ),
+          effectiveDateTime: DateTime(2026, 11, 10),
+          valueQuantity: const FhirQuantity(value: 6.8, unit: 'mmol/L'),
+          provenance: ExplanationsFixture.lab,
+        ),
+      );
+      await fx.repo.saveStandaloneObservation(
+        FhirObservation(
+          id: 'na-normal',
+          patientId: ExplanationsFixture.profileId,
+          code: const FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2951-2')],
+            text: 'Sodium',
+          ),
+          effectiveDateTime: DateTime(2026, 11, 11),
+          valueQuantity: const FhirQuantity(value: 112, unit: 'mmol/L'),
+          interpretation: ObservationInterpretation.normal,
+          provenance: ExplanationsFixture.lab,
+        ),
+      );
+
+      final facts = await fx.visit(
+        DateTime(2026, 10, 1),
+        DateTime(2026, 11, 20),
+      );
+      final narr = generateVisitStructured(
+        facts,
+        mpIndex: mpIndex,
+        today: DateTime(2026, 11, 20),
+      );
+      expect(narr.summaryKind, VisitSummaryKind.critical);
+      expect(
+        facts.unretested.map((u) => u.canonicalCode),
+        containsAll(['2823-3', '2951-2']),
+      );
+    });
+
+    test('censored valueStrings preserve unit/range, trigger critical triage, and stay non-numeric', () async {
+      await fx.report(
+        'censored',
+        DateTime(2026, 11, 12),
+        (id) => [
+          FhirObservation(
+            id: 'c-egfr',
+            patientId: ExplanationsFixture.profileId,
+            reportId: id,
+            code: const FhirCodeableConcept(
+              coding: [FhirCoding(system: 'http://loinc.org', code: '33914-3')],
+              text: 'eGFR',
+            ),
+            effectiveDateTime: DateTime(2026, 11, 12),
+            valueString: '<15',
+            referenceRange: const [
+              FhirReferenceRange(text: '>=60 mL/min/1.73m2'),
+            ],
+            provenance: ExplanationsFixture.lab,
+          ),
+          FhirObservation(
+            id: 'c-glu',
+            patientId: ExplanationsFixture.profileId,
+            reportId: id,
+            code: const FhirCodeableConcept(
+              coding: [FhirCoding(system: 'http://loinc.org', code: '2345-7')],
+              text: 'Glucose',
+            ),
+            effectiveDateTime: DateTime(2026, 11, 12),
+            valueString: '>500 mg/dL',
+            referenceRange: const [FhirReferenceRange(text: '70-99 mg/dL')],
+            provenance: ExplanationsFixture.lab,
+          ),
+          FhirObservation(
+            id: 'c-tsh',
+            patientId: ExplanationsFixture.profileId,
+            reportId: id,
+            code: const FhirCodeableConcept(
+              coding: [FhirCoding(system: 'http://loinc.org', code: '3016-3')],
+              text: 'TSH',
+            ),
+            effectiveDateTime: DateTime(2026, 11, 12),
+            valueString: '<.01 uIU/mL',
+            referenceRange: const [FhirReferenceRange(text: '0.4-4.0 uIU/mL')],
+            provenance: ExplanationsFixture.lab,
+          ),
+        ],
+      );
+
+      final facts = await fx.reportFacts('censored');
+      for (final r in facts.results) {
+        expect(r.current.value, isNull);
+        expect(r.current.isCensoredNumeric, isTrue);
+        expect(r.current.unit, isNotEmpty);
+        expect(r.current.range, isNotEmpty);
+        expect(r.current.toJson()['range'], r.current.range);
+      }
+      final narr = generateReportStructured(facts, mpIndex: mpIndex);
+      expect(narr.summaryKind, ReportSummaryKind.critical);
+    });
+
+    test('Creatinine Clearance low is actionable while serum creatinine low is benign', () {
+      expect(
+        classifyResultTriageDetail(
+          const TriageInput(
+            status: 'low',
+            value: '45',
+            unit: 'mL/min',
+            canonicalCode: '2164-2',
+            name: 'Creatinine Clearance',
+          ),
+        ).tier,
+        TriageTier.actionable,
+      );
+      expect(
+        classifyResultTriageDetail(
+          const TriageInput(
+            status: 'low',
+            value: '45',
+            unit: 'mL/min',
+            canonicalCode: '35591-7',
+            name: 'Creatinine Clearance',
+          ),
+        ).tier,
+        TriageTier.actionable,
+      );
+      expect(
+        classifyResultTriageDetail(
+          const TriageInput(
+            status: 'low',
+            value: '0.4',
+            unit: 'mg/dL',
+            canonicalCode: '2160-0',
+            name: 'Creatinine',
+          ),
+        ).tier,
+        TriageTier.nonActionableSide,
+      );
+    });
+
+    test('unit disambiguation, unknown range unit fail-closed, and unparseable multi-band panic bounds', () {
+      expect(UnitParser.canonicalize('G/L'), '10*9/L');
+      expect(UnitParser.canonicalize('g/L'), 'g/L');
+      expect(
+        ClinicalMetadataRegistry.convertValue(
+          value: 0.42,
+          fromUnit: '1',
+          toUnit: '%',
+          code: '4544-3',
+        ).value,
+        closeTo(42.0, 1e-6),
+      );
+      expect(
+        ClinicalMetadataRegistry.convertValue(
+          value: 5.5,
+          fromUnit: 'Ratio',
+          toUnit: '',
+          code: '6301-6',
+        ).compatible,
+        isTrue,
+      );
+      expect(
+        compareValueToRange(
+          '7500',
+          '4.0-11.0 bogus/uL',
+          unit: '/uL',
+          code: '6690-2',
+        ),
+        isNull,
+      );
+      expect(
+        isValueInRange(
+          '7500',
+          '4.0-11.0 bogus/uL',
+          unit: '/uL',
+          code: '6690-2',
+        ),
+        isNull,
+      );
+      expect(
+        classifyResultTriageDetail(
+          const TriageInput(
+            status: 'normal',
+            value: '5.5',
+            unit: 'g/dL',
+            rangeText: 'Male: 13-17; Female: 12-16',
+            canonicalCode: '718-7',
+            name: 'Hemoglobin',
+          ),
+        ).tier,
+        TriageTier.critical,
+      );
+    });
+
+    test('low-to-high flip is newlyAbnormal, qualitative 1+ to 3+ is persistent, and Borderline stays non-status in PDF parsing', () {
+      final flip = normalizeReportResult(
+        ReportResultFact(
+          test: 'Potassium',
+          canonicalCode: '2823-3',
+          previous: ResultPoint(
+            valueText: '2.9',
+            value: 2.9,
+            unit: 'mmol/L',
+            date: DateTime(2026, 6, 1),
+            status: ResultStatus.low,
+          ),
+          current: ResultPoint(
+            valueText: '5.8',
+            value: 5.8,
+            unit: 'mmol/L',
+            range: '3.5-5.1',
+            date: DateTime(2026, 11, 1),
+            status: ResultStatus.high,
+          ),
+        ),
+        mpIndex: mpIndex,
+      );
+      expect(flip.trajectory, TrajectoryKind.newlyAbnormal);
+
+      final qualShift = normalizeReportResult(
+        ReportResultFact(
+          test: 'Urine Protein',
+          canonicalCode: '5804-0',
+          previous: ResultPoint(
+            valueText: '1+',
+            unit: '',
+            date: DateTime(2026, 6, 1),
+            status: ResultStatus.abnormal,
+          ),
+          current: ResultPoint(
+            valueText: '3+',
+            unit: '',
+            date: DateTime(2026, 11, 1),
+            status: ResultStatus.abnormal,
+          ),
+        ),
+        mpIndex: mpIndex,
+      );
+      expect(qualShift.trajectory, TrajectoryKind.persistent);
+
+      expect(
+        interpretStatus(value: 'borderline'),
+        ObservationInterpretation.abnormal,
+      );
+      expect(
+        interpretStatus(value: 'indeterminate'),
+        ObservationInterpretation.abnormal,
+      );
+      expect(
+        interpretStatus(value: 'equivocal'),
+        ObservationInterpretation.abnormal,
+      );
+      expect(ReportTextUtils.isStatusText('Borderline'), isFalse);
+
+      // Mixed qualitative urine + numeric abnormal cluster never yields "My a small amount".
+      final parts = const EnglishNarrativeStrings().visitMultiShiftParts(
+        const ObservationCluster(
+          severity: Severity.outside,
+          causeId: CauseId.urinaryFindings,
+          abnormalBucket: [
+            NormalizedObservation(
+              name: 'Urine Blood',
+              canonicalCode: '5794-3',
+              panel: 'Urinalysis',
+              value: 'Small',
+              unit: '',
+              rangeText: 'Negative',
+              severity: Severity.outside,
+              direction: Direction.abnormal,
+              candidateCauses: [CauseId.urinaryFindings],
+              primaryCause: CauseId.urinaryFindings,
+              isQualitative: true,
+              urineAnalyteKind: UrineAnalyteKind.blood,
+              qualitativeGrade: QualitativeGradeKind.small,
+            ),
+            NormalizedObservation(
+              name: 'Custom Urine Marker',
+              canonicalCode: 'custom:urine:marker',
+              panel: 'Urinalysis',
+              value: '12',
+              unit: '/hpf',
+              rangeText: '0-5',
+              severity: Severity.outside,
+              direction: Direction.abnormal,
+              candidateCauses: [CauseId.urinaryFindings],
+              primaryCause: CauseId.urinaryFindings,
+            ),
+          ],
+        ),
+        0,
+        compact: false,
+      );
+      expect(parts.body.toLowerCase(), isNot(contains('my a small amount')));
+    });
+
+    test('same-day lab dedup, empty prev.unit guard, and constant formatted trend/home suppression', () async {
+      await fx.labResult(
+        'TSH',
+        DateTime(2026, 1, 10, 8),
+        1.2,
+        'uIU/mL',
+        low: 0.4,
+        high: 4.0,
+      );
+      await fx.labResult(
+        'TSH',
+        DateTime(2026, 6, 10, 8),
+        2.4,
+        'uIU/mL',
+        low: 0.4,
+        high: 4.0,
+      );
+      await fx.labResult(
+        'TSH',
+        DateTime(2026, 6, 10, 10),
+        2.6,
+        'uIU/mL',
+        low: 0.4,
+        high: 4.0,
+      );
+      await fx.labResult(
+        'Fasting Glucose',
+        DateTime(2026, 1, 10),
+        90.1,
+        'mg/dL',
+        low: 70,
+        high: 99,
+      );
+      await fx.labResult(
+        'Fasting Glucose',
+        DateTime(2026, 6, 10),
+        90.2,
+        'mg/dL',
+        low: 70,
+        high: 99,
+      );
+      await fx.labResult(
+        'Fasting Glucose',
+        DateTime(2026, 11, 10),
+        90.3,
+        'mg/dL',
+        low: 70,
+        high: 99,
+      );
+      for (var day = 1; day <= 7; day++) {
+        await fx.home(
+          'blood_pressure_systolic',
+          DateTime(2026, 11, day, 8),
+          140.1,
+        );
+        await fx.home(
+          'blood_pressure_systolic',
+          DateTime(2026, 11, day + 7, 8),
+          140.2,
+        );
+      }
+
+      final facts = await fx.visit(
+        DateTime(2026, 11, 8),
+        DateTime(2026, 11, 14),
+      );
+      final gluTrends = facts.inRangeTrends.where(
+        (t) => t.canonicalCode == '2345-7',
+      );
+      expect(gluTrends, isEmpty);
+      expect(
+        facts.homeChanges.where((h) => h.metricId == 'blood_pressure_systolic'),
+        isEmpty,
+      );
+
+      final ctx = (await fx.builder.insights.labChangeContext(
+        profileId: ExplanationsFixture.profileId,
+        canonicalCode: '3016-3',
+      ) as Success<LabChangeContext?>).value!;
+      expect(readingValue(ctx.previous), closeTo(1.2, 1e-6));
+      expect(readingValue(ctx.latest), closeTo(2.6, 1e-6));
+
+      final emptyPrev = normalizeReportResult(
+        ReportResultFact(
+          test: 'Glucose',
+          canonicalCode: '2345-7',
+          previous: ResultPoint(
+            valueText: '5.5',
+            value: 5.5,
+            unit: '',
+            date: DateTime(2026, 6, 1),
+            status: ResultStatus.unknown,
+          ),
+          current: ResultPoint(
+            valueText: '110',
+            value: 110,
+            unit: 'mg/dL',
+            range: '70-99 mg/dL',
+            date: DateTime(2026, 11, 1),
+            status: ResultStatus.high,
+          ),
+        ),
+        mpIndex: mpIndex,
+      );
+      expect(emptyPrev.previousUnit, isEmpty);
+      expect(emptyPrev.unitCompatible, isTrue);
+
+      final inrPrev = normalizeReportResult(
+        ReportResultFact(
+          test: 'INR',
+          canonicalCode: '6301-6',
+          previous: ResultPoint(
+            valueText: '2.0',
+            value: 2.0,
+            unit: '',
+            date: DateTime(2026, 6, 1),
+            status: ResultStatus.normal,
+          ),
+          current: ResultPoint(
+            valueText: '5.5',
+            value: 5.5,
+            unit: 'Ratio',
+            date: DateTime(2026, 11, 1),
+            status: ResultStatus.criticalHigh,
+          ),
+        ),
+        mpIndex: mpIndex,
+      );
+      expect(inrPrev.previousUnit, 'Ratio');
+    });
+
+    test(
+      'truthful summaries, EN/ARB formatting parity, and grammar regressions',
+      () async {
+        final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+        const en = EnglishNarrativeStrings();
+        final arb = L10nNarrativeStrings(l10n);
+        final start = DateTime(2026, 6, 1);
+        final end = DateTime(2026, 12, 1);
+
+        expect(
+          arb.visitQuietSummary(hasNoLabs: true),
+          'No lab changes in this period.',
+        );
+        expect(
+          en.visitQuietSummary(hasNoLabs: true),
+          'No lab changes in this period.',
+        );
+        expect(
+          arb.visitHomesOnlySummary([
+            const NlgHomeMetricChange(
+              metric: 'Weight',
+              metricKind: HomeMetricKind.weight,
+            ),
+          ], hasNoLabs: true),
+          en.visitHomesOnlySummary([
+            const NlgHomeMetricChange(
+              metric: 'Weight',
+              metricKind: HomeMetricKind.weight,
+            ),
+          ], hasNoLabs: true),
+        );
+        expect(
+          en.visitHomesOnlySummary([
+            const NlgHomeMetricChange(
+              metric: 'Weight',
+              metricKind: HomeMetricKind.weight,
+            ),
+          ], hasNoLabs: true),
+          contains('No lab results in this period'),
+        );
+
+        expect(
+          arb.visitBetweenVisitsQuestion(const [
+            BetweenVisitMetric(
+              metric: 'Resting heart rate',
+              metricKind: HomeMetricKind.restingHr,
+              average: '68',
+              unit: 'bpm',
+            ),
+          ], compact: true),
+          'Between visits, how does my resting heart rate look?',
+        );
+        expect(
+          en.visitBetweenVisitsQuestion(const [
+            BetweenVisitMetric(
+              metric: 'Resting heart rate',
+              metricKind: HomeMetricKind.restingHr,
+              average: '68',
+              unit: 'bpm',
+            ),
+          ], compact: true),
+          'Between visits, how does my resting heart rate look?',
+        );
+
+        expect(
+          formatParsedRangeLay(
+            const ParsedRange(),
+            fallbackText: 'normal 10-20 mg/dL',
+          ),
+          'normal 10-20 mg/dL',
+        );
+        expect(
+          arb.visitHba1cOnlySummary(
+            hasSalientHomeChange: true,
+            homeChangeSummaryKind: HomeChangeSummaryKind.singleWeight,
+          ),
+          en.visitHba1cOnlySummary(
+            hasSalientHomeChange: true,
+            homeChangeSummaryKind: HomeChangeSummaryKind.singleWeight,
+          ),
+        );
+        expect(
+          en.visitHba1cOnlySummary(
+            hasSalientHomeChange: true,
+            homeChangeSummaryKind: HomeChangeSummaryKind.singleWeight,
+          ),
+          contains('a notable weight change'),
+        );
+
+        // Improving but still critically high never renders worsening wording.
+        final improvingCrit = const NormalizedObservation(
+          name: 'Potassium',
+          canonicalCode: '2823-3',
+          panel: 'Electrolytes',
+          value: '6.2',
+          unit: 'mmol/L',
+          rangeText: '3.5-5.1',
+          severity: Severity.critical,
+          direction: Direction.high,
+          candidateCauses: [CauseId.electrolyteFluid],
+          primaryCause: CauseId.electrolyteFluid,
+          previousValue: '7.1',
+          previousUnit: 'mmol/L',
+          changeDirection: NlgChangeDirection.down,
+          trajectory: TrajectoryKind.partialImprovement,
+        );
+        expect(selectReportCriticalVariant(improvingCrit), 'partialHigh');
+        expect(
+          arb.reportSingleObservation(improvingCrit, null, compact: false),
+          en.reportSingleObservation(improvingCrit, null, compact: false),
+        );
+        expect(
+          en.reportSingleObservation(improvingCrit, null, compact: false),
+          contains('improved'),
+        );
+
+        // Notable shift + unknown result does not claim "All ... within range".
+        final shiftPlusUnknown = generateReportStructured(
+          ReportFacts(
+            title: 'Panel',
+            date: end,
+            results: [
+              ReportResultFact(
+                test: 'Hemoglobin A1c',
+                canonicalCode: '4548-4',
+                previous: ResultPoint(
+                  valueText: '4.7',
+                  value: 4.7,
+                  unit: '%',
+                  date: start,
+                  status: ResultStatus.normal,
+                ),
+                current: ResultPoint(
+                  valueText: '5.55',
+                  value: 5.55,
+                  unit: '%',
+                  range: '4.0-5.6',
+                  date: end,
+                  status: ResultStatus.normal,
+                ),
+              ),
+              ReportResultFact(
+                test: 'Custom Marker',
+                canonicalCode: 'custom:marker',
+                current: ResultPoint(
+                  valueText: '12',
+                  value: 12,
+                  unit: 'U/L',
+                  date: end,
+                  status: ResultStatus.unknown,
+                ),
+              ),
+            ],
+          ),
+          mpIndex: mpIndex,
+          strings: arb,
+        );
+        expect(shiftPlusUnknown.summary, isNot(contains('All ')));
+        expect(shiftPlusUnknown.summary, contains('lacked a range'));
+        expect(
+          shiftPlusUnknown.summaryKind,
+          ReportSummaryKind.normalWithUnknown,
+        );
+
+        // Same-area critical + outside never claims "with another area outside range".
+        final sameAreaCrit = generateReportStructured(
+          ReportFacts(
+            title: 'Panel',
+            date: end,
+            results: [
+              ReportResultFact(
+                test: 'Potassium',
+                canonicalCode: '2823-3',
+                current: ResultPoint(
+                  valueText: '6.8',
+                  value: 6.8,
+                  unit: 'mmol/L',
+                  range: '3.5-5.1',
+                  date: end,
+                  status: ResultStatus.criticalHigh,
+                ),
+              ),
+              ReportResultFact(
+                test: 'Sodium',
+                canonicalCode: '2951-2',
+                current: ResultPoint(
+                  valueText: '148',
+                  value: 148,
+                  unit: 'mmol/L',
+                  range: '135-145',
+                  date: end,
+                  status: ResultStatus.high,
+                ),
+              ),
+            ],
+          ),
+          mpIndex: mpIndex,
+          strings: arb,
+        );
+        expect(
+          sameAreaCrit.summary,
+          isNot(contains('another area outside range')),
+        );
+      },
+    );
+
+    test('migrated insights invariants: sleep overlap/midnight, 3-empty-day period boundary, and home glucose excludes lab glucose', () async {
+      final registry = HealthDataTypeRegistry.standard();
+      final mapper = const HealthRecordMapper();
+      final sleepType = HealthDataTypeRegistry.standardTypes.firstWhere(
+        (t) => t.id == 'sleep_duration',
+      );
+      final periodType = HealthDataTypeRegistry.standardTypes.firstWhere(
+        (t) => t.id == 'menstrual_period',
+      );
+
+      // Overlapping sleep sessions count once.
+      await fx.repo.saveStandaloneObservations([
+        mapper.toObservation(
+          profileId: ExplanationsFixture.profileId,
+          platform: HealthPlatform.healthConnect,
+          type: sleepType,
+          record: HealthRecord(
+            typeId: 'sleep_duration',
+            platformRecordId: 'sl-1',
+            time: DateTime(2026, 11, 9, 23),
+            value: 480,
+            unit: sleepType.unit,
+          ),
+        ),
+        mapper.toObservation(
+          profileId: ExplanationsFixture.profileId,
+          platform: HealthPlatform.healthKit,
+          type: sleepType,
+          record: HealthRecord(
+            typeId: 'sleep_duration',
+            platformRecordId: 'sl-2',
+            time: DateTime(2026, 11, 9, 23, 30),
+            value: 420,
+            unit: sleepType.unit,
+          ),
+        ),
+      ]);
+      // Period starts after 3 empty days, not 2.
+      for (final day in [1, 5, 8]) {
+        await fx.repo.saveStandaloneObservation(
+          mapper.toObservation(
+            profileId: ExplanationsFixture.profileId,
+            platform: HealthPlatform.healthKit,
+            type: periodType,
+            record: HealthRecord(
+              typeId: 'menstrual_period',
+              platformRecordId: 'mp-$day',
+              time: DateTime(2026, 11, day, 9),
+              value: 1,
+              unit: periodType.unit,
+            ),
+          ),
+        );
+      }
+      final all = (await fx.repo.listObservationsForProfile(
+        ExplanationsFixture.profileId,
+      ) as Success<List<IndexedObservation>>).value;
+      final home = HomeReadings.from(all, registry: registry);
+      final sessions = home.mergedSessions(
+        'sleep_duration',
+        from: DateTime(2026, 11, 10),
+        to: DateTime(2026, 11, 11),
+      );
+      expect(sessions, hasLength(1));
+      expect(sessions.single.duration.inMinutes, 480);
+      expect(
+        home.periodStarts(before: DateTime(2026, 11, 20), withinDays: 45),
+        [DateTime(2026, 11, 1), DateTime(2026, 11, 5)],
+      );
+
+      // Home glucose excludes lab glucose.
+      for (var i = 1; i <= 14; i++) {
+        await fx.home('blood_glucose', DateTime(2026, 11, 10 - i, 8), 112);
+      }
+      await fx.labResult(
+        'Fasting Glucose',
+        DateTime(2026, 10, 20),
+        300,
+        'mg/dL',
+      );
+      await fx.labResult('HbA1c', DateTime(2026, 11, 10), 6.4, '%');
+      final a1c = (await fx.repo.getObservationsByCanonicalCode(
+        profileId: ExplanationsFixture.profileId,
+        canonicalCode: '4548-4',
+      ) as Success<List<IndexedObservation>>).value.last;
+      final cmp = (await fx.builder.insights.hba1cComparison(
+        profileId: ExplanationsFixture.profileId,
+        hba1c: a1c,
+      ) as Success<HbA1cComparison?>).value!;
+      expect(cmp.homeAverageMgDl, closeTo(112, 0.001));
+      expect(cmp.homeDays, 14);
     });
   });
 }
