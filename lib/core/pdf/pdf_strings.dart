@@ -207,6 +207,8 @@ class VisitPdfStrings {
     required this.colMin,
     required this.colMax,
     required this.colDays,
+    this.statusCritLow = 'Critical low',
+    this.statusCritHigh = 'Critical high',
     required this.statusLow,
     required this.statusHigh,
     required this.statusAbnormal,
@@ -238,6 +240,8 @@ class VisitPdfStrings {
       colMin = 'Min',
       colMax = 'Max',
       colDays = 'Days',
+      statusCritLow = 'Critical low',
+      statusCritHigh = 'Critical high',
       statusLow = 'Low',
       statusHigh = 'High',
       statusAbnormal = 'Abnormal',
@@ -266,6 +270,8 @@ class VisitPdfStrings {
   final String colMin;
   final String colMax;
   final String colDays;
+  final String statusCritLow;
+  final String statusCritHigh;
   final String statusLow;
   final String statusHigh;
   final String statusAbnormal;

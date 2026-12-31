@@ -34,32 +34,16 @@ class L10nNarrativeStrings implements NarrativeStrings {
     String unit, {
     bool forceUnit = false,
   }) {
-    final parsedU = humanizeUnit(parsed.unit);
-    final obsU = humanizeUnit(unit);
-    final effectiveU = parsedU.isNotEmpty ? parsedU : (forceUnit ? obsU : '');
-    final String unitSuffix;
-    if (parsedU == '%' || (parsedU.isEmpty && obsU == '%')) {
-      unitSuffix = '%';
-    } else if (effectiveU.isNotEmpty && (forceUnit || effectiveU != obsU)) {
-      unitSuffix = ' $effectiveU';
-    } else {
-      unitSuffix = '';
-    }
-    String fmtNum(double val) {
-      if (val == val.truncateToDouble()) {
-        return formatNumericToken(val.toInt().toString(), locale: locale);
-      }
-      var s = val.toStringAsPrecision(6);
-      if (s.contains('.') && !s.contains('e') && !s.contains('E')) {
-        s = s.replaceFirst(RegExp(r'0+$'), '').replaceFirst(RegExp(r'\.$'), '');
-      }
-      return s;
-    }
-
+    final prep = prepareParsedRangeLay(
+      parsed,
+      fallbackText: fallbackText,
+      unit: unit,
+      forceUnit: forceUnit,
+    );
     if (parsed.kind == RangeKind.upper && parsed.high != null) {
       return _l10n.nlgRangeLay(
         parsed.inclusive ? 'upperInc' : 'upperExc',
-        '${fmtNum(parsed.high!)}$unitSuffix',
+        '${formatRangeNum(parsed.high!, locale: locale)}${prep.unitSuffix}',
         '',
         '',
         '',
@@ -68,7 +52,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
     if (parsed.kind == RangeKind.lower && parsed.low != null) {
       return _l10n.nlgRangeLay(
         parsed.inclusive ? 'lowerInc' : 'lowerExc',
-        '${fmtNum(parsed.low!)}$unitSuffix',
+        '${formatRangeNum(parsed.low!, locale: locale)}${prep.unitSuffix}',
         '',
         '',
         '',
@@ -80,13 +64,15 @@ class L10nNarrativeStrings implements NarrativeStrings {
       return _l10n.nlgRangeLay(
         'pair',
         '',
-        fmtNum(parsed.low!),
-        '${fmtNum(parsed.high!)}$unitSuffix',
+        formatRangeNum(parsed.low!, locale: locale),
+        '${formatRangeNum(parsed.high!, locale: locale)}${prep.unitSuffix}',
         '',
       );
     }
-    final r = fallbackText.trim();
-    return r.isNotEmpty ? _l10n.nlgRangeLay('other', '', '', '', r) : '';
+    final fallback = prep.formattedFallback;
+    return (fallback != null && fallback.isNotEmpty)
+        ? _l10n.nlgRangeLay('other', '', '', '', fallback)
+        : '';
   }
 
   @override
@@ -344,7 +330,12 @@ class L10nNarrativeStrings implements NarrativeStrings {
       }
       final val = formatValueUnit(obs.value, obs.unit, locale: locale);
       final rngTxt = useRef
-          ? _rangeLay(obs.parsedRange, obs.rangeText, obs.unit)
+          ? _rangeLay(
+              obs.parsedRange,
+              obs.rangeText,
+              obs.unit,
+              forceUnit: isMixedUnitObservation(obs),
+            )
           : '';
       final rngClause = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
       final span = obs.previousValue != null
@@ -355,31 +346,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
               obs.unit,
             )
           : '';
-      String variant;
-      if (obs.direction != Direction.high && obs.direction != Direction.low) {
-        variant = 'other';
-      } else if (obs.previousValue != null &&
-          (obs.trajectory == TrajectoryKind.worsening ||
-              (obs.trajectory == TrajectoryKind.newlyAbnormal &&
-                  ((obs.direction == Direction.high &&
-                          obs.changeDirection == NlgChangeDirection.up) ||
-                      (obs.direction == Direction.low &&
-                          obs.changeDirection == NlgChangeDirection.down))))) {
-        variant = obs.direction == Direction.high
-            ? (obs.changeDirection == NlgChangeDirection.up
-                  ? 'worseningUp'
-                  : 'worseningHighDropped')
-            : (obs.changeDirection == NlgChangeDirection.down
-                  ? 'worseningDown'
-                  : 'worseningLowRose');
-      } else if (obs.previousValue != null &&
-          obs.trajectory == TrajectoryKind.partialImprovement) {
-        variant = obs.direction == Direction.high
-            ? 'partialHigh'
-            : 'partialLow';
-      } else {
-        variant = obs.direction == Direction.high ? 'high' : 'low';
-      }
+      final variant = selectReportCriticalVariant(obs);
       return _l10n.nlgReportSingleCritical(
         variant,
         subject,
@@ -450,16 +417,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
             obs.parsedRange,
             obs.rangeText,
             obs.unit,
-            forceUnit:
-                obs.previousUnit.isNotEmpty &&
-                UnitParser.canonicalize(
-                      obs.previousUnit,
-                      allowDimensionlessOne: true,
-                    ) !=
-                    UnitParser.canonicalize(
-                      obs.unit,
-                      allowDimensionlessOne: true,
-                    ),
+            forceUnit: isMixedUnitObservation(obs),
           )
         : '';
     final rngClause = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
@@ -800,16 +758,28 @@ class L10nNarrativeStrings implements NarrativeStrings {
   }
 
   @override
-  String visitHba1cOnlySummary({bool hasSalientHomeChange = false}) =>
-      hasSalientHomeChange
-      ? '${_l10n.nlgVisitHba1cOnlySummary} ${_l10n.nlgVisitSummaryAlsoHomeVital}'
-      : _l10n.nlgVisitHba1cOnlySummary;
+  String visitHba1cOnlySummary({
+    bool hasSalientHomeChange = false,
+    HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
+  }) {
+    final base = _l10n.nlgVisitHba1cOnlySummary;
+    final tail = _visitExtraSignalTail(
+      hasSalientHomeChange: hasSalientHomeChange,
+      homeChangeSummaryKind: homeChangeSummaryKind,
+    );
+    if (tail.isEmpty) return base;
+    final trimmed = base.endsWith('.')
+        ? base.substring(0, base.length - 1)
+        : base;
+    return '$trimmed$tail.';
+  }
 
   @override
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
     bool hasNonActionableOnlyLabs = false,
     bool hasSalientHomeChange = false,
+    HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   }) {
     final names = [
       for (final t in trends)
@@ -823,15 +793,22 @@ class L10nNarrativeStrings implements NarrativeStrings {
       _boolKey(hasNonActionableOnlyLabs),
       listItems(names),
     );
-    return hasSalientHomeChange
-        ? '$base ${_l10n.nlgVisitSummaryAlsoHomeVital}'
+    final tail = _visitExtraSignalTail(
+      hasSalientHomeChange: hasSalientHomeChange,
+      homeChangeSummaryKind: homeChangeSummaryKind,
+    );
+    if (tail.isEmpty) return base;
+    final trimmed = base.endsWith('.')
+        ? base.substring(0, base.length - 1)
         : base;
+    return '$trimmed$tail.';
   }
 
   @override
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
     bool hasNonActionableOnlyLabs = false,
+    bool hasNoLabs = false,
   }) {
     final names = [
       for (final h in homes)
@@ -842,10 +819,10 @@ class L10nNarrativeStrings implements NarrativeStrings {
           _ => inSentenceMetricName(h.metric),
         },
     ];
-    return _l10n.nlgVisitHomesOnlySummary(
-      _boolKey(hasNonActionableOnlyLabs),
-      listItems(names),
-    );
+    final mode = hasNonActionableOnlyLabs
+        ? 'yes'
+        : (hasNoLabs ? 'noLabs' : 'no');
+    return _l10n.nlgVisitHomesOnlySummary(mode, listItems(names));
   }
 
   @override
@@ -853,9 +830,10 @@ class L10nNarrativeStrings implements NarrativeStrings {
     bool hasNonActionableOnlyLabs = false,
     bool hasNoLabs = false,
   }) {
-    if (hasNonActionableOnlyLabs) return _l10n.nlgVisitQuietSummary('yes');
-    if (hasNoLabs) return _l10n.nlgVisitQuietNoLabs;
-    return _l10n.nlgVisitQuietSummary('no');
+    final mode = hasNonActionableOnlyLabs
+        ? 'yes'
+        : (hasNoLabs ? 'noLabs' : 'no');
+    return _l10n.nlgVisitQuietSummary(mode);
   }
 
   @override
@@ -901,6 +879,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
       return _l10n.nlgVisitSingleCriticalQual(
         capitalizeFirst(subject),
         obs.value.toLowerCase(),
+        numKey,
       );
     }
 
@@ -1167,8 +1146,11 @@ class L10nNarrativeStrings implements NarrativeStrings {
       Direction.low => 'low',
       _ => 'other',
     };
+    final slot = compact
+        ? (frameIndex % 2 == 0 ? 's0Compact' : 'otherCompact')
+        : (frameIndex % 2 == 0 ? 's0' : 'other');
     return _l10n.nlgVisitSingleUnretestedNumeric(
-      frameIndex % 2 == 0 ? 's0' : 'other',
+      slot,
       side,
       metricName,
       val,

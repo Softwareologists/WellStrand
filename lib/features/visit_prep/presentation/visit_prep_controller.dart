@@ -33,6 +33,12 @@ final visitPdfRendererPortProvider = Provider<VisitPdfRenderer>(
   ),
 );
 
+final visitNarrativeStringsPortProvider =
+    Provider<NarrativeStrings Function(AppLocalizations)>(
+      (ref) =>
+          (_) => const EnglishNarrativeStrings(),
+    );
+
 final visitPrepNowProvider = Provider<DateTime Function()>(
   (ref) => DateTime.now,
 );
@@ -156,22 +162,30 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
   @override
   Future<VisitPrepState> build() {
     ref.onDispose(() => _disposed = true);
-    return _begin();
+    final gen = ++_generation;
+    return _begin(generation: gen);
   }
 
   Future<VisitPrepState> _begin({
+    required int generation,
     VisitPrep? open,
     NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
     final service = await ref.read(visitPrepServiceProvider.future);
     final today = ref.read(visitPrepNowProvider)();
     final start = await service.start(profileId: _args.profileId, today: today);
+    if (_disposed || generation != _generation) {
+      throw StateError('Superseded visit load');
+    }
     if (start is Failure<VisitPrepStart>) throw start.error;
     final begun = (start as Success<VisitPrepStart>).value;
     final period = open == null
         ? begun.period
         : TimeRange(start: open.periodStart, end: open.periodEnd);
     final facts = await service.factsFor(_args.profileId, period);
+    if (_disposed || generation != _generation) {
+      throw StateError('Superseded visit load');
+    }
     if (facts is Failure<VisitFacts>) throw facts.error;
     final value = (facts as Success<VisitFacts>).value;
     final narrative = service.buildNarrative(
@@ -214,20 +228,33 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
   Future<void> startNewVisit({
     NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
-    state = await AsyncValue.guard(() => _begin(strings: strings));
+    final gen = ++_generation;
+    final next = await AsyncValue.guard(
+      () => _begin(generation: gen, strings: strings),
+    );
+    if (_disposed || gen != _generation) return;
+    state = next;
   }
 
   Future<void> openSaved(
     VisitPrep visit, {
     NarrativeStrings strings = const EnglishNarrativeStrings(),
   }) async {
-    state = await AsyncValue.guard(() => _begin(open: visit, strings: strings));
+    final gen = ++_generation;
+    final next = await AsyncValue.guard(
+      () => _begin(generation: gen, open: visit, strings: strings),
+    );
+    if (_disposed || gen != _generation) return;
+    state = next;
   }
 
   Future<void> refreshTemplateLanguage(NarrativeStrings strings) async {
-    final current = _disposed ? null : state.value;
-    if (current == null) return;
+    if (_disposed || state.value == null) return;
+    final gen = _generation;
     final service = await ref.read(visitPrepServiceProvider.future);
+    if (_disposed || gen != _generation) return;
+    final current = state.value;
+    if (current == null) return;
     final today = ref.read(visitPrepNowProvider)();
     final narrative = service.buildNarrative(
       current.facts,
@@ -263,8 +290,13 @@ class VisitPrepController extends AsyncNotifier<VisitPrepState> {
   }) async {
     final generation = ++_generation;
     final service = await ref.read(visitPrepServiceProvider.future);
+    if (_disposed || generation != _generation) return;
     final facts = await service.factsFor(_args.profileId, period);
-    if (facts is Failure<VisitFacts> || generation != _generation) return;
+    if (_disposed ||
+        generation != _generation ||
+        facts is Failure<VisitFacts>) {
+      return;
+    }
     final value = (facts as Success<VisitFacts>).value;
     final today = ref.read(visitPrepNowProvider)();
     final narrative = service.buildNarrative(

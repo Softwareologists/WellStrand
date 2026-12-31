@@ -2303,7 +2303,7 @@
       "rawWindow": { "type": "String" }
     }
   },
-  "nlgAroundMetricLabel": "{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}",
+  "nlgAroundMetricLabel": "{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} oxygenSaturation{oxygen saturation} respiratoryRate{respiratory rate} bloodGlucose{blood glucose} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}",
   "@nlgAroundMetricLabel": {
     "placeholders": {
       "metricKind": { "type": "String" },
@@ -2372,24 +2372,25 @@
       "names": { "type": "String" }
     }
   },
-  "nlgVisitHomesOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
+  "nlgVisitHomesOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} noLabs{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
   "@nlgVisitHomesOnlySummary": {
     "placeholders": {
       "nonActionable": { "type": "String" },
       "names": { "type": "String" }
     }
   },
-  "nlgVisitQuietSummary": "{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} other{Your lab results stayed steady since your last visit.}}",
+  "nlgVisitQuietSummary": "{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} noLabs{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}",
   "@nlgVisitQuietSummary": {
     "placeholders": {
       "nonActionable": { "type": "String" }
     }
   },
-  "nlgVisitSingleCriticalQual": "{subject} tested {value} and was flagged critical — do I need urgent follow-up?",
+  "nlgVisitSingleCriticalQual": "{subject} tested {value} and {number, select, many{were} other{was}} flagged critical — do I need urgent follow-up?",
   "@nlgVisitSingleCriticalQual": {
     "placeholders": {
       "subject": { "type": "String" },
-      "value": { "type": "String" }
+      "value": { "type": "String" },
+      "number": { "type": "String" }
     }
   },
   "nlgVisitSingleCriticalUrine": "{base} and flagged critical{prevClause} — do I need urgent follow-up?",
@@ -2480,7 +2481,7 @@
       "number": { "type": "String" }
     }
   },
-  "nlgVisitSingleUnretestedNumeric": "{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}",
+  "nlgVisitSingleUnretestedNumeric": "{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} s0Compact{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric}?} otherCompact{Could we repeat {subject}?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}",
   "@nlgVisitSingleUnretestedNumeric": {
     "placeholders": {
       "slot": { "type": "String" },
@@ -2558,7 +2559,7 @@
       "body": { "type": "String" }
     }
   },
-  "nlgVisitBetweenVisitsQuestion": "{variant, select, compact{Between visits, how do {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}",
+  "nlgVisitBetweenVisitsQuestion": "{variant, select, compact{Between visits, how {count, plural, =1{does} other{do}} {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}",
   "@nlgVisitBetweenVisitsQuestion": {
     "placeholders": {
       "variant": { "type": "String" },
@@ -2818,6 +2819,8 @@
   "visitPdfColMax": "Max",
   "visitPdfColDays": "Days",
   "visitPdfStatusNoRange": "No range",
+  "visitPdfStatusCritHigh": "Critical high",
+  "visitPdfStatusCritLow": "Critical low",
   "visitPdfGapText": "No {metric} readings since {date}",
   "@visitPdfGapText": {
     "placeholders": {

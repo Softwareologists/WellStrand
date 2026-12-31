@@ -194,8 +194,9 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
               '${PdfStyle.humanizeUnits(c.latest.valueWithUnit)} (${formatFactDate(c.latest.date, locale: strings.locale)})',
             ),
             PdfStyle.cell(switch (c.latest.status) {
-              ResultStatus.criticalLow || ResultStatus.low => strings.statusLow,
-              ResultStatus.criticalHigh ||
+              ResultStatus.criticalLow => strings.statusCritLow,
+              ResultStatus.low => strings.statusLow,
+              ResultStatus.criticalHigh => strings.statusCritHigh,
               ResultStatus.high => strings.statusHigh,
               ResultStatus.abnormal => strings.statusAbnormal,
               ResultStatus.normal => strings.statusNormal,

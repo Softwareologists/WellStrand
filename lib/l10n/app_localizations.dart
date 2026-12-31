@@ -4760,7 +4760,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgAroundMetricLabel.
   ///
   /// In en, this message translates to:
-  /// **'{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}'**
+  /// **'{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} oxygenSaturation{oxygen saturation} respiratoryRate{respiratory rate} bloodGlucose{blood glucose} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}'**
   String nlgAroundMetricLabel(String metricKind, String rawLabel);
 
   /// No description provided for @nlgVisitExtraSignalTail.
@@ -4845,20 +4845,24 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitHomesOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
+  /// **'{nonActionable, select, yes{Your labs needed no follow-up} noLabs{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
   String nlgVisitHomesOnlySummary(String nonActionable, String names);
 
   /// No description provided for @nlgVisitQuietSummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} other{Your lab results stayed steady since your last visit.}}'**
+  /// **'{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} noLabs{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}'**
   String nlgVisitQuietSummary(String nonActionable);
 
   /// No description provided for @nlgVisitSingleCriticalQual.
   ///
   /// In en, this message translates to:
-  /// **'{subject} tested {value} and was flagged critical — do I need urgent follow-up?'**
-  String nlgVisitSingleCriticalQual(String subject, String value);
+  /// **'{subject} tested {value} and {number, select, many{were} other{was}} flagged critical — do I need urgent follow-up?'**
+  String nlgVisitSingleCriticalQual(
+    String subject,
+    String value,
+    String number,
+  );
 
   /// No description provided for @nlgVisitSingleCriticalUrine.
   ///
@@ -4960,7 +4964,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitSingleUnretestedNumeric.
   ///
   /// In en, this message translates to:
-  /// **'{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}'**
+  /// **'{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} s0Compact{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric}?} otherCompact{Could we repeat {subject}?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}'**
   String nlgVisitSingleUnretestedNumeric(
     String slot,
     String side,
@@ -5039,7 +5043,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitBetweenVisitsQuestion.
   ///
   /// In en, this message translates to:
-  /// **'{variant, select, compact{Between visits, how do {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}'**
+  /// **'{variant, select, compact{Between visits, how {count, plural, =1{does} other{do}} {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}'**
   String nlgVisitBetweenVisitsQuestion(
     String variant,
     String items,
@@ -5465,6 +5469,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No range'**
   String get visitPdfStatusNoRange;
+
+  /// No description provided for @visitPdfStatusCritHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical high'**
+  String get visitPdfStatusCritHigh;
+
+  /// No description provided for @visitPdfStatusCritLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical low'**
+  String get visitPdfStatusCritLow;
 
   /// No description provided for @visitPdfGapText.
   ///

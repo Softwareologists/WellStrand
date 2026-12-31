@@ -3453,6 +3453,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'steps': 'steps',
       'restingHeartRate': 'resting heart rate',
       'heartRate': 'heart rate',
+      'oxygenSaturation': 'oxygen saturation',
+      'respiratoryRate': 'respiratory rate',
+      'bloodGlucose': 'blood glucose',
       'exercise': 'exercise',
       'weight': 'weight',
       'cycleDay': 'cycle day',
@@ -3571,6 +3574,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String nlgVisitHomesOnlySummary(String nonActionable, String names) {
     String _temp0 = intl.Intl.selectLogic(nonActionable, {
       'yes': 'Your labs needed no follow-up',
+      'noLabs': 'No lab results in this period',
       'other': 'Your labs stayed in range',
     });
     return '$_temp0, while $names shifted — worth talking about.';
@@ -3580,14 +3584,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String nlgVisitQuietSummary(String nonActionable) {
     String _temp0 = intl.Intl.selectLogic(nonActionable, {
       'yes': 'Your labs needed no follow-up since your last visit.',
+      'noLabs': 'No lab changes in this period.',
       'other': 'Your lab results stayed steady since your last visit.',
     });
     return '$_temp0';
   }
 
   @override
-  String nlgVisitSingleCriticalQual(String subject, String value) {
-    return '$subject tested $value and was flagged critical — do I need urgent follow-up?';
+  String nlgVisitSingleCriticalQual(
+    String subject,
+    String value,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'were',
+      'other': 'was',
+    });
+    return '$subject tested $value and $_temp0 flagged critical — do I need urgent follow-up?';
   }
 
   @override
@@ -3844,20 +3857,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'low': 'low',
       'other': 'abnormal',
     });
-    String _temp1 = intl.Intl.selectLogic(number, {
+    String _temp1 = intl.Intl.selectLogic(side, {
+      'high': 'high',
+      'low': 'low',
+      'other': 'abnormal',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
       'many': 'were',
       'other': 'was',
     });
-    String _temp2 = intl.Intl.selectLogic(side, {
+    String _temp3 = intl.Intl.selectLogic(side, {
       'high': 'high at $value',
       'low': 'low at $value',
       'other': 'outside range at $value',
     });
-    String _temp3 = intl.Intl.selectLogic(slot, {
+    String _temp4 = intl.Intl.selectLogic(slot, {
       's0': 'Should we recheck my $_temp0 $metric ($value)?',
-      'other': 'Could we repeat $subject, which $_temp1 $_temp2?',
+      's0Compact': 'Should we recheck my $_temp1 $metric?',
+      'otherCompact': 'Could we repeat $subject?',
+      'other': 'Could we repeat $subject, which $_temp2 $_temp3?',
     });
-    return '$_temp3';
+    return '$_temp4';
   }
 
   @override
@@ -3971,14 +3991,20 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
+      other: 'do',
+      one: 'does',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
       other: 'do those',
       one: 'does that',
     );
-    String _temp1 = intl.Intl.selectLogic(variant, {
-      'compact': 'Between visits, how do $items look?',
-      'other': '$capItems between visits — $_temp0 look on track?',
+    String _temp2 = intl.Intl.selectLogic(variant, {
+      'compact': 'Between visits, how $_temp0 $items look?',
+      'other': '$capItems between visits — $_temp1 look on track?',
     });
-    return '$_temp1';
+    return '$_temp2';
   }
 
   @override
@@ -4251,6 +4277,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visitPdfStatusNoRange => 'No range';
+
+  @override
+  String get visitPdfStatusCritHigh => 'Critical high';
+
+  @override
+  String get visitPdfStatusCritLow => 'Critical low';
 
   @override
   String visitPdfGapText(String metric, String date) {

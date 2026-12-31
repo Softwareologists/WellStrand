@@ -7,7 +7,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/features/explanations/data/asset_lab_test_knowledge_repository.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
@@ -15,6 +14,7 @@ import 'package:phr/features/explanations/domain/nlg_pipeline.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
+import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
 
 import 'explanations_fixture.dart';
 

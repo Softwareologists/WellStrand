@@ -95,6 +95,8 @@ VisitPdfStrings visitPdfStringsFromL10n(AppLocalizations l10n) =>
       colMin: l10n.visitPdfColMin,
       colMax: l10n.visitPdfColMax,
       colDays: l10n.visitPdfColDays,
+      statusCritLow: l10n.visitPdfStatusCritLow,
+      statusCritHigh: l10n.visitPdfStatusCritHigh,
       statusLow: l10n.pdfReportStatusLow,
       statusHigh: l10n.pdfReportStatusHigh,
       statusAbnormal: l10n.pdfReportStatusAbnormal,

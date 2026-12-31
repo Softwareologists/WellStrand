@@ -334,6 +334,7 @@ VisitNarrative realizeVisitStructured(
     ),
     VisitSummaryKind.hba1cOnly => strings.visitHba1cOnlySummary(
       hasSalientHomeChange: plan.hasSalientHomeChange,
+      homeChangeSummaryKind: plan.homeChangeSummaryKind,
     ),
     VisitSummaryKind.trendsOnly => strings.visitTrendsOnlySummary(
       plan.extraSlots
@@ -341,12 +342,14 @@ VisitNarrative realizeVisitStructured(
           .trends,
       hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
       hasSalientHomeChange: plan.hasSalientHomeChange,
+      homeChangeSummaryKind: plan.homeChangeSummaryKind,
     ),
     VisitSummaryKind.homesOnly => strings.visitHomesOnlySummary(
       plan.extraSlots
           .firstWhere((s) => s.kind == VisitExtraSlotKind.homes)
           .homes,
       hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
+      hasNoLabs: plan.hasNoLabs,
     ),
     VisitSummaryKind.quiet => strings.visitQuietSummary(
       hasNonActionableOnlyLabs: plan.hasNonActionableOnlyLabs,
