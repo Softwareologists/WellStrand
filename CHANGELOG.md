@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.1](https://github.com/Softwareologists/WellStrand/compare/v2.5.0...v2.5.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **ci:** build the minimal ONNX Runtime AAR for all ABIs in release ([37ea6eb](https://github.com/Softwareologists/WellStrand/commit/37ea6ebd36846160c81d245715822141ed382b07))
+
 ## [2.5.0](https://github.com/Softwareologists/WellStrand/compare/v2.4.0...v2.5.0) (2027-01-01)
 
 
