@@ -878,6 +878,14 @@ final _minorIndexNameRe = RegExp(
   r'|atherogenic',
 );
 
+/// Ratios that the bundled MedlinePlus pages describe as a sign of disease in
+/// their own right: urine albumin or protein to creatinine, albumin to
+/// globulin, kappa to lambda, and INR.
+final _explainedRatioNameRe = RegExp(
+  r'(?:albumin|protein).*creat|\b[ua]?[ap]cr\b|albumin.*globulin'
+  r'|\ba\s*[/:]\s*g\b|kappa|normali[sz]ed ratio|\binr\b',
+);
+
 DeviationRank _resolveDeviation({
   required String code,
   required String nameLower,
@@ -887,7 +895,8 @@ DeviationRank _resolveDeviation({
   required String rangeUnit,
 }) {
   if (_minorIndexCodes.contains(code) ||
-      _minorIndexNameRe.hasMatch(nameLower)) {
+      (_minorIndexNameRe.hasMatch(nameLower) &&
+          !_explainedRatioNameRe.hasMatch(nameLower))) {
     return DeviationRank.minorIndex;
   }
   if (value == null) return DeviationRank.outside;

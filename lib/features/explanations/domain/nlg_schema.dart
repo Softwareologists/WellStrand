@@ -13,7 +13,8 @@ enum DeviationRank {
   farOutside,
   outside,
 
-  /// An index such as RDW or a ratio, which only refines another result.
+  /// An index such as RDW or the cholesterol to HDL ratio, which only refines
+  /// another result.
   minorIndex,
 }
 

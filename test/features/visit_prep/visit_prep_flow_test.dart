@@ -575,6 +575,58 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the PDF lists ratios that MedlinePlus explains with the main results',
+    (tester) async {
+      final date = DateTime(2026, 11, 25);
+      await lab('Cholesterol/HDL Ratio', date, 12, '', low: 0, high: 5);
+      await lab('BUN/Creatinine Ratio', date, 60, '', low: 10, high: 20);
+      await lab('Ferritin', date, 12, 'ng/mL', low: 15, high: 150);
+      await lab('A/G Ratio', date, 0.9, '', low: 1.1, high: 2.5);
+      await lab('Kappa/Lambda Ratio', date, 1.8, '', low: 0.3, high: 1.7);
+      await lab(
+        'International Normalized Ratio',
+        date,
+        1.5,
+        '',
+        low: 0.8,
+        high: 1.2,
+      );
+      await lab(
+        'Albumin/Creatinine Ratio, Urine',
+        date,
+        300,
+        'mg/g',
+        low: 0,
+        high: 30,
+      );
+      await start(tester);
+      await tester.tap(find.byKey(const ValueKey('visit_export_button')));
+      await tester.pumpAndSettle();
+
+      final text = pdfWords(share.exported.single)
+          .split('NEW RESULTS OUTSIDE RANGE')
+          .last
+          .split('QUESTIONS FOR MY DOCTOR')
+          .first;
+      final names = [
+        'Albumin/Creatinine',
+        'Ferritin',
+        'A/G',
+        'Kappa/Lambda',
+        'Normalized',
+        'Cholesterol/HDL',
+        'BUN/Creatinine',
+      ];
+      for (final name in names) {
+        expect(text, contains(name));
+      }
+      names.sort((a, b) => text.indexOf(a).compareTo(text.indexOf(b)));
+      expect(names.first, 'Albumin/Creatinine');
+      expect(names.skip(5), ['Cholesterol/HDL', 'BUN/Creatinine']);
+    },
+  );
+
   testWidgets('a metric with one value every day says so', (tester) async {
     for (final day in [1, 2, 3]) {
       await saveHomeReading(
