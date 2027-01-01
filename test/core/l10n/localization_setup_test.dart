@@ -5,12 +5,12 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/core/l10n/l10n_pdf_strings.dart';
 import 'package:phr/core/utils/date_formatters.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/explanations/domain/template_summary.dart';
+import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
 
 void main() {
   group('AppLocalizations setup', () {

@@ -14,6 +14,10 @@ class ParsedUnitExpression {
   final bool isRecognized;
 }
 
+enum BoundKind { exact, lt, lte, gt, gte }
+
+typedef NumericBound = ({double? value, BoundKind boundKind});
+
 abstract final class UnitParser {
   static const Map<String, String> _superscriptDigits = {
     '\u2070': '0',
@@ -60,9 +64,9 @@ abstract final class UnitParser {
   static final RegExp _eNotationRegex = RegExp(
     r'^(?:[xX*]\s*)?1?[eE]([+-]?\d+)(?:\s*[*.\s]\s*|\s*(?=[/A-Za-z]))(.+)$',
   );
-  // OCR-flattened superscripts only when preceded by an explicit multiply sign.
+  // OCR-flattened superscripts with explicit multiply sign or known count denominator.
   static final RegExp _ocrPowerOf10Regex = RegExp(
-    r'^[xX*]\s*10(3|6|9|12)(?:\s*[*.\s]\s*|\s*(?=[/A-Za-z]))(.+)$',
+    r'^(?:[xX*]\s*)?10(?:[xX]\s*)?(3|6|9|12)(?:\s*[*.\s]\s*|\s*(?=[/A-Za-z]))(.+)$',
   );
   static final RegExp _wordMultiplierRegex = RegExp(
     r'^(k|thou|thousand|thousands|lakh|lakhs|lac|lacs|m|mil|mill|million|millions|bill|billion|billions)(?:\s+cells?)?\s*(/.*)$',
@@ -92,6 +96,7 @@ abstract final class UnitParser {
     '%': '%',
     'percent': '%',
     'ratio': 'Ratio',
+    'inr': 'Ratio',
     'mmhg': 'mm[Hg]',
     'mm[hg]': 'mm[Hg]',
     '/min': '/min',
@@ -102,6 +107,7 @@ abstract final class UnitParser {
     'ml/min/1.73m2': 'mL/min/1.73m2',
     'ml/min/1.73m^2': 'mL/min/1.73m2',
     'ml/min/1.73m*2': 'mL/min/1.73m2',
+    'ml/min/{1.73_m2}': 'mL/min/1.73m2',
     'mm/h': 'mm/h',
     'mm/hr': 'mm/h',
     'mm/1sthr': 'mm/h',
@@ -144,8 +150,15 @@ abstract final class UnitParser {
   static final RegExp _iuAtomRegex = RegExp(r'^([fpnum]?)iu$');
   static final RegExp _uAtomRegex = RegExp(r'^([fpnum]?)u$');
 
+  static final RegExp _calculatedRegex = RegExp(
+    r'\s*\(calc(?:ulated)?\.?\)$',
+    caseSensitive: false,
+  );
+
   static ParsedUnitExpression? parse(String raw) {
-    final unwrapped = _stripOuterParens(raw.trim());
+    final unwrapped = _stripOuterParens(
+      raw.trim().replaceFirst(_calculatedRegex, ''),
+    );
     if (unwrapped.isEmpty) return null;
     if (_abnormalFlagRegex.hasMatch(unwrapped)) return null;
     if (_rejectedCharsRegex.hasMatch(unwrapped)) return null;
@@ -153,6 +166,16 @@ abstract final class UnitParser {
     if (_pureNumberRegex.hasMatch(unwrapped)) return null;
 
     final normalized = _normalizeUnicode(unwrapped);
+    // Case-sensitive hematology count units must be matched before lowercasing
+    // so lowercase g/L (mass/volume for Hemoglobin) stays distinct from G/L.
+    final compactExact = normalized.replaceAll(RegExp(r'\s+'), '');
+    if (compactExact == 'G/L' || compactExact == 'G/l') {
+      return _compose(9, '/L');
+    }
+    if (compactExact == 'T/L' || compactExact == 'T/l') {
+      return _compose(12, '/L');
+    }
+
     final compactLower = _compactLower(normalized);
     final special = _specialUnits[compactLower];
     if (special != null) {
@@ -195,7 +218,10 @@ abstract final class UnitParser {
       final exp = int.tryParse(ocrMatch.group(1)!);
       final rest = ocrMatch.group(2)!.trim();
       final canonicalRest = _canonicalizeBase(rest);
-      if (exp != null && canonicalRest != null) {
+      if (exp != null &&
+          canonicalRest != null &&
+          canonicalRest.startsWith('/') &&
+          _volumeDenoms.contains(canonicalRest.substring(1))) {
         exponent = exp;
         remainder = canonicalRest;
         return _compose(exponent, remainder);
@@ -229,15 +255,87 @@ abstract final class UnitParser {
     return null;
   }
 
-  static String canonicalize(String raw) {
-    final parsed = parse(raw);
-    return parsed?.canonicalUcum ?? raw.trim();
+  static String canonicalize(String raw, {bool allowDimensionlessOne = false}) {
+    final trimmed = raw.trim();
+    if (allowDimensionlessOne && trimmed == '1') return 'Ratio';
+    final parsed = parse(trimmed);
+    return parsed?.canonicalUcum ?? trimmed;
+  }
+
+  static const String _numTokenPart =
+      r'[-+]?(?:\d{1,3}(?:,\d{2,3})*,\d{3}(?:\.\d+)?|\d+(?:\.\d+)?|\.\d+)';
+  static final RegExp _numBoundRegex = RegExp(
+    '^\\s*(<=|>=|[<>\\u2264\\u2265])?\\s*($_numTokenPart)(?:\\s*(.+?))?\\s*\$',
+  );
+  static NumericBound parseNumericBound(Object? raw) {
+    if (raw == null) return (value: null, boundKind: BoundKind.exact);
+    if (raw is num) {
+      return (value: raw.toDouble(), boundKind: BoundKind.exact);
+    }
+    final text = raw.toString().trim();
+    if (text.isEmpty) return (value: null, boundKind: BoundKind.exact);
+    final match = _numBoundRegex.firstMatch(text);
+    if (match == null) return (value: null, boundKind: BoundKind.exact);
+    final tail = match.group(3)?.trim() ?? '';
+    if (tail.isNotEmpty) {
+      final parsedUnit = parse(tail);
+      if (parsedUnit == null) {
+        return (value: null, boundKind: BoundKind.exact);
+      }
+    }
+    final val = double.tryParse(match.group(2)!.replaceAll(',', ''));
+    if (val == null) return (value: null, boundKind: BoundKind.exact);
+    final op = match.group(1) ?? '';
+    return switch (op) {
+      '<' => (value: val, boundKind: BoundKind.lt),
+      '<=' || '\u2264' => (value: val, boundKind: BoundKind.lte),
+      '>' => (value: val, boundKind: BoundKind.gt),
+      '>=' || '\u2265' => (value: val, boundKind: BoundKind.gte),
+      _ => (value: val, boundKind: BoundKind.exact),
+    };
+  }
+
+  /// Extracts a leading numeric bound and an optional validated inline unit from
+  /// a censored or numeric string such as `<15 mL/min/1.73m2` or `>500 mg/dL`.
+  static ({double value, BoundKind boundKind, String? unit})?
+  parseValueWithOptionalUnit(String raw) {
+    final text = raw.trim();
+    if (text.isEmpty) return null;
+    final match = _numBoundRegex.firstMatch(text);
+    if (match == null) return null;
+    final val = double.tryParse(match.group(2)!.replaceAll(',', ''));
+    if (val == null) return null;
+    final tail = match.group(3)?.trim() ?? '';
+    String? unit;
+    if (tail.isNotEmpty) {
+      final parsedUnit = parse(tail);
+      if (parsedUnit == null) return null;
+      unit = parsedUnit.canonicalUcum;
+    }
+    final op = match.group(1) ?? '';
+    final boundKind = switch (op) {
+      '<' => BoundKind.lt,
+      '<=' || '\u2264' => BoundKind.lte,
+      '>' => BoundKind.gt,
+      '>=' || '\u2265' => BoundKind.gte,
+      _ => BoundKind.exact,
+    };
+    return (value: val, boundKind: boundKind, unit: unit);
+  }
+
+  /// The bound and number of a censored value, as in `<15` from
+  /// `<15 mL/min/1.73m2`. Other text comes back unchanged.
+  static String withoutInlineUnit(String raw) {
+    if (parseValueWithOptionalUnit(raw)?.unit == null) return raw;
+    final match = _numBoundRegex.firstMatch(raw.trim())!;
+    return '${match.group(1) ?? ''}${match.group(2)}';
   }
 
   static bool looksLikeUnit(String raw) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty || trimmed.length > 35) return false;
     if (_abnormalFlagRegex.hasMatch(trimmed)) return false;
+    if (trimmed.toUpperCase() == 'N/A') return false;
     return parse(trimmed)?.isRecognized ?? false;
   }
 

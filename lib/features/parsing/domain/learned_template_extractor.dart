@@ -1,28 +1,43 @@
-import 'dart:math';
+import 'package:phr/core/normalization/section_classifier.dart';
+import 'package:phr/core/normalization/specimen.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
-import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
+import 'package:phr/features/parsing/domain/page_section_tracker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
+import 'package:phr/core/normalization/reference_range_tiers.dart';
 
+/// Reads the pages whose layout was saved from an earlier report.
+///
+/// The saved layout decides which pages match and carries the test codes and
+/// units confirmed for that lab. The rows of a page with word positions come
+/// from the page structure, as on a first import, unless the saved columns
+/// name other values as the results.
 class LearnedTemplateExtractor implements PartialPageExtractor {
   const LearnedTemplateExtractor({
     required this.fingerprinter,
     required this.repository,
     required this.normalizer,
+    this.clock,
+    this.defaultDateOrder = NumericDateOrder.dayFirst,
   });
 
   final LayoutFingerprinter fingerprinter;
   final LayoutTemplateRepository repository;
   final MetricNormalizer normalizer;
+  final DateTime Function()? clock;
+  final NumericDateOrder defaultDateOrder;
 
   static final RegExp _numberWithOptionalUnitRegex = RegExp(
     r'^([+-]?\d+(?:\.\d+)?)(?:\s+([A-Za-z%/\^\*\d.\[\]]+))?$',
@@ -124,6 +139,19 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       );
     }
 
+    final today = clock?.call() ?? DateTime.now();
+    final dateOrder = ReportTextUtils.numericDateOrderOf(
+      document.pages.expand(SpatialPageTextFormatter.formatPageLines),
+      fallback: defaultDateOrder,
+    );
+    DateTime? extractDate(List<String> lines) =>
+        ReportTextUtils.extractReportDate(
+          lines,
+          dateOrder: dateOrder,
+          today: today,
+        );
+
+    Map<int, List<ExtractedObservationDraft>>? structureRows;
     final matchedObservations = <ExtractedObservationDraft>[];
     final remainingPageNumbers = <int>[];
     final warnings = <String>[];
@@ -134,7 +162,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       if (page.pageNumber == 1) {
         final top = SpatialPageTextFormatter.formatPageLines(page).take(25);
         firstPageTopLines.addAll(top);
-        docReportDate = _extractReportDate(firstPageTopLines);
+        docReportDate = extractDate(firstPageTopLines);
         break;
       }
     }
@@ -145,7 +173,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         firstPageTopLines.addAll(lines.take(25));
       }
       if (lines.isEmpty) continue;
-      final asOf = docReportDate ?? _extractReportDate(lines) ?? DateTime.now();
+      final asOf = docReportDate ?? extractDate(lines) ?? today;
 
       final fp = pageFingerprints[page.pageNumber];
       if (fp == null) {
@@ -168,6 +196,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       }
 
       final pageObservations = <ExtractedObservationDraft>[];
+      final lineSpecimens = PageSectionTracker.detectSectionsAndSpecimen(lines)
+          .lineSpecimens;
       var pageCandidateRows = 0;
 
       var startIndex = 0;
@@ -210,8 +240,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
               patient: patient,
               asOf: asOf,
             );
+            pageObservations.add(
+              _withSpecimen(below.observation, lineSpecimens[i]),
+            );
             i += below.consumed;
-            pageObservations.add(below.observation);
           }
           continue;
         }
@@ -241,8 +273,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
             patient: patient,
             asOf: asOf,
           );
+          pageObservations.add(
+            _withSpecimen(below.observation, lineSpecimens[i]),
+          );
           i += below.consumed;
-          pageObservations.add(below.observation);
         }
       }
 
@@ -254,13 +288,24 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
           (pageCandidateRows >= 2 && matchRatio < 0.60)) {
         warnings.add(
           'Page ${page.pageNumber}: structural drift detected '
-          '($pageParsedRows/$pageCandidateRows rows matched template "${vendorTemplates.vendorName}").',
+          '($pageParsedRows/$pageCandidateRows rows matched the learned template).',
         );
         remainingPageNumbers.add(page.pageNumber);
         continue;
       }
 
-      matchedObservations.addAll(pageObservations);
+      if (page.blocks.isEmpty) {
+        matchedObservations.addAll(pageObservations);
+      } else {
+        structureRows ??= await _structureRowsOf(document, patient);
+        matchedObservations.addAll(
+          _withStructure(
+            pageObservations,
+            structureRows[page.pageNumber] ?? const [],
+            vendorTemplates.labelRules,
+          ),
+        );
+      }
       if (matchedPageTopLines.isEmpty) {
         matchedPageTopLines.addAll(lines.take(25));
       }
@@ -279,7 +324,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     final topLines = firstPageTopLines.isNotEmpty
         ? firstPageTopLines
         : matchedPageTopLines;
-    final reportDate = _extractReportDate(topLines);
+    final reportDate = extractDate(topLines);
     final reportTitle = _extractReportTitle(topLines, document.fileName);
     final avgConfidence =
         matchedObservations.fold<double>(0, (sum, o) => sum + o.confidence) /
@@ -289,7 +334,6 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       PartialExtractionResult(
         matchedDraft: ParsedReportDraft(
           reportTitle: reportTitle,
-          vendorName: vendorTemplates.vendorName,
           reportDate: reportDate,
           observations: matchedObservations,
           strategyUsed: ExtractionStrategy.learnedTemplate,
@@ -302,8 +346,103 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     );
   }
 
-  /// Adds the range printed under the row at [rowIndex] when the row has none,
-  /// and counts the lines it takes so they are not read as rows.
+  Future<Map<int, List<ExtractedObservationDraft>>> _structureRowsOf(
+    IngestedPdfDocument document,
+    PatientDemographics? patient,
+  ) async {
+    final result = await HeuristicReportExtractor(
+      normalizer,
+      clock: clock,
+      defaultDateOrder: defaultDateOrder,
+    ).extract(document, patient: patient);
+    final rows = <int, List<ExtractedObservationDraft>>{};
+    if (result is Success<ParsedReportDraft>) {
+      for (final row in result.value.observations) {
+        (rows[row.sourcePage] ??= []).add(row);
+      }
+    }
+    return rows;
+  }
+
+  /// The [structure] rows of a page with the codes and units confirmed for
+  /// them, or the rows read by the saved columns when most of those name
+  /// another value as the result of the same test.
+  static List<ExtractedObservationDraft> _withStructure(
+    List<ExtractedObservationDraft> saved,
+    List<ExtractedObservationDraft> structure,
+    Map<String, LearnedLabelRule> labelRules,
+  ) {
+    if (structure.isEmpty) return saved;
+    var agreeing = 0;
+    var differing = 0;
+    final rows = <ExtractedObservationDraft>[];
+    for (final row in structure) {
+      final label = LayoutFingerprinter.normalizeLabel(row.rawLabel);
+      final sameTest = [
+        for (final other in saved)
+          if (label.startsWith(
+            LayoutFingerprinter.normalizeLabel(other.rawLabel),
+          ))
+            other,
+      ];
+      if (sameTest.isNotEmpty) {
+        sameTest.any(
+              (other) =>
+                  other.numericValue == row.numericValue &&
+                  other.textValue == row.textValue,
+            )
+            ? agreeing++
+            : differing++;
+      }
+      final rule =
+          labelRules[label] ??
+          [
+            for (final other in sameTest)
+              if (_isSameLine(other, row))
+                labelRules[LayoutFingerprinter.normalizeLabel(other.rawLabel)],
+          ].nonNulls.firstOrNull;
+      final code = rule?.canonicalCode ?? row.canonicalCode;
+      final unit = row.unit ?? rule?.defaultUnit;
+      rows.add(
+        row.copyWith(
+          canonicalCode: code,
+          canonicalName: rule?.canonicalName,
+          unit: unit,
+          confidence: _confidenceOf(
+            hasCode: code != null,
+            hasUnit: unit != null || row.textValue != null,
+          ),
+        ),
+      );
+    }
+    return differing > agreeing ? saved : rows;
+  }
+
+  /// Whether both rows were read from one printed line, where the name of [row]
+  /// may go on below it.
+  static bool _isSameLine(
+    ExtractedObservationDraft saved,
+    ExtractedObservationDraft row,
+  ) {
+    String words(String? line) => (line ?? '').replaceAll(RegExp(r'\s+'), '');
+    return words(saved.sourceSnippet) == words(row.sourceSnippet);
+  }
+
+  static double _confidenceOf({required bool hasCode, required bool hasUnit}) =>
+      (92 + (hasCode ? 3 : 0) + (hasUnit ? 2 : 0)) / 100;
+
+  static ExtractedObservationDraft _withSpecimen(
+    ExtractedObservationDraft parsed,
+    Specimen printed,
+  ) => parsed.copyWith(
+    specimen: const SectionClassifier().specimenOf(
+      parsed.rawLabel,
+      sampleType: printed,
+    ),
+  );
+
+  /// Adds the range printed under the row at [rowIndex] when the row has none
+  /// or prints only its first tier, and counts the lines it takes so they are not read as rows.
   static ({ExtractedObservationDraft observation, int consumed}) _rangeBelow(
     ExtractedObservationDraft parsed,
     List<String> lines,
@@ -314,7 +453,16 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     if (parsed.refLow != null ||
         parsed.refHigh != null ||
         parsed.rawReferenceText != null) {
-      return (observation: parsed, consumed: 0);
+      final tiers = ReferenceRangeTiers.readWithLinesBelow(
+        parsed.rawReferenceText ?? '',
+        lines,
+        rowIndex,
+      );
+      if (tiers == null) return (observation: parsed, consumed: 0);
+      return (
+        observation: _withRange(parsed, tiers.range),
+        consumed: tiers.consumed,
+      );
     }
     final below = ReportTextUtils.rangeBelowRow(
       lines,
@@ -326,20 +474,32 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     return (
       observation: below.text == null
           ? parsed
-          : parsed.copyWith(
-              refLow: below.low,
-              refHigh: below.high,
-              rawReferenceText: below.text,
-              needsReview: parsed.needsReview || below.isAmbiguous,
-              refAmbiguous: below.isAmbiguous,
-              reviewReasons: below.isAmbiguous
-                  ? [
-                      ...parsed.reviewReasons,
-                      MultiLineRangeParser.confirmRangeReason,
-                    ]
-                  : parsed.reviewReasons,
-            ),
+          : _withRange(parsed, (
+              low: below.low,
+              high: below.high,
+              rawText: below.text,
+              isAmbiguous: below.isAmbiguous,
+            )),
       consumed: below.consumed,
+    );
+  }
+
+  static ExtractedObservationDraft _withRange(
+    ExtractedObservationDraft parsed,
+    PickedRange range,
+  ) {
+    const reason = ReferenceRangeReader.confirmRangeReason;
+    return parsed.copyWith(
+      refLow: range.low,
+      clearRefLow: range.low == null,
+      refHigh: range.high,
+      clearRefHigh: range.high == null,
+      rawReferenceText: range.rawText,
+      needsReview: parsed.needsReview || range.isAmbiguous,
+      refAmbiguous: range.isAmbiguous,
+      reviewReasons: range.isAmbiguous && !parsed.reviewReasons.contains(reason)
+          ? [...parsed.reviewReasons, reason]
+          : parsed.reviewReasons,
     );
   }
 
@@ -435,7 +595,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         mapping.referenceColumn! < cells.length) {
       final candidateRef = cells[mapping.referenceColumn!].trim();
       if (candidateRef.isNotEmpty && candidateRef != '-') {
-        final picked = MultiLineRangeParser.parseInlineReference(
+        final picked = ReferenceRangeReader.read(
           candidateRef,
           patient: patient,
           asOf: asOf,
@@ -467,7 +627,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       needsReview: refAmbiguous,
       refAmbiguous: refAmbiguous,
       reviewReasons: refAmbiguous
-          ? const [MultiLineRangeParser.confirmRangeReason]
+          ? const [ReferenceRangeReader.confirmRangeReason]
           : const [],
     );
   }
@@ -523,7 +683,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       return null;
     }
 
-    return _buildObservation(
+    final observation = _buildObservation(
       index: index,
       label: label,
       numericValue: numericValue,
@@ -537,6 +697,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       labelRules: labelRules,
       printedFlag: printedFlag,
     );
+    final tiers = ReferenceRangeTiers.read(rawRefText ?? '');
+    return tiers == null ? observation : _withRange(observation, tiers);
   }
 
   ExtractedObservationDraft _buildObservation({
@@ -566,11 +728,6 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         ? UnitNormalizer.canonicalize(rawUnit)
         : rule?.defaultUnit;
 
-    var confidence = 0.92;
-    if (canonicalCode != null) confidence += 0.03;
-    if (normalizedUnit != null || textValue != null) confidence += 0.02;
-    confidence = min(0.97, double.parse(confidence.toStringAsFixed(2)));
-
     return ExtractedObservationDraft(
       id: 'tpl-obs-$pageNumber-$index',
       rawLabel: label,
@@ -582,7 +739,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       refLow: refLow,
       refHigh: refHigh,
       rawReferenceText: rawReferenceText,
-      confidence: confidence,
+      confidence: _confidenceOf(
+        hasCode: canonicalCode != null,
+        hasUnit: normalizedUnit != null || textValue != null,
+      ),
       sourcePage: pageNumber,
       sourceSnippet: sourceSnippet,
       printedFlag: printedFlag,
@@ -614,7 +774,4 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
 
   static String _extractReportTitle(List<String> lines, String fileName) =>
       ReportTextUtils.extractReportTitle(lines, fileName);
-
-  static DateTime? _extractReportDate(List<String> lines) =>
-      ReportTextUtils.extractReportDate(lines);
 }

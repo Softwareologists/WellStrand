@@ -182,6 +182,7 @@ class VisitPdfData {
     required this.period,
     required this.generatedAt,
     this.changes = const [],
+    this.newOutOfRange = const [],
     this.betweenVisits = const [],
     this.gaps = const [],
     this.questions = const [],
@@ -193,8 +194,11 @@ class VisitPdfData {
   final TimeRange period;
   final DateTime generatedAt;
   final List<VisitTestChange> changes;
-  final List<Map<String, Object?>> betweenVisits;
-  final List<Map<String, Object?>> gaps;
+
+  /// Out-of-range results in the period of tests that have no earlier result.
+  final List<UnretestedResult> newOutOfRange;
+  final List<BetweenVisitFact> betweenVisits;
+  final List<TrackingGapFact> gaps;
   final List<String> questions;
   final String notes;
 }
@@ -216,16 +220,16 @@ abstract class VisitPdfRenderer {
 /// "No blood pressure readings since 12 Aug 2026", from a gap row of the
 /// visit facts.
 String visitGapText(
-  Map<String, Object?> gap, {
+  TrackingGapFact gap, {
   String template = 'No {metric} readings since {date}',
 }) {
-  final metric = '${gap['metric']}';
+  final metric = gap.metric;
   final lowered = metric.length > 1 && metric[1] == metric[1].toUpperCase()
       ? metric
       : metric.toLowerCase();
   return template
       .replaceAll('{metric}', lowered)
-      .replaceAll('{date}', '${gap['lastReading']}');
+      .replaceAll('{date}', gap.lastReading);
 }
 
 String visitStatusLabel(ResultStatus status) => switch (status) {

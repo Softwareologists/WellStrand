@@ -10,11 +10,7 @@ ReportNarrative generateReportExplanation(
   ReportFacts facts, {
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
   NarrativeStrings strings = const EnglishNarrativeStrings(),
-}) => generateReportStructuredFromFacts(
-  facts,
-  mpIndex: mpIndex,
-  strings: strings,
-);
+}) => generateReportStructured(facts, mpIndex: mpIndex, strings: strings);
 
 /// Plain-text report summary rendered from the 4-stage NLG pipeline.
 String templateReportSummary(

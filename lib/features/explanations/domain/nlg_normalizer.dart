@@ -1,17 +1,17 @@
+import 'package:phr/core/normalization/clinical_metadata.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
+import 'package:phr/core/normalization/status_vocabulary.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
+import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
+import 'package:phr/features/insights/domain/health_insight_models.dart';
 
-final RegExp _firstNumRe = RegExp(r'[-+]?\d+(?:,\d{3})*(?:\.\d+)?');
-final RegExp _bpPairRe = RegExp(r'(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)');
-final RegExp _periodSplitRe = RegExp(
-  r'\s*(?:–|—|\bto\b|\s-\s)\s*',
-  caseSensitive: false,
+final RegExp _firstNumRe = RegExp(
+  r'[-+]?\d+(?:(?:,\d{2,3})*,\d{3})?(?:\.\d+)?',
 );
-final RegExp _periodYearDashRe = RegExp(r'(?<=\d{4})\s*-\s*');
-final RegExp _isoDateRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
-final RegExp _dmyDateRe = RegExp(r'^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$');
-final RegExp _mdyDateRe = RegExp(r'^([A-Za-z]+)\s+(\d{1,2})\s+(\d{4})$');
+final RegExp _bpPairRe = RegExp(r'(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)');
 final RegExp _dayPrefixRe = RegExp(r'^day\s+', caseSensitive: false);
 
 const Set<String> _hba1cCodes = {'4548-4', '17856-6'};
@@ -21,106 +21,6 @@ const Set<String> _bloodGlucoseCodes = {
   '1558-6',
   '41653-7',
 };
-
-const Map<String, int> _monthMap = {
-  'jan': 1,
-  'january': 1,
-  'feb': 2,
-  'february': 2,
-  'mar': 3,
-  'march': 3,
-  'apr': 4,
-  'april': 4,
-  'may': 5,
-  'jun': 6,
-  'june': 6,
-  'jul': 7,
-  'july': 7,
-  'aug': 8,
-  'august': 8,
-  'sep': 9,
-  'sept': 9,
-  'september': 9,
-  'oct': 10,
-  'october': 10,
-  'nov': 11,
-  'november': 11,
-  'dec': 12,
-  'december': 12,
-};
-
-DateTime? _tryBuildDate(int year, int month, int day) {
-  if (month < 1 || month > 12 || day < 1 || day > 31) return null;
-  final d = DateTime(year, month, day);
-  if (d.year != year || d.month != month || d.day != day) return null;
-  return d;
-}
-
-DateTime? parseFactDate(String raw) {
-  final t = raw.trim().replaceAll(',', '');
-  if (t.isEmpty) return null;
-  final mIso = _isoDateRe.firstMatch(t);
-  if (mIso != null) {
-    return _tryBuildDate(
-      int.parse(mIso.group(1)!),
-      int.parse(mIso.group(2)!),
-      int.parse(mIso.group(3)!),
-    );
-  }
-  final mDmy = _dmyDateRe.firstMatch(t);
-  if (mDmy != null) {
-    final month = _monthMap[mDmy.group(2)!.toLowerCase()];
-    if (month != null) {
-      return _tryBuildDate(
-        int.parse(mDmy.group(3)!),
-        month,
-        int.parse(mDmy.group(1)!),
-      );
-    }
-  }
-  final mMdy = _mdyDateRe.firstMatch(t);
-  if (mMdy != null) {
-    final month = _monthMap[mMdy.group(1)!.toLowerCase()];
-    if (month != null) {
-      return _tryBuildDate(
-        int.parse(mMdy.group(3)!),
-        month,
-        int.parse(mMdy.group(2)!),
-      );
-    }
-  }
-  return null;
-}
-
-DateTime? parsePeriodEndDate(Object? period) {
-  if (period is Map) {
-    final endRaw = period['end'];
-    return endRaw == null ? null : parseFactDate(endRaw.toString());
-  }
-  if (period is! String) return null;
-  final text = period.trim();
-  if (text.isEmpty) return null;
-  final direct = parseFactDate(text);
-  if (direct != null) return direct;
-  final parts = text
-      .split(_periodSplitRe)
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.length >= 2) {
-    final parsed = parseFactDate(parts.last);
-    if (parsed != null) return parsed;
-  }
-  final yearParts = text
-      .split(_periodYearDashRe)
-      .map((p) => p.trim())
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (yearParts.length >= 2) {
-    return parseFactDate(yearParts.last);
-  }
-  return null;
-}
 
 double? _extractFloat(String raw) {
   final m = _firstNumRe.firstMatch(raw);
@@ -291,57 +191,44 @@ QualitativeGradeKind resolveQualitativeGrade(String value) =>
       _ => QualitativeGradeKind.other,
     };
 
-AroundContextItem normalizeAroundContextItem(Map<String, Object?> raw) {
-  final label = (raw['label'] ?? '').toString();
-  final value = (raw['value'] ?? '').toString();
-  final metricId = (raw['metricId'] ?? '').toString();
-  final window = (raw['window'] ?? '').toString();
-  final metricKind = resolveAroundContextMetricKind(label, metricId: metricId);
-  final windowKind = resolveAroundContextWindowKind(window);
+AroundContextItem normalizeAroundContextItem(ContextLine line) {
+  final metricKind = resolveAroundContextMetricKind(
+    line.label,
+    metricId: line.metricId,
+  );
+  final windowKind = resolveAroundContextWindowKind(line.window);
   final normalizedValue = metricKind == AroundContextMetricKind.cycleDay
-      ? value.replaceFirst(_dayPrefixRe, '').trim()
-      : value.trim();
+      ? line.formattedValue.replaceFirst(_dayPrefixRe, '').trim()
+      : line.formattedValue.trim();
   return AroundContextItem(
-    label: label,
-    value: value,
-    metricId: metricId,
-    window: window,
+    label: line.label,
+    value: line.formattedValue,
+    metricId: line.metricId,
+    window: line.window,
     metricKind: metricKind,
     windowKind: windowKind,
     normalizedValue: normalizedValue,
   );
 }
 
-BetweenVisitMetric normalizeBetweenVisitMetric(Map<String, Object?> raw) {
-  final metric = (raw['metric'] ?? '').toString();
-  final metricId = (raw['metricId'] ?? '').toString();
-  final daysRaw = raw['days'];
-  int? days;
-  if (daysRaw != null && daysRaw.toString().trim().isNotEmpty) {
-    days = int.tryParse(daysRaw.toString().trim());
-  }
-  return BetweenVisitMetric(
-    metric: metric,
-    metricId: metricId,
-    average: (raw['average'] ?? '').toString(),
-    unit: (raw['unit'] ?? '').toString(),
-    days: days,
-    minValue: (raw['min'] ?? '').toString(),
-    maxValue: (raw['max'] ?? '').toString(),
-    metricKind: resolveHomeMetricKind(metric, metricId: metricId),
-  );
-}
+BetweenVisitMetric normalizeBetweenVisitMetric(BetweenVisitFact fact) =>
+    BetweenVisitMetric(
+      metric: fact.metric,
+      metricId: fact.metricId,
+      average: fact.average,
+      unit: fact.unit,
+      days: fact.days,
+      minValue: fact.min,
+      maxValue: fact.max,
+      metricKind: resolveHomeMetricKind(fact.metric, metricId: fact.metricId),
+    );
 
-TrackingGap normalizeTrackingGap(Map<String, Object?> raw) {
-  final metric = (raw['metric'] ?? '').toString();
-  final metricId = (raw['metricId'] ?? '').toString();
-  return TrackingGap(
-    metric: metric,
-    metricId: metricId,
-    lastReading: (raw['lastReading'] ?? '').toString(),
-    metricKind: resolveHomeMetricKind(metric, metricId: metricId),
-  );
-}
+TrackingGap normalizeTrackingGap(TrackingGapFact fact) => TrackingGap(
+  metric: fact.metric,
+  metricId: fact.metricId,
+  lastReading: fact.lastReading,
+  metricKind: resolveHomeMetricKind(fact.metric, metricId: fact.metricId),
+);
 
 bool isAbnormalVital(AroundContextItem item) {
   final key = metricDedupKey(item.label, metricId: item.metricId);
@@ -388,15 +275,19 @@ NlgChangeDirection _directionFromDelta(double delta) {
 }
 
 ParsedRange parseReferenceRange(String rangeText) {
-  final r = parseReferenceRangeRaw(rangeText);
+  final r = ReferenceRangeReader.limits(rangeText);
   return ParsedRange(
     kind: r.kind,
     low: r.low,
     high: r.high,
     inclusive: r.inclusive,
-    unit: r.unit,
+    unit: r.unitResult.status == RangeUnitStatus.known ? r.unitResult.unit : '',
   );
 }
+
+bool _isOppositeSide(Direction? previousSide, Direction currentSide) =>
+    (previousSide == Direction.low && currentSide == Direction.high) ||
+    (previousSide == Direction.high && currentSide == Direction.low);
 
 TrajectoryKind computeTrajectory({
   required Severity severity,
@@ -404,6 +295,7 @@ TrajectoryKind computeTrajectory({
   required NlgChangeDirection changeDirection,
   required String? previousValue,
   required bool previousWasOutOfRange,
+  Direction? previousOutOfRangeSide,
   required bool improvedToNormal,
   required String value,
   required String unit,
@@ -419,15 +311,31 @@ TrajectoryKind computeTrajectory({
     return TrajectoryKind.none;
   }
   if (previousValue == null) return TrajectoryKind.newlyAbnormal;
+  if (_isOppositeSide(previousOutOfRangeSide, direction)) {
+    return TrajectoryKind.newlyAbnormal;
+  }
   if (isQualitative) {
-    return previousValue.trim().toLowerCase() != value.trim().toLowerCase()
-        ? TrajectoryKind.newlyAbnormal
-        : TrajectoryKind.persistent;
+    if (previousValue.trim().toLowerCase() == value.trim().toLowerCase()) {
+      return previousWasOutOfRange
+          ? TrajectoryKind.persistent
+          : TrajectoryKind.newlyAbnormal;
+    }
+    if (previousWasOutOfRange) {
+      final pReading = StatusVocabulary.parse(previousValue);
+      final cReading = StatusVocabulary.parse(value);
+      if (pReading != null &&
+          cReading != null &&
+          StatusVocabulary.sharedScale([pReading, cReading]) != null) {
+        return TrajectoryKind.persistent;
+      }
+    }
+    return TrajectoryKind.newlyAbnormal;
   }
   final sameUnit =
       previousUnit.isEmpty ||
       unit.isEmpty ||
-      normalizeUnit(previousUnit) == normalizeUnit(unit);
+      UnitParser.canonicalize(previousUnit, allowDimensionlessOne: true) ==
+          UnitParser.canonicalize(unit, allowDimensionlessOne: true);
   final sameVal =
       (sameUnit && previousValue.trim() == value.trim()) ||
       changeDirection == NlgChangeDirection.same;
@@ -457,65 +365,54 @@ TrajectoryKind computeTrajectory({
 bool _isHba1cMetric(String code, String nameLower) =>
     _hba1cCodes.contains(code) || nameLower.contains('a1c');
 
-bool _isBloodGlucoseMetric(String code, String nameLower) {
-  if (nameLower.contains('urine')) return false;
-  return _bloodGlucoseCodes.contains(code) || nameLower.contains('glucose');
-}
+bool _isBloodGlucoseMetric(String code, String nameLower) =>
+    _bloodGlucoseCodes.contains(code) ||
+    ClinicalMetadataRegistry.isGlucose(code: code, name: nameLower);
 
-TrendDirection _parseTrendDirection(String raw) =>
-    switch (raw.trim().toLowerCase()) {
-      'up' => TrendDirection.up,
-      'down' => TrendDirection.down,
-      _ => TrendDirection.none,
-    };
+TrendDirection _mapTrendDirection(ChangeDirection dir) => switch (dir) {
+  ChangeDirection.up => TrendDirection.up,
+  ChangeDirection.down => TrendDirection.down,
+  ChangeDirection.same => TrendDirection.none,
+};
 
-InRangeTrend normalizeInRangeTrend(Map<String, Object?> raw) {
-  final test = (raw['test'] ?? '').toString();
-  final code = (raw['canonicalCode'] ?? '').toString().trim();
-  final nameL = test.trim().toLowerCase();
-  final rangeText = (raw['range'] ?? '').toString();
-  final rawPoints = raw['points'];
-  final points = <TrendPoint>[];
-  if (rawPoints is List) {
-    for (final p in rawPoints) {
-      if (p is Map) {
-        final v = p['value'];
-        points.add(
-          TrendPoint(
-            value: v == null ? '' : v.toString(),
-            unit: (p['unit'] ?? '').toString(),
-            date: (p['date'] ?? '').toString(),
-          ),
-        );
-      }
-    }
-  }
+InRangeTrend normalizeInRangeTrend(VisitInRangeTrend fact) {
+  final code = fact.canonicalCode.trim();
+  final nameL = fact.test.trim().toLowerCase();
   return InRangeTrend(
-    test: test,
-    direction: _parseTrendDirection((raw['direction'] ?? '').toString()),
-    unit: (raw['unit'] ?? '').toString(),
-    rangeText: rangeText,
-    panel: (raw['panel'] ?? 'Other Results').toString(),
+    test: fact.test,
+    direction: _mapTrendDirection(fact.direction),
+    unit: fact.unit,
+    rangeText: fact.range,
     canonicalCode: code,
-    points: points,
-    parsedRange: parseReferenceRange(rangeText),
-    polarity: resolveClinicalPolarity(code, nameL),
+    points: [
+      for (final p in fact.points)
+        TrendPoint(
+          value: p.valueText,
+          unit: p.unit,
+          date: formatFactDate(p.date),
+        ),
+    ],
+    parsedRange: parseReferenceRange(fact.range),
+    polarity: ClinicalMetadataRegistry.polarityFor(code: code, name: nameL),
     isHba1c: _isHba1cMetric(code, nameL),
   );
 }
 
-NlgHomeMetricChange normalizeHomeMetricFromMap(Map<String, Object?> data) =>
-    normalizeHomeMetric(
-      NlgHomeMetricChange(
-        metric: (data['metric'] ?? '').toString(),
-        metricId: (data['metricId'] ?? '').toString(),
-        previousAverage: (data['previousAverage'] ?? '').toString(),
-        previousPeriod: (data['previousPeriod'] ?? '').toString(),
-        currentAverage: (data['currentAverage'] ?? '').toString(),
-        currentPeriod: (data['currentPeriod'] ?? '').toString(),
-        unit: (data['unit'] ?? '').toString(),
-      ),
-    );
+NlgHomeMetricChange normalizeHomeMetricChange(
+  HomeMetricChange fact,
+) => normalizeHomeMetric(
+  NlgHomeMetricChange(
+    metric: fact.metric,
+    metricId: fact.metricId,
+    previousAverage: fact.previousAverage,
+    previousPeriod:
+        '${formatFactDate(fact.previousStart)} to ${formatFactDate(fact.previousEnd)}',
+    currentAverage: fact.currentAverage,
+    currentPeriod:
+        '${formatFactDate(fact.currentStart)} to ${formatFactDate(fact.currentEnd)}',
+    unit: fact.unit,
+  ),
+);
 
 NlgHomeMetricChange normalizeHomeMetric(NlgHomeMetricChange item) {
   final key = metricDedupKey(item.metric, metricId: item.metricId);
@@ -823,26 +720,39 @@ UnitComparison areUnitsCanonicallyComparable(
   double currVal,
   String currUnit,
 ) {
+  final allowUnitless = ClinicalMetadataRegistry.isUnitlessAllowed(
+    code: canonicalCode,
+    name: nameLower,
+  );
   if (prevUnit.isEmpty && currUnit.isEmpty) {
     return (prev: prevVal, curr: currVal, comparable: true);
   }
-  if (prevUnit.isEmpty || currUnit.isEmpty) {
+  if ((prevUnit.isEmpty || currUnit.isEmpty) && !allowUnitless) {
     return (prev: prevVal, curr: currVal, comparable: false);
   }
-  if (normalizeUnit(prevUnit) == normalizeUnit(currUnit)) {
+  final pTrim = prevUnit.trim();
+  final cTrim = currUnit.trim();
+  if (pTrim.isNotEmpty &&
+      cTrim.isNotEmpty &&
+      ClinicalMetadataRegistry.areSameUnit(
+        pTrim,
+        cTrim,
+        code: canonicalCode,
+        name: nameLower,
+      )) {
     return (prev: prevVal, curr: currVal, comparable: true);
   }
-  final pC = toCanonicalValue(
-    canonicalCode,
-    nameLower,
-    prevVal,
-    prevUnit.toLowerCase(),
+  final pC = ClinicalMetadataRegistry.toCanonical(
+    value: prevVal,
+    unit: pTrim,
+    code: canonicalCode,
+    name: nameLower,
   );
-  final cC = toCanonicalValue(
-    canonicalCode,
-    nameLower,
-    currVal,
-    currUnit.toLowerCase(),
+  final cC = ClinicalMetadataRegistry.toCanonical(
+    value: currVal,
+    unit: cTrim,
+    code: canonicalCode,
+    name: nameLower,
   );
   if (pC.compatible && cC.compatible) {
     return (prev: pC.value, curr: cC.value, comparable: true);
@@ -858,77 +768,137 @@ Severity _triageToSeverity(TriageTier tier) => switch (tier) {
   TriageTier.unknown => Severity.unknown,
 };
 
-bool _assessPreviousOutOfRange(
-  Map<String, Object?>? prev,
+Direction? _assessPreviousOutOfRangeSide(
+  ResultPoint? prev,
   String rangeText,
   String currentUnit, {
-  String? previousUnit,
-  String testName = '',
-  String canonicalCode = '',
+  required String previousUnit,
+  required String testName,
+  required String canonicalCode,
 }) {
-  if (prev == null) return false;
-  final prevStatus = (prev['status'] ?? 'unknown')
-      .toString()
-      .trim()
-      .toLowerCase();
-  final rawPrevUnit = previousUnit ?? (prev['unit'] ?? '').toString().trim();
-  final sameUnit = (rawPrevUnit.isNotEmpty || currentUnit.isNotEmpty)
-      ? normalizeUnit(rawPrevUnit) == normalizeUnit(currentUnit)
+  if (prev == null) return null;
+  final prevStatus = prev.status.name;
+  final allowUnitless = ClinicalMetadataRegistry.isUnitlessAllowed(
+    code: canonicalCode,
+    name: testName,
+  );
+  final sameUnit = (previousUnit.isNotEmpty || currentUnit.isNotEmpty)
+      ? (previousUnit.isNotEmpty && currentUnit.isNotEmpty
+            ? ClinicalMetadataRegistry.areSameUnit(
+                previousUnit,
+                currentUnit,
+                code: canonicalCode,
+                name: testName,
+              )
+            : allowUnitless)
       : true;
-  var prevRange = (prev['range'] ?? '').toString().trim();
+  var prevRange = prev.range.trim();
   if (prevRange.isEmpty && rangeText.isNotEmpty) {
     if (sameUnit) {
       prevRange = rangeText;
-    } else if (rawPrevUnit.isNotEmpty && currentUnit.isNotEmpty) {
-      final pvBound = parseNumericBound(prev['value']);
+    } else if (previousUnit.isNotEmpty && currentUnit.isNotEmpty) {
+      final pvBound = UnitParser.parseNumericBound(prev.valueText);
       if (pvBound.value != null) {
-        final nameL = testName.trim().toLowerCase();
-        final pC = toCanonicalValue(
-          canonicalCode,
-          nameL,
-          pvBound.value!,
-          rawPrevUnit.toLowerCase(),
+        final conv = ClinicalMetadataRegistry.convertValue(
+          value: pvBound.value!,
+          fromUnit: previousUnit,
+          toUnit: currentUnit,
+          code: canonicalCode,
+          name: testName,
         );
-        if (pC.compatible) {
-          final conv = fromCanonicalValue(
-            canonicalCode,
-            nameL,
-            pC.value,
-            currentUnit.toLowerCase(),
+        if (conv.compatible) {
+          final prefix = switch (pvBound.boundKind) {
+            BoundKind.lt => '<',
+            BoundKind.lte => '<=',
+            BoundKind.gt => '>',
+            BoundKind.gte => '>=',
+            BoundKind.exact => '',
+          };
+          final probeValue = '$prefix${conv.value}';
+          final probe = TriageInput(
+            name: testName,
+            canonicalCode: canonicalCode,
+            value: probeValue,
+            unit: currentUnit,
+            rangeText: rangeText,
+            status: prevStatus,
           );
-          if (conv.compatible) {
-            final prefix = switch (pvBound.boundKind) {
-              BoundKind.lt => '<',
-              BoundKind.lte => '<=',
-              BoundKind.gt => '>',
-              BoundKind.gte => '>=',
-              BoundKind.exact => '',
-            };
-            final probe = <String, Object?>{
-              'test': testName,
-              'canonicalCode': canonicalCode,
-              'value': '$prefix${conv.value}',
-              'unit': currentUnit,
-              'range': rangeText,
-              'status': prevStatus.isEmpty ? 'unknown' : prevStatus,
-            };
-            final tier = classifyResultTriageDetail(probe).tier;
-            return tier == TriageTier.critical || tier == TriageTier.actionable;
+          final detail = classifyResultTriageDetail(probe);
+          if (detail.tier != TriageTier.critical &&
+              detail.tier != TriageTier.actionable) {
+            return null;
           }
+          return _statusToDirection(
+            prevStatus,
+            _triageToSeverity(detail.tier),
+            value: probeValue,
+            rangeText: rangeText,
+            unit: currentUnit,
+            code: canonicalCode,
+            nameLower: testName.toLowerCase(),
+            isQualitative: false,
+            criticalSide: detail.criticalSide,
+          );
         }
       }
     }
   }
-  final probe = <String, Object?>{
-    'test': testName,
-    'canonicalCode': canonicalCode,
-    'value': prev['value'] ?? '',
-    'unit': rawPrevUnit,
-    'range': prevRange,
-    'status': prevStatus.isEmpty ? 'unknown' : prevStatus,
-  };
-  final tier = classifyResultTriageDetail(probe).tier;
-  return tier == TriageTier.critical || tier == TriageTier.actionable;
+  final probe = TriageInput(
+    name: testName,
+    canonicalCode: canonicalCode,
+    value: prev.valueText,
+    unit: previousUnit,
+    rangeText: prevRange,
+    status: prevStatus,
+  );
+  final detail = classifyResultTriageDetail(probe);
+  if (detail.tier != TriageTier.critical &&
+      detail.tier != TriageTier.actionable) {
+    return null;
+  }
+  final isPrevQual = UnitParser.parseNumericBound(prev.valueText).value == null;
+  return _statusToDirection(
+    prevStatus,
+    _triageToSeverity(detail.tier),
+    value: prev.valueText,
+    rangeText: prevRange,
+    unit: previousUnit,
+    code: canonicalCode,
+    nameLower: testName.toLowerCase(),
+    isQualitative: isPrevQual,
+    criticalSide: detail.criticalSide,
+  );
+}
+
+DeviationRank _resolveDeviation({
+  required String code,
+  required String nameLower,
+  required double? value,
+  required String unit,
+  required String rangeText,
+  required String rangeUnit,
+}) {
+  if (value == null) return DeviationRank.outside;
+  final range = parseReferenceRange(rangeText);
+  final limitUnit = range.unit.isNotEmpty ? range.unit : rangeUnit;
+  var comparable = value;
+  if (unit != limitUnit) {
+    final converted = ClinicalMetadataRegistry.convertValue(
+      value: value,
+      fromUnit: unit,
+      toUnit: limitUnit,
+      code: code,
+      name: nameLower,
+    );
+    if (!converted.compatible) return DeviationRank.outside;
+    comparable = converted.value;
+  }
+  final low = range.low;
+  final high = range.high;
+  return (low != null && low > 0 && comparable <= low / 2) ||
+          (high != null && high > 0 && comparable >= high * 2)
+      ? DeviationRank.farOutside
+      : DeviationRank.outside;
 }
 
 NonActionableReason _resolveNonActionableReason(
@@ -940,17 +910,18 @@ NonActionableReason _resolveNonActionableReason(
 ) {
   if (severity != Severity.nonActionable) return NonActionableReason.none;
   final s = status.trim().toLowerCase();
-  if (isHdl(canonicalCode, nameLower) &&
+  if (ClinicalMetadataRegistry.isHdl(code: canonicalCode, name: nameLower) &&
       (direction == Direction.high || s == 'high')) {
     return NonActionableReason.protectiveHighHdl;
   }
-  final isCreat =
-      canonicalCode == '2160-0' ||
-      canonicalCode == '38483-4' ||
-      (nameLower.contains('creatinine') &&
-          !nameLower.contains('ratio') &&
-          !nameLower.contains('urine'));
-  if (isCreat && (direction == Direction.low || s == 'low')) {
+  final isCreatinine =
+      !nameLower.contains('ratio') &&
+      ClinicalMetadataRegistry.lookup(
+            code: canonicalCode,
+            name: nameLower,
+          )?.primaryCode ==
+          '2160-0';
+  if (isCreatinine && (direction == Direction.low || s == 'low')) {
     return NonActionableReason.lowCreatinine;
   }
   return NonActionableReason.nonActionableSide;
@@ -967,6 +938,10 @@ Direction _statusToDirection(
   required bool isQualitative,
   CriticalSide? criticalSide,
 }) {
+  if (isQualitative &&
+      (severity == Severity.critical || severity == Severity.outside)) {
+    return Direction.abnormal;
+  }
   if (severity == Severity.critical && criticalSide != null) {
     return criticalSide == CriticalSide.high ? Direction.high : Direction.low;
   }
@@ -1009,7 +984,7 @@ Direction _statusToDirection(
 }
 
 NlgChangeDirection _resolveChangeDirection(
-  Map<String, Object?>? rawChange, {
+  ResultChange? rawChange, {
   required String canonicalCode,
   required String nameLower,
   required bool isQualitative,
@@ -1023,8 +998,8 @@ NlgChangeDirection _resolveChangeDirection(
   if (improvedToNormal) return NlgChangeDirection.improvedToNormal;
   if (previousValue != null) {
     if (!isQualitative) {
-      final pBound = parseNumericBound(previousValue);
-      final cBound = parseNumericBound(value);
+      final pBound = UnitParser.parseNumericBound(previousValue);
+      final cBound = UnitParser.parseNumericBound(value);
       if (pBound.value != null && cBound.value != null) {
         final cmpUnits = areUnitsCanonicallyComparable(
           canonicalCode,
@@ -1047,13 +1022,27 @@ NlgChangeDirection _resolveChangeDirection(
         }
       }
     }
+    final allowUnitless = ClinicalMetadataRegistry.isUnitlessAllowed(
+      code: canonicalCode,
+      name: nameLower,
+    );
     final sameUnit = (previousUnit.isNotEmpty || unit.isNotEmpty)
-        ? normalizeUnit(previousUnit) == normalizeUnit(unit)
+        ? (previousUnit.isNotEmpty && unit.isNotEmpty
+              ? ClinicalMetadataRegistry.areSameUnit(
+                  previousUnit,
+                  unit,
+                  code: canonicalCode,
+                  name: nameLower,
+                )
+              : allowUnitless)
         : true;
     if (sameUnit && rawChange != null) {
-      final d = (rawChange['direction'] ?? '').toString().trim().toLowerCase();
-      if (d == 'up') return NlgChangeDirection.up;
-      if (d == 'down') return NlgChangeDirection.down;
+      if (rawChange.direction == ChangeDirection.up) {
+        return NlgChangeDirection.up;
+      }
+      if (rawChange.direction == ChangeDirection.down) {
+        return NlgChangeDirection.down;
+      }
     }
   }
   if (isQualitative &&
@@ -1065,33 +1054,38 @@ NlgChangeDirection _resolveChangeDirection(
   return NlgChangeDirection.same;
 }
 
-Map<String, Object?>? _asStringMap(Object? raw) {
-  if (raw is Map<String, Object?>) return raw;
-  if (raw is Map) {
-    return {for (final e in raw.entries) e.key.toString(): e.value};
-  }
-  return null;
-}
-
-NormalizedObservation normalizeObservation(
-  Map<String, Object?> item, {
+NormalizedObservation normalizeObservation({
+  required String name,
+  required String canonicalCode,
+  required ResultPoint current,
+  ResultPoint? previous,
+  ResultChange? change,
+  String panel = 'Other Results',
   ObservationSourceKind sourceKind = ObservationSourceKind.report,
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
 }) {
-  final name = (item['test'] ?? '').toString().trim();
-  final canonicalCode = (item['canonicalCode'] ?? '').toString().trim();
-  final panelRaw = (item['panel'] ?? '').toString().trim();
-  final panel = panelRaw.isEmpty ? 'Other Results' : panelRaw;
-  final value = (item['value'] ?? '').toString().trim();
-  final unit = (item['unit'] ?? '').toString().trim();
-  final rangeText = (item['range'] ?? '').toString().trim();
-  final status = (item['status'] ?? 'unknown').toString().trim().toLowerCase();
-  final dateStr = (item['date'] ?? '').toString().trim();
-  final nameLower = name.toLowerCase();
+  final trimmedName = name.trim();
+  final trimmedCode = canonicalCode.trim();
+  final resolvedPanel = panel.trim().isEmpty ? 'Other Results' : panel.trim();
+  final value = current.valueText.trim();
+  final unit = current.unit.trim();
+  final rangeText = current.range.trim();
+  final status = current.status.name;
+  final dateStr = formatFactDate(current.date);
+  final nameLower = trimmedName.toLowerCase();
 
-  final detail = classifyResultTriageDetail(item);
+  final detail = classifyResultTriageDetail(
+    TriageInput(
+      name: trimmedName,
+      canonicalCode: trimmedCode,
+      value: value,
+      unit: unit,
+      rangeText: rangeText,
+      status: status,
+    ),
+  );
   final severity = _triageToSeverity(detail.tier);
-  final valueBound = parseNumericBound(value);
+  final valueBound = UnitParser.parseNumericBound(value);
   final isQual = valueBound.value == null;
   final direction = _statusToDirection(
     status,
@@ -1099,14 +1093,14 @@ NormalizedObservation normalizeObservation(
     value: value,
     rangeText: rangeText,
     unit: unit,
-    code: canonicalCode,
+    code: trimmedCode,
     nameLower: nameLower,
     isQualitative: isQual,
     criticalSide: detail.criticalSide,
   );
   final nonActionableReason = _resolveNonActionableReason(
     severity,
-    canonicalCode,
+    trimmedCode,
     nameLower,
     direction,
     status,
@@ -1120,48 +1114,48 @@ NormalizedObservation normalizeObservation(
     numericValue = valueBound.value;
     valueBoundKind = valueBound.boundKind;
     if (numericValue != null) {
-      final conv = toCanonicalValue(
-        canonicalCode,
-        nameLower,
-        numericValue,
-        unit.toLowerCase(),
+      final conv = ClinicalMetadataRegistry.toCanonical(
+        value: numericValue,
+        unit: unit,
+        code: trimmedCode,
+        name: nameLower,
       );
       unitCompatible = conv.compatible;
       if (unitCompatible) canonicalValue = conv.value;
     }
   }
 
-  final prev = _asStringMap(item['previous']);
-  final prevVal = prev != null && prev['value'] != null
-      ? prev['value'].toString().trim()
-      : null;
-  var prevUnit = prev != null ? (prev['unit'] ?? '').toString().trim() : '';
-  if (prev != null && prevUnit.isEmpty && prevVal != null) {
-    final prevRngUnit = parseReferenceRange(
-      (prev['range'] ?? '').toString().trim(),
-    ).unit;
+  final prevVal = previous?.valueText.trim();
+  var prevUnit = previous?.unit.trim() ?? '';
+  if (previous != null && prevUnit.isEmpty && prevVal != null) {
+    final prevRngUnit = parseReferenceRange(previous.range).unit;
     if (prevRngUnit.isNotEmpty) {
       prevUnit = prevRngUnit;
-    } else if (unit.isNotEmpty) {
+    } else if (unit.isNotEmpty &&
+        ClinicalMetadataRegistry.isUnitlessAllowed(
+          code: trimmedCode,
+          name: nameLower,
+        )) {
       prevUnit = unit;
     }
   }
   final prevBound = prevVal != null
-      ? parseNumericBound(prevVal)
+      ? UnitParser.parseNumericBound(prevVal)
       : (value: null, boundKind: BoundKind.exact);
 
-  final prevOor = _assessPreviousOutOfRange(
-    prev,
+  final prevOorSide = _assessPreviousOutOfRangeSide(
+    previous,
     rangeText,
     unit,
     previousUnit: prevUnit,
-    testName: name,
-    canonicalCode: canonicalCode,
+    testName: trimmedName,
+    canonicalCode: trimmedCode,
   );
+  final prevOor = prevOorSide != null;
   final improved = severity == Severity.normal && prevOor;
   final chgDir = _resolveChangeDirection(
-    _asStringMap(item['change']),
-    canonicalCode: canonicalCode,
+    change,
+    canonicalCode: trimmedCode,
     nameLower: nameLower,
     isQualitative: isQual,
     improvedToNormal: improved,
@@ -1173,20 +1167,24 @@ NormalizedObservation normalizeObservation(
   );
 
   final candidateCauses = resolveCandidateCauses(
-    canonicalCode,
-    name,
-    panel,
+    trimmedCode,
+    trimmedName,
+    resolvedPanel,
     direction: direction,
     mpIndex: mpIndex,
   );
   final parsedRange = parseReferenceRange(rangeText);
-  final polarity = resolveClinicalPolarity(canonicalCode, nameLower);
+  final polarity = ClinicalMetadataRegistry.polarityFor(
+    code: trimmedCode,
+    name: nameLower,
+  );
   final trajectory = computeTrajectory(
     severity: severity,
     direction: direction,
     changeDirection: chgDir,
     previousValue: prevVal,
     previousWasOutOfRange: prevOor,
+    previousOutOfRangeSide: prevOorSide,
     improvedToNormal: improved,
     value: value,
     unit: unit,
@@ -1194,16 +1192,18 @@ NormalizedObservation normalizeObservation(
     isQualitative: isQual,
   );
   final urineKind = isQual
-      ? resolveUrineAnalyteKind(name)
+      ? resolveUrineAnalyteKind(trimmedName)
       : UrineAnalyteKind.none;
   final qualGrade = isQual
       ? resolveQualitativeGrade(value)
       : QualitativeGradeKind.none;
 
+  final previousRange = previous?.range.trim() ?? '';
+
   return NormalizedObservation(
-    name: name,
-    canonicalCode: canonicalCode,
-    panel: panel,
+    name: trimmedName,
+    canonicalCode: trimmedCode,
+    panel: resolvedPanel,
     value: value,
     unit: unit,
     rangeText: rangeText,
@@ -1226,47 +1226,68 @@ NormalizedObservation normalizeObservation(
     valueBoundKind: valueBoundKind,
     canonicalValue: canonicalValue,
     unitCompatible: unitCompatible,
-    isHba1c: _isHba1cMetric(canonicalCode, nameLower),
-    isBloodGlucose: _isBloodGlucoseMetric(canonicalCode, nameLower),
-    cbcLineage: resolveCbcLineage(canonicalCode, name),
+    isHba1c: _isHba1cMetric(trimmedCode, nameLower),
+    isBloodGlucose: _isBloodGlucoseMetric(trimmedCode, nameLower),
+    cbcLineage: resolveCbcLineage(trimmedCode, trimmedName),
     parsedRange: parsedRange,
     polarity: polarity,
     trajectory: trajectory,
+    deviation: _resolveDeviation(
+      code: trimmedCode,
+      nameLower: nameLower,
+      value: numericValue,
+      unit: unit,
+      rangeText: rangeText,
+      rangeUnit: unit,
+    ),
+    previousDeviation: _resolveDeviation(
+      code: trimmedCode,
+      nameLower: nameLower,
+      value: prevBound.value,
+      unit: prevUnit,
+      rangeText: previousRange.isEmpty ? rangeText : previousRange,
+      rangeUnit: previousRange.isEmpty ? unit : prevUnit,
+    ),
     urineAnalyteKind: urineKind,
     qualitativeGrade: qualGrade,
   );
 }
 
-NormalizedObservation normalizeVisitChange(
-  Map<String, Object?> item, {
+NormalizedObservation normalizeReportResult(
+  ReportResultFact item, {
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
-}) {
-  final latest = _asStringMap(item['latest']) ?? const {};
-  final prev = _asStringMap(item['previous']) ?? const {};
-  final prevDict = <String, Object?>{
-    'value': prev['value'],
-    'date': prev['date'],
-    'status': prev['status'] ?? 'unknown',
-    if (prev['unit'] != null && prev['unit'].toString().isNotEmpty)
-      'unit': prev['unit'],
-    if (prev['range'] != null && prev['range'].toString().isNotEmpty)
-      'range': prev['range'],
-  };
-  final probe = <String, Object?>{
-    'test': item['test'] ?? '',
-    'canonicalCode': item['canonicalCode'] ?? '',
-    'panel': item['panel'] ?? 'Other Results',
-    'value': latest['value'] ?? '',
-    'unit': latest['unit'] ?? '',
-    'range': latest['range'] ?? item['range'] ?? '',
-    'status': latest['status'] ?? item['status'] ?? 'unknown',
-    'date': latest['date'] ?? '',
-    'previous': prevDict,
-    'change': item['change'],
-  };
-  return normalizeObservation(
-    probe,
-    sourceKind: ObservationSourceKind.visitChange,
-    mpIndex: mpIndex,
-  );
-}
+}) => normalizeObservation(
+  name: item.test,
+  canonicalCode: item.canonicalCode,
+  current: item.current,
+  previous: item.previous,
+  change: item.change,
+  sourceKind: ObservationSourceKind.report,
+  mpIndex: mpIndex,
+);
+
+NormalizedObservation normalizeVisitChange(
+  VisitTestChange item, {
+  MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
+}) => normalizeObservation(
+  name: item.test,
+  canonicalCode: item.canonicalCode,
+  current: item.latest,
+  previous: item.previous,
+  change: item.change,
+  sourceKind: ObservationSourceKind.visitChange,
+  mpIndex: mpIndex,
+);
+
+NormalizedObservation normalizeUnretested(
+  UnretestedResult item, {
+  MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
+}) => normalizeObservation(
+  name: item.test,
+  canonicalCode: item.canonicalCode,
+  current: item.latest,
+  sourceKind: item.hasLaterResult
+      ? ObservationSourceKind.visitChange
+      : ObservationSourceKind.visitUnretested,
+  mpIndex: mpIndex,
+);

@@ -1,24 +1,18 @@
+import 'package:phr/core/normalization/clinical_metadata.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/nlg_normalizer.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
+import 'package:phr/features/insights/domain/health_insight_models.dart';
 
 const int _retestAfterDays = 90;
 const double _notableShiftMinRel = 0.30;
 const double _notableShiftMinSpanFrac = 0.45;
 const double _notableShiftMaxEdgeFrac = 0.15;
 const double _trendMidrangeSafeEdgeFrac = 0.25;
-
-Map<String, Object?>? _asMap(Object? raw) {
-  if (raw is Map<String, Object?>) return raw;
-  if (raw is Map) {
-    return {for (final e in raw.entries) e.key.toString(): e.value};
-  }
-  return null;
-}
-
-List<Object?> _asList(Object? raw) => raw is List ? raw : const [];
 
 bool _isNotableInRangeShift(NormalizedObservation obs) {
   if (obs.severity != Severity.normal ||
@@ -57,21 +51,13 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
 
   final targetUnit = pr.unit.isNotEmpty ? pr.unit : obs.unit;
   double prevInRng;
-  if (targetUnit.isNotEmpty &&
-      obs.previousUnit.isNotEmpty &&
-      normalizeUnit(obs.previousUnit) != normalizeUnit(targetUnit)) {
-    final prevCanon = toCanonicalValue(
-      code,
-      nameL,
-      prevRaw,
-      obs.previousUnit.toLowerCase(),
-    );
-    if (!prevCanon.compatible) return false;
-    final conv = fromCanonicalValue(
-      code,
-      nameL,
-      prevCanon.value,
-      targetUnit.toLowerCase(),
+  if (targetUnit.isNotEmpty && obs.previousUnit.isNotEmpty) {
+    final conv = ClinicalMetadataRegistry.convertValue(
+      value: prevRaw,
+      fromUnit: obs.previousUnit,
+      toUnit: targetUnit,
+      code: code,
+      name: nameL,
     );
     if (!conv.compatible) return false;
     prevInRng = conv.value;
@@ -80,21 +66,13 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
   }
 
   double currInRng;
-  if (targetUnit.isNotEmpty &&
-      obs.unit.isNotEmpty &&
-      normalizeUnit(obs.unit) != normalizeUnit(targetUnit)) {
-    final currCanon = toCanonicalValue(
-      code,
-      nameL,
-      currRaw,
-      obs.unit.toLowerCase(),
-    );
-    if (!currCanon.compatible) return false;
-    final conv = fromCanonicalValue(
-      code,
-      nameL,
-      currCanon.value,
-      targetUnit.toLowerCase(),
+  if (targetUnit.isNotEmpty && obs.unit.isNotEmpty) {
+    final conv = ClinicalMetadataRegistry.convertValue(
+      value: currRaw,
+      fromUnit: obs.unit,
+      toUnit: targetUnit,
+      code: code,
+      name: nameL,
     );
     if (!conv.compatible) return false;
     currInRng = conv.value;
@@ -150,15 +128,12 @@ bool _isNotableInRangeShift(NormalizedObservation obs) {
 }
 
 List<AroundContextItem> _filterAroundContext(
-  List<Object?> rawItems,
+  List<ContextLine> rawItems,
   List<NormalizedObservation> flaggedObs, {
   required bool hasCritical,
 }) {
   if (hasCritical || flaggedObs.isEmpty) return const [];
-  final items = [
-    for (final x in rawItems)
-      if (_asMap(x) case final m?) normalizeAroundContextItem(m),
-  ];
+  final items = [for (final line in rawItems) normalizeAroundContextItem(line)];
   if (items.isEmpty) return const [];
   final allowCycleDay = flaggedObs.any(
     (obs) =>
@@ -183,10 +158,10 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
     return true;
   }
   if (d == TrendDirection.up && trend.polarity == ClinicalPolarity.lowOnly) {
-    if (isHdl(code, nameL)) {
+    if (ClinicalMetadataRegistry.isHdl(code: code, name: nameL)) {
       if (trend.points.isEmpty) return false;
       final latestPt = trend.points.last;
-      final latestBound = parseNumericBound(latestPt.value);
+      final latestBound = UnitParser.parseNumericBound(latestPt.value);
       if (latestBound.value == null ||
           (latestBound.boundKind != BoundKind.exact &&
               latestBound.boundKind != BoundKind.lt &&
@@ -194,22 +169,21 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
         return false;
       }
       final latestUnit = (latestPt.unit.isNotEmpty ? latestPt.unit : trend.unit)
-          .trim()
-          .toLowerCase();
-      final conv = toCanonicalValue(
-        code,
-        nameL,
-        latestBound.value!,
-        latestUnit,
+          .trim();
+      final conv = ClinicalMetadataRegistry.toCanonical(
+        value: latestBound.value!,
+        unit: latestUnit,
+        code: code,
+        name: nameL,
       );
       if (!conv.compatible) return false;
-      return conv.value <= extremeHighHdlMgDl;
+      return conv.value <= ClinicalMetadataRegistry.extremeHighHdlMgDl;
     }
     return true;
   }
 
   final pr = trend.parsedRange;
-  if (trend.polarity == ClinicalPolarity.twoSided &&
+  if (trend.polarity == ClinicalPolarity.both &&
       (d == TrendDirection.up || d == TrendDirection.down) &&
       pr.kind == RangeKind.pair &&
       pr.low != null &&
@@ -219,8 +193,8 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
     final hi = pr.high!;
     final span = hi - lo;
     if (span > 0) {
-      final pBound = parseNumericBound(trend.points.first.value);
-      final cBound = parseNumericBound(trend.points.last.value);
+      final pBound = UnitParser.parseNumericBound(trend.points.first.value);
+      final cBound = UnitParser.parseNumericBound(trend.points.last.value);
       if (pBound.value != null &&
           cBound.value != null &&
           pBound.boundKind == BoundKind.exact &&
@@ -246,21 +220,13 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
         if (!cmp.comparable) return false;
         final targetUnit = pr.unit.isNotEmpty ? pr.unit : cUnit;
         double pVal;
-        if (targetUnit.isNotEmpty &&
-            pUnit.isNotEmpty &&
-            normalizeUnit(pUnit) != normalizeUnit(targetUnit)) {
-          final pCanon = toCanonicalValue(
-            code,
-            nameL,
-            pBound.value!,
-            pUnit.toLowerCase(),
-          );
-          if (!pCanon.compatible) return false;
-          final conv = fromCanonicalValue(
-            code,
-            nameL,
-            pCanon.value,
-            targetUnit.toLowerCase(),
+        if (targetUnit.isNotEmpty && pUnit.isNotEmpty) {
+          final conv = ClinicalMetadataRegistry.convertValue(
+            value: pBound.value!,
+            fromUnit: pUnit,
+            toUnit: targetUnit,
+            code: code,
+            name: nameL,
           );
           if (!conv.compatible) return false;
           pVal = conv.value;
@@ -268,21 +234,13 @@ bool _isFavorableOrMidrangeTrend(InRangeTrend trend) {
           pVal = pBound.value!;
         }
         double cVal;
-        if (targetUnit.isNotEmpty &&
-            cUnit.isNotEmpty &&
-            normalizeUnit(cUnit) != normalizeUnit(targetUnit)) {
-          final cCanon = toCanonicalValue(
-            code,
-            nameL,
-            cBound.value!,
-            cUnit.toLowerCase(),
-          );
-          if (!cCanon.compatible) return false;
-          final conv = fromCanonicalValue(
-            code,
-            nameL,
-            cCanon.value,
-            targetUnit.toLowerCase(),
+        if (targetUnit.isNotEmpty && cUnit.isNotEmpty) {
+          final conv = ClinicalMetadataRegistry.convertValue(
+            value: cBound.value!,
+            fromUnit: cUnit,
+            toUnit: targetUnit,
+            code: code,
+            name: nameL,
           );
           if (!conv.compatible) return false;
           cVal = conv.value;
@@ -308,15 +266,10 @@ Set<String> _expandBpCoverage(Set<String> keys) =>
     keys.contains('bp') ? {...keys, 'diastolic_bp'} : keys;
 
 ReportContentPlan determineReportContent(
-  Map<String, Object?> facts, {
+  ReportFacts facts, {
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
 }) {
-  final rawResults = _asList(facts['results']);
-  final rcRaw = facts['resultCount'];
-  final totalCount = rcRaw is int
-      ? rcRaw
-      : (int.tryParse(rcRaw?.toString() ?? '') ?? rawResults.length);
-
+  final totalCount = facts.results.length;
   final critical = <NormalizedObservation>[];
   final outside = <NormalizedObservation>[];
   final nonActionable = <NormalizedObservation>[];
@@ -326,14 +279,8 @@ ReportContentPlan determineReportContent(
   var unknownCount = 0;
   var hasPrior = false;
 
-  for (final raw in rawResults) {
-    final rawMap = _asMap(raw);
-    if (rawMap == null) continue;
-    final obs = normalizeObservation(
-      rawMap,
-      sourceKind: ObservationSourceKind.report,
-      mpIndex: mpIndex,
-    );
+  for (final raw in facts.results) {
+    final obs = normalizeReportResult(raw, mpIndex: mpIndex);
     if (obs.previousValue != null) hasPrior = true;
     switch (obs.severity) {
       case Severity.critical:
@@ -365,7 +312,7 @@ ReportContentPlan determineReportContent(
       ? const <NormalizedObservation>[]
       : nonActionable;
 
-  final around = _filterAroundContext(_asList(facts['aroundThisTest']), [
+  final around = _filterAroundContext(facts.around, [
     ...outside,
     ...notableShifts,
   ], hasCritical: critical.isNotEmpty);
@@ -390,28 +337,30 @@ int _daysBetweenDates(DateTime earlier, DateTime later) {
   return b.difference(a).inDays;
 }
 
+/// Two specimens of one analyte share a printed name, so a name identifies a
+/// test only when it has no code.
+String _testKey(NormalizedObservation obs) => obs.canonicalCode.isNotEmpty
+    ? 'c:${obs.canonicalCode}'
+    : 'n:${obs.name.toLowerCase()}';
+
 VisitContentPlan determineVisitContent(
-  Map<String, Object?> facts, {
+  VisitFacts facts, {
   MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
   DateTime? today,
 }) {
-  final effectiveToday = today ?? parsePeriodEndDate(facts['period']);
-  final rawChanges = [
-    ..._asList(facts['changes']),
-    ..._asList(facts['qualitativeChanges']),
-  ];
+  final effectiveToday = today ?? facts.end;
+  final rawChanges = [...facts.changes, ...facts.qualitativeChanges];
 
   final critical = <NormalizedObservation>[];
   final outside = <NormalizedObservation>[];
   var nonActionableCount = 0;
   final changeKeys = <String>{};
+  var hasOutsideNotDue = false;
+  var hasRetestedLater = false;
 
   for (final raw in rawChanges) {
-    final rawMap = _asMap(raw);
-    if (rawMap == null) continue;
-    final obs = normalizeVisitChange(rawMap, mpIndex: mpIndex);
-    if (obs.canonicalCode.isNotEmpty) changeKeys.add('c:${obs.canonicalCode}');
-    if (obs.name.isNotEmpty) changeKeys.add('n:${obs.name.toLowerCase()}');
+    final obs = normalizeVisitChange(raw, mpIndex: mpIndex);
+    changeKeys.add(_testKey(obs));
     if (obs.severity == Severity.critical) {
       critical.add(obs);
     } else if (obs.severity == Severity.outside) {
@@ -423,14 +372,8 @@ VisitContentPlan determineVisitContent(
 
   final unretested = <NormalizedObservation>[];
   final seenUnret = <String>{};
-  for (final rawU in _asList(facts['unretested'])) {
-    final uMap = _asMap(rawU);
-    if (uMap == null) continue;
-    final obsU = normalizeObservation(
-      uMap,
-      sourceKind: ObservationSourceKind.visitUnretested,
-      mpIndex: mpIndex,
-    );
+  for (final rawU in facts.unretested) {
+    final obsU = normalizeUnretested(rawU, mpIndex: mpIndex);
     if (obsU.severity == Severity.nonActionable) {
       nonActionableCount++;
       continue;
@@ -439,30 +382,24 @@ VisitContentPlan determineVisitContent(
         obsU.severity != Severity.outside) {
       continue;
     }
-    final codeK = obsU.canonicalCode.isNotEmpty
-        ? 'c:${obsU.canonicalCode}'
-        : '';
-    final nameK = obsU.name.isNotEmpty ? 'n:${obsU.name.toLowerCase()}' : '';
-    if ((codeK.isNotEmpty && changeKeys.contains(codeK)) ||
-        (nameK.isNotEmpty && changeKeys.contains(nameK))) {
-      continue;
-    }
-    if ((codeK.isNotEmpty && seenUnret.contains(codeK)) ||
-        (nameK.isNotEmpty && seenUnret.contains(nameK))) {
+    final key = _testKey(obsU);
+    if (changeKeys.contains(key) || seenUnret.contains(key)) continue;
+    if (rawU.hasLaterResult) {
+      if (obsU.severity == Severity.critical) {
+        critical.add(obsU);
+      } else {
+        hasRetestedLater = true;
+      }
       continue;
     }
     if (obsU.severity != Severity.critical &&
-        uMap['isNewInPeriod'] != true &&
-        effectiveToday != null &&
-        obsU.date.isNotEmpty) {
-      final parsedD = parseFactDate(obsU.date);
-      if (parsedD != null &&
-          _daysBetweenDates(parsedD, effectiveToday) <= _retestAfterDays) {
-        continue;
-      }
+        !rawU.isNewInPeriod &&
+        _daysBetweenDates(rawU.latest.date, effectiveToday) <=
+            _retestAfterDays) {
+      hasOutsideNotDue = true;
+      continue;
     }
-    if (codeK.isNotEmpty) seenUnret.add(codeK);
-    if (nameK.isNotEmpty) seenUnret.add(nameK);
+    seenUnret.add(key);
     unretested.add(obsU);
   }
 
@@ -471,26 +408,22 @@ VisitContentPlan determineVisitContent(
       unretested.any((u) => u.severity == Severity.critical);
   final hasActionableLabs =
       critical.isNotEmpty || outside.isNotEmpty || unretested.isNotEmpty;
-  final hasNonActionableOnlyLabs = nonActionableCount > 0 && !hasActionableLabs;
 
-  final rawHba1c = _asMap(facts['hba1c']);
-  final hba1c = (rawHba1c != null && rawHba1c['exceedsMargin'] != false)
-      ? Hba1cDiscordance.fromMap(rawHba1c)
+  final hba1c = (facts.hba1c != null && facts.hba1c!.exceedsMargin)
+      ? Hba1cDiscordance.fromFact(facts.hba1c!)
       : null;
 
   final trendsFiltered = hasCriticalLabs
       ? const <InRangeTrend>[]
       : [
-          for (final rawT in _asList(facts['inRangeTrends']))
-            if (_asMap(rawT) case final m?)
-              if (normalizeInRangeTrend(m) case final trend
-                  when !_isFavorableOrMidrangeTrend(trend))
-                trend,
+          for (final rawT in facts.inRangeTrends)
+            if (normalizeInRangeTrend(rawT) case final trend
+                when !_isFavorableOrMidrangeTrend(trend))
+              trend,
         ];
 
   final allHomeChanges = [
-    for (final h in _asList(facts['homeMetricChanges']))
-      if (_asMap(h) case final m?) normalizeHomeMetricFromMap(m),
+    for (final h in facts.homeChanges) normalizeHomeMetricChange(h),
   ];
 
   final List<NlgHomeMetricChange> homeChanges;
@@ -515,12 +448,8 @@ VisitContentPlan determineVisitContent(
       metricDedupKey(h.metric, metricId: h.metricId),
   });
   final rawBetween = [
-    for (final b in _asList(facts['betweenVisits']))
-      if (_asMap(b) case final m?) normalizeBetweenVisitMetric(m),
+    for (final b in facts.betweenVisits) normalizeBetweenVisitMetric(b),
   ];
-  final rawBetweenKeys = {
-    for (final b in rawBetween) metricDedupKey(b.metric, metricId: b.metricId),
-  };
 
   final isQuietVisit =
       !hasActionableLabs &&
@@ -538,22 +467,40 @@ VisitContentPlan determineVisitContent(
         ]
       : const <BetweenVisitMetric>[];
 
+  final emittedHomeKeys = {
+    for (final h in homeChanges) metricDedupKey(h.metric, metricId: h.metricId),
+  };
+  final emittedBetweenKeys = {
+    for (final b in betweenFiltered)
+      metricDedupKey(b.metric, metricId: b.metricId),
+  };
   final coveredMetricKeys = _expandBpCoverage({
-    ...allHomeKeys,
-    ...rawBetweenKeys,
+    ...emittedHomeKeys,
+    ...emittedBetweenKeys,
   });
 
   final gapsFiltered = hasCriticalLabs
       ? const <TrackingGap>[]
       : [
-          for (final g in _asList(facts['notRecordedRecently']))
-            if (_asMap(g) case final m?)
-              if (normalizeTrackingGap(m) case final gap
-                  when !coveredMetricKeys.contains(
-                    metricDedupKey(gap.metric, metricId: gap.metricId),
-                  ))
-                gap,
+          for (final g in facts.gaps)
+            if (normalizeTrackingGap(g) case final gap
+                when !coveredMetricKeys.contains(
+                  metricDedupKey(gap.metric, metricId: gap.metricId),
+                ))
+              gap,
         ];
+
+  final labState = hasOutsideNotDue
+      ? VisitLabState.outsideNotDue
+      : hasRetestedLater
+      ? VisitLabState.retestedLater
+      : facts.unrangedLabCount > 0
+      ? VisitLabState.unranged
+      : nonActionableCount > 0
+      ? VisitLabState.nonUrgent
+      : facts.periodLabCount > 0
+      ? VisitLabState.steady
+      : VisitLabState.none;
 
   return VisitContentPlan(
     criticalChanges: critical,
@@ -564,113 +511,6 @@ VisitContentPlan determineVisitContent(
     hba1c: hba1c,
     betweenVisits: betweenFiltered,
     gaps: gapsFiltered,
-    hasNonActionableOnlyLabs: hasNonActionableOnlyLabs,
+    labState: labState,
   );
 }
-
-Map<String, Object?> _resultPointToMap(ResultPoint pt) => {
-  'value': pt.valueText,
-  if (pt.unit.isNotEmpty) 'unit': pt.unit,
-  if (pt.range.isNotEmpty) 'range': pt.range,
-  'date': formatFactDate(pt.date),
-  'status': pt.status.name,
-};
-
-ReportContentPlan determineReportContentFromFacts(
-  ReportFacts facts, {
-  MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
-}) => determineReportContent({
-  'report': facts.title,
-  'date': formatFactDate(facts.date),
-  'resultCount': facts.results.length,
-  'results': [
-    for (final r in facts.results)
-      {
-        'test': r.test,
-        'canonicalCode': r.canonicalCode,
-        'value': r.current.valueText,
-        if (r.current.unit.isNotEmpty) 'unit': r.current.unit,
-        if (r.current.range.isNotEmpty) 'range': r.current.range,
-        'status': r.current.status.name,
-        'date': formatFactDate(r.current.date),
-        if (r.previous != null) 'previous': _resultPointToMap(r.previous!),
-        if (r.change != null && r.change!.direction != ChangeDirection.same)
-          'change': r.change!.toJson(),
-      },
-  ],
-  if (facts.around.isNotEmpty)
-    'aroundThisTest': [
-      for (final line in facts.around)
-        {
-          'metricId': line.metricId,
-          'label': line.label,
-          'value': line.formattedValue,
-          'window': line.window,
-        },
-    ],
-}, mpIndex: mpIndex);
-
-VisitContentPlan determineVisitContentFromFacts(
-  VisitFacts facts, {
-  MedlinePlusIndex mpIndex = const MedlinePlusIndex.empty(),
-  DateTime? today,
-}) => determineVisitContent(
-  {
-    'period': {
-      'start': formatFactDate(facts.start),
-      'end': formatFactDate(facts.end),
-    },
-    'changes': [
-      for (final c in facts.changes)
-        {
-          'test': c.test,
-          'canonicalCode': c.canonicalCode,
-          'previous': _resultPointToMap(c.previous),
-          'latest': _resultPointToMap(c.latest),
-          'status': c.latest.status.name,
-          if (c.latest.range.isNotEmpty) 'range': c.latest.range,
-          if (c.change.direction != ChangeDirection.same)
-            'change': c.change.toJson(),
-        },
-    ],
-    if (facts.qualitativeChanges.isNotEmpty)
-      'qualitativeChanges': [
-        for (final c in facts.qualitativeChanges)
-          {
-            'test': c.test,
-            'canonicalCode': c.canonicalCode,
-            'previous': _resultPointToMap(c.previous),
-            'latest': _resultPointToMap(c.latest),
-            'status': c.latest.status.name,
-            if (c.latest.range.isNotEmpty) 'range': c.latest.range,
-          },
-      ],
-    if (facts.unretested.isNotEmpty)
-      'unretested': [
-        for (final u in facts.unretested)
-          {
-            'test': u.test,
-            'canonicalCode': u.canonicalCode,
-            'value': u.latest.valueText,
-            if (u.latest.unit.isNotEmpty) 'unit': u.latest.unit,
-            if (u.latest.range.isNotEmpty) 'range': u.latest.range,
-            'status': u.latest.status.name,
-            'date': formatFactDate(u.latest.date),
-            if (u.isNewInPeriod) 'isNewInPeriod': true,
-          },
-      ],
-    if (facts.inRangeTrends.isNotEmpty)
-      'inRangeTrends': [for (final t in facts.inRangeTrends) t.toJson()],
-    if (facts.homeChanges.isNotEmpty)
-      'homeMetricChanges': [for (final h in facts.homeChanges) h.toJson()],
-    if (facts.hba1c != null)
-      'hba1c': {
-        ...facts.hba1c!.toJson(),
-        'exceedsMargin': facts.hba1c!.exceedsMargin,
-      },
-    if (facts.betweenVisits.isNotEmpty) 'betweenVisits': facts.betweenVisits,
-    if (facts.gaps.isNotEmpty) 'notRecordedRecently': facts.gaps,
-  },
-  mpIndex: mpIndex,
-  today: today,
-);

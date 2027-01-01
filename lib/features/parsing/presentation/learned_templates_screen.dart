@@ -97,6 +97,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
               separatorBuilder: (_, _) => const SizedBox(height: 12),
               itemBuilder: (context, index) {
                 final vendor = items[index];
+                final formatTitle = l10n.parsingFormatTitle(index + 1);
                 final layoutLabel = l10n.parsingPageLayoutCount(
                   vendor.pageTemplates.length,
                 );
@@ -107,7 +108,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(horizontal: 4),
                       title: Text(
-                        vendor.vendorName,
+                        formatTitle,
                         style: Theme.of(context).textTheme.titleMedium,
                       ),
                       subtitle: Text(
@@ -119,8 +120,12 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                       trailing: IconButton(
                         tooltip: l10n.parsingResetVendorTooltip,
                         icon: const Icon(Icons.delete_outline),
-                        onPressed: () =>
-                            _confirmDeleteVendor(context, ref, vendor),
+                        onPressed: () => _confirmDeleteVendor(
+                          context,
+                          ref,
+                          vendor: vendor,
+                          formatTitle: formatTitle,
+                        ),
                       ),
                     ),
                     SegmentedListGroup(
@@ -148,6 +153,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
                                 context,
                                 ref,
                                 vendor: vendor,
+                                formatTitle: formatTitle,
                                 pageTemplate: pt,
                               ),
                             ),
@@ -171,6 +177,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref, {
     required VendorLayoutTemplates vendor,
+    required String formatTitle,
     required LearnedPageTemplate pageTemplate,
   }) async {
     final confirmed = await showDialog<bool>(
@@ -182,7 +189,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
           content: Text(
             l10n.parsingRemovePageLayoutBody(
               _shortHash(pageTemplate.pageLayoutHash),
-              vendor.vendorName,
+              formatTitle,
             ),
           ),
           actions: [
@@ -210,22 +217,23 @@ class LearnedTemplatesScreen extends ConsumerWidget {
     _showResultSnackBar(
       context,
       result,
-      successMessage: context.l10n.parsingRemovedPageLayout(vendor.vendorName),
+      successMessage: context.l10n.parsingRemovedPageLayout(formatTitle),
     );
   }
 
   Future<void> _confirmDeleteVendor(
     BuildContext context,
-    WidgetRef ref,
-    VendorLayoutTemplates vendor,
-  ) async {
+    WidgetRef ref, {
+    required VendorLayoutTemplates vendor,
+    required String formatTitle,
+  }) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
         final l10n = dialogContext.l10n;
         return AlertDialog(
           title: Text(l10n.parsingResetVendorTitle),
-          content: Text(l10n.parsingResetVendorBody(vendor.vendorName)),
+          content: Text(l10n.parsingResetVendorBody(formatTitle)),
           actions: [
             TextButton(
               onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -248,7 +256,7 @@ class LearnedTemplatesScreen extends ConsumerWidget {
     _showResultSnackBar(
       context,
       result,
-      successMessage: context.l10n.parsingRemovedVendor(vendor.vendorName),
+      successMessage: context.l10n.parsingRemovedVendor(formatTitle),
     );
   }
 

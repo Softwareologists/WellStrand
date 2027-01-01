@@ -1,7 +1,8 @@
+import 'package:phr/core/normalization/patient_demographics.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/status_vocabulary.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
-import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 
 class ReportTextUtils {
   const ReportTextUtils._();
@@ -52,7 +53,12 @@ class ReportTextUtils {
     caseSensitive: false,
   );
 
-  static bool isStatusText(String text) => StatusVocabulary.isStatus(text);
+  static bool isStatusText(String text) =>
+      StatusVocabulary.isStatus(text, allowInterpretationBands: false);
+
+  /// Whether [text] can be the result a reference column asks for.
+  static bool isExpectedStatus(String text) =>
+      isStatusText(text) && !StatusVocabulary.parse(text)!.isInconclusive;
 
   static bool isCountRange(String text) => StatusVocabulary.isCountRange(text);
 
@@ -101,18 +107,6 @@ class ReportTextUtils {
     r'^(?:H|L|HH|LL|HIGH|LOW)\s+',
     caseSensitive: false,
   );
-  static final RegExp _rangeBetweenRegex = RegExp(
-    r'(-?\d+(?:\.\d+)?)\s*(?:-|–|—|\bto\b)\s*(-?\d+(?:\.\d+)?)',
-    caseSensitive: false,
-  );
-  static final RegExp _rangeUpperRegex = RegExp(
-    r'(?:<\s*or\s*=|<=|<|≤|\bup\s*to\b|\bupto\b|\bbelow\b|\bless\s+than\b)\s*(-?\d+(?:[.,]\d+)?)',
-    caseSensitive: false,
-  );
-  static final RegExp _rangeLowerRegex = RegExp(
-    r'(?:>\s*or\s*=|>=|>|≥|\babove\b|\bgreater\s+than\b|\bmore\s+than\b)\s*(-?\d+(?:[.,]\d+)?)',
-    caseSensitive: false,
-  );
   static final RegExp _trailingBracketRangeRegex = RegExp(
     r'[\(\[]([^\)\]]+)[\)\]]\s*$',
   );
@@ -126,8 +120,8 @@ class ReportTextUtils {
   );
   static final RegExp _rangeLineRegex = RegExp(
     r'^(?:([A-Za-z][A-Za-z .]{0,24}?)\s*:\s*)?'
-    r'((?:<=|<|>=|>|≤|≥)\s*-?\d+(?:\.\d+)?|'
-    r'-?\d+(?:\.\d+)?\s*(?:-|–|—|\bto\b)\s*-?\d+(?:\.\d+)?)'
+    r'((?:<=|<|>=|>|≤|≥)\s*-?\d+(?:[.,]\d+)*|'
+    r'-?\d+(?:[.,]\d+)*\s*(?:-|–|—|\bto\b)\s*-?\d+(?:[.,]\d+)*)'
     r'(?:\s+(\S.*))?$',
     caseSensitive: false,
   );
@@ -154,6 +148,10 @@ class ReportTextUtils {
     caseSensitive: false,
   );
 
+  static final RegExp _numericDateRegex = RegExp(
+    r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b',
+  );
+
   static String normalizeLookupLabel(String raw) =>
       raw.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
@@ -176,34 +174,28 @@ class ReportTextUtils {
     return false;
   }
 
+  static final RegExp _methodNameRegex = RegExp(
+    r'^(?:calculated|derived|estimated|photometry|photometric|colorimetric|enzymatic|immunoturbidimetry|turbidimetric|eclia|clia|elisa|hplc|cmia|ise|microscopy|westergren|electrical\s+impedance|flow\s+cytometry|hexokinase|jaffe|biuret|uricase|god-pod|modified|fully\s+automated|automated)$',
+    caseSensitive: false,
+  );
+
+  /// Whether [text] is nothing but the way a test was measured.
+  static bool isMethodName(String text) => _methodNameRegex.hasMatch(text);
+
   static bool isValidLabel(String label) {
     if (label.length < 2 || label.length > 80) return false;
     if (!RegExp(r'[A-Za-z]').hasMatch(label)) return false;
     if (isIgnoredNonDataLine('$label:')) return false;
     if (RegExp(r'^\d{1,2}[:/\-]\d{1,2}').hasMatch(label)) return false;
     if (flagTokenRegex.hasMatch(label)) return false;
+    if (_guidelineNoteRegex.hasMatch(label)) return false;
     return true;
   }
 
-  static double? parseFlexibleNumber(String raw) {
-    var s = raw.trim().replaceAll(' ', '');
-    if (s.isEmpty) return null;
-    if (s.contains(',') && s.contains('.')) {
-      s = s.replaceAll(',', '');
-    } else if (s.contains(',')) {
-      final parts = s.split(',');
-      if (parts.length == 2 &&
-          parts[1].length == 3 &&
-          RegExp(r'^[+-]?\d+$').hasMatch(parts[0])) {
-        s = parts.join();
-      } else if (parts.length == 2 && parts[1].length <= 2) {
-        s = s.replaceAll(',', '.');
-      } else {
-        s = s.replaceAll(',', '');
-      }
-    }
-    return double.tryParse(s);
-  }
+  static final RegExp _guidelineNoteRegex = RegExp(
+    r'^as\s+per\b',
+    caseSensitive: false,
+  );
 
   static bool looksLikeUnit(String text) {
     final trimmed = text.trim();
@@ -234,34 +226,6 @@ class ReportTextUtils {
     });
   }
 
-  static ({double? low, double? high})? parseReferenceRange(String raw) {
-    final cleaned = raw.trim();
-    if (cleaned.isEmpty) return null;
-
-    final between = _rangeBetweenRegex.firstMatch(cleaned);
-    if (between != null) {
-      final low = double.tryParse(between.group(1)!);
-      final high = double.tryParse(between.group(2)!);
-      if (low != null && high != null && low <= high) {
-        return (low: low, high: high);
-      }
-    }
-
-    final upper = _rangeUpperRegex.firstMatch(cleaned);
-    final lower = _rangeLowerRegex.firstMatch(cleaned);
-    if (upper != null && lower == null) {
-      return (low: null, high: parseFlexibleNumber(upper.group(1)!));
-    }
-    if (lower != null && upper == null) {
-      return (low: parseFlexibleNumber(lower.group(1)!), high: null);
-    }
-    // Combined cutoffs like "≥5.0 <5.0" encode undesirable vs. desirable upper bound.
-    if (upper != null && lower != null) {
-      return (low: null, high: parseFlexibleNumber(upper.group(1)!));
-    }
-    return null;
-  }
-
   static ({
     String remaining,
     double? refLow,
@@ -281,8 +245,8 @@ class ReportTextUtils {
     }
     final inner = bracketRange.group(1)!.trim();
     final cleanedInner = inner.replaceFirst(_refPrefixRegex, '').trim();
-    final parsedRange = parseReferenceRange(cleanedInner);
-    if (parsedRange == null) {
+    final parsedRange = ReferenceRangeReader.expression(cleanedInner);
+    if (!parsedRange.hasLimits) {
       return (
         remaining: working,
         refLow: null,
@@ -317,7 +281,7 @@ class ReportTextUtils {
   /// "Bio. Ref. Interval. :" followed by "Adults: 136-145 mmol/l", or a bare "98 - 107".
   /// [consumed] counts the lines that belong to the range, so they are not read as results.
   /// When multiple group lines are present (e.g. "Male : 65 - 175" and "Female : 50 - 170"),
-  /// delegates to [MultiLineRangeParser.parseReferenceClauses] using [patient] and [asOf].
+  /// delegates to [ReferenceRangeReader.readClauses] using [patient] and [asOf].
   static ({
     int consumed,
     double? low,
@@ -372,9 +336,9 @@ class ReportTextUtils {
       if (!hasHeading && rangeLines.length < 2) return null;
       final clauses = [
         for (final match in rangeLines)
-          ...MultiLineRangeParser.splitInlineText(match.group(0)!.trim()),
+          ...ReferenceRangeReader.splitInline(match.group(0)!.trim()),
       ];
-      final picked = MultiLineRangeParser.parseReferenceClauses(
+      final picked = ReferenceRangeReader.readClauses(
         clauses,
         patient: patient,
         asOf: asOf,
@@ -398,8 +362,8 @@ class ReportTextUtils {
         isAmbiguous: picked.isAmbiguous,
       );
     }
-    final range = parseReferenceRange(rangeLines.first.group(2)!);
-    if (range == null) return null;
+    final range = ReferenceRangeReader.expression(rangeLines.first.group(2)!);
+    if (!range.hasLimits) return null;
     return (
       consumed: consumed,
       low: range.low,
@@ -428,7 +392,34 @@ class ReportTextUtils {
     return stemFromFileName(fileName);
   }
 
-  static DateTime? extractReportDate(List<String> lines) {
+  /// The order that the unambiguous numeric dates in [documentLines] use, such
+  /// as day first for "25/12/2026". Returns [fallback] when there are none or
+  /// they disagree.
+  static NumericDateOrder numericDateOrderOf(
+    Iterable<String> documentLines, {
+    required NumericDateOrder fallback,
+  }) {
+    final orders = <NumericDateOrder>{};
+    for (final line in documentLines) {
+      for (final match in _numericDateRegex.allMatches(line)) {
+        final (:dayFirst, :monthFirst) = _numericDateReadings(match);
+        if (dayFirst != null && monthFirst == null) {
+          orders.add(NumericDateOrder.dayFirst);
+        } else if (monthFirst != null && dayFirst == null) {
+          orders.add(NumericDateOrder.monthFirst);
+        }
+      }
+    }
+    return orders.length == 1 ? orders.single : fallback;
+  }
+
+  /// The first date in the top [lines] of a report, with numeric dates read in
+  /// [dateOrder] unless only the other order gives a date up to [today].
+  static DateTime? extractReportDate(
+    List<String> lines, {
+    required NumericDateOrder dateOrder,
+    required DateTime today,
+  }) {
     final prioritized = <String>[];
     final fallback = <String>[];
 
@@ -441,13 +432,33 @@ class ReportTextUtils {
     }
 
     for (final line in [...prioritized, ...fallback]) {
-      final parsed = parseDateFromText(line);
+      final parsed = _parseDateFromText(
+        line,
+        dateOrder: dateOrder,
+        today: today,
+      );
       if (parsed != null) return parsed;
     }
     return null;
   }
 
-  static DateTime? parseDateFromText(String text) {
+  static ({DateTime? dayFirst, DateTime? monthFirst}) _numericDateReadings(
+    RegExpMatch match,
+  ) {
+    final a = int.parse(match.group(1)!);
+    final b = int.parse(match.group(2)!);
+    final year = int.parse(match.group(3)!);
+    return (
+      dayFirst: safeUtcDate(year, b, a),
+      monthFirst: safeUtcDate(year, a, b),
+    );
+  }
+
+  static DateTime? _parseDateFromText(
+    String text, {
+    required NumericDateOrder dateOrder,
+    required DateTime today,
+  }) {
     final iso = RegExp(r'\b(\d{4})-(\d{1,2})-(\d{1,2})\b').firstMatch(text);
     if (iso != null) {
       return safeUtcDate(
@@ -457,14 +468,17 @@ class ReportTextUtils {
       );
     }
 
-    final slash = RegExp(r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b')
-        .firstMatch(text);
-    if (slash != null) {
-      final a = int.parse(slash.group(1)!);
-      final b = int.parse(slash.group(2)!);
-      final year = int.parse(slash.group(3)!);
-      if (a > 12) return safeUtcDate(year, b, a);
-      return safeUtcDate(year, a, b);
+    final numeric = _numericDateRegex.firstMatch(text);
+    if (numeric != null) {
+      final (:dayFirst, :monthFirst) = _numericDateReadings(numeric);
+      final (preferred, other) = dateOrder == NumericDateOrder.dayFirst
+          ? (dayFirst, monthFirst)
+          : (monthFirst, dayFirst);
+      if (preferred == null || other == null) return preferred ?? other;
+      final lastDay = DateTime.utc(today.year, today.month, today.day);
+      return preferred.isAfter(lastDay) && !other.isAfter(lastDay)
+          ? other
+          : preferred;
     }
 
     const months = {
@@ -482,8 +496,9 @@ class ReportTextUtils {
       'dec': 12,
     };
 
-    final dmy = RegExp(r'\b(\d{1,2})[\s\-]([A-Za-z]{3})[a-z]*[\s,\-]+(\d{4})\b')
-        .firstMatch(text);
+    final dmy = RegExp(
+      r'\b(\d{1,2})[\s\-/]([A-Za-z]{3})[a-z]*[\s,\-/]+(\d{4})\b',
+    ).firstMatch(text);
     if (dmy != null) {
       final month = months[dmy.group(2)!.toLowerCase()];
       if (month != null) {

@@ -2,8 +2,10 @@ import 'package:equatable/equatable.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
+import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_catalog.dart';
+import 'package:phr/core/normalization/non_blood_loinc_codes.dart';
 import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/status_interpretation.dart';
@@ -211,13 +213,11 @@ class MetricNormalizer {
     final normUnit = unit != null
         ? UnitNormalizer.canonicalize(unit).toLowerCase().replaceAll(' ', '')
         : '';
-    final effectiveSpecimen =
-        specimen == Specimen.unknown &&
-            (normUnit == '/hpf' ||
-                normUnit == '/lpf' ||
-                cleanKey.startsWith('urine '))
+    final effectiveSpecimen = specimen != Specimen.unknown
+        ? specimen
+        : normUnit == '/hpf' || normUnit == '/lpf'
         ? Specimen.urine
-        : specimen;
+        : Specimen.namedIn(rawLabel);
 
     return resolveMetric(rawLabel, specimen: effectiveSpecimen) ??
         resolveMetric(cleanKey, specimen: effectiveSpecimen);
@@ -230,10 +230,21 @@ class MetricNormalizer {
     return defined == effective;
   }
 
+  static Specimen _specimenOf(FhirCodeableConcept concept, Specimen stated) {
+    if (stated != Specimen.unknown) return stated;
+    for (final coding in concept.coding) {
+      if (coding.system != loincSystem) continue;
+      final specimen = specimenForCode(coding.code);
+      if (specimen != Specimen.unknown) return specimen;
+    }
+    return Specimen.unknown;
+  }
+
   MetricDefinition? resolveCode(
     FhirCodeableConcept concept, {
     Specimen specimen = Specimen.unknown,
   }) {
+    specimen = _specimenOf(concept, specimen);
     for (final coding in concept.coding) {
       if (coding.system == loincSystem || coding.system == localMetricSystem) {
         final match = _byLoinc[coding.code.toLowerCase()];
@@ -281,14 +292,23 @@ class MetricNormalizer {
         to: def.canonicalUnit,
         molarMassGPerMol: def.molarMassGPerMol,
       );
-      if (viaUcum is! Success<double>) {
+      if (viaUcum is Success<double>) {
+        canonicalValue = viaUcum.value;
+      } else {
+        final viaRegistry = ClinicalMetadataRegistry.convertValue(
+          value: value,
+          fromUnit: fromUnit,
+          toUnit: toUnit,
+          code: def.loincCode,
+          name: def.canonicalName,
+        );
+        if (viaRegistry.compatible) return Success(viaRegistry.value);
         return Failure(
           ValidationFailure(
             'Unsupported source unit "$fromUnit" for ${def.canonicalName}.',
           ),
         );
       }
-      canonicalValue = viaUcum.value;
     }
 
     if (to == def.canonicalUnit) {
@@ -304,6 +324,14 @@ class MetricNormalizer {
       molarMassGPerMol: def.molarMassGPerMol,
     );
     if (viaUcum is Success<double>) return viaUcum;
+    final viaRegistry = ClinicalMetadataRegistry.convertValue(
+      value: value,
+      fromUnit: fromUnit,
+      toUnit: toUnit,
+      code: def.loincCode,
+      name: def.canonicalName,
+    );
+    if (viaRegistry.compatible) return Success(viaRegistry.value);
     return Failure(
       ValidationFailure(
         'Unsupported target unit "$toUnit" for ${def.canonicalName}.',
@@ -536,9 +564,9 @@ class MetricNormalizer {
       originalUnit: originalUnit,
       normalizationStatus: normalizationStatus,
       specimen: observation.specimen,
-      sectionPanel: const SectionClassifier()
-          .classify(observation.sectionHeading)
-          ?.panelName,
+      sectionPanel: const SectionClassifier().panelOf(
+        observation.sectionHeading,
+      ),
     );
   }
 

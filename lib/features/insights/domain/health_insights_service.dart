@@ -5,6 +5,7 @@ import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
 import 'package:phr/features/insights/domain/home_readings.dart';
+import 'package:phr/features/insights/domain/lab_series.dart';
 
 enum _DayRule { mean, sum, latest, sessions }
 
@@ -99,16 +100,12 @@ class HealthInsightsService {
       }
       all = (loaded as Success<List<IndexedObservation>>).value;
     }
-    final results = [
-      for (final item in all)
-        if (item.canonicalCode == canonicalCode &&
-            !HomeReadings.isHomeSource(
-              item.observation.provenance.sourceType,
-            ) &&
-            readingValue(item) != null &&
-            (onOrBefore == null || !readingTime(item).isAfter(onOrBefore)))
-          item,
-    ]..sort((a, b) => readingTime(a).compareTo(readingTime(b)));
+    final results = deduplicateLabSeriesForCode(
+      all,
+      canonicalCode,
+      onOrBefore: onOrBefore,
+      predicate: (item) => readingValue(item) != null,
+    );
     if (results.length < 2) return const Success(null);
     final previous = results[results.length - 2];
     final latest = results.last;

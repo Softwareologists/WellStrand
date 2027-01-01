@@ -6,17 +6,19 @@ import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/import/domain/section_annotator.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 
-/// Headless evaluator over the app's ParsingPipeline + MetricResolver.
+/// Headless evaluator over the app's ParsingPipeline, section step and
+/// MetricResolver.
 ///
 /// Supports either:
 ///   --benchmark-corpus tool/benchmark/corpus/real_digital_lab_reports.json
 /// OR:
-///   --pages data/synthetic/pages.jsonl --gold data/synthetic/reports.jsonl
+///   [--labels <json>] --pages data/synthetic/pages.jsonl --gold data/synthetic/reports.jsonl
 ///
 /// Writes one JSON line per report to `--out` with extracted observations,
 /// LOINC top-1/top-3 candidates, confidence, latency, and peak RSS.
@@ -91,6 +93,11 @@ Future<void> main(List<String> args) async {
       exitCode = 64;
       return;
     }
+    final labelsPath = opts['labels'];
+    final labelsByPage = labelsPath == null
+        ? const <String, dynamic>{}
+        : jsonDecode(File(labelsPath).readAsStringSync())
+              as Map<String, dynamic>;
     final pagesByDoc = <String, List<IngestedPdfPage>>{};
     final lines = File(pagesPath).readAsLinesSync();
     for (final line in lines) {
@@ -98,14 +105,23 @@ Future<void> main(List<String> args) async {
       final rec = jsonDecode(line) as Map<String, dynamic>;
       final docId = rec['doc_id'] as String;
       final rawBoxes = (rec['boxes'] as List<dynamic>? ?? const []);
+      final labels =
+          labelsByPage['$docId:${rec['page_number']}'] as List<dynamic>?;
       final blocks = [
-        for (final b in rawBoxes)
+        for (final (i, b) in rawBoxes.indexed)
           PdfTextBlock(
             text: (b as Map<String, dynamic>)['text'] as String,
             left: (b['left'] as num).toDouble(),
             top: (b['top'] as num).toDouble(),
             right: (b['right'] as num).toDouble(),
             bottom: (b['bottom'] as num).toDouble(),
+            label: switch (labels?[i]) {
+              [final int role, final num confidence] => WordLabel(
+                WordRole.values[role],
+                confidence.toDouble(),
+              ),
+              _ => null,
+            },
           ),
       ];
       pagesByDoc
@@ -181,7 +197,13 @@ Future<void> main(List<String> args) async {
       continue;
     }
 
-    final draft = (result as Success<ParsedReportDraft>).value;
+    final extracted = (result as Success<ParsedReportDraft>).value;
+    final draft = applySections(
+      extracted,
+      doc,
+      normalizer: normalizer,
+      knowledgeBase: kb,
+    );
     final serializedObs = <Map<String, dynamic>>[];
     for (final obs in draft.observations) {
       final outcome = resolver.resolve(
@@ -223,7 +245,6 @@ Future<void> main(List<String> args) async {
         'strategy_used': draft.strategyUsed.wireValue,
         'overall_confidence': draft.overallConfidence,
         'report_title': draft.reportTitle,
-        'vendor_name': draft.vendorName,
         'report_date': draft.reportDate?.toIso8601String(),
         'latency_ms': sw.elapsedMicroseconds / 1000.0,
         'page_count': doc.pages.length,

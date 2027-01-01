@@ -320,4 +320,86 @@ void main() {
       expect(restoredObs, hasLength(8));
     },
   );
+
+  test('QrTransferCodec rejects corrupted frame checksum and session mismatch without poisoning active transfer', () async {
+    final codec = QrTransferCodec(compressionCodec: HostZstdCompressionCodec());
+    const patient = FhirPatient(
+      id: 'p-codec',
+      displayName: 'Rohan',
+      provenance: SourceProvenance(
+        sourceType: RecordSourceType.manual,
+        sourceName: Brand.name,
+      ),
+    );
+    final obs = [
+      for (var i = 0; i < 18; i++)
+        FhirObservation(
+          id: 'obs-c-$i',
+          patientId: patient.id,
+          code: FhirCodeableConcept(
+            coding: [FhirCoding(system: 'http://loinc.org', code: '2345-$i')],
+            text: 'Biomarker Test Panel Item $i',
+          ),
+          effectiveDateTime: DateTime.utc(2026, 12, 1, 9, i),
+          valueQuantity: FhirQuantity(value: 80.0 + i, unit: 'mg/dL'),
+          provenance: const SourceProvenance(
+            sourceType: RecordSourceType.labPdf,
+            sourceName: 'Lab',
+          ),
+        ),
+    ];
+    final bundle = FhirBundle(
+      id: 'bundle-codec',
+      timestamp: DateTime.utc(2026, 12, 1),
+      entries: [patient, ...obs],
+    );
+    final packet = (await codec.encodeBundle(
+      bundle: bundle,
+      scope: ExportScope.latestSummary,
+      maxChunkBytes: 220,
+    ) as Success<QrTransferPacket>).value;
+    final reassembler = codec.createReassembler();
+    expect(
+      reassembler.ingestFrame(packet.frames[0].rawWireText).status,
+      QrFrameIngestStatus.accepted,
+    );
+
+    final parts = packet.frames[1].rawWireText.split('|');
+    parts[5] = (parts[5][0] == 'A' ? 'B' : 'A') + parts[5].substring(1);
+    final corrupted = reassembler.ingestFrame(parts.join('|'));
+    expect(corrupted.status, QrFrameIngestStatus.rejectedChecksumMismatch);
+    expect(corrupted.receivedCount, 1);
+
+    final otherPacket = (await codec.encodeBundle(
+      bundle: FhirBundle(
+        id: 'other-bundle',
+        timestamp: DateTime.utc(2026, 12, 2),
+        entries: const [
+          FhirPatient(
+            id: 'other-p',
+            displayName: 'Other',
+            provenance: SourceProvenance(
+              sourceType: RecordSourceType.manual,
+              sourceName: Brand.name,
+            ),
+          ),
+        ],
+      ),
+      scope: ExportScope.allRecords,
+    ) as Success<QrTransferPacket>).value;
+    final mismatch = reassembler.ingestFrame(
+      otherPacket.frames.first.rawWireText,
+    );
+    expect(mismatch.status, QrFrameIngestStatus.rejectedSessionMismatch);
+    expect(mismatch.receivedCount, 1);
+
+    for (var i = 1; i < packet.frames.length; i++) {
+      expect(
+        reassembler.ingestFrame(packet.frames[i].rawWireText).status,
+        QrFrameIngestStatus.accepted,
+      );
+    }
+    final assembled = await reassembler.assembleAndDecode();
+    expect((assembled as Success<FhirBundle>).value, equals(bundle));
+  });
 }

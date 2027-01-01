@@ -1,8 +1,18 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/features/explanations/domain/clinical_rules.dart';
+import 'package:phr/features/explanations/domain/facts_document.dart';
 
 enum Severity { critical, outside, nonActionable, normal, unknown }
 
 enum Direction { high, low, abnormal, normal }
+
+/// How much attention an out-of-range result needs next to the others, most
+/// first.
+enum DeviationRank {
+  /// At most half the lower limit or at least twice the upper limit.
+  farOutside,
+  outside,
+}
 
 enum NlgChangeDirection { up, down, same, newAbnormal, improvedToNormal }
 
@@ -288,7 +298,7 @@ class InRangeTrend {
     this.canonicalCode = '',
     this.points = const [],
     this.parsedRange = const ParsedRange(),
-    this.polarity = ClinicalPolarity.twoSided,
+    this.polarity = ClinicalPolarity.both,
     this.isHba1c = false,
   });
 
@@ -393,32 +403,20 @@ class Hba1cDiscordance {
   final bool exceedsMargin;
   final int? homeWindowDays;
 
-  factory Hba1cDiscordance.fromMap(Map<String, Object?> data) {
-    final win = (data['homeReadingsWindow'] ?? '').toString();
-    int? days;
-    if (win.isNotEmpty) {
-      for (final tok in win.split(RegExp(r'\s+'))) {
-        final parsed = int.tryParse(tok);
-        if (parsed != null) {
-          days = parsed;
-          break;
-        }
-      }
-    }
-    final pctRaw = (data['hba1cPercent'] ?? '').toString().trim();
+  factory Hba1cDiscordance.fromFact(Hba1cFact fact) {
+    final pctRaw = fact.percent.trim();
     final pct = pctRaw.endsWith('%')
         ? pctRaw.substring(0, pctRaw.length - 1).trim()
         : pctRaw;
     return Hba1cDiscordance(
       hba1cPercent: pct,
-      date: (data['date'] ?? '').toString(),
-      estimatedAverageGlucose: (data['estimatedAverageGlucose'] ?? '')
-          .toString(),
-      homeAverageGlucose: (data['homeAverageGlucose'] ?? '').toString(),
-      glucoseUnit: (data['glucoseUnit'] ?? '').toString(),
-      homeReadingsWindow: win,
-      exceedsMargin: data['exceedsMargin'] != false,
-      homeWindowDays: days,
+      date: formatFactDate(fact.date),
+      estimatedAverageGlucose: fact.estimatedAverageGlucose,
+      homeAverageGlucose: fact.homeAverageGlucose,
+      glucoseUnit: fact.glucoseUnit,
+      homeReadingsWindow: '90 days before',
+      exceedsMargin: fact.exceedsMargin,
+      homeWindowDays: 90,
     );
   }
 }
@@ -490,10 +488,12 @@ class NormalizedObservation {
     this.isBloodGlucose = false,
     this.cbcLineage = CbcLineage.none,
     this.parsedRange = const ParsedRange(),
-    this.polarity = ClinicalPolarity.twoSided,
+    this.polarity = ClinicalPolarity.both,
     this.trajectory = TrajectoryKind.none,
     this.urineAnalyteKind = UrineAnalyteKind.none,
     this.qualitativeGrade = QualitativeGradeKind.none,
+    this.deviation = DeviationRank.outside,
+    this.previousDeviation = DeviationRank.outside,
   });
 
   final String name;
@@ -529,6 +529,8 @@ class NormalizedObservation {
   final TrajectoryKind trajectory;
   final UrineAnalyteKind urineAnalyteKind;
   final QualitativeGradeKind qualitativeGrade;
+  final DeviationRank deviation;
+  final DeviationRank previousDeviation;
 }
 
 class ReportContentPlan {
@@ -557,6 +559,27 @@ class ReportContentPlan {
   final List<NormalizedObservation> notableInRangeShifts;
 }
 
+/// What a visit summary may say about the labs it raises no question about.
+enum VisitLabState {
+  /// Every numeric result from the period is in range.
+  steady,
+
+  /// Results are outside their range only on a side that needs no action.
+  nonUrgent,
+
+  /// An out-of-range result is too recent for a question to ask for a retest.
+  outsideNotDue,
+
+  /// An out-of-range result has a newer one from after the period.
+  retestedLater,
+
+  /// A numeric result from the period has no range to compare with.
+  unranged,
+
+  /// The period has no lab results.
+  none,
+}
+
 class VisitContentPlan {
   const VisitContentPlan({
     required this.criticalChanges,
@@ -567,7 +590,7 @@ class VisitContentPlan {
     this.hba1c,
     this.betweenVisits = const [],
     this.gaps = const [],
-    this.hasNonActionableOnlyLabs = false,
+    this.labState = VisitLabState.none,
   });
 
   final List<NormalizedObservation> criticalChanges;
@@ -578,7 +601,7 @@ class VisitContentPlan {
   final Hba1cDiscordance? hba1c;
   final List<BetweenVisitMetric> betweenVisits;
   final List<TrackingGap> gaps;
-  final bool hasNonActionableOnlyLabs;
+  final VisitLabState labState;
 }
 
 class AroundContextGroup {
@@ -720,7 +743,6 @@ class ReportMicroPlan {
     this.notableInRangeShifts = const [],
     this.aroundGroups = const [],
     this.hasExtraCriticalAreas = false,
-    this.hasOtherOutsideInSameArea = false,
     this.summaryKind = ReportSummaryKind.allNormal,
     this.seed = 0,
   });
@@ -741,7 +763,6 @@ class ReportMicroPlan {
   final List<NormalizedObservation> notableInRangeShifts;
   final List<AroundContextGroup> aroundGroups;
   final bool hasExtraCriticalAreas;
-  final bool hasOtherOutsideInSameArea;
   final ReportSummaryKind summaryKind;
   final int seed;
 }
@@ -767,8 +788,7 @@ class VisitMicroPlan {
     this.hasExtraCriticalAreas = false,
     this.hasHba1cDiscordance = false,
     this.hasSalientHomeChange = false,
-    this.hasNonActionableOnlyLabs = false,
-    this.hasNoLabs = false,
+    this.labState = VisitLabState.none,
     this.summaryKind = VisitSummaryKind.quiet,
     this.seed = 0,
     this.homeChangeSummaryKind = HomeChangeSummaryKind.none,
@@ -786,8 +806,7 @@ class VisitMicroPlan {
   final bool hasExtraCriticalAreas;
   final bool hasHba1cDiscordance;
   final bool hasSalientHomeChange;
-  final bool hasNonActionableOnlyLabs;
-  final bool hasNoLabs;
+  final VisitLabState labState;
   final VisitSummaryKind summaryKind;
   final int seed;
   final HomeChangeSummaryKind homeChangeSummaryKind;

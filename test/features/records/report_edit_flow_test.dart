@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,6 +9,7 @@ import 'package:phr/core/fhir/drift_fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_port_providers.dart';
 import 'package:phr/core/fhir/fhir_providers.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
+import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/match_rule_providers.dart';
@@ -42,6 +44,7 @@ void main() {
   late MatchRuleService matchRuleService;
   late String profileId;
   const reportId = 'rep-flow-edit';
+  late String attachmentSha;
 
   setUpAll(verifyHostSqlCipher);
 
@@ -90,6 +93,11 @@ void main() {
       sourceName: 'City Lab',
     );
     final reportDate = DateTime.utc(2026, 11, 20);
+    final attachment = await blobStore.put(
+      bytes: Uint8List.fromList('%PDF-1.4'.codeUnits),
+      mimeType: 'application/pdf',
+    );
+    attachmentSha = (attachment as Success<StoredAttachmentMeta>).value.sha256;
     await fhirRepo.saveDiagnosticReport(
       report: FhirDiagnosticReport(
         id: reportId,
@@ -97,6 +105,7 @@ void main() {
         title: 'Initial Blood Panel',
         effectiveDateTime: reportDate,
         observationIds: const ['obs-1'],
+        attachmentSha256: attachmentSha,
         provenance: provenance,
       ),
       observations: [
@@ -109,7 +118,7 @@ void main() {
           referenceRange: const [
             FhirReferenceRange(
               low: FhirQuantity(value: 0.4, unit: 'uIU/mL'),
-              high: FhirQuantity(value: 4.0, unit: 'uIU/mL'),
+              high: FhirQuantity(value: 3.0, unit: 'uIU/mL'),
             ),
           ],
           provenance: provenance,
@@ -168,6 +177,7 @@ void main() {
         find.byKey(const ValueKey('report_edit_title_field')),
         'Corrected Thyroid Panel',
       );
+      expect(find.byType(TextFormField), findsOneWidget);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('edit_obs_obs-1')));
@@ -214,6 +224,15 @@ void main() {
       expect(updatedCallbackCount, 1);
       expect(find.text('Corrected Thyroid Panel'), findsOneWidget);
       expect(find.text('Free T4'), findsOneWidget);
+
+      final saved = (await fhirRepo.getReportWithObservations(
+        reportId,
+        profileId: profileId,
+      ) as Success<ReportWithObservations?>).value!;
+      final edited = saved.observations.single;
+      expect(edited.observation.valueQuantity!.value, 3.5);
+      expect(edited.interpretation, ObservationInterpretation.high);
+      expect(saved.report.attachmentSha256, attachmentSha);
     },
   );
 }

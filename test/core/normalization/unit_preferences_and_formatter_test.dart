@@ -123,6 +123,11 @@ void main() {
         defaultSystem: UnitSystem.conventional,
       ),
     );
+    expect([1.015, 1.0, 5.5506].map(formatter.formatNumber), [
+      '1.015',
+      '1',
+      '5.55',
+    ]);
     expect(convFormatted.displayUnit, equals('mg/dL'));
     expect(convFormatted.formattedValue, equals('110'));
     expect(convFormatted.wasConverted, isTrue);
@@ -159,5 +164,31 @@ void main() {
     );
     expect(unconvFormatted.isUnconvertible, isTrue);
     expect(unconvFormatted.formattedValueWithUnit, equals('104 mg%'));
+
+    final censoredIndexed = IndexedObservation(
+      observation: FhirObservation(
+        id: 'obs-3',
+        patientId: 'p1',
+        code: const FhirCodeableConcept(text: 'eGFR'),
+        effectiveDateTime: DateTime.utc(2026, 4, 3),
+        valueString: '<15',
+        referenceRange: const [FhirReferenceRange(text: '>=60 mL/min/1.73m2')],
+        provenance: provenance,
+      ),
+      canonicalCode: '33914-3',
+      canonicalDisplayName: 'eGFR',
+      normalizationStatus: ValueNormalizationStatus.qualitative,
+    );
+    final censoredFormatted = formatter.formatIndexedObservation(
+      censoredIndexed,
+      preferences: const UnitPreferences(
+        defaultSystem: UnitSystem.conventional,
+      ),
+    );
+    expect(censoredFormatted.isQualitative, isTrue);
+    expect(censoredFormatted.isCensoredNumeric, isTrue);
+    expect(censoredFormatted.displayValue, isNull);
+    expect(censoredFormatted.displayUnit, 'mL/min/1.73m2');
+    expect(censoredFormatted.displayRangeText, '>=60 mL/min/1.73m2');
   });
 }

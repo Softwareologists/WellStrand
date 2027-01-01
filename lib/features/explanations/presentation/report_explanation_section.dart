@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/core/theme/design_tokens.dart';
 import 'package:phr/core/widgets/clinical_status_badge.dart';
 import 'package:phr/core/widgets/segmented_list_group.dart';
@@ -9,6 +8,7 @@ import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/template_summary.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
+import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
 
 const int _initialHighlightCount = 2;
 
@@ -32,6 +32,15 @@ class ReportExplanationSection extends ConsumerStatefulWidget {
 class _ReportExplanationSectionState
     extends ConsumerState<ReportExplanationSection> {
   bool _showAllHighlights = false;
+
+  @override
+  void didUpdateWidget(ReportExplanationSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reportId != widget.reportId ||
+        oldWidget.profileId != widget.profileId) {
+      _showAllHighlights = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -266,11 +275,13 @@ class _SummarySignalPill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: colors.onSurfaceVariant),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],

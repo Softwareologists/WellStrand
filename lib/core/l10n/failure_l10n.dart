@@ -77,6 +77,8 @@ extension AppFailureL10nX on AppFailure {
         l10n.failureImportActiveProfileRequired,
       AppFailureCode.importReportTitleRequired =>
         l10n.failureImportReportTitleRequired,
+      AppFailureCode.importReportDateRequired =>
+        l10n.failureImportReportDateRequired,
       AppFailureCode.importAtLeastOneResult =>
         l10n.failureImportAtLeastOneResult,
       AppFailureCode.importTestNameRequired =>

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -29,8 +30,17 @@ import 'package:phr/features/profiles/domain/profile_models.dart';
 import 'package:phr/features/profiles/domain/profile_service.dart';
 import 'package:phr/features/profiles/presentation/profiles_controller.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
+import 'package:phr/core/health_sync/drift_health_sync_state_store.dart';
+import 'package:phr/core/health_sync/health_data_type_registry.dart';
+import 'package:phr/core/health_sync/health_platform.dart';
+import 'package:phr/core/health_sync/health_sync_orchestrator.dart';
+import 'package:phr/core/health_sync/health_sync_preferences.dart';
+import 'package:phr/core/health_sync/health_sync_state_store.dart';
 import 'package:phr/features/records/domain/report_deletion_service.dart';
 import 'package:phr/features/records/presentation/records_controller.dart';
+
+import '../../support/fake_health_platform_adapter.dart';
+
 import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart' as pw_pdf;
 import 'package:pdf/widgets.dart' as pw;
@@ -301,6 +311,9 @@ void main() {
       expect(find.text('SEPTEMBER 2026'), findsOneWidget);
       expect(find.text('PDF'), findsNothing);
       expect(find.text('Lab PDF'), findsNWidgets(3));
+      expect(find.textContaining('Diagnostics'), findsNothing);
+      expect(find.textContaining('PathLabs'), findsNothing);
+      expect(find.textContaining('Omron Connect'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('records_search_field')),
@@ -783,6 +796,136 @@ void main() {
 
     expect(find.text('Diabetes Panel'), findsOneWidget);
     expect(find.text('HbA1c and home glucose'), findsNothing);
+  });
+
+  test('ReportDeletionService preserves shared PDFs, removes unreferenced PDFs, counts export ledger, handles unreadable ledger, and queues failed platform deletes', () async {
+    final localDir = await Directory.systemTemp.createTemp('phr_del_mig_');
+    addTearDown(() async {
+      if (await localDir.exists()) await localDir.delete(recursive: true);
+    });
+    final localDb = AppDatabase(
+      await openEncryptedExecutor(
+        file: File(p.join(localDir.path, 'del.db')),
+        passphrase: 'del-test-passphrase',
+        runInBackground: false,
+      ),
+    );
+    addTearDown(localDb.close);
+    final repo = DriftFhirRecordRepository(
+      db: localDb,
+      payloadCodec: CompressedPayloadCodec(HostZstdCompressionCodec()),
+      normalizer: MetricNormalizer(),
+    );
+    final attachments = AttachmentBlobStore(
+      localDb,
+      HostZstdCompressionCodec(),
+    );
+    final syncStore = DriftHealthSyncStateStore(localDb);
+    final healthAdapter = FakeHealthPlatformAdapter();
+    final deletionService = ReportDeletionService(
+      recordRepository: repo,
+      attachmentStore: attachments,
+      platformCopies: (
+        orchestrator: HealthSyncOrchestrator(
+          registry: HealthDataTypeRegistry.standard(),
+          repository: repo,
+          store: syncStore,
+          preferences: HealthSyncPreferencesRepository(syncStore),
+          normalizer: MetricNormalizer(),
+        ),
+        adapter: healthAdapter,
+      ),
+    );
+    const prov = SourceProvenance(
+      sourceType: RecordSourceType.labPdf,
+      sourceName: 'Delete Lab',
+    );
+    await repo.savePatient(
+      const FhirPatient(id: 'pa', displayName: 'A', provenance: prov),
+    );
+    final sha = (await attachments.put(
+      bytes: Uint8List.fromList(utf8.encode('%PDF-1.4 shared pdf')),
+      mimeType: 'application/pdf',
+    ) as Success<StoredAttachmentMeta>).value.sha256;
+
+    Future<void> saveRep(String id, int results) => repo.saveDiagnosticReport(
+      report: FhirDiagnosticReport(
+        id: id,
+        patientId: 'pa',
+        title: 'Metabolic Panel',
+        effectiveDateTime: DateTime.utc(2026, 5, 2),
+        observationIds: [for (var i = 0; i < results; i++) '$id-obs-$i'],
+        attachmentSha256: sha,
+        provenance: prov,
+      ),
+      observations: [
+        for (var i = 0; i < results; i++)
+          FhirObservation(
+            id: '$id-obs-$i',
+            patientId: 'pa',
+            code: const FhirCodeableConcept(
+              coding: [FhirCoding(system: 'http://loinc.org', code: '2345-7')],
+              text: 'Glucose',
+            ),
+            effectiveDateTime: DateTime.utc(2026, 5, 2),
+            valueQuantity: FhirQuantity(value: 90.0 + i, unit: 'mg/dL'),
+            provenance: prov,
+          ),
+      ],
+    );
+
+    await saveRep('rep-1', 2);
+    await saveRep('rep-2', 1);
+
+    await syncStore.write(
+      HealthSyncKeys.exportLedger(
+        'pa',
+        HealthPlatform.healthConnect,
+        'BloodGlucose',
+      ),
+      jsonEncode(['rep-1-obs-0', 'rep-1-obs-1']),
+    );
+    final preview = (await deletionService.preview(
+      profileId: 'pa',
+      reportId: 'rep-1',
+    ) as Success<ReportDeletionPreview>).value;
+    expect(preview.platformCopies, 2);
+
+    healthAdapter.failDeletes = true;
+    final outcome = (await deletionService.delete(
+      profileId: 'pa',
+      reportId: 'rep-1',
+    ) as Success<ReportDeletionOutcome>).value;
+    expect(outcome.platformCopiesQueued, 2);
+    expect(outcome.platformCopiesDeleted, 0);
+    expect(
+      (await attachments.getMetadata(
+        sha,
+      ) as Success<StoredAttachmentMeta?>).value,
+      isNotNull,
+    );
+
+    await syncStore.write(
+      HealthSyncKeys.exportLedger(
+        'pa',
+        HealthPlatform.healthConnect,
+        'BloodGlucose',
+      ),
+      'not json',
+    );
+    final fallbackPreview = (await deletionService.preview(
+      profileId: 'pa',
+      reportId: 'rep-2',
+    ) as Success<ReportDeletionPreview>).value;
+    expect(fallbackPreview.platformCopies, 0);
+
+    await deletionService.delete(profileId: 'pa', reportId: 'rep-2');
+    expect(
+      (await attachments.getMetadata(
+        sha,
+      ) as Success<StoredAttachmentMeta?>).value,
+      isNull,
+    );
   });
 }
 

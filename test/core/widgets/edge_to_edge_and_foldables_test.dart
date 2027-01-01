@@ -188,7 +188,6 @@ const _sampleObsDraft = ExtractedObservationDraft(
 
 const _sampleDraft = ParsedReportDraft(
   reportTitle: 'Metabolic Panel',
-  vendorName: 'Lab A',
   observations: [_sampleObsDraft],
   strategyUsed: ExtractionStrategy.heuristic,
   overallConfidence: 0.6,

@@ -41,7 +41,7 @@ class DriftLayoutTemplateRepository implements LayoutTemplateRepository {
     try {
       final rows = await (_db.select(
         _db.layoutTemplates,
-      )..orderBy([(t) => OrderingTerm.desc(t.updatedAt)])).get();
+      )..orderBy([(t) => OrderingTerm.asc(t.rowId)])).get();
       final vendors = <VendorLayoutTemplates>[];
       for (final row in rows) {
         final decoded = await _decodeRow(row);
@@ -64,7 +64,6 @@ class DriftLayoutTemplateRepository implements LayoutTemplateRepository {
   @override
   Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
     required String vendorSignature,
-    required String vendorName,
     required List<LearnedPageTemplate> pageTemplates,
     Map<String, LearnedLabelRule> labelRules = const {},
     DateTime? updatedAt,
@@ -87,9 +86,6 @@ class DriftLayoutTemplateRepository implements LayoutTemplateRepository {
             (existingResult as Success<VendorLayoutTemplates?>).value;
         final vendorKey = LayoutFingerprinter.computeVendorKey(vendorSignature);
         final now = (updatedAt ?? DateTime.now()).toUtc();
-        final resolvedVendorName = vendorName.trim().isNotEmpty
-            ? vendorName.trim()
-            : (existing?.vendorName ?? 'Unknown Lab');
 
         final Map<String, LearnedPageTemplate> mergedPages;
         if (existing == null) {
@@ -115,7 +111,6 @@ class DriftLayoutTemplateRepository implements LayoutTemplateRepository {
         final mergedVendor = VendorLayoutTemplates(
           id: existing?.id ?? 'vnd-${vendorKey.substring(0, 16)}',
           vendorSignature: vendorSignature,
-          vendorName: resolvedVendorName,
           vendorKey: vendorKey,
           pageTemplates: mergedPages,
           labelRules: existing == null
@@ -223,7 +218,6 @@ class DriftLayoutTemplateRepository implements LayoutTemplateRepository {
         .insertOnConflictUpdate(
           LayoutTemplatesCompanion.insert(
             id: vendor.id,
-            vendorName: vendor.vendorName,
             layoutHash: vendor.vendorKey,
             templatePayload: compressedBytes,
             confirmedCount: Value(vendor.confirmedCount),
@@ -239,7 +233,6 @@ class DriftLayoutTemplateRepository implements LayoutTemplateRepository {
       success: (payload) => Success(
         VendorLayoutTemplates.fromStorageRow(
           id: row.id,
-          vendorName: row.vendorName,
           vendorKey: row.layoutHash,
           confirmedCount: row.confirmedCount,
           updatedAt: DateTime.fromMillisecondsSinceEpoch(

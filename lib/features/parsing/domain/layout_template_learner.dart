@@ -1,5 +1,6 @@
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
@@ -135,13 +136,8 @@ class LayoutTemplateLearner {
       );
     }
 
-    final vendorName = confirmedDraft.vendorName.trim().isNotEmpty
-        ? confirmedDraft.vendorName.trim()
-        : 'Unknown Lab';
-
     return repository.upsertVendorPageTemplates(
       vendorSignature: vendorSignature,
-      vendorName: vendorName,
       pageTemplates: learnedPages,
       labelRules: labelRules,
       updatedAt: now,
@@ -327,8 +323,8 @@ class LayoutTemplateLearner {
                 LayoutFingerprinter.normalizeLabel(obs.rawReferenceText!);
         var matchesNumericRef = false;
         if (!matchesRawRef && (obs.refLow != null || obs.refHigh != null)) {
-          final parsedRange = ReportTextUtils.parseReferenceRange(cleaned);
-          if (parsedRange != null &&
+          final parsedRange = ReferenceRangeReader.expression(cleaned);
+          if (parsedRange.hasLimits &&
               parsedRange.low == obs.refLow &&
               parsedRange.high == obs.refHigh) {
             matchesNumericRef = true;

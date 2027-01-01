@@ -120,6 +120,16 @@
     "file": "pdfium_zlib.txt"
   },
   {
+    "package": "ONNX Runtime",
+    "title": "ONNX Runtime 1.28.0",
+    "file": "onnxruntime.txt"
+  },
+  {
+    "package": "bge-micro-v2",
+    "title": "bge-micro-v2, the base of the bundled test name model",
+    "file": "bge-micro-v2.txt"
+  },
+  {
     "package": "Android libraries",
     "file": "android.txt"
   },

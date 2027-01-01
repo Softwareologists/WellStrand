@@ -41,7 +41,6 @@ Map<String, Object?> encodePendingImportDraftState(
     },
     'draft': {
       'reportTitle': draft.reportTitle,
-      'vendorName': draft.vendorName,
       'reportDate': draft.reportDate?.toUtc().toIso8601String(),
       'strategyUsed': draft.strategyUsed.wireValue,
       'overallConfidence': draft.overallConfidence,
@@ -92,7 +91,6 @@ PendingImportDraftState decodePendingImportDraftState(
     undoSnapshots: undoSnapshots,
     draft: ParsedReportDraft(
       reportTitle: _requireString(draftMap, 'reportTitle'),
-      vendorName: _requireString(draftMap, 'vendorName'),
       reportDate: reportDate,
       strategyUsed: strategy,
       overallConfidence: _requireDouble(draftMap, 'overallConfidence'),

@@ -27,6 +27,7 @@ import 'package:phr/features/backup/presentation/auto_backup_controller.dart';
 import 'package:phr/features/backup/presentation/backup_controller.dart';
 import 'package:phr/features/explanations/data/explanations_providers.dart';
 import 'package:phr/features/explanations/presentation/explanations_controller.dart';
+import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
 import 'package:phr/features/health_sync/data/health_sync_providers.dart';
 import 'package:phr/features/health_sync/presentation/health_sync_controller.dart';
 import 'package:phr/features/import/data/import_providers.dart';
@@ -115,6 +116,9 @@ Future<List<Override>> createAppOverrides() async {
     ),
     visitPdfRendererPortProvider.overrideWith(
       (ref) => ref.watch(visitPdfRendererProvider),
+    ),
+    visitNarrativeStringsPortProvider.overrideWithValue(
+      L10nNarrativeStrings.new,
     ),
     pdfRetentionRepositoryPortProvider.overrideWith(
       (ref) => ref.watch(pdfRetentionSettingsRepositoryProvider),

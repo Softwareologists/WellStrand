@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/l10n/l10n.dart';
-import 'package:phr/core/l10n/l10n_narrative_strings.dart';
 import 'package:phr/core/l10n/l10n_pdf_strings.dart';
 import 'package:phr/core/normalization/unit_display.dart';
 import 'package:phr/core/theme/design_tokens.dart';
@@ -93,12 +92,12 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
     super.didChangeDependencies();
     final l10n = context.l10n;
     if (_appliedTemplateLocale == l10n.localeName) return;
-    final wasNull = _appliedTemplateLocale == null;
     _appliedTemplateLocale = l10n.localeName;
-    if (wasNull && l10n.localeName == 'en') return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _controller.refreshTemplateLanguage(L10nNarrativeStrings(l10n));
+      _controller.refreshTemplateLanguage(
+        ref.read(visitNarrativeStringsPortProvider)(l10n),
+      );
     });
   }
 
@@ -144,7 +143,7 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
     if (picked != null && mounted) {
       await _controller.setPeriod(
         TimeRange(start: picked.start, end: picked.end),
-        strings: L10nNarrativeStrings(context.l10n),
+        strings: ref.read(visitNarrativeStringsPortProvider)(context.l10n),
       );
     }
   }
@@ -197,15 +196,22 @@ class _VisitBodyState extends ConsumerState<_VisitBody> {
         gap,
         _SavedVisits(
           state: state,
-          onOpen: (visit) =>
-              _controller.openSaved(visit, strings: L10nNarrativeStrings(l10n)),
-          onNew: () =>
-              _controller.startNewVisit(strings: L10nNarrativeStrings(l10n)),
+          onOpen: (visit) => _controller.openSaved(
+            visit,
+            strings: ref.read(visitNarrativeStringsPortProvider)(l10n),
+          ),
+          onNew: () => _controller.startNewVisit(
+            strings: ref.read(visitNarrativeStringsPortProvider)(l10n),
+          ),
         ),
       ],
       if (state.facts.changes.isNotEmpty) ...[
         gap,
-        _ChangesSection(changes: state.facts.changes),
+        _ChangesSection(
+          visitId: state.visitId,
+          period: state.period,
+          changes: state.facts.changes,
+        ),
       ],
       if (state.facts.betweenVisits.isNotEmpty ||
           state.facts.gaps.isNotEmpty) ...[
@@ -495,11 +501,13 @@ class _SummaryCountPill extends StatelessWidget {
         children: [
           Icon(icon, size: 14, color: colors.onSurfaceVariant),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: colors.onSurfaceVariant,
-              fontFeatures: const [FontFeature.tabularFigures()],
+          Flexible(
+            child: Text(
+              label,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: colors.onSurfaceVariant,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
           ),
         ],
@@ -726,8 +734,14 @@ String _dateSpan(DateTime from, DateTime to, {String? locale}) {
 }
 
 class _ChangesSection extends StatefulWidget {
-  const _ChangesSection({required this.changes});
+  const _ChangesSection({
+    required this.visitId,
+    required this.period,
+    required this.changes,
+  });
 
+  final String visitId;
+  final TimeRange period;
   final List<VisitTestChange> changes;
 
   @override
@@ -736,6 +750,15 @@ class _ChangesSection extends StatefulWidget {
 
 class _ChangesSectionState extends State<_ChangesSection> {
   bool _showAll = false;
+
+  @override
+  void didUpdateWidget(_ChangesSection oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.visitId != widget.visitId ||
+        oldWidget.period != widget.period) {
+      _showAll = false;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -851,11 +874,11 @@ class _BetweenVisitsSection extends StatelessWidget {
 
   final VisitFacts facts;
 
-  String _support(AppLocalizations l10n, Map<String, Object?> m) {
-    final days = l10n.visitPrepDayCount((m['days'] as num).toInt());
-    final range = '${m['min']}' == '${m['max']}'
+  String _support(AppLocalizations l10n, BetweenVisitFact m) {
+    final days = l10n.visitPrepDayCount(m.days);
+    final range = m.min == m.max
         ? l10n.visitPrepSameEveryDay
-        : '${m['min']}–${m['max']}';
+        : '${m.min}–${m.max}';
     return '$range · $days';
   }
 
@@ -884,17 +907,15 @@ class _BetweenVisitsSection extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            '${m['metric']}',
+                            m.metric,
                             style: theme.textTheme.titleSmall,
                           ),
                         ),
                         const SizedBox(width: 8),
                         Text(
                           visitValueWithUnit(
-                            m['average'],
-                            m['unit'] == null
-                                ? null
-                                : humanizeUnits('${m['unit']}'),
+                            m.average,
+                            m.unit.isEmpty ? null : humanizeUnits(m.unit),
                           ),
                           style: theme.textTheme.titleMedium?.copyWith(
                             fontFeatures: const [FontFeature.tabularFigures()],

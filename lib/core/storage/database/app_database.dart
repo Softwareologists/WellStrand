@@ -1,4 +1,5 @@
 import 'package:drift/drift.dart';
+import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/storage/database/tables.dart';
 
 part 'app_database.g.dart';
@@ -20,7 +21,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -69,6 +70,18 @@ class AppDatabase extends _$AppDatabase {
       }
       if (from < 7) {
         await m.createTable(pendingImports);
+      }
+      if (from < 8) {
+        await m.dropColumn(layoutTemplates, 'vendor_name');
+        for (final table in ['reports', 'observations_index']) {
+          await customStatement(
+            'UPDATE $table SET source_name = ? WHERE source_type = ?;',
+            [
+              SourceProvenance.labPdfSourceName,
+              RecordSourceType.labPdf.wireValue,
+            ],
+          );
+        }
       }
     },
     beforeOpen: (details) async {

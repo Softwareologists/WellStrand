@@ -40,7 +40,6 @@ class EditableReportDraft extends Equatable {
 
   EditableReportDraft copyWith({
     String? title,
-    String? sourceName,
     RecordSourceType? sourceType,
     DateTime? effectiveDateTime,
     String? attachmentSha256,
@@ -51,7 +50,7 @@ class EditableReportDraft extends Equatable {
       reportId: reportId,
       profileId: profileId,
       title: title ?? this.title,
-      sourceName: sourceName ?? this.sourceName,
+      sourceName: sourceName,
       sourceType: sourceType ?? this.sourceType,
       effectiveDateTime: effectiveDateTime ?? this.effectiveDateTime,
       attachmentSha256: attachmentSha256 ?? this.attachmentSha256,
@@ -520,12 +519,9 @@ class ReportEditService {
       }
     }
 
-    final sourceName = draft.sourceName.trim().isEmpty
-        ? 'Lab Report'
-        : draft.sourceName.trim();
     final provenance = SourceProvenance(
       sourceType: draft.sourceType,
-      sourceName: sourceName,
+      sourceName: draft.sourceName,
     );
     final effectiveDate = draft.effectiveDateTime.toUtc();
     final stamp = DateTime.now().toUtc().microsecondsSinceEpoch;

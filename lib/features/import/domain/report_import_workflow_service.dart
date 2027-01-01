@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
+
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -10,7 +12,6 @@ import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
-import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
@@ -30,7 +31,7 @@ import 'package:phr/features/parsing/domain/loinc_alias_fast_path.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 
@@ -60,8 +61,6 @@ class ReportImportWorkflowService {
   final Future<HybridLoincService?> Function()? hybridLoincService;
 
   static const double _hybridAutoMatchMargin = 1.5;
-
-  static const specimenUnclearReason = 'Specimen unclear';
 
   static const rememberedRangeReason = 'Range from your earlier entry';
 
@@ -122,8 +121,18 @@ class ReportImportWorkflowService {
     final skipsScannedPages =
         effectiveDocument.hasScannedPages && !canReadScannedPages;
 
-    final extracted = await parsingPipeline.extract(
+    final (kb, bundle) = await (_loadKnowledgeBase(), _loadMlBundle()).wait;
+    final labelled = await bundle?.pageLabeler?.label(
       effectiveDocument,
+      skippedPages: {
+        for (final page in document.pages)
+          if (page.isLikelyScanned) page.pageNumber,
+      },
+    );
+    final readDocument = labelled ?? effectiveDocument;
+
+    final extracted = await parsingPipeline.extract(
+      readDocument,
       patient: patient,
     );
     if (extracted is Failure<ParsedReportDraft>) {
@@ -133,9 +142,8 @@ class ReportImportWorkflowService {
             : extracted.error,
       );
     }
-    final (kb, bundle) = await (_loadKnowledgeBase(), _loadMlBundle()).wait;
     var draft = await _finalizeDraft(
-      document: effectiveDocument,
+      document: readDocument,
       rawDraft: (extracted as Success<ParsedReportDraft>).value,
       kb: kb,
       skipsScannedPages: skipsScannedPages,
@@ -246,7 +254,13 @@ class ReportImportWorkflowService {
       draft: rawDraft,
       reason: rememberedRangeReason,
     );
-    final sectioned = _applySections(withRanges, document, kb);
+    final sectioned = applySections(
+      withRanges,
+      document,
+      normalizer: metricNormalizer,
+      knowledgeBase: kb,
+      summaryPages: _summaryHeadingPages(document),
+    );
     final matched = await _applyMatching(sectioned, kb, mlBundle: mlBundle);
     var audited = _auditDraftUnits(matched.draft);
     if (mlBundle != null) {
@@ -280,76 +294,6 @@ class ReportImportWorkflowService {
         : audited.copyWith(
             warnings: [...leadingWarnings, ...extractorWarnings],
           );
-  }
-
-  /// Gives every row the specimen of its printed section and re-resolves rows
-  /// whose catalog metric belongs to another specimen. In a report that mixes
-  /// specimens, a row outside any section whose name LOINC knows for several
-  /// specimens is flagged for review.
-  ParsedReportDraft _applySections(
-    ParsedReportDraft draft,
-    IngestedPdfDocument document,
-    LoincKnowledgeBase? knowledgeBase,
-  ) {
-    const classifier = SectionClassifier();
-    final annotated = annotateSections(
-      draft,
-      document,
-      classifier: classifier,
-      skipCarryPages: _summaryHeadingPages(document),
-    );
-    final rows = [
-      for (final obs in annotated.observations)
-        obs.copyWith(
-          specimen:
-              classifier.classify(obs.sectionHeading)?.specimen ?? obs.specimen,
-        ),
-    ];
-    final mixesSpecimens = rows.any(
-      (obs) =>
-          obs.specimen != Specimen.blood && obs.specimen != Specimen.unknown,
-    );
-    final kb = mixesSpecimens ? knowledgeBase : null;
-
-    final updated = <ExtractedObservationDraft>[];
-    for (final obs in rows) {
-      var row = obs;
-      final code = obs.canonicalCode;
-      final current = code == null
-          ? null
-          : metricNormalizer.definitionForCode(code);
-      final needsResolve =
-          code == null ||
-          (current != null &&
-              !MetricNormalizer.matchesSpecimen(current, obs.specimen));
-      if (needsResolve) {
-        final resolved = metricNormalizer.resolveMetric(
-          obs.rawLabel,
-          specimen: obs.specimen,
-        );
-        row = resolved == null
-            ? row.copyWith(clearCanonicalCode: true, clearCanonicalName: true)
-            : row.copyWith(
-                canonicalCode: resolved.loincCode,
-                canonicalName: resolved.canonicalName,
-              );
-      }
-      if (kb != null &&
-          row.specimen == Specimen.unknown &&
-          !row.reviewReasons.contains(specimenUnclearReason)) {
-        final specimens = {
-          for (final term in kb.exactMatches(row.rawLabel)) term.specimen,
-        }.where((s) => s != Specimen.other && s != Specimen.unknown);
-        if (specimens.length >= 2) {
-          row = row.copyWith(
-            needsReview: true,
-            reviewReasons: [...row.reviewReasons, specimenUnclearReason],
-          );
-        }
-      }
-      updated.add(row);
-    }
-    return annotated.copyWith(observations: updated);
   }
 
   /// Runs deterministic matching and (when active) the hybrid ML LOINC
@@ -410,7 +354,8 @@ class ReportImportWorkflowService {
                     outcome.candidate.tier == MatchTier.loinc));
         if (fastCode != null &&
             !hasExactStatusLoinc &&
-            mlService.index.codeToIndex.containsKey(fastCode)) {
+            (mlService.index.codeToIndex.containsKey(fastCode) ||
+                metricNormalizer.definitionForCode(fastCode) != null)) {
           final candidate = _matchCandidateForLoinc(
             fastCode,
             kb: kb,
@@ -761,7 +706,6 @@ class ReportImportWorkflowService {
   }) {
     return ParsedReportDraft(
       reportTitle: ReportTextUtils.stemFromFileName(document.fileName),
-      vendorName: '',
       observations: const [],
       strategyUsed: ExtractionStrategy.heuristic,
       overallConfidence: 1.0,
@@ -798,6 +742,10 @@ class ReportImportWorkflowService {
           : null,
       matchedCode: sameLabel ? existing.canonicalCode : null,
       matchedName: sameLabel ? existing.canonicalName : null,
+      refAmbiguous:
+          existing != null &&
+          existing.refAmbiguous &&
+          existing.rawReferenceText?.trim() == input.rawReferenceText?.trim(),
     );
     return sameLabel
         ? edited.copyWith(
@@ -849,6 +797,7 @@ class ReportImportWorkflowService {
     String? printedFlag,
     String? matchedCode,
     String? matchedName,
+    bool refAmbiguous = false,
   }) {
     final trimmedLabel = rawLabel.trim();
     final resolved = metricNormalizer.resolveMetric(
@@ -869,16 +818,15 @@ class ReportImportWorkflowService {
 
     var resolvedLow = refLow;
     var resolvedHigh = refHigh;
+    final hasUnclearRange =
+        refAmbiguous && resolvedLow == null && resolvedHigh == null;
     if (resolvedLow == null &&
         resolvedHigh == null &&
+        !hasUnclearRange &&
         normalizedRefText != null) {
-      final parsedRange = ReportTextUtils.parseReferenceRange(
-        normalizedRefText,
-      );
-      if (parsedRange != null) {
-        resolvedLow = parsedRange.low;
-        resolvedHigh = parsedRange.high;
-      }
+      final parsedRange = ReferenceRangeReader.expression(normalizedRefText);
+      resolvedLow = parsedRange.low;
+      resolvedHigh = parsedRange.high;
     }
 
     final trimmedText = textValue?.trim();
@@ -904,6 +852,7 @@ class ReportImportWorkflowService {
       sourcePage: sourcePage,
       sourceSnippet: sourceSnippet,
       needsReview: false,
+      refAmbiguous: hasUnclearRange,
       reviewReasons: const [],
       sectionHeading: sectionHeading,
       specimen: specimen,
@@ -960,6 +909,16 @@ class ReportImportWorkflowService {
       );
     }
 
+    final reportDate = reviewedDraft.reportDate;
+    if (reportDate == null) {
+      return const Failure(
+        ValidationFailure(
+          'Pick a report date to save.',
+          code: AppFailureCode.importReportDateRequired,
+        ),
+      );
+    }
+
     if (reviewedDraft.observations.isEmpty) {
       return const Failure(
         ValidationFailure(
@@ -1006,17 +965,13 @@ class ReportImportWorkflowService {
           printedFlag: obs.printedFlag,
           matchedCode: obs.canonicalCode,
           matchedName: obs.canonicalName,
+          refAmbiguous: obs.refAmbiguous,
         ).copyWith(automaticMatch: obs.automaticMatch),
       );
     }
 
-    final vendor = reviewedDraft.vendorName.trim().isEmpty
-        ? 'Lab Report'
-        : reviewedDraft.vendorName.trim();
-
     final normalizedDraft = reviewedDraft.copyWith(
       reportTitle: title,
-      vendorName: vendor,
       observations: normalizedObservations,
     );
 
@@ -1028,6 +983,7 @@ class ReportImportWorkflowService {
       draft: normalizedDraft,
       patientId: patientId,
       reportId: resolvedReportId,
+      reportDate: reportDate,
     );
 
     final committed = await pdfIngestionService.commitReportWithRetention(
@@ -1042,7 +998,6 @@ class ReportImportWorkflowService {
     final savedReport = (committed as Success<FhirDiagnosticReport>).value;
 
     var templateLearned = false;
-    String? learnedVendorName;
     String? learningWarning;
 
     if (learnLayoutTemplate) {
@@ -1052,7 +1007,6 @@ class ReportImportWorkflowService {
       );
       if (learned is Success<VendorLayoutTemplates>) {
         templateLearned = true;
-        learnedVendorName = learned.value.vendorName;
       } else if (learned is Failure<VendorLayoutTemplates>) {
         learningWarning = learned.error.message;
       }
@@ -1064,7 +1018,6 @@ class ReportImportWorkflowService {
         observationCount: mapped.observations.length,
         retainedPdf: savedReport.attachmentSha256 != null,
         templateLearned: templateLearned,
-        learnedVendorName: learnedVendorName,
         templateLearningWarning: learningWarning,
       ),
     );

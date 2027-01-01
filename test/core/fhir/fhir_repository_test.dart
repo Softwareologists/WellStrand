@@ -162,10 +162,7 @@ void main() {
     expect(series, hasLength(3));
     expect(series[0].observation.id, equals('obs-quest-glu'));
     expect(series[0].normalizedValue, closeTo(90.0, 0.01));
-    expect(
-      series[0].observation.provenance.sourceName,
-      equals('Quest Diagnostics'),
-    );
+    expect(series[0].observation.provenance.sourceName, equals('Lab PDF'));
 
     expect(series[1].observation.id, equals('obs-hc-glu'));
     expect(series[1].normalizedValue, closeTo(95.0, 0.01));
@@ -177,7 +174,7 @@ void main() {
     expect(series[2].observation.id, equals('obs-lc-glu'));
     expect(series[2].normalizedValue, closeTo(109.91, 0.1));
     expect(series[2].interpretation, equals(ObservationInterpretation.high));
-    expect(series[2].observation.provenance.sourceName, equals('LabCorp'));
+    expect(series[2].observation.provenance.sourceName, equals('Lab PDF'));
 
     final bundleResult = await repository.exportProfileBundle('p1');
     expect(bundleResult, isA<Success<FhirBundle>>());

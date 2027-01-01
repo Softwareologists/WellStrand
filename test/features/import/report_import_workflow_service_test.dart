@@ -9,7 +9,11 @@ import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/insight_slots.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
+import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_normalizer.dart';
+import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/insights/domain/health_insights_service.dart';
 import 'package:phr/features/insights/presentation/insights_controller.dart';
 import 'package:phr/features/records/domain/records_models.dart';
@@ -56,6 +60,7 @@ import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
 import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
+import 'package:phr/features/parsing/domain/page_labeler.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
@@ -63,6 +68,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart' as pw_pdf;
 import 'package:pdf/widgets.dart' as pw;
 
+import '../explanations/explanations_fixture.dart' show FakeKnowledge;
 import '../../support/host_sqlcipher.dart';
 import '../../support/host_zstd_codec.dart';
 import '../../support/test_pdf_engine.dart';
@@ -159,6 +165,19 @@ void main() {
     }
   });
 
+  test('a picked file that is not a PDF is refused by name', () async {
+    final result = await workflow.extractFromPdf(
+      file: PickedPdfFile(
+        fileName: 'photo.pdf',
+        bytes: Uint8List.fromList('JFIF not a pdf'.codeUnits),
+      ),
+    );
+    expect(
+      (result as Failure<PreparedPdfImport>).error.code,
+      AppFailureCode.pdfInvalidHeader,
+    );
+  });
+
   test('keeps text-page results and says scanned pages were skipped when the build has no OCR', () async {
     final pdf = await _buildTextAndScannedPdf();
 
@@ -246,7 +265,6 @@ void main() {
 
     final reviewedDraft = prepared.initialDraft.copyWith(
       reportTitle: 'May Blood Sugar & CBC',
-      vendorName: 'Metro Diagnostics Lab',
       observations: [editedFirst, prepared.initialDraft.observations[1]],
     );
 
@@ -365,6 +383,7 @@ void main() {
       pdfBytes: pdfBytes,
       document: firstDocument,
       reviewedDraft: first.copyWith(
+        reportDate: DateTime.utc(2026, 5, 10),
         observations: [first.observations.first, typedIron],
       ),
       retainPdf: false,
@@ -486,14 +505,37 @@ void main() {
     );
     expect(manualObs.canonicalCode, isNull);
 
+    final undatedDraft = emptyDraft.copyWith(
+      reportTitle: 'Manual Entry Panel',
+      observations: [
+        manualObs,
+        const ExtractedObservationDraft(
+          id: 'unclear-range',
+          rawLabel: 'Unclear Range Marker',
+          numericValue: 42.5,
+          unit: 'U/L',
+          rawReferenceText: 'Low: < 40 Borderline: 40 - 59 High: >= 60',
+          refAmbiguous: true,
+          confidence: 1,
+          sourcePage: 1,
+        ),
+      ],
+    );
+    final undatedCommit = await workflow.commitReviewedImport(
+      patientId: 'p1',
+      pdfBytes: unstructuredPdf,
+      document: inspected.document,
+      reviewedDraft: undatedDraft,
+      retainPdf: false,
+    );
+    expect(undatedCommit, isA<Failure<CommittedReportImport>>());
+
     final validManualCommit = await workflow.commitReviewedImport(
       patientId: 'p1',
       pdfBytes: unstructuredPdf,
       document: inspected.document,
-      reviewedDraft: emptyDraft.copyWith(
-        reportTitle: 'Manual Entry Panel',
-        vendorName: 'Local Clinic',
-        observations: [manualObs],
+      reviewedDraft: undatedDraft.copyWith(
+        reportDate: DateTime.utc(2026, 10, 1),
       ),
       retainPdf: false,
       learnLayoutTemplate: true,
@@ -501,7 +543,15 @@ void main() {
     expect(validManualCommit, isA<Success<CommittedReportImport>>());
     final committed =
         (validManualCommit as Success<CommittedReportImport>).value;
-    expect(committed.observationCount, equals(1));
+    expect(committed.observationCount, equals(2));
+    final saved = (await fhirRepo.listObservationsForProfile(
+      'p1',
+    ) as Success<List<IndexedObservation>>).value;
+    final unclear = saved.firstWhere(
+      (o) => o.observation.code.text == 'Unclear Range Marker',
+    );
+    expect(unclear.observation.referenceRange.single.low, isNull);
+    expect(unclear.observation.referenceRange.single.high, isNull);
     expect(committed.templateLearned, isFalse);
     expect(committed.templateLearningWarning, isNotNull);
   });
@@ -546,7 +596,6 @@ void main() {
     final mapped = mapper.map(
       draft: const ParsedReportDraft(
         reportTitle: 'Missing Unit Check',
-        vendorName: 'Regional Clinic',
         observations: [
           ExtractedObservationDraft(
             id: 'obs-no-unit',
@@ -563,6 +612,7 @@ void main() {
       ),
       patientId: 'p1',
       reportId: 'rep-no-unit',
+      reportDate: DateTime.utc(2026, 10, 1),
     );
     expect(mapped.observations.single.valueQuantity?.unit, equals(''));
   });
@@ -609,6 +659,134 @@ void main() {
       'Nil': 'custom:urine:protein',
       'Negative': 'custom:urine:bilirubin',
     });
+  });
+
+  test('a test name that states its specimen wins over the heading, also from a learned layout', () async {
+    final pdfBytes = await _buildPagedLabPdf([
+      const [
+        'City Diagnostics',
+        'Reported : 20/Jan/2025 08:30AM',
+        'CBC, LIPID PROFILE, URINE ROUTINE',
+        'Test | Result | Unit | Reference Range',
+        'Glucose | 92 | mg/dL | 70 - 99',
+        'BIOCHEMISTRY',
+        'Creatinine | 1.0 | mg/dL | 0.6 - 1.2',
+        'Urine Creatinine | 95 | mg/dL | 20 - 320',
+        'Hemoglobin, Plasma | 3 | mg/dL | 0 - 5',
+        'URINE BIOCHEMISTRY',
+        'Chloride | 120 | mmol/L | 110 - 250',
+        'Serum Creatinine | 1.1 | mg/dL | 0.6 - 1.2',
+      ],
+    ]);
+
+    for (final strategy in [
+      ExtractionStrategy.heuristic,
+      ExtractionStrategy.learnedTemplate,
+    ]) {
+      final import = (await workflow.extractFromPdf(
+        file: PickedPdfFile(fileName: 'names.pdf', bytes: pdfBytes),
+      ) as Success<PreparedPdfImport>).value;
+      expect(import.initialDraft.strategyUsed, strategy);
+      expect(
+        [
+          for (final o in import.initialDraft.observations)
+            (o.rawLabel, o.specimen == Specimen.urine, o.canonicalCode),
+        ],
+        [
+          ('Glucose', false, '2345-7'),
+          ('Creatinine', false, '2160-0'),
+          ('Urine Creatinine', true, null),
+          ('Hemoglobin, Plasma', false, null),
+          ('Chloride', true, null),
+          ('Serum Creatinine', false, '2160-0'),
+        ],
+        reason: '$strategy',
+      );
+      await workflow.commitReviewedImport(
+        patientId: 'p1',
+        pdfBytes: import.pdfBytes,
+        document: import.document,
+        reviewedDraft: import.initialDraft,
+        retainPdf: false,
+      );
+    }
+  });
+
+  test('a mixed blood and urine report keeps its date and raises a critical serum potassium, also from a learned layout', () async {
+    final kb = LoincKnowledgeBase.parseTsv(
+      '#LOINC\t2.83\n'
+      'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\t'
+      'LONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\t'
+      'COMMON_TEST_RANK\n'
+      '2823-3\tPotassium\tSer/Plas\tQn\tCHEM\tPotassium SerPl-sCnc\t'
+      'Potassium [Moles/volume] in Serum or Plasma\tK\tmmol/L\t2\n'
+      '39789-3\tPotassium\tBldV\tQn\tCHEM\tPotassium BldV-sCnc\t'
+      'Potassium [Moles/volume] in Venous blood\tK\tmmol/L\t900\n'
+      '2828-2\tPotassium\tUrine\tQn\tCHEM\tPotassium Ur-sCnc\t'
+      'Potassium [Moles/volume] in Urine\tK\tmmol/L\t700\n',
+    );
+    final matching = withKnowledgeBase(kb);
+    final pdfBytes = await _buildPagedLabPdf([
+      const [
+        'City Diagnostics',
+        'Reported : 20/Jan/2025 08:30AM',
+        'ELECTROLYTES - SERUM',
+        'Test | Result | Unit | Reference Range',
+        'Potassium | 6.8 | mmol/L | 3.5 - 5.1',
+        'VITAMIN PROFILE WITH URINE IODINE',
+        'Magnesium | 2.1 | mg/dL | 1.7 - 2.4',
+        'URINE EXAMINATION',
+        'Protein | Nil',
+      ],
+    ]);
+
+    for (final strategy in [
+      ExtractionStrategy.heuristic,
+      ExtractionStrategy.learnedTemplate,
+    ]) {
+      final import = (await matching.extractFromPdf(
+        file: PickedPdfFile(fileName: 'mixed.pdf', bytes: pdfBytes),
+      ) as Success<PreparedPdfImport>).value;
+      expect(import.initialDraft.strategyUsed, strategy);
+      expect(import.initialDraft.reportDate, DateTime.utc(2025, 1, 20));
+      expect(
+        import.initialDraft.observations
+            .firstWhere((o) => o.rawLabel == 'Magnesium')
+            .specimen,
+        isNot(Specimen.urine),
+      );
+
+      final saved = (await matching.commitReviewedImport(
+        patientId: 'p1',
+        pdfBytes: import.pdfBytes,
+        document: import.document,
+        reviewedDraft: import.initialDraft,
+        retainPdf: false,
+      ) as Success<CommittedReportImport>).value;
+      const preferences = UnitPreferences(
+        defaultSystem: UnitSystem.conventional,
+      );
+      final formatter = MetricDisplayFormatter(normalizer);
+      final facts =
+          (await FactsDocumentBuilder(
+                    recordRepository: fhirRepo,
+                    insights: HealthInsightsService(
+                      recordRepository: fhirRepo,
+                      formatter: formatter,
+                      preferences: preferences,
+                    ),
+                    knowledge: FakeKnowledge(),
+                    formatter: formatter,
+                    preferences: preferences,
+                  ).forReport(profileId: 'p1', reportId: saved.report.id)
+                  as Success<ReportFacts>)
+              .value;
+      final potassium = normalizeReportResult(
+        facts.results.firstWhere((r) => r.test.startsWith('Potassium')),
+      );
+      expect(potassium.canonicalCode, '2823-3');
+      expect(potassium.severity, Severity.critical);
+    }
   });
 
   test(
@@ -1244,124 +1422,115 @@ void main() {
     }
   });
 
-  test('abnormal summary page does not leak LIPID heading onto subsequent CBC page', () async {
-    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
-    final tokenizer = WordPieceTokenizer(
-      vocab: {
-        '[PAD]': 0,
-        '[UNK]': 1,
-        '[CLS]': 2,
-        '[SEP]': 3,
-        'total': 4,
-        'rbc': 5,
-      },
-    );
-    final index = LoincInt8Index(
-      dim: 2,
-      vectorsInt8: Int8List.fromList([100, 0, 100, 0, 100, 0]),
-      scalesFloat32: Float32List.fromList([0.01, 0.01, 0.01]),
-      records: const [
-        LoincIndexRecord(
-          code: '787-2',
-          component: 'Observation',
-          shortName: 'MCV RBC Auto',
-          longCommonName:
-              'MCV [Entitic mean volume] in Red Blood Cells by Automated count',
-          system: 'RBC',
-          specimen: 'blood',
-          scaleType: 'Qn',
-          loincClass: 'HEM/BC',
-          exampleUnits: ['fL'],
-          commonTestRank: 14,
-          relatedNames: [],
-        ),
-        LoincIndexRecord(
-          code: '786-4',
-          component: 'Hemoglobin',
-          shortName: 'MCHC RBC Auto-EntMCnc',
-          longCommonName: 'MCHC [Entitic Mass/volume] in Red Blood Cells by Automated count',
-          system: 'RBC',
-          specimen: 'blood',
-          scaleType: 'Qn',
-          loincClass: 'HEM/BC',
-          exampleUnits: ['g/dL'],
-          commonTestRank: 13,
-          relatedNames: [],
-        ),
-        LoincIndexRecord(
-          code: '789-8',
-          component: 'Erythrocytes',
-          shortName: 'RBC # Bld Auto',
-          longCommonName: 'Erythrocytes [#/volume] in Blood by Automated count',
-          system: 'Bld',
-          specimen: 'blood',
-          scaleType: 'Qn',
-          loincClass: 'HEM/BC',
-          exampleUnits: ['10*6/uL'],
-          commonTestRank: 16,
-          relatedNames: [],
+  group('a page the layout model labels', () {
+    final document = IngestedPdfDocument(
+      fileName: 'report.pdf',
+      sha256: 'layout-model',
+      sizeBytes: 1,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 1,
+          width: 600,
+          height: 842,
+          fullText: '',
+          isLikelyScanned: false,
+          blocks: [
+            for (final (row, cells) in const [
+              ['Test', 'Result', 'Range'],
+              ['Protein', 'Negative', 'Negative'],
+              ['Turbidity', 'Hazy', 'Clear'],
+              ['Crystals', 'Brickdust', 'Absent'],
+              ['pH', '6.5', '5.0-8.0'],
+            ].indexed)
+              for (final (column, text) in cells.indexed)
+                PdfTextBlock(
+                  text: text,
+                  left: 40.0 + 200 * column,
+                  top: 60.0 + 20 * row,
+                  right: 40.0 + 200 * column + 5 * text.length,
+                  bottom: 70.0 + 20 * row,
+                ),
+          ],
         ),
       ],
     );
-    final hybrid = HybridLoincService(
-      normalizer: normalizer,
-      encoderSession: session,
-      tokenizer: tokenizer,
-      index: index,
-      enableAliasFastPath: true,
-    );
-    final wf = ReportImportWorkflowService(
-      pdfIngestionService: workflow.pdfIngestionService,
-      parsingPipeline: ParsingPipeline(
-        extractors: [HeuristicReportExtractor(normalizer)],
-      ),
-      draftToFhirMapper: workflow.draftToFhirMapper,
-      layoutTemplateLearner: workflow.layoutTemplateLearner,
-      retentionSettingsRepository: workflow.retentionSettingsRepository,
-      metricNormalizer: normalizer,
-      hybridLoincService: () async => hybrid,
-    );
 
-    final pdfBytes = await _buildPagedLabPdf([
-      [
-        'Tests Outside Reference Range',
-        'Test Name | Observed Value | Units | Bio. Ref. Interval.',
-        'LIPID',
-        'Triglycerides | 184 | mg/dL | < 150',
-      ],
-      [
-        'Sample Type | Barcode : EDTA Whole Blood',
-        'Test Name | Result | Unit | Bio. Ref. Interval.',
-        'Total RBC | 5.04 | X 10^6/uL | 4.5 - 5.5',
-        'Mean Corpuscular Volume (MCV) | 90.7 | fL | 83 - 101',
-        'Mean Corp.Hemo. Conc (MCHC) | 30.9 | g/dL | 31.5 - 34.5',
-      ],
-    ]);
+    Future<List<String>> read(OnnxSessionPort? session) async {
+      final bundle = LoadedMlBundle(
+        loincService: HybridLoincService(
+          normalizer: normalizer,
+          encoderSession: _StubOnnxSession(Float32List(2)),
+          tokenizer: WordPieceTokenizer(
+            vocab: const {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3},
+          ),
+          index: LoincInt8Index(
+            dim: 2,
+            vectorsInt8: Int8List(0),
+            scalesFloat32: Float32List(0),
+            records: const [],
+          ),
+        ),
+        acceptGate: const LgbmTreeEvaluator(trees: []),
+        pageLabeler: session == null
+            ? null
+            : PageLabeler(
+                session: session,
+                roleTemperature: 1,
+                knownUnits: const {},
+              ),
+      );
+      final service = ReportImportWorkflowService(
+        pdfIngestionService: workflow.pdfIngestionService,
+        parsingPipeline: workflow.parsingPipeline,
+        draftToFhirMapper: workflow.draftToFhirMapper,
+        layoutTemplateLearner: workflow.layoutTemplateLearner,
+        retentionSettingsRepository: workflow.retentionSettingsRepository,
+        metricNormalizer: normalizer,
+        mlBundle: () async => bundle,
+      );
+      final result = await service.runExtraction(
+        document: document,
+        pdfBytes: Uint8List(0),
+      );
+      final draft =
+          (result
+                  as Success<
+                    ({IngestedPdfDocument document, ParsedReportDraft draft})
+                  >)
+              .value
+              .draft;
+      return [
+        for (final row in draft.observations)
+          '${row.rawLabel}: ${row.textValue ?? row.numericValue}',
+      ];
+    }
 
-    final res = (await wf.extractFromPdf(
-      file: PickedPdfFile(fileName: 'summary_and_cbc.pdf', bytes: pdfBytes),
-    ) as Success<PreparedPdfImport>).value;
+    test('gives the results whose words the app does not know', () async {
+      final rows = await read(
+        _StubLayoutSession(
+          (center) => switch (center) {
+            < 0.3 => WordRole.testName,
+            < 0.6 => WordRole.value,
+            _ => WordRole.refRange,
+          },
+        ),
+      );
+      expect(await read(null), isNot(contains('Crystals: Brickdust')));
+      expect(rows, contains('Crystals: Brickdust'));
+    });
 
-    final rows = res.initialDraft.observations;
-    final rbc = rows.firstWhere((o) => o.rawLabel == 'Total RBC');
-    final mcv = rows.firstWhere(
-      (o) => o.rawLabel == 'Mean Corpuscular Volume (MCV)',
-    );
-    final mchc = rows.firstWhere(
-      (o) => o.rawLabel == 'Mean Corp.Hemo. Conc (MCHC)',
-    );
+    test('keeps the results the model takes for an explanation', () async {
+      expect(
+        await read(_StubLayoutSession((_) => WordRole.interpretationTable)),
+        await read(null),
+      );
+    });
 
-    expect(rbc.sectionHeading, isNull);
-    expect(mcv.sectionHeading, isNull);
-    expect(mchc.sectionHeading, isNull);
-
-    expect(rbc.canonicalCode, '789-8');
-    expect(mcv.canonicalCode, '787-2');
-    expect(mcv.canonicalName, contains('MCV'));
-    expect(mcv.canonicalName, isNot('Observation'));
-    expect(mchc.canonicalCode, '786-4');
-    expect(mchc.canonicalName, contains('MCHC'));
-    expect(mchc.canonicalName, isNot('Hemoglobin'));
+    test('is read by position when the model fails', () async {
+      final rows = await read(_StubLayoutSession((_) => throw StateError('')));
+      expect(rows, contains('pH: 6.5'));
+      expect(rows, await read(null));
+    });
   });
 
   test('abnormal summary page does not leak LIPID heading onto subsequent CBC page', () async {
@@ -1563,6 +1732,8 @@ void main() {
         'Test | Result | Unit | Reference Range',
         'PCV | 41.60 | % | 40 - 50',
         'NEUTROPHILS | 55 | % | 40 - 80',
+        'GLUCOSE, FASTING , NAF PLASMA | 88 | mg/dL | 70 - 99',
+        'EST. GLOMERULAR FILTRATION RATE (eGFR) | 96 | mL/min/1.73m2 | 90 - 120',
       ],
     );
     final res = (await wf.extractFromPdf(
@@ -1579,106 +1750,37 @@ void main() {
     expect(pcv.canonicalName, contains('Hematocrit'));
     expect(neut.canonicalCode, '770-8');
     expect(neut.canonicalName, contains('Neutrophils/Leukocytes'));
+    expect(
+      [for (final o in res.initialDraft.observations.skip(2)) o.canonicalCode],
+      ['2345-7', '33914-3'],
+    );
     expect(session.batchSizes, isEmpty);
   });
+}
 
-  test('Stage 3a alias fast path overrides deceptive LOINC RELATEDNAMES2 exact matches for PCV and NEUTROPHILS', () async {
-    final kb = LoincKnowledgeBase.parseTsv(
-      '#LOINC\t2.83\n'
-      'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\t'
-      'LONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK\n'
-      '31111-8\tReticulocytes/Erythrocytes^^hematocrit adjusted\tBld\tQn\tHEM/BC\t'
-      'Reticulocyte production index\tReticulocyte production index\tPCV\t%\t1470\n'
-      '85376-2\tNeutrophil.PMA stimulated.DHR/Neutrophil.PMA stimulated.total\tBld\tQn\tHEM/BC\t'
-      'Neut PMA DHR/Neut PMA NFr Bld FC\tNeutrophil.PMA stimulated.DHR/Neutrophil.PMA stimulated.total in Blood by Flow cytometry (FC)\t'
-      'Neutrophils\t%\t6662\n'
-      '4544-3\tErythrocyte/Blood\tBld\tQn\tHEM/BC\tHct VFr Bld Auto\t'
-      'Hematocrit [Volume Fraction] of Blood by Automated count\tHct\t%\t28\n'
-      '770-8\tNeutrophils/Leukocytes\tBld\tQn\tHEM/BC\tNeutrophils NFr Bld Auto\t'
-      'Neutrophils/Leukocytes in Blood by Automated count\tNeut\t%\t35\n',
-    );
-    final index = LoincInt8Index(
-      dim: 2,
-      vectorsInt8: Int8List.fromList([100, 0, 100, 0]),
-      scalesFloat32: Float32List.fromList([0.01, 0.01]),
-      records: const [
-        LoincIndexRecord(
-          code: '4544-3',
-          component: 'Erythrocyte/Blood',
-          shortName: 'Hct VFr Bld Auto',
-          longCommonName:
-              'Hematocrit [Volume Fraction] of Blood by Automated count',
-          system: 'Bld',
-          specimen: 'blood',
-          scaleType: 'Qn',
-          loincClass: 'HEM/BC',
-          exampleUnits: ['%'],
-          commonTestRank: 28,
-          relatedNames: [],
-        ),
-        LoincIndexRecord(
-          code: '770-8',
-          component: 'Neutrophils/Leukocytes',
-          shortName: 'Neutrophils NFr Bld Auto',
-          longCommonName: 'Neutrophils/Leukocytes in Blood by Automated count',
-          system: 'Bld',
-          specimen: 'blood',
-          scaleType: 'Qn',
-          loincClass: 'HEM/BC',
-          exampleUnits: ['%'],
-          commonTestRank: 35,
-          relatedNames: [],
-        ),
-      ],
-    );
-    final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
-    final hybrid = HybridLoincService(
-      normalizer: normalizer,
-      encoderSession: session,
-      tokenizer: WordPieceTokenizer(
-        vocab: {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3},
-      ),
-      index: index,
-      enableAliasFastPath: true,
-    );
-    final wf = ReportImportWorkflowService(
-      pdfIngestionService: workflow.pdfIngestionService,
-      parsingPipeline: ParsingPipeline(
-        extractors: [HeuristicReportExtractor(normalizer)],
-      ),
-      draftToFhirMapper: workflow.draftToFhirMapper,
-      layoutTemplateLearner: workflow.layoutTemplateLearner,
-      retentionSettingsRepository: workflow.retentionSettingsRepository,
-      metricNormalizer: normalizer,
-      knowledgeBase: () async => kb,
-      hybridLoincService: () async => hybrid,
-    );
+/// Gives every word the role [roleAt] names for its horizontal centre, which
+/// runs from 0 to 1 across the page.
+class _StubLayoutSession implements OnnxSessionPort {
+  _StubLayoutSession(this.roleAt);
 
-    final pdfBytes = await _buildPipeLabPdf(
-      vendorHeader: 'Apollo Diagnostics',
-      dateLine: 'Date: 2025-01-20',
-      rows: const [
-        'Test | Result | Unit | Reference Range',
-        'PCV | 41.60 | % | 40 - 50',
-        'NEUTROPHILS | 55 | % | 40 - 80',
-      ],
-    );
-    final res = (await wf.extractFromPdf(
-      file: PickedPdfFile(fileName: 'apollo_cbc.pdf', bytes: pdfBytes),
-    ) as Success<PreparedPdfImport>).value;
+  final WordRole Function(double center) roleAt;
 
-    final pcv = res.initialDraft.observations.firstWhere(
-      (o) => o.rawLabel == 'PCV',
-    );
-    final neut = res.initialDraft.observations.firstWhere(
-      (o) => o.rawLabel == 'NEUTROPHILS',
-    );
-    expect(pcv.canonicalCode, '4544-3');
-    expect(pcv.canonicalName, contains('Hematocrit'));
-    expect(neut.canonicalCode, '770-8');
-    expect(neut.canonicalName, contains('Neutrophils/Leukocytes'));
-    expect(session.batchSizes, isEmpty);
-  });
+  @override
+  Future<Map<String, OnnxTensor>> run(Map<String, OnnxTensor> inputs) async {
+    final centers = inputs['coords']!.float32Data!;
+    final count = inputs['coords']!.shape[1];
+    final roles = WordRole.values.length;
+    final scores = Float32List(count * roles);
+    for (var i = 0; i < count; i++) {
+      scores[i * roles + roleAt(centers[i * 4]).index] = 9;
+    }
+    return {
+      'role_logits': OnnxTensor.float32(scores, [1, count, roles]),
+    };
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _StubOnnxSession implements OnnxSessionPort {

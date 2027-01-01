@@ -10,6 +10,8 @@ import 'package:phr/features/parsing/domain/hybrid_loinc_service.dart';
 import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
 import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
+import 'package:phr/features/parsing/domain/page_label_features.dart';
+import 'package:phr/features/parsing/domain/page_labeler.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
 
 export 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
@@ -20,6 +22,7 @@ typedef _ParsedMlArtifacts = ({
   LgbmTreeEvaluator ranker,
   LgbmTreeEvaluator acceptGate,
   Map<String, List<String>> aliasMap,
+  Set<String> knownUnits,
 });
 
 _ParsedMlArtifacts _parseMlArtifacts({
@@ -51,12 +54,18 @@ _ParsedMlArtifacts _parseMlArtifacts({
     calibrationJson: gateCalJson,
   );
   final aliasMap = _parseAliasMap(aliasesJson);
+  final knownUnits = {
+    for (final record in index.records)
+      for (final unit in record.exampleUnits)
+        PageLabelFeatures.normalizedUnit(unit),
+  };
   return (
     index: index,
     tokenizer: tokenizer,
     ranker: ranker,
     acceptGate: acceptGate,
     aliasMap: aliasMap,
+    knownUnits: knownUnits,
   );
 }
 
@@ -96,19 +105,20 @@ class AssetMlBundleLoader {
     }
   }
 
-  Future<({OnnxSessionPort? session, String? calibrationJson})> _tryLoadTier1(
+  Future<({OnnxSessionPort session, double roleTemperature})?> _tryLoadTier1(
     AssetBundle assets,
   ) async {
     try {
+      final calibration = jsonDecode(
+        await assets.loadString('$assetPrefix/tier1_calibration.json'),
+      ) as Map<String, dynamic>;
+      final temperature = (calibration['role_temperature'] as num).toDouble();
       final session = await _createSessionWithOrtFallback(
         '$assetPrefix/tier1_tagger_int8',
       );
-      final calJson = await assets.loadString(
-        '$assetPrefix/tier1_calibration.json',
-      );
-      return (session: session, calibrationJson: calJson);
+      return (session: session, roleTemperature: temperature);
     } on Object {
-      return (session: null, calibrationJson: null);
+      return null;
     }
   }
 
@@ -230,7 +240,7 @@ class AssetMlBundleLoader {
     logMl('bundle_loaded', {
       'ms': sw.elapsedMilliseconds,
       'loinc_records': parsed.index.records.length,
-      'has_tier1': tier1.session != null,
+      'has_tier1': tier1 != null,
       'gate_trees': parsed.acceptGate.trees.length,
       'gate_threshold': parsed.acceptGate.acceptThreshold,
     });
@@ -246,8 +256,13 @@ class AssetMlBundleLoader {
         enableAliasFastPath: true,
       ),
       acceptGate: parsed.acceptGate,
-      tier1Session: tier1.session,
-      tier1CalibrationJson: tier1.calibrationJson,
+      pageLabeler: tier1 == null
+          ? null
+          : PageLabeler(
+              session: tier1.session,
+              roleTemperature: tier1.roleTemperature,
+              knownUnits: parsed.knownUnits,
+            ),
     );
   }
 }

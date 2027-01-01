@@ -286,7 +286,6 @@ class VendorLayoutTemplates extends Equatable {
   const VendorLayoutTemplates({
     required this.id,
     required this.vendorSignature,
-    required this.vendorName,
     required this.vendorKey,
     required this.pageTemplates,
     required this.labelRules,
@@ -296,7 +295,6 @@ class VendorLayoutTemplates extends Equatable {
 
   final String id;
   final String vendorSignature;
-  final String vendorName;
   final String vendorKey;
   final Map<String, LearnedPageTemplate> pageTemplates;
   final Map<String, LearnedLabelRule> labelRules;
@@ -311,7 +309,6 @@ class VendorLayoutTemplates extends Equatable {
   VendorLayoutTemplates copyWith({
     String? id,
     String? vendorSignature,
-    String? vendorName,
     String? vendorKey,
     Map<String, LearnedPageTemplate>? pageTemplates,
     Map<String, LearnedLabelRule>? labelRules,
@@ -321,7 +318,6 @@ class VendorLayoutTemplates extends Equatable {
     return VendorLayoutTemplates(
       id: id ?? this.id,
       vendorSignature: vendorSignature ?? this.vendorSignature,
-      vendorName: vendorName ?? this.vendorName,
       vendorKey: vendorKey ?? this.vendorKey,
       pageTemplates: pageTemplates ?? this.pageTemplates,
       labelRules: labelRules ?? this.labelRules,
@@ -344,7 +340,6 @@ class VendorLayoutTemplates extends Equatable {
 
   factory VendorLayoutTemplates.fromStorageRow({
     required String id,
-    required String vendorName,
     required String vendorKey,
     required int confirmedCount,
     required DateTime updatedAt,
@@ -352,7 +347,7 @@ class VendorLayoutTemplates extends Equatable {
   }) {
     final vendorSignature = payload['vendorSignature'] is String
         ? payload['vendorSignature']! as String
-        : vendorName.toLowerCase();
+        : '';
 
     final rawRules = payload['labelRules'];
     final labelRules = <String, LearnedLabelRule>{};
@@ -389,7 +384,6 @@ class VendorLayoutTemplates extends Equatable {
     return VendorLayoutTemplates(
       id: id,
       vendorSignature: vendorSignature,
-      vendorName: vendorName,
       vendorKey: vendorKey,
       pageTemplates: pageTemplates,
       labelRules: labelRules,
@@ -402,7 +396,6 @@ class VendorLayoutTemplates extends Equatable {
   List<Object?> get props => [
     id,
     vendorSignature,
-    vendorName,
     vendorKey,
     pageTemplates,
     labelRules,
@@ -416,11 +409,12 @@ abstract class LayoutTemplateRepository {
     String vendorSignature,
   );
 
+  /// Lists the layouts in the order they were first learned, so the number shown
+  /// for each one does not change when another is used or edited.
   Future<Result<List<VendorLayoutTemplates>>> listAllVendors();
 
   Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
     required String vendorSignature,
-    required String vendorName,
     required List<LearnedPageTemplate> pageTemplates,
     Map<String, LearnedLabelRule> labelRules = const {},
     DateTime? updatedAt,

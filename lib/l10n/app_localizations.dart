@@ -1501,7 +1501,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search tests, aliases (FBS, A1c), labs...'**
+  /// **'Search tests or aliases (FBS, A1c)...'**
   String get recordsSearchHint;
 
   /// No description provided for @recordsClearSearchTooltip.
@@ -1597,7 +1597,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordsNoMatchesBody.
   ///
   /// In en, this message translates to:
-  /// **'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.'**
+  /// **'Try another metric name, alias (like FBS or A1c), or clear your filters.'**
   String get recordsNoMatchesBody;
 
   /// No description provided for @recordsClearFilters.
@@ -1859,12 +1859,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report title *'**
   String get recordsEditReportTitleLabel;
-
-  /// No description provided for @recordsEditReportSourceLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Lab or source'**
-  String get recordsEditReportSourceLabel;
 
   /// No description provided for @recordsEditReportDateLabel.
   ///
@@ -2394,10 +2388,16 @@ abstract class AppLocalizations {
   /// **'{layouts} • Confirmed {count}x'**
   String parsingConfirmedSummary(String layouts, int count);
 
+  /// No description provided for @parsingFormatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab format {number}'**
+  String parsingFormatTitle(int number);
+
   /// No description provided for @parsingResetVendorTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Reset vendor'**
+  /// **'Reset lab format'**
   String get parsingResetVendorTooltip;
 
   /// No description provided for @parsingColumnsLabel.
@@ -2427,32 +2427,32 @@ abstract class AppLocalizations {
   /// No description provided for @parsingRemovePageLayoutBody.
   ///
   /// In en, this message translates to:
-  /// **'Remove layout #{hash} from {vendor}?'**
-  String parsingRemovePageLayoutBody(String hash, String vendor);
+  /// **'Remove layout #{hash} from {format}?'**
+  String parsingRemovePageLayoutBody(String hash, String format);
 
   /// No description provided for @parsingRemovedPageLayout.
   ///
   /// In en, this message translates to:
-  /// **'Removed page layout from {vendor}.'**
-  String parsingRemovedPageLayout(String vendor);
+  /// **'Removed page layout from {format}.'**
+  String parsingRemovedPageLayout(String format);
 
   /// No description provided for @parsingResetVendorTitle.
   ///
   /// In en, this message translates to:
-  /// **'Reset Vendor Templates'**
+  /// **'Reset Lab Format'**
   String get parsingResetVendorTitle;
 
   /// No description provided for @parsingResetVendorBody.
   ///
   /// In en, this message translates to:
-  /// **'Remove all learned page layouts for {vendor}? Future reports will use full parsing until re-confirmed.'**
-  String parsingResetVendorBody(String vendor);
+  /// **'Remove all learned page layouts for {format}? Future reports will use full parsing until re-confirmed.'**
+  String parsingResetVendorBody(String format);
 
   /// No description provided for @parsingRemovedVendor.
   ///
   /// In en, this message translates to:
-  /// **'Removed templates for {vendor}.'**
-  String parsingRemovedVendor(String vendor);
+  /// **'Removed page layouts for {format}.'**
+  String parsingRemovedVendor(String format);
 
   /// No description provided for @parsingResetAllTitle.
   ///
@@ -2886,17 +2886,11 @@ abstract class AppLocalizations {
   /// **'Report Title *'**
   String get importReportTitleRequiredLabel;
 
-  /// No description provided for @importVendorNameLabel.
+  /// No description provided for @importReportDateRequiredLabel.
   ///
   /// In en, this message translates to:
-  /// **'Lab / Source Name'**
-  String get importVendorNameLabel;
-
-  /// No description provided for @importReportDateOptional.
-  ///
-  /// In en, this message translates to:
-  /// **'Report Date (Optional)'**
-  String get importReportDateOptional;
+  /// **'Report Date *'**
+  String get importReportDateRequiredLabel;
 
   /// No description provided for @importClearReportDateTooltip.
   ///
@@ -4259,18 +4253,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 trend to watch} other{{count} trends to watch}}'**
   String visitPrepPillTrends(int count);
 
-  /// No description provided for @nlgVisitSummaryAlsoHomeVital.
-  ///
-  /// In en, this message translates to:
-  /// **'A home vital also shifted noticeably.'**
-  String get nlgVisitSummaryAlsoHomeVital;
-
-  /// No description provided for @nlgVisitQuietNoLabs.
-  ///
-  /// In en, this message translates to:
-  /// **'No lab changes in this period.'**
-  String get nlgVisitQuietNoLabs;
-
   /// No description provided for @visitPrepEditQuestionTooltip.
   ///
   /// In en, this message translates to:
@@ -4454,7 +4436,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgAreaLabel.
   ///
   /// In en, this message translates to:
-  /// **'{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}'**
+  /// **'{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} labResults{lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}'**
   String nlgAreaLabel(String areaKey, String custom);
 
   /// No description provided for @nlgAreaOtherPrefix.
@@ -4518,10 +4500,11 @@ abstract class AppLocalizations {
   /// No description provided for @nlgReportNonActionableWithImprovedSummary.
   ///
   /// In en, this message translates to:
-  /// **'No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}'**
+  /// **'No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}{unknownCount, plural, =0{} =1{ 1 result lacked a range.} other{ {unknownCount} results lacked ranges.}}'**
   String nlgReportNonActionableWithImprovedSummary(
     int noteCount,
     int improvedCount,
+    int unknownCount,
   );
 
   /// No description provided for @nlgReportUnknownWithImprovedNoNormal.
@@ -4724,8 +4707,8 @@ abstract class AppLocalizations {
   /// No description provided for @nlgReportImprovedBulletMulti.
   ///
   /// In en, this message translates to:
-  /// **'{items} returned to normal.'**
-  String nlgReportImprovedBulletMulti(String items);
+  /// **'{items}{moreCount, plural, =0{} other{, and {moreCount} more}} returned to normal.'**
+  String nlgReportImprovedBulletMulti(String items, int moreCount);
 
   /// No description provided for @nlgReportNotableShiftBulletSolo.
   ///
@@ -4760,7 +4743,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgAroundMetricLabel.
   ///
   /// In en, this message translates to:
-  /// **'{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}'**
+  /// **'{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} oxygenSaturation{oxygen saturation} respiratoryRate{respiratory rate} bloodGlucose{blood glucose} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}'**
   String nlgAroundMetricLabel(String metricKind, String rawLabel);
 
   /// No description provided for @nlgVisitExtraSignalTail.
@@ -4839,26 +4822,30 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitTrendsOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
-  String nlgVisitTrendsOnlySummary(String nonActionable, String names);
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} retestedLater{An out-of-range lab result was retested after this period} unranged{Some lab results have no range to compare with} other{Your results stayed in range}}, though {names} shifted — worth watching.'**
+  String nlgVisitTrendsOnlySummary(String labState, String names);
 
   /// No description provided for @nlgVisitHomesOnlySummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
-  String nlgVisitHomesOnlySummary(String nonActionable, String names);
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} retestedLater{An out-of-range lab result was retested after this period} unranged{Some lab results have no range to compare with} none{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.'**
+  String nlgVisitHomesOnlySummary(String labState, String names);
 
   /// No description provided for @nlgVisitQuietSummary.
   ///
   /// In en, this message translates to:
-  /// **'{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} other{Your lab results stayed steady since your last visit.}}'**
-  String nlgVisitQuietSummary(String nonActionable);
+  /// **'{labState, select, nonUrgent{Your labs needed no follow-up since your last visit.} outsideNotDue{An out-of-range lab result needs no retest yet.} retestedLater{An out-of-range lab result was retested after this period.} unranged{Some lab results have no range to compare with.} none{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}'**
+  String nlgVisitQuietSummary(String labState);
 
   /// No description provided for @nlgVisitSingleCriticalQual.
   ///
   /// In en, this message translates to:
-  /// **'{subject} tested {value} and was flagged critical — do I need urgent follow-up?'**
-  String nlgVisitSingleCriticalQual(String subject, String value);
+  /// **'{subject} tested {value} and {number, select, many{were} other{was}} flagged critical — do I need urgent follow-up?'**
+  String nlgVisitSingleCriticalQual(
+    String subject,
+    String value,
+    String number,
+  );
 
   /// No description provided for @nlgVisitSingleCriticalUrine.
   ///
@@ -4960,7 +4947,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitSingleUnretestedNumeric.
   ///
   /// In en, this message translates to:
-  /// **'{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}'**
+  /// **'{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} s0Compact{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric}?} otherCompact{Could we repeat {subject}?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}'**
   String nlgVisitSingleUnretestedNumeric(
     String slot,
     String side,
@@ -5039,7 +5026,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgVisitBetweenVisitsQuestion.
   ///
   /// In en, this message translates to:
-  /// **'{variant, select, compact{Between visits, how do {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}'**
+  /// **'{variant, select, compact{Between visits, how {count, plural, =1{does} other{do}} {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}'**
   String nlgVisitBetweenVisitsQuestion(
     String variant,
     String items,
@@ -5418,11 +5405,29 @@ abstract class AppLocalizations {
   /// **'Covering: {start} - {end}'**
   String visitPdfCoveringLine(String start, String end);
 
+  /// No description provided for @visitPdfSectionNewResults.
+  ///
+  /// In en, this message translates to:
+  /// **'New results outside range'**
+  String get visitPdfSectionNewResults;
+
   /// No description provided for @visitPdfColTest.
   ///
   /// In en, this message translates to:
   /// **'Test'**
   String get visitPdfColTest;
+
+  /// No description provided for @visitPdfColResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get visitPdfColResult;
+
+  /// No description provided for @visitPdfColRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get visitPdfColRange;
 
   /// No description provided for @visitPdfColPrevious.
   ///
@@ -5465,6 +5470,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No range'**
   String get visitPdfStatusNoRange;
+
+  /// No description provided for @visitPdfStatusCritHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical high'**
+  String get visitPdfStatusCritHigh;
+
+  /// No description provided for @visitPdfStatusCritLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Critical low'**
+  String get visitPdfStatusCritLow;
 
   /// No description provided for @visitPdfGapText.
   ///
@@ -5771,6 +5788,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please enter a report title before saving.'**
   String get failureImportReportTitleRequired;
+
+  /// No description provided for @failureImportReportDateRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a report date to save.'**
+  String get failureImportReportDateRequired;
 
   /// No description provided for @failureImportAtLeastOneResult.
   ///

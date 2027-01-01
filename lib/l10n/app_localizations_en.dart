@@ -877,7 +877,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordsDateRangeCustom => 'Custom date range...';
 
   @override
-  String get recordsSearchHint => 'Search tests, aliases (FBS, A1c), labs...';
+  String get recordsSearchHint => 'Search tests or aliases (FBS, A1c)...';
 
   @override
   String get recordsClearSearchTooltip => 'Clear search';
@@ -931,7 +931,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordsNoMatchesBody =>
-      'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.';
+      'Try another metric name, alias (like FBS or A1c), or clear your filters.';
 
   @override
   String get recordsClearFilters => 'Clear filters';
@@ -1127,9 +1127,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordsEditReportTitleLabel => 'Report title *';
-
-  @override
-  String get recordsEditReportSourceLabel => 'Lab or source';
 
   @override
   String get recordsEditReportDateLabel => 'Report date';
@@ -1466,7 +1463,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get parsingResetVendorTooltip => 'Reset vendor';
+  String parsingFormatTitle(int number) {
+    return 'Lab format $number';
+  }
+
+  @override
+  String get parsingResetVendorTooltip => 'Reset lab format';
 
   @override
   String parsingColumnsLabel(String delimiter, int count) {
@@ -1485,26 +1487,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parsingRemovePageLayoutTitle => 'Remove Page Layout';
 
   @override
-  String parsingRemovePageLayoutBody(String hash, String vendor) {
-    return 'Remove layout #$hash from $vendor?';
+  String parsingRemovePageLayoutBody(String hash, String format) {
+    return 'Remove layout #$hash from $format?';
   }
 
   @override
-  String parsingRemovedPageLayout(String vendor) {
-    return 'Removed page layout from $vendor.';
+  String parsingRemovedPageLayout(String format) {
+    return 'Removed page layout from $format.';
   }
 
   @override
-  String get parsingResetVendorTitle => 'Reset Vendor Templates';
+  String get parsingResetVendorTitle => 'Reset Lab Format';
 
   @override
-  String parsingResetVendorBody(String vendor) {
-    return 'Remove all learned page layouts for $vendor? Future reports will use full parsing until re-confirmed.';
+  String parsingResetVendorBody(String format) {
+    return 'Remove all learned page layouts for $format? Future reports will use full parsing until re-confirmed.';
   }
 
   @override
-  String parsingRemovedVendor(String vendor) {
-    return 'Removed templates for $vendor.';
+  String parsingRemovedVendor(String format) {
+    return 'Removed page layouts for $format.';
   }
 
   @override
@@ -1748,10 +1750,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importReportTitleRequiredLabel => 'Report Title *';
 
   @override
-  String get importVendorNameLabel => 'Lab / Source Name';
-
-  @override
-  String get importReportDateOptional => 'Report Date (Optional)';
+  String get importReportDateRequiredLabel => 'Report Date *';
 
   @override
   String get importClearReportDateTooltip => 'Clear report date';
@@ -2682,13 +2681,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get nlgVisitSummaryAlsoHomeVital =>
-      'A home vital also shifted noticeably.';
-
-  @override
-  String get nlgVisitQuietNoLabs => 'No lab changes in this period.';
-
-  @override
   String get visitPrepEditQuestionTooltip => 'Edit question';
 
   @override
@@ -2826,6 +2818,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'uricAcid': 'uric acid',
       'metabolicMarkers': 'metabolic tests',
       'otherClinical': 'other lab results',
+      'labResults': 'lab results',
       'hemoglobin': 'hemoglobin',
       'whiteBloodCells': 'white blood cells',
       'platelets': 'platelets',
@@ -2975,6 +2968,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String nlgReportNonActionableWithImprovedSummary(
     int noteCount,
     int improvedCount,
+    int unknownCount,
   ) {
     String _temp0 = intl.Intl.pluralLogic(
       noteCount,
@@ -2988,7 +2982,14 @@ class AppLocalizationsEn extends AppLocalizations {
       other: 'Previously out-of-range results returned to normal.',
       one: 'A previously out-of-range result returned to normal.',
     );
-    return 'No results needed action; $_temp0 listed below. $_temp1';
+    String _temp2 = intl.Intl.pluralLogic(
+      unknownCount,
+      locale: localeName,
+      other: ' $unknownCount results lacked ranges.',
+      one: ' 1 result lacked a range.',
+      zero: '',
+    );
+    return 'No results needed action; $_temp0 listed below. $_temp1$_temp2';
   }
 
   @override
@@ -3398,8 +3399,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String nlgReportImprovedBulletMulti(String items) {
-    return '$items returned to normal.';
+  String nlgReportImprovedBulletMulti(String items, int moreCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      moreCount,
+      locale: localeName,
+      other: ', and $moreCount more',
+      zero: '',
+    );
+    return '$items$_temp0 returned to normal.';
   }
 
   @override
@@ -3453,6 +3460,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'steps': 'steps',
       'restingHeartRate': 'resting heart rate',
       'heartRate': 'heart rate',
+      'oxygenSaturation': 'oxygen saturation',
+      'respiratoryRate': 'respiratory rate',
+      'bloodGlucose': 'blood glucose',
       'exercise': 'exercise',
       'weight': 'weight',
       'cycleDay': 'cycle day',
@@ -3559,35 +3569,57 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your HbA1c and home glucose averages differ — review at this visit.';
 
   @override
-  String nlgVisitTrendsOnlySummary(String nonActionable, String names) {
-    String _temp0 = intl.Intl.selectLogic(nonActionable, {
-      'yes': 'Your labs needed no follow-up',
+  String nlgVisitTrendsOnlySummary(String labState, String names) {
+    String _temp0 = intl.Intl.selectLogic(labState, {
+      'nonUrgent': 'Your labs needed no follow-up',
+      'outsideNotDue': 'An out-of-range lab result needs no retest yet',
+      'retestedLater':
+          'An out-of-range lab result was retested after this period',
+      'unranged': 'Some lab results have no range to compare with',
       'other': 'Your results stayed in range',
     });
     return '$_temp0, though $names shifted — worth watching.';
   }
 
   @override
-  String nlgVisitHomesOnlySummary(String nonActionable, String names) {
-    String _temp0 = intl.Intl.selectLogic(nonActionable, {
-      'yes': 'Your labs needed no follow-up',
+  String nlgVisitHomesOnlySummary(String labState, String names) {
+    String _temp0 = intl.Intl.selectLogic(labState, {
+      'nonUrgent': 'Your labs needed no follow-up',
+      'outsideNotDue': 'An out-of-range lab result needs no retest yet',
+      'retestedLater':
+          'An out-of-range lab result was retested after this period',
+      'unranged': 'Some lab results have no range to compare with',
+      'none': 'No lab results in this period',
       'other': 'Your labs stayed in range',
     });
     return '$_temp0, while $names shifted — worth talking about.';
   }
 
   @override
-  String nlgVisitQuietSummary(String nonActionable) {
-    String _temp0 = intl.Intl.selectLogic(nonActionable, {
-      'yes': 'Your labs needed no follow-up since your last visit.',
+  String nlgVisitQuietSummary(String labState) {
+    String _temp0 = intl.Intl.selectLogic(labState, {
+      'nonUrgent': 'Your labs needed no follow-up since your last visit.',
+      'outsideNotDue': 'An out-of-range lab result needs no retest yet.',
+      'retestedLater':
+          'An out-of-range lab result was retested after this period.',
+      'unranged': 'Some lab results have no range to compare with.',
+      'none': 'No lab changes in this period.',
       'other': 'Your lab results stayed steady since your last visit.',
     });
     return '$_temp0';
   }
 
   @override
-  String nlgVisitSingleCriticalQual(String subject, String value) {
-    return '$subject tested $value and was flagged critical — do I need urgent follow-up?';
+  String nlgVisitSingleCriticalQual(
+    String subject,
+    String value,
+    String number,
+  ) {
+    String _temp0 = intl.Intl.selectLogic(number, {
+      'many': 'were',
+      'other': 'was',
+    });
+    return '$subject tested $value and $_temp0 flagged critical — do I need urgent follow-up?';
   }
 
   @override
@@ -3844,20 +3876,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'low': 'low',
       'other': 'abnormal',
     });
-    String _temp1 = intl.Intl.selectLogic(number, {
+    String _temp1 = intl.Intl.selectLogic(side, {
+      'high': 'high',
+      'low': 'low',
+      'other': 'abnormal',
+    });
+    String _temp2 = intl.Intl.selectLogic(number, {
       'many': 'were',
       'other': 'was',
     });
-    String _temp2 = intl.Intl.selectLogic(side, {
+    String _temp3 = intl.Intl.selectLogic(side, {
       'high': 'high at $value',
       'low': 'low at $value',
       'other': 'outside range at $value',
     });
-    String _temp3 = intl.Intl.selectLogic(slot, {
+    String _temp4 = intl.Intl.selectLogic(slot, {
       's0': 'Should we recheck my $_temp0 $metric ($value)?',
-      'other': 'Could we repeat $subject, which $_temp1 $_temp2?',
+      's0Compact': 'Should we recheck my $_temp1 $metric?',
+      'otherCompact': 'Could we repeat $subject?',
+      'other': 'Could we repeat $subject, which $_temp2 $_temp3?',
     });
-    return '$_temp3';
+    return '$_temp4';
   }
 
   @override
@@ -3971,14 +4010,20 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
+      other: 'do',
+      one: 'does',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
       other: 'do those',
       one: 'does that',
     );
-    String _temp1 = intl.Intl.selectLogic(variant, {
-      'compact': 'Between visits, how do $items look?',
-      'other': '$capItems between visits — $_temp0 look on track?',
+    String _temp2 = intl.Intl.selectLogic(variant, {
+      'compact': 'Between visits, how $_temp0 $items look?',
+      'other': '$capItems between visits — $_temp1 look on track?',
     });
-    return '$_temp1';
+    return '$_temp2';
   }
 
   @override
@@ -4229,7 +4274,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get visitPdfSectionNewResults => 'New results outside range';
+
+  @override
   String get visitPdfColTest => 'Test';
+
+  @override
+  String get visitPdfColResult => 'Result';
+
+  @override
+  String get visitPdfColRange => 'Range';
 
   @override
   String get visitPdfColPrevious => 'Previous';
@@ -4251,6 +4305,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get visitPdfStatusNoRange => 'No range';
+
+  @override
+  String get visitPdfStatusCritHigh => 'Critical high';
+
+  @override
+  String get visitPdfStatusCritLow => 'Critical low';
 
   @override
   String visitPdfGapText(String metric, String date) {
@@ -4445,6 +4505,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get failureImportReportTitleRequired =>
       'Please enter a report title before saving.';
+
+  @override
+  String get failureImportReportDateRequired => 'Pick a report date to save.';
 
   @override
   String get failureImportAtLeastOneResult =>

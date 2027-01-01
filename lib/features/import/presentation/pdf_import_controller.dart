@@ -9,6 +9,7 @@ import 'package:phr/core/normalization/match_rule_providers.dart';
 import 'package:phr/core/normalization/match_rule_service.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
 import 'package:phr/features/import/domain/pending_import_store.dart';
@@ -16,7 +17,6 @@ import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
 
 final pdfFilePickerPortProvider = Provider<PdfFilePicker>(
@@ -106,10 +106,13 @@ class PdfImportState extends Equatable {
 
   bool get canStartManualEntry => document != null && pdfBytes != null;
 
+  bool get isMissingReportDate => draft != null && draft!.reportDate == null;
+
   bool get canSave =>
       stage == PdfImportStage.reviewing &&
       draft != null &&
       draft!.reportTitle.trim().isNotEmpty &&
+      !isMissingReportDate &&
       activeObservationCount > 0;
 
   PdfImportState copyWith({
@@ -596,13 +599,6 @@ class PdfImportController extends Notifier<PdfImportState> {
     final current = state.draft;
     if (current == null) return;
     state = state.copyWith(draft: current.copyWith(reportTitle: title));
-    _enqueueUpdateDraft();
-  }
-
-  void updateVendorName(String vendor) {
-    final current = state.draft;
-    if (current == null) return;
-    state = state.copyWith(draft: current.copyWith(vendorName: vendor));
     _enqueueUpdateDraft();
   }
 

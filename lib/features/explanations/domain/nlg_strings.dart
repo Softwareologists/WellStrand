@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
-import 'package:phr/features/explanations/domain/clinical_rules.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
+import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 
 final RegExp _plainCapitalizedWordRe = RegExp(r'^[A-Z][a-z]+$');
@@ -240,7 +241,67 @@ String formatValueSpan(
   return '${formatNumericToken(prevValue, locale: locale)} to ${formatValueUnit(currValue, currUnit, locale: locale)}';
 }
 
-String _formatRangeNum(double val, {String locale = 'en_US'}) {
+bool isMixedUnitObservation(NormalizedObservation obs) {
+  if (obs.previousUnit.isEmpty || obs.unit.isEmpty) return false;
+  return UnitParser.canonicalize(
+        obs.previousUnit,
+        allowDimensionlessOne: true,
+      ) !=
+      UnitParser.canonicalize(obs.unit, allowDimensionlessOne: true);
+}
+
+String selectReportCriticalVariant(NormalizedObservation obs) {
+  if (obs.direction != Direction.high && obs.direction != Direction.low) {
+    return 'other';
+  }
+  final alignedChange =
+      (obs.direction == Direction.high &&
+          obs.changeDirection == NlgChangeDirection.up) ||
+      (obs.direction == Direction.low &&
+          obs.changeDirection == NlgChangeDirection.down);
+  if (obs.previousValue != null &&
+      alignedChange &&
+      (obs.trajectory == TrajectoryKind.worsening ||
+          obs.trajectory == TrajectoryKind.newlyAbnormal)) {
+    return obs.direction == Direction.high ? 'worseningUp' : 'worseningDown';
+  }
+  if (obs.previousValue != null &&
+      obs.trajectory == TrajectoryKind.partialImprovement) {
+    return obs.direction == Direction.high ? 'partialHigh' : 'partialLow';
+  }
+  return obs.direction == Direction.high ? 'high' : 'low';
+}
+
+final RegExp _leadingNormalRegex = RegExp(
+  r'^normal\b\s*[:\-\u2013]?\s*',
+  caseSensitive: false,
+);
+
+({String unitSuffix, String? formattedFallback}) prepareParsedRangeLay(
+  ParsedRange parsed, {
+  String fallbackText = '',
+  String unit = '',
+  bool forceUnit = false,
+}) {
+  final parsedU = humanizeUnit(parsed.unit);
+  final obsU = humanizeUnit(unit);
+  final effectiveU = parsedU.isNotEmpty ? parsedU : (forceUnit ? obsU : '');
+  final String unitSuffix;
+  if (parsedU == '%' || (parsedU.isEmpty && obsU == '%')) {
+    unitSuffix = '%';
+  } else if (effectiveU.isNotEmpty && (forceUnit || effectiveU != obsU)) {
+    unitSuffix = ' $effectiveU';
+  } else {
+    unitSuffix = '';
+  }
+  final r = humanizeUnit(fallbackText.trim());
+  final cleanedFallback = r.isEmpty
+      ? null
+      : r.replaceFirst(_leadingNormalRegex, '');
+  return (unitSuffix: unitSuffix, formattedFallback: cleanedFallback);
+}
+
+String formatRangeNum(double val, {String locale = 'en_US'}) {
   if (val == val.truncateToDouble()) {
     return formatNumericToken(val.toInt().toString(), locale: locale);
   }
@@ -258,40 +319,35 @@ String formatParsedRangeLay(
   String locale = 'en_US',
   bool forceUnit = false,
 }) {
-  final parsedU = humanizeUnit(parsed.unit);
-  final obsU = humanizeUnit(unit);
-  final effectiveU = parsedU.isNotEmpty ? parsedU : (forceUnit ? obsU : '');
-  final String unitSuffix;
-  if (parsedU == '%' || (parsedU.isEmpty && obsU == '%')) {
-    unitSuffix = '%';
-  } else if (effectiveU.isNotEmpty && (forceUnit || effectiveU != obsU)) {
-    unitSuffix = ' $effectiveU';
-  } else {
-    unitSuffix = '';
-  }
+  final prep = prepareParsedRangeLay(
+    parsed,
+    fallbackText: fallbackText,
+    unit: unit,
+    forceUnit: forceUnit,
+  );
   if (parsed.kind == RangeKind.upper && parsed.high != null) {
-    final num = _formatRangeNum(parsed.high!, locale: locale);
+    final num = formatRangeNum(parsed.high!, locale: locale);
     return parsed.inclusive
-        ? 'normal $num$unitSuffix or below'
-        : 'normal under $num$unitSuffix';
+        ? 'normal $num${prep.unitSuffix} or below'
+        : 'normal under $num${prep.unitSuffix}';
   }
   if (parsed.kind == RangeKind.lower && parsed.low != null) {
-    final num = _formatRangeNum(parsed.low!, locale: locale);
+    final num = formatRangeNum(parsed.low!, locale: locale);
     return parsed.inclusive
-        ? 'normal $num$unitSuffix or above'
-        : 'normal over $num$unitSuffix';
+        ? 'normal $num${prep.unitSuffix} or above'
+        : 'normal over $num${prep.unitSuffix}';
   }
   if (parsed.kind == RangeKind.pair &&
       parsed.low != null &&
       parsed.high != null) {
-    final lo = _formatRangeNum(parsed.low!, locale: locale);
-    final hi = _formatRangeNum(parsed.high!, locale: locale);
-    return 'normal $lo–$hi$unitSuffix';
+    final lo = formatRangeNum(parsed.low!, locale: locale);
+    final hi = formatRangeNum(parsed.high!, locale: locale);
+    return 'normal $lo–$hi${prep.unitSuffix}';
   }
-  final r = humanizeUnit(fallbackText.trim());
-  if (r.isEmpty) return '';
-  if (r.toLowerCase().startsWith('normal ')) return r;
-  return 'normal $r';
+  if (prep.formattedFallback == null || prep.formattedFallback!.isEmpty) {
+    return '';
+  }
+  return 'normal ${prep.formattedFallback}';
 }
 
 GrammaticalNumber metricNumber(String name) =>
@@ -429,8 +485,9 @@ abstract interface class NarrativeStrings {
   });
   String reportNonActionableWithImprovedSummary(
     int nonActionableCount,
-    int improvedCount,
-  );
+    int improvedCount, {
+    int unknownCount = 0,
+  });
   String reportUnknownWithImprovedSummary(
     int normalCount,
     int unknownCount,
@@ -508,20 +565,21 @@ abstract interface class NarrativeStrings {
     bool hasSalientHomeChange = false,
     HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   });
-  String visitHba1cOnlySummary({bool hasSalientHomeChange = false});
+  String visitHba1cOnlySummary({
+    bool hasSalientHomeChange = false,
+    HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
+  });
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
     bool hasSalientHomeChange = false,
+    HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   });
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
   });
-  String visitQuietSummary({
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
-  });
+  String visitQuietSummary({VisitLabState labState = VisitLabState.steady});
   String visitSingleShiftQuestion(
     NormalizedObservation obs,
     int frameIndex, {
@@ -567,6 +625,9 @@ abstract interface class NarrativeStrings {
 int _wordCount(String text) =>
     text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
 
+/// How many recovered results a report names before it counts the rest.
+const maxNamedImproved = 3;
+
 class EnglishNarrativeStrings implements NarrativeStrings {
   const EnglishNarrativeStrings({this.locale = 'en_US'});
 
@@ -593,7 +654,9 @@ class EnglishNarrativeStrings implements NarrativeStrings {
             for (final n in area.analyteNames) inSentenceMetricName(n),
           ])
         : _summaryAreaLabels[area.key]!.$1;
-    return area.isOtherPrefix ? 'other $base' : base;
+    return area.isOtherPrefix && area.key != SummaryAreaKey.otherClinical
+        ? 'other $base'
+        : base;
   }
 
   @override
@@ -616,6 +679,18 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       ];
     }
     return [for (final a in areas) summaryAreaLabel(a)];
+  }
+
+  /// Labels that follow the word "earlier", which "other" cannot follow.
+  List<String> _earlierAreaLabels(List<SummaryArea> areas) {
+    final labels = _areaLabels(areas);
+    return [
+      if (areas.first.key == SummaryAreaKey.otherClinical)
+        'lab results'
+      else
+        labels.first,
+      ...labels.skip(1),
+    ];
   }
 
   @override
@@ -681,15 +756,21 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   @override
   String reportNonActionableWithImprovedSummary(
     int nonActionableCount,
-    int improvedCount,
-  ) {
+    int improvedCount, {
+    int unknownCount = 0,
+  }) {
     final note = nonActionableCount == 1
         ? 'a non-urgent note is'
         : 'non-urgent notes are';
     final imp = improvedCount == 1
         ? 'A previously out-of-range result returned to normal.'
         : 'Previously out-of-range results returned to normal.';
-    return 'No results needed action; $note listed below. $imp';
+    final unranged = switch (unknownCount) {
+      0 => '',
+      1 => ' 1 result lacked a range.',
+      _ => ' $unknownCount results lacked ranges.',
+    };
+    return 'No results needed action; $note listed below. $imp$unranged';
   }
 
   @override
@@ -898,9 +979,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         return '$subject tested ${obs.value.toLowerCase()} and $bePast flagged critical$prevP.';
       }
       final val = formatValueUnit(obs.value, obs.unit, locale: locale);
-      final isMixedUnit =
-          obs.previousUnit.isNotEmpty &&
-          normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit);
+      final isMixedUnit = isMixedUnitObservation(obs);
       final rngTxt = useRef
           ? formatParsedRangeLay(
               obs.parsedRange,
@@ -911,27 +990,19 @@ class EnglishNarrativeStrings implements NarrativeStrings {
             )
           : '';
       final rng = rngTxt.isNotEmpty ? ' ($rngTxt)' : '';
-      if (obs.direction != Direction.high && obs.direction != Direction.low) {
-        return '$subject $bePres critically outside range at $val$rng.';
-      }
-      final dirWord = obs.direction == Direction.high ? 'high' : 'low';
-      final alignedChange =
-          (obs.direction == Direction.high &&
-              obs.changeDirection == NlgChangeDirection.up) ||
-          (obs.direction == Direction.low &&
-              obs.changeDirection == NlgChangeDirection.down);
-      if (obs.previousValue != null &&
-          alignedChange &&
-          (obs.trajectory == TrajectoryKind.worsening ||
-              obs.trajectory == TrajectoryKind.newlyAbnormal)) {
-        final verb = obs.direction == Direction.high ? 'rose' : 'dropped';
-        return '$subject $verb critically $dirWord ${_prevPairText(obs)}$rng.';
-      }
-      if (obs.previousValue != null &&
-          obs.trajectory == TrajectoryKind.partialImprovement) {
-        return '$subject improved ${_prevPairText(obs)}, though still critically $dirWord$rng.';
-      }
-      return '$subject $bePres critically $dirWord at $val$rng.';
+      return switch (selectReportCriticalVariant(obs)) {
+        'other' => '$subject $bePres critically outside range at $val$rng.',
+        'worseningUp' =>
+          '$subject rose critically high ${_prevPairText(obs)}$rng.',
+        'worseningDown' =>
+          '$subject dropped critically low ${_prevPairText(obs)}$rng.',
+        'partialHigh' =>
+          '$subject improved ${_prevPairText(obs)}, though still critically high$rng.',
+        'partialLow' =>
+          '$subject improved ${_prevPairText(obs)}, though still critically low$rng.',
+        'high' => '$subject $bePres critically high at $val$rng.',
+        _ => '$subject $bePres critically low at $val$rng.',
+      };
     }
 
     if (obs.isQualitative) {
@@ -939,9 +1010,7 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     }
 
     final val = formatValueUnit(obs.value, obs.unit, locale: locale);
-    final isMixedUnit =
-        obs.previousUnit.isNotEmpty &&
-        normalizeUnit(obs.previousUnit) != normalizeUnit(obs.unit);
+    final isMixedUnit = isMixedUnitObservation(obs);
     final rngTxt = useRef
         ? formatParsedRangeLay(
             obs.parsedRange,
@@ -968,7 +1037,9 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       final verb = obs.direction == Direction.high ? 'rose' : 'fell';
       final side = obs.direction == Direction.high ? 'above' : 'below';
-      final qualifier = obs.previousWasOutOfRange ? 'further ' : '';
+      final qualifier = obs.trajectory == TrajectoryKind.worsening
+          ? 'further '
+          : '';
       return '$subject $verb $qualifier$side range ${_prevPairText(obs)}$rng.';
     }
     if (obs.trajectory == TrajectoryKind.partialImprovement &&
@@ -1125,7 +1196,8 @@ class EnglishNarrativeStrings implements NarrativeStrings {
             clauses.add('tested ${listItems(posPhrases)}');
           }
         }
-        return '${clauses.join(' and ')}$sharedPrevTail';
+        final flag = severity == Severity.critical ? ', flagged critical' : '';
+        return '${clauses.join(' and ')}$sharedPrevTail$flag';
       }
       final tokens = [
         for (final o in obsList)
@@ -1139,7 +1211,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       ];
       final plural =
           obsList.length > 1 || metricNumber(obsList.first.name) == _p;
-      return '${listItems(tokens)} ${plural ? 'were' : 'was'} abnormal';
+      final word = severity == Severity.critical
+          ? 'critically abnormal'
+          : 'abnormal';
+      return '${listItems(tokens)} ${plural ? 'were' : 'was'} $word';
     }
     final tokens = [
       for (final o in obsList)
@@ -1324,12 +1399,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     return '$prefix: ${reportOverflowItems(overflow, maxWords: maxWords)}.';
   }
 
+  /// The first [maxNamedImproved] results by name. The caller adds how many
+  /// more there are.
   String reportImprovedMultiItems(List<NormalizedObservation> improved) {
     final parts = [
-      for (final o in improved)
+      for (final o in improved.take(maxNamedImproved))
         '${stripInnerParens(_shortAcronymGlossByCode[o.canonicalCode] ?? inSentenceMetricName(o.name))} (${formatValueUnit(o.value, o.unit, locale: locale)})',
     ];
-    return capitalizeFirst(listItems(parts));
+    return capitalizeFirst(
+      improved.length > maxNamedImproved ? parts.join(', ') : listItems(parts),
+    );
   }
 
   @override
@@ -1344,12 +1423,21 @@ class EnglishNarrativeStrings implements NarrativeStrings {
           : sentenceStartMetricName(o.name);
       if (o.previousValue != null &&
           (o.previousValue != o.value ||
-              normalizeUnit(o.previousUnit) != normalizeUnit(o.unit))) {
+              UnitParser.canonicalize(
+                    o.previousUnit,
+                    allowDimensionlessOne: true,
+                  ) !=
+                  UnitParser.canonicalize(
+                    o.unit,
+                    allowDimensionlessOne: true,
+                  ))) {
         return '$subject improved ${_prevPairText(o)}, back in range.';
       }
       return '$subject (${formatValueUnit(o.value, o.unit, locale: locale)}) returned to normal.';
     }
-    return '${reportImprovedMultiItems(improved)} returned to normal.';
+    final more = improved.length - maxNamedImproved;
+    final moreText = more > 0 ? ', and $more more' : '';
+    return '${reportImprovedMultiItems(improved)}$moreText returned to normal.';
   }
 
   @override
@@ -1494,11 +1582,11 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       homeChangeSummaryKind: homeChangeSummaryKind,
     );
     if (hasExtra) {
-      final labels = _areaLabels([...shiftAreas, ...unretAreas]);
+      final labels = _areaLabels([...shiftAreas, ...unretAreas]).toSet();
       return '${capitalizeFirst(labels.join(', '))}, and other areas need review at this visit$extra.';
     }
     final sText = capitalizeFirst(listItems(_areaLabels(shiftAreas)));
-    final uText = listItems(_areaLabels(unretAreas));
+    final uText = listItems(_earlierAreaLabels(unretAreas));
     final uPlural =
         unretAreas.length > 1 || summaryAreaNumber(unretAreas.first) == _p;
     final needVerb = uPlural ? 'need' : 'needs';
@@ -1539,10 +1627,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       homeChangeSummaryKind: homeChangeSummaryKind,
     );
     if (hasExtra) {
-      final labels = _areaLabels(unretAreas);
+      final labels = _earlierAreaLabels(unretAreas);
       return "Earlier ${labels.join(', ')}, and other areas were outside range and haven't been rechecked$extra.";
     }
-    final uText = listItems(_areaLabels(unretAreas));
+    final uText = listItems(_earlierAreaLabels(unretAreas));
     final uPlural =
         unretAreas.length > 1 || summaryAreaNumber(unretAreas.first) == _p;
     final beV = uPlural ? 'were' : 'was';
@@ -1551,10 +1639,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   }
 
   @override
-  String visitHba1cOnlySummary({bool hasSalientHomeChange = false}) =>
-      hasSalientHomeChange
-      ? 'Your HbA1c and home glucose averages differ — review at this visit. A home vital also shifted noticeably.'
-      : 'Your HbA1c and home glucose averages differ — review at this visit.';
+  String visitHba1cOnlySummary({
+    bool hasSalientHomeChange = false,
+    HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
+  }) {
+    final tail = _visitExtraSignalTail(
+      hasSalientHomeChange: hasSalientHomeChange,
+      homeChangeSummaryKind: homeChangeSummaryKind,
+    );
+    return 'Your HbA1c and home glucose averages differ — review at this visit$tail.';
+  }
 
   String _visitTrendMetricName(InRangeTrend trend) {
     if (trend.isHba1c) return 'HbA1c';
@@ -1566,45 +1660,59 @@ class EnglishNarrativeStrings implements NarrativeStrings {
   @override
   String visitTrendsOnlySummary(
     List<InRangeTrend> trends, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
     bool hasSalientHomeChange = false,
+    HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   }) {
     final names = [for (final t in trends) _visitTrendMetricName(t)];
-    final prefix = hasNonActionableOnlyLabs
-        ? 'Your labs needed no follow-up'
-        : 'Your results stayed in range';
-    final base =
-        '$prefix, though ${listItems(names)} shifted — worth watching.';
-    return hasSalientHomeChange
-        ? '$base A home vital also shifted noticeably.'
-        : base;
+    final prefix =
+        _unsettledLabsClause(labState) ?? 'Your results stayed in range';
+    final base = '$prefix, though ${listItems(names)} shifted — worth watching';
+    final tail = _visitExtraSignalTail(
+      hasSalientHomeChange: hasSalientHomeChange,
+      homeChangeSummaryKind: homeChangeSummaryKind,
+    );
+    return '$base$tail.';
   }
 
   @override
   String visitHomesOnlySummary(
     List<NlgHomeMetricChange> homes, {
-    bool hasNonActionableOnlyLabs = false,
+    VisitLabState labState = VisitLabState.steady,
   }) {
     final names = [
       for (final h in homes) _friendlyHomeMetric(h.metricKind, h.metric),
     ];
-    final prefix = hasNonActionableOnlyLabs
-        ? 'Your labs needed no follow-up'
-        : 'Your labs stayed in range';
+    final prefix = labState == VisitLabState.none
+        ? 'No lab results in this period'
+        : _unsettledLabsClause(labState) ?? 'Your labs stayed in range';
     return '$prefix, while ${listItems(names)} shifted — worth talking about.';
   }
 
   @override
-  String visitQuietSummary({
-    bool hasNonActionableOnlyLabs = false,
-    bool hasNoLabs = false,
-  }) {
-    if (hasNonActionableOnlyLabs) {
-      return 'Your labs needed no follow-up since your last visit.';
-    }
-    if (hasNoLabs) return 'No lab changes in this period.';
-    return 'Your lab results stayed steady since your last visit.';
+  String visitQuietSummary({VisitLabState labState = VisitLabState.steady}) {
+    return switch (labState) {
+      VisitLabState.nonUrgent =>
+        'Your labs needed no follow-up since your last visit.',
+      VisitLabState.none => 'No lab changes in this period.',
+      VisitLabState.outsideNotDue ||
+      VisitLabState.retestedLater ||
+      VisitLabState.unranged => '${_unsettledLabsClause(labState)}.',
+      VisitLabState.steady =>
+        'Your lab results stayed steady since your last visit.',
+    };
   }
+
+  /// The opening that replaces "stayed in range" when that is not true.
+  String? _unsettledLabsClause(VisitLabState state) => switch (state) {
+    VisitLabState.nonUrgent => 'Your labs needed no follow-up',
+    VisitLabState.outsideNotDue =>
+      'An out-of-range lab result needs no retest yet',
+    VisitLabState.retestedLater =>
+      'An out-of-range lab result was retested after this period',
+    VisitLabState.unranged => 'Some lab results have no range to compare with',
+    VisitLabState.steady || VisitLabState.none => null,
+  };
 
   String _visitMetricName(NormalizedObservation obs) =>
       obs.isHba1c ? 'HbA1c' : inSentenceMetricName(obs.name);
@@ -2001,7 +2109,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
                           ? '${inSentenceMetricName(o.name)} (${formatValueUnit(o.value, o.unit, locale: locale)})'
                           : inSentenceMetricName(o.name)),
             ];
-            final prefix = (hasNonQual && bucketParts.isEmpty) ? 'my ' : '';
+            final firstIsQual = cluster.abnormalBucket.first.isQualitative;
+            final prefix = (hasNonQual && !firstIsQual && bucketParts.isEmpty)
+                ? 'my '
+                : '';
             bucketParts.add('$prefix${listItems(items)} $abnLabel');
           }
         }
@@ -2493,10 +2604,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
               : 'my $m averaged ${formatValueUnit(it.average, u, locale: locale)}';
         }(),
     ];
+    final isPlural =
+        items.length > 1 ||
+        (items.isNotEmpty &&
+            (items.first.metricKind == HomeMetricKind.steps ||
+                metricNumber(items.first.metric) == _p));
     if (compact) {
-      return 'Between visits, how do ${listItems(parts)} look?';
+      final verb = isPlural ? 'do' : 'does';
+      return 'Between visits, how $verb ${listItems(parts)} look?';
     }
-    final pronDemo = parts.length > 1 ? 'do those' : 'does that';
+    final pronDemo = isPlural ? 'do those' : 'does that';
     return '${capitalizeFirst(listItems(parts))} between visits — $pronDemo look on track?';
   }
 

@@ -87,7 +87,6 @@ class CommittedReportImport extends Equatable {
     required this.observationCount,
     required this.retainedPdf,
     required this.templateLearned,
-    this.learnedVendorName,
     this.templateLearningWarning,
   });
 
@@ -95,7 +94,6 @@ class CommittedReportImport extends Equatable {
   final int observationCount;
   final bool retainedPdf;
   final bool templateLearned;
-  final String? learnedVendorName;
   final String? templateLearningWarning;
 
   @override
@@ -104,7 +102,6 @@ class CommittedReportImport extends Equatable {
     observationCount,
     retainedPdf,
     templateLearned,
-    learnedVendorName,
     templateLearningWarning,
   ];
 }

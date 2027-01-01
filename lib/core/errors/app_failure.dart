@@ -53,6 +53,7 @@ enum AppFailureCode {
   // Import & Ingestion
   importActiveProfileRequired,
   importReportTitleRequired,
+  importReportDateRequired,
   importAtLeastOneResult,
   importTestNameRequired,
   importNoPdfForPreview,

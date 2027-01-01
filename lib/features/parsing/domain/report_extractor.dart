@@ -1,7 +1,7 @@
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
 abstract class ReportExtractor {
   String get extractorId;

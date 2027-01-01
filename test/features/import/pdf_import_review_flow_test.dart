@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,8 +7,9 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phr/app/phr_provider_scope.dart';
 import 'package:phr/app/app.dart';
+import 'package:phr/app/phr_provider_scope.dart';
+import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/drift_fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
@@ -18,6 +20,7 @@ import 'package:phr/core/normalization/match_rule_repository.dart';
 import 'package:phr/core/normalization/match_rule_service.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/core/storage/attachment_blob_store.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -42,7 +45,6 @@ import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/presentation/learned_templates_controller.dart';
@@ -491,13 +493,13 @@ void main() {
                   as Success<List<VendorLayoutTemplates>>)
               .value;
       expect(learnedVendors, hasLength(1));
-      expect(learnedVendors.single.vendorName, equals('Metro Diagnostics Lab'));
 
       await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Learned Lab Formats'));
       await tester.pumpAndSettle();
-      expect(find.text('Metro Diagnostics Lab'), findsOneWidget);
+      expect(find.textContaining('Metro Diagnostics'), findsNothing);
+      expect(find.text('Lab format 1'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -652,13 +654,31 @@ void main() {
       await tester.tap(addResultBtn);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
+      final save = find.widgetWithText(FilledButton, 'Confirm & Save');
+      expect(find.text('Report Date *'), findsOneWidget);
+      expect(find.text('Pick a report date to save.'), findsOneWidget);
+      expect(onPressedOf(tester, save), isNull);
+
+      final dateField = find.byIcon(Icons.calendar_today_outlined);
+      await tester.ensureVisible(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pick a report date to save.'), findsNothing);
+      await tester.tap(save);
       await tester.pumpAndSettle();
 
       final reports = (await fhirRepo.listReportsForProfile(
         priyaId,
       ) as Success<List<FhirDiagnosticReport>>).value;
-      expect(reports, hasLength(1));
+      final now = DateTime.now();
+      expect(
+        reports.single.effectiveDateTime,
+        DateTime.utc(now.year, now.month, now.day),
+      );
       expect(reports.single.observationIds, hasLength(1));
     },
   );
@@ -1366,12 +1386,8 @@ void main() {
       await pumpFlaggedImport(tester, extractor: _StubLongReportExtractor());
 
       final titleField = find.widgetWithText(TextFormField, 'Report Title *');
-      final vendorField = find.widgetWithText(
-        TextFormField,
-        'Lab / Source Name',
-      );
       expect(titleField, findsOneWidget);
-      expect(vendorField, findsOneWidget);
+      expect(find.textContaining('Lab / Source'), findsNothing);
 
       await tester.tap(titleField);
       await tester.enterText(titleField, 'Full Panel Checkup');
@@ -1411,6 +1427,80 @@ void main() {
       );
     },
   );
+
+  for (final leave in ['discard', 'dispose']) {
+    test('$leave ignores the result of an in-flight extraction', () async {
+      final workflow = _HangingWorkflow();
+      final container = ProviderContainer(
+        overrides: [
+          pdfFilePickerPortProvider.overrideWithValue(_OnePdfPicker()),
+          reportImportWorkflowServicePortProvider.overrideWithValue(workflow),
+        ],
+      );
+      addTearDown(container.dispose);
+      final sub = container.listen(pdfImportControllerProvider, (_, _) {});
+      addTearDown(sub.close);
+
+      final extraction = container
+          .read(pdfImportControllerProvider.notifier)
+          .pickAndExtract();
+      await workflow.started.future;
+
+      if (leave == 'discard') {
+        container.read(pdfImportControllerProvider.notifier).discard();
+      } else {
+        container.dispose();
+      }
+
+      workflow.release.complete();
+      expect(await extraction, isFalse);
+      if (leave == 'discard') {
+        expect(
+          container.read(pdfImportControllerProvider).stage,
+          PdfImportStage.idle,
+        );
+      }
+    });
+  }
+}
+
+class _OnePdfPicker implements PdfFilePicker {
+  @override
+  Future<Result<PickedPdfFile?>> pickPdf() async => Success(
+    PickedPdfFile(fileName: 'report.pdf', bytes: Uint8List.fromList([1, 2, 3])),
+  );
+}
+
+class _HangingWorkflow extends Fake implements ReportImportWorkflowService {
+  final Completer<void> release = Completer<void>();
+  final Completer<void> started = Completer<void>();
+
+  @override
+  bool get canReadScannedPages => false;
+
+  @override
+  Future<Result<({IngestedPdfDocument document, bool defaultRetainPdf})>>
+  inspectDocument(PickedPdfFile file) async => const Success((
+    document: IngestedPdfDocument(
+      fileName: 'report.pdf',
+      sha256: 'h',
+      sizeBytes: 3,
+      pages: [],
+    ),
+    defaultRetainPdf: false,
+  ));
+
+  @override
+  Future<Result<({IngestedPdfDocument document, ParsedReportDraft draft})>>
+  runExtraction({
+    required IngestedPdfDocument document,
+    required Uint8List pdfBytes,
+    PatientDemographics? patient,
+  }) async {
+    started.complete();
+    await release.future;
+    return const Failure(ParsingFailure('stopped'));
+  }
 }
 
 class _StubLongReportExtractor implements ReportExtractor {
@@ -1431,7 +1521,6 @@ class _StubLongReportExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Long Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
@@ -1469,7 +1558,6 @@ class _StubSuggestionExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
@@ -1527,7 +1615,6 @@ class _StubMatchAndCheckExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.6,
@@ -1567,7 +1654,6 @@ class _StubAutomaticExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
@@ -1618,7 +1704,6 @@ class _StubFlaggedExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.68,

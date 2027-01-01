@@ -32,7 +32,6 @@ class _ReportEditScreenState extends ConsumerState<ReportEditScreen> {
   late final EditableReportDraft _initialDraft;
   late EditableReportDraft _draft;
   late final TextEditingController _titleController;
-  late final TextEditingController _sourceController;
   bool _saving = false;
   bool _confirmingDiscard = false;
 
@@ -43,26 +42,19 @@ class _ReportEditScreenState extends ConsumerState<ReportEditScreen> {
     _initialDraft = editService.fromDetail(widget.initialDetail);
     _draft = _initialDraft;
     _titleController = TextEditingController(text: _draft.title);
-    _sourceController = TextEditingController(text: _draft.sourceName);
     _titleController.addListener(_onHeaderChanged);
-    _sourceController.addListener(_onHeaderChanged);
   }
 
   @override
   void dispose() {
     _titleController.removeListener(_onHeaderChanged);
-    _sourceController.removeListener(_onHeaderChanged);
     _titleController.dispose();
-    _sourceController.dispose();
     super.dispose();
   }
 
   void _onHeaderChanged() {
     setState(() {
-      _draft = _draft.copyWith(
-        title: _titleController.text,
-        sourceName: _sourceController.text,
-      );
+      _draft = _draft.copyWith(title: _titleController.text);
     });
   }
 
@@ -281,14 +273,6 @@ class _ReportEditScreenState extends ConsumerState<ReportEditScreen> {
                           }
                           return null;
                         },
-                      ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        key: const ValueKey('report_edit_source_field'),
-                        controller: _sourceController,
-                        decoration: InputDecoration(
-                          labelText: l10n.recordsEditReportSourceLabel,
-                        ),
                       ),
                       const SizedBox(height: 8),
                       ListTile(

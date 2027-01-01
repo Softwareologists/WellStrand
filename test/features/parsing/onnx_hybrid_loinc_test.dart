@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/loinc_int8_index.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/specimen.dart';
@@ -229,6 +230,7 @@ void main() {
       encoderSession: fakeSession,
       tokenizer: tok,
       index: index,
+      enableAliasFastPath: true,
     );
 
     // Alias hit must skip ONNX encoder entirely.
@@ -242,9 +244,20 @@ void main() {
         sourcePage: 1,
         specimen: Specimen.blood,
       ),
+      ExtractedObservationDraft(
+        id: '1b',
+        rawLabel: 'EST. GLOMERULAR FILTRATION RATE (eGFR)',
+        numericValue: 96,
+        unit: 'mL/min/1.73m2',
+        confidence: 0.9,
+        sourcePage: 1,
+      ),
     ]);
-    expect(aliasOut.first.tier, 'alias');
-    expect(aliasOut.first.top3Codes, ['718-7']);
+    expect(aliasOut.map((m) => m.tier), everyElement('alias'));
+    expect(aliasOut.map((m) => m.top3Codes), [
+      ['718-7'],
+      ['33914-3'],
+    ]);
     expect(fakeSession.calls, 0);
 
     // Non-alias hit runs ONNX and prefers blood mg/dL over urine %.
@@ -396,7 +409,6 @@ void main() {
 
     final draft = ParsedReportDraft(
       reportTitle: 'CBC',
-      vendorName: 'Lab',
       strategyUsed: ExtractionStrategy.heuristic,
       overallConfidence: 0.9,
       observations: [
@@ -542,7 +554,9 @@ leaf_value=-1.0 2.0
       '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
       '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
       '$prefix/loinc_index_meta.json.gz': ByteData.sublistView(metaGz),
-      '$prefix/tier1_calibration.json': _stringAsset('{}'),
+      '$prefix/tier1_calibration.json': _stringAsset(
+        '{"role_temperature": 0.6}',
+      ),
     });
 
     final loader = AssetMlBundleLoader(
@@ -555,8 +569,8 @@ leaf_value=-1.0 2.0
     expect(loaded!.loincService.index.records, hasLength(1));
     expect(loaded.acceptGate.trees, hasLength(1));
     expect(loaded.acceptGate.acceptThreshold, closeTo(0.8, 1e-6));
-    expect(loaded.tier1Session, isNotNull);
-    expect(loaded.tier1CalibrationJson, '{}');
+    expect(loaded.pageLabeler?.roleTemperature, 0.6);
+    expect(loaded.pageLabeler?.knownUnits, {'mg/dl'});
     await loaded.dispose();
 
     final matches = await loaded.loincService.matchBatch(const [
@@ -592,173 +606,8 @@ leaf_value=-1.0 2.0
     );
     final withoutTier1 = await tier1FailLoader.tryLoad(bundle: fullBundle);
     expect(withoutTier1, isNotNull);
-    expect(withoutTier1!.tier1Session, isNull);
-    expect(withoutTier1.tier1CalibrationJson, isNull);
+    expect(withoutTier1!.pageLabeler, isNull);
     await withoutTier1.dispose();
-  });
-
-  test('LoincInt8Index.normalizeClinicalQuery expands abbreviations and reorders inverted commas', () {
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('Total RBC'),
-      'total red blood cell count rbc',
-    );
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('TSH - ULTRASENSITIVE'),
-      'thyrotropin tsh - ultrasensitive',
-    );
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('E.S.R'),
-      'erythrocyte sedimentation rate esr',
-    );
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('Mean Corp.Hemo. Conc (MCHC)'),
-      'mean corp.hemo. conc corpuscular hemoglobin concentration mchc',
-    );
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('Hematocrit (PCV)'),
-      'hematocrit pcv',
-    );
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('BILIRUBIN, TOTAL'),
-      'total bilirubin',
-    );
-    expect(
-      LoincInt8Index.normalizeClinicalQuery('GLUCOSE, FASTING'),
-      'fasting glucose',
-    );
-  });
-
-  test('HybridLoincService resolves Apollo, Agilus, and PharmEasy rows via alias fast path and loinc_aliases.json', () async {
-    final fakeSession = _FakeOnnxSession(Float32List.fromList([0.7, 0.7]));
-    final tok = WordPieceTokenizer(
-      vocab: {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3},
-    );
-    LoincIndexRecord rec(
-      String code,
-      String name, {
-      String specimen = 'blood',
-      List<String> units = const [],
-    }) => LoincIndexRecord(
-      code: code,
-      component: name,
-      shortName: name,
-      longCommonName: name,
-      system: specimen == 'urine' ? 'Urine' : 'Bld',
-      specimen: specimen,
-      scaleType: 'Qn',
-      loincClass: specimen == 'urine' ? 'UA' : 'HEM/BC',
-      exampleUnits: units,
-      commonTestRank: 10,
-      relatedNames: const [],
-    );
-    final records = [
-      rec('718-7', 'Hemoglobin', units: const ['g/dL']),
-      rec('4544-3', 'Hematocrit', units: const ['%']),
-      rec('789-8', 'Erythrocytes', units: const ['10*6/uL']),
-      rec('787-2', 'MCV', units: const ['fL']),
-      rec('785-6', 'MCH', units: const ['pg']),
-      rec('786-4', 'MCHC', units: const ['g/dL']),
-      rec('21000-5', 'RDW-SD', units: const ['fL']),
-      rec('788-0', 'RDW-CV', units: const ['%']),
-      rec('6690-2', 'WBC', units: const ['10*3/uL']),
-      rec('770-8', 'Neutrophils %', units: const ['%']),
-      rec('751-8', 'Neutrophils #', units: const ['10*3/uL']),
-      rec('3016-3', 'TSH', units: const ['m[IU]/L']),
-      rec('4537-7', 'ESR', units: const ['mm/h']),
-      rec('2345-7', 'Glucose Blood', units: const ['mg/dL']),
-      rec('25428-4', 'Glucose Urine', specimen: 'urine'),
-      rec('2888-6', 'Protein Urine', specimen: 'urine'),
-      rec('5808-1', 'RBC Urine', specimen: 'urine', units: const ['/HPF']),
-      rec('5821-4', 'WBC Urine', specimen: 'urine', units: const ['/HPF']),
-      rec('99999-1', 'Custom Alias Marker', units: const ['mg/dL']),
-    ];
-    final index = LoincInt8Index(
-      dim: 2,
-      vectorsInt8: Int8List.fromList([
-        for (var i = 0; i < records.length; i++) ...[100, 100],
-      ]),
-      scalesFloat32: Float32List.fromList([
-        for (var i = 0; i < records.length; i++) 0.01,
-      ]),
-      records: records,
-    );
-    final service = HybridLoincService(
-      normalizer: MetricNormalizer(),
-      encoderSession: fakeSession,
-      tokenizer: tok,
-      index: index,
-      enableAliasFastPath: true,
-      aliasMap: const {
-        'custom alias marker': ['99999-1'],
-      },
-    );
-
-    final cases = <(String, String?, Specimen, String)>[
-      // PharmEasy CBC & Thyroid
-      ('HEMOGLOBIN', 'g/dL', Specimen.blood, '718-7'),
-      ('Hematocrit (PCV)', '%', Specimen.blood, '4544-3'),
-      ('Total RBC', 'X 10^6/µL', Specimen.blood, '789-8'),
-      ('Mean Corpuscular Volume (MCV)', 'fL', Specimen.blood, '787-2'),
-      ('Mean Corpuscular Hemoglobin (MCH)', 'pg', Specimen.blood, '785-6'),
-      ('Mean Corp.Hemo. Conc (MCHC)', 'g/dL', Specimen.blood, '786-4'),
-      (
-        'Red Cell Distribution Width - SD (RDW-SD)',
-        'fL',
-        Specimen.blood,
-        '21000-5',
-      ),
-      ('Red Cell Distribution Width (RDW - CV)', '%', Specimen.blood, '788-0'),
-      ('TOTAL LEUCOCYTE COUNT (WBC)', 'X 10³ / µL', Specimen.blood, '6690-2'),
-      ('Neutrophils Percentage', '%', Specimen.blood, '770-8'),
-      ('Neutrophils - Absolute Count', 'X 10³ / µL', Specimen.blood, '751-8'),
-      ('TSH - ULTRASENSITIVE', 'µIU/mL', Specimen.blood, '3016-3'),
-      // Apollo CBC & Urine
-      ('HAEMOGLOBIN', 'g/dL', Specimen.blood, '718-7'),
-      ('PCV', '%', Specimen.blood, '4544-3'),
-      ('RBC COUNT', 'Million/cu.mm', Specimen.blood, '789-8'),
-      ('R.D.W', '%', Specimen.blood, '788-0'),
-      ('NEUTROPHILS', '%', Specimen.blood, '770-8'),
-      ('NEUTROPHILS', 'Cells/cu.mm', Specimen.blood, '751-8'),
-      ('GLUCOSE', null, Specimen.urine, '25428-4'),
-      ('GLUCOSE', 'mg/dL', Specimen.blood, '2345-7'),
-      ('RBC', '/hpf', Specimen.urine, '5808-1'),
-      // Agilus CBC & Urine
-      ('HEMOGLOBIN (HB)', 'g/dL', Specimen.blood, '718-7'),
-      ('RED BLOOD CELL (RBC) COUNT', 'mil/µL', Specimen.blood, '789-8'),
-      ('WHITE BLOOD CELL (WBC) COUNT', 'thou/µL', Specimen.blood, '6690-2'),
-      ('E.S.R', 'mm at 1 hr', Specimen.blood, '4537-7'),
-      ('PROTEIN', null, Specimen.urine, '2888-6'),
-      ('PUS CELL (WBCS)', '/HPF', Specimen.urine, '5821-4'),
-      // Bundled loinc_aliases.json path
-      ('Custom Alias Marker', 'mg/dL', Specimen.blood, '99999-1'),
-    ];
-
-    final drafts = [
-      for (var i = 0; i < cases.length; i++)
-        ExtractedObservationDraft(
-          id: 'r-$i',
-          rawLabel: cases[i].$1,
-          numericValue: 1.0,
-          unit: cases[i].$2,
-          confidence: 0.9,
-          sourcePage: 1,
-          specimen: cases[i].$3,
-        ),
-    ];
-    final results = await service.matchBatch(drafts);
-    for (var i = 0; i < cases.length; i++) {
-      expect(
-        results[i].tier,
-        'alias',
-        reason: '${cases[i].$1} (${cases[i].$2}, ${cases[i].$3})',
-      );
-      expect(
-        results[i].top3Codes.first,
-        cases[i].$4,
-        reason: '${cases[i].$1} (${cases[i].$2}, ${cases[i].$3})',
-      );
-    }
-    expect(fakeSession.calls, 0);
   });
 
   test('LoincInt8Index.normalizeClinicalQuery expands abbreviations and reorders inverted commas', () {
@@ -987,37 +836,28 @@ leaf_value=-1.0 2.0
     },
   );
 
-  test(
-    'AssetMlBundleLoader falls back to LOINC TSV and prefers .ort over .onnx',
-    () async {
-      const prefix = 'assets/ml';
-      const tsvPath = 'assets/loinc/loinc_lab_subset.tsv.gz';
-      final tsv = [
-        '#LOINC\t2.83',
-        'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\tLONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK',
-        '100-1\tMystery test\tBld\tQn\tCHEM\tMystery\tMystery [Mass/volume] in Blood\tMystery\tmg/dL\t10',
-      ].join('\n');
-      final tsvGz = Uint8List.fromList(gzip.encode(utf8.encode(tsv)));
-      final vecs = Uint8List.fromList(
-        Int8List.fromList([100, 100]).buffer.asUint8List(),
-      );
-      final scales = Uint8List(2);
-      ByteData.sublistView(scales).setUint16(0, 0x2000, Endian.little);
-      final tokJson = jsonEncode({
-        'normalizer': {'lowercase': true},
-        'model': {
-          'unk_token': '[UNK]',
-          'continuing_subword_prefix': '##',
-          'vocab': {
-            '[PAD]': 0,
-            '[UNK]': 1,
-            '[CLS]': 2,
-            '[SEP]': 3,
-            'mystery': 4,
-          },
-        },
-      });
-      const lgbmModel = '''
+  test('AssetMlBundleLoader falls back to LOINC TSV and prefers .ort over .onnx', () async {
+    const prefix = 'assets/ml';
+    const tsvPath = 'assets/loinc/loinc_lab_subset.tsv.gz';
+    const recordCount = 20000;
+    final tsv = [
+      '#LOINC\t2.83',
+      'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\tLONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK',
+      for (var i = 1; i <= recordCount; i++)
+        '$i-1\tMystery test\tBld\tQn\tCHEM\tMystery\tMystery [Mass/volume] in Blood\tMystery\tmg/dL\t10',
+    ].join('\n');
+    final tsvGz = Uint8List.fromList(gzip.encode(utf8.encode(tsv)));
+    final vecs = Uint8List(2 * recordCount);
+    final scales = Uint8List(2 * recordCount);
+    final tokJson = jsonEncode({
+      'normalizer': {'lowercase': true},
+      'model': {
+        'unk_token': '[UNK]',
+        'continuing_subword_prefix': '##',
+        'vocab': {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3, 'mystery': 4},
+      },
+    });
+    const lgbmModel = '''
 tree
 Tree=0
 split_feature=0
@@ -1027,65 +867,64 @@ left_child=-1
 right_child=-2
 leaf_value=-1.0 2.0
 ''';
-      final gateCal = jsonEncode({
-        'platt_a': 1.0,
-        'platt_b': 0.0,
-        'threshold': 0.8,
-      });
+    final gateCal = jsonEncode({
+      'platt_a': 1.0,
+      'platt_b': 0.0,
+      'threshold': 0.8,
+    });
 
-      final tsvOnlyBundle = _FakeAssetBundle({
-        '$prefix/loinc_tokenizer.json': _stringAsset(tokJson),
-        '$prefix/loinc_ranker.txt': _stringAsset(lgbmModel),
-        '$prefix/accept_gate.txt': _stringAsset(lgbmModel),
-        '$prefix/accept_gate_cal.json': _stringAsset(gateCal),
-        '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
-        '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
-        tsvPath: ByteData.sublistView(tsvGz),
-        '$prefix/tier1_calibration.json': _stringAsset('{}'),
-      });
+    final tsvOnlyBundle = _FakeAssetBundle({
+      '$prefix/loinc_tokenizer.json': _stringAsset(tokJson),
+      '$prefix/loinc_ranker.txt': _stringAsset(lgbmModel),
+      '$prefix/accept_gate.txt': _stringAsset(lgbmModel),
+      '$prefix/accept_gate_cal.json': _stringAsset(gateCal),
+      '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
+      '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
+      tsvPath: ByteData.sublistView(tsvGz),
+      '$prefix/tier1_calibration.json': _stringAsset(
+        '{"role_temperature": 0.6}',
+      ),
+    });
 
-      final ortRuntime = _FakeOnnxRuntime();
-      final loadedOrt = await AssetMlBundleLoader(
-        runtime: ortRuntime,
-        normalizer: MetricNormalizer(),
-        assetPrefix: prefix,
-        loincTsvAssetPath: tsvPath,
-      ).tryLoad(bundle: tsvOnlyBundle);
-      expect(loadedOrt, isNotNull);
-      expect(loadedOrt!.loincService.index.records.single.code, '100-1');
-      expect(
-        ortRuntime.requestedAssets,
-        containsAll([
-          '$prefix/loinc_encoder_int8.ort',
-          '$prefix/tier1_tagger_int8.ort',
-        ]),
-      );
-      expect(
-        ortRuntime.requestedAssets.any((a) => a.endsWith('.onnx')),
-        isFalse,
-      );
-      await loadedOrt.dispose();
+    final ortRuntime = _FakeOnnxRuntime();
+    final loadedOrt = await AssetMlBundleLoader(
+      runtime: ortRuntime,
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+      loincTsvAssetPath: tsvPath,
+    ).tryLoad(bundle: tsvOnlyBundle);
+    expect(loadedOrt, isNotNull);
+    expect(loadedOrt!.loincService.index.records, hasLength(recordCount));
+    expect(loadedOrt.pageLabeler?.knownUnits, {'mg/dl'});
+    expect(
+      ortRuntime.requestedAssets,
+      containsAll([
+        '$prefix/loinc_encoder_int8.ort',
+        '$prefix/tier1_tagger_int8.ort',
+      ]),
+    );
+    expect(ortRuntime.requestedAssets.any((a) => a.endsWith('.onnx')), isFalse);
+    await loadedOrt.dispose();
 
-      final onnxFallbackRuntime = _FakeOnnxRuntime(failOrt: true);
-      final loadedOnnx = await AssetMlBundleLoader(
-        runtime: onnxFallbackRuntime,
-        normalizer: MetricNormalizer(),
-        assetPrefix: prefix,
-        loincTsvAssetPath: tsvPath,
-      ).tryLoad(bundle: tsvOnlyBundle);
-      expect(loadedOnnx, isNotNull);
-      expect(
-        onnxFallbackRuntime.requestedAssets,
-        containsAll([
-          '$prefix/loinc_encoder_int8.ort',
-          '$prefix/loinc_encoder_int8.onnx',
-          '$prefix/tier1_tagger_int8.ort',
-          '$prefix/tier1_tagger_int8.onnx',
-        ]),
-      );
-      await loadedOnnx!.dispose();
-    },
-  );
+    final onnxFallbackRuntime = _FakeOnnxRuntime(failOrt: true);
+    final loadedOnnx = await AssetMlBundleLoader(
+      runtime: onnxFallbackRuntime,
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+      loincTsvAssetPath: tsvPath,
+    ).tryLoad(bundle: tsvOnlyBundle);
+    expect(loadedOnnx, isNotNull);
+    expect(
+      onnxFallbackRuntime.requestedAssets,
+      containsAll([
+        '$prefix/loinc_encoder_int8.ort',
+        '$prefix/loinc_encoder_int8.onnx',
+        '$prefix/tier1_tagger_int8.ort',
+        '$prefix/tier1_tagger_int8.onnx',
+      ]),
+    );
+    await loadedOnnx!.dispose();
+  });
 
   test('LoincAliasFastPath.isCountUnit distinguishes counts from scaled physical units', () {
     expect(LoincAliasFastPath.isCountUnit('X 10³ / µL'), isTrue);
@@ -1099,4 +938,33 @@ leaf_value=-1.0 2.0
     expect(LoincInt8Index.normalizeUnitToken('lakhs/cumm'), '10*5/ul');
     expect(LoincInt8Index.normalizeUnitToken('gm/dL'), 'g/dl');
   });
+
+  test(
+    'usual labels of tests with panic limits map to a LOINC that carries them',
+    () {
+      for (final label in [
+        'Potassium (K)',
+        'Sodium (Na)',
+        'Total Calcium',
+        'Total CO2',
+        'Magnesium',
+        'PT INR',
+        'Troponin I',
+        'Hematocrit (HCT)',
+      ]) {
+        final code = LoincAliasFastPath.resolve(label: label);
+        expect(
+          ClinicalMetadataRegistry.criticalBoundsFor(code),
+          isNotNull,
+          reason: '$label maps to $code',
+        );
+      }
+      expect(
+        LoincAliasFastPath.resolve(label: 'Total Thyroxine (T4)'),
+        '3026-2',
+      );
+      expect(LoincAliasFastPath.resolve(label: 'CO2', unit: 'mmHg'), isNull);
+      expect(LoincAliasFastPath.resolve(label: 'Hemoglobin, Plasma'), isNull);
+    },
+  );
 }

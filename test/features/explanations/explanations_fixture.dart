@@ -12,6 +12,7 @@ import 'package:phr/core/health_sync/health_record.dart';
 import 'package:phr/core/health_sync/health_record_mapper.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/storage/compressed_payload_codec.dart';
 import 'package:phr/core/storage/database/app_database.dart';
@@ -120,16 +121,27 @@ class ExplanationsFixture {
     double? high,
     ObservationInterpretation? interpretation,
     String? reportId,
+    String? loinc,
+    Specimen? specimen,
+    String? rangeText,
   }) => FhirObservation(
     id: 'lab-${_seq++}',
     patientId: profileId,
     reportId: reportId,
-    code: FhirCodeableConcept(text: name),
+    code: FhirCodeableConcept(
+      text: name,
+      coding: [
+        if (loinc != null)
+          FhirCoding(system: MetricNormalizer.loincSystem, code: loinc),
+      ],
+    ),
+    specimen: specimen,
     effectiveDateTime: date,
     valueQuantity: FhirQuantity(value: value, unit: unit),
     referenceRange: [
-      if (low != null || high != null)
+      if (low != null || high != null || rangeText != null)
         FhirReferenceRange(
+          text: rangeText,
           low: low == null ? null : FhirQuantity(value: low, unit: unit),
           high: high == null ? null : FhirQuantity(value: high, unit: unit),
         ),
@@ -145,8 +157,19 @@ class ExplanationsFixture {
     String unit, {
     double? low,
     double? high,
+    String? loinc,
+    Specimen? specimen,
   }) => repo.saveStandaloneObservation(
-    labObservation(name, date, value, unit, low: low, high: high),
+    labObservation(
+      name,
+      date,
+      value,
+      unit,
+      low: low,
+      high: high,
+      loinc: loinc,
+      specimen: specimen,
+    ),
   );
 
   Future<void> qualitativeResult(

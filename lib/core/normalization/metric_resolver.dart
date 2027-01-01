@@ -106,7 +106,21 @@ class MetricResolver {
 
   static const _stopTokens = loincIndexStopTokens;
   static const _bloodPrefixes = {'s', 'sr', 'serum', 'plasma', 'blood', 'b'};
+  static const _bloodSuffixes = {
+    'serum',
+    'plasma',
+    'serpl',
+    'edta',
+    'fluoride',
+    'naf',
+  };
+  static const _urineWords = {'urine', 'urinary', 'spot'};
   static const _trailingNoise = {'level', 'levels', 'test', 'value'};
+  static final _bloodAfterNameRegex = RegExp(
+    r'(?<=\S)\s*[,(\-–—]\s*(?:(?:whole|venous|capillary|edta|fluoride|naf)\s+)*blood\b(?=\W*(?:edta\W*)?$)',
+    caseSensitive: false,
+  );
+  static final _dottedAcronymRegex = RegExp(r'\b(?:[a-z]\.){2,}[a-z]?\b');
   static const _abbreviations = {'vit': 'vitamin'};
 
   MatchOutcome resolve({
@@ -139,7 +153,7 @@ class MetricResolver {
         (cleaned.isEmpty
             ? null
             : normalizer.resolveMetric(cleaned, specimen: specimen));
-    if (overlay != null) {
+    if (overlay != null && !contradictsWholeBlood(label, overlay.loincCode)) {
       return MatchedOutcome(_fromDefinition(overlay, MatchTier.overlay));
     }
 
@@ -150,7 +164,7 @@ class MetricResolver {
           ...kb.exactMatches(label),
           if (cleaned.isNotEmpty) ...kb.exactMatches(cleaned),
         ])
-          if (_fits(term, specimen, unit, isStatus)) term.code: term,
+          if (_fits(term, label, specimen, unit, isStatus)) term.code: term,
       }.values.toList()..sort(_byRank);
       if (exact.length == 1) {
         return MatchedOutcome(_fromTerm(exact.single, MatchTier.loinc));
@@ -167,7 +181,7 @@ class MetricResolver {
       }
     }
 
-    final fuzzy = _fuzzy(cleaned, specimen, unit, isStatus);
+    final fuzzy = _fuzzy(label, cleaned, specimen, unit, isStatus);
     if (fuzzy.isEmpty) return const NoMatchOutcome();
     final pool = [for (final s in fuzzy) s.$3];
     final candidates = pool.take(maxSuggestions).toList();
@@ -193,7 +207,9 @@ class MetricResolver {
     if (tokens.isEmpty) return const [];
     final byCode = <String, MatchCandidate>{};
     for (final def in normalizer.definitions) {
-      if (isStatus || !MetricNormalizer.matchesSpecimen(def, specimen)) {
+      if (isStatus ||
+          !MetricNormalizer.matchesSpecimen(def, specimen) ||
+          contradictsWholeBlood(label, def.loincCode)) {
         continue;
       }
       final names = [def.canonicalName, ...def.aliases];
@@ -206,7 +222,7 @@ class MetricResolver {
       final terms = <String, LoincTerm>{
         for (final token in tokens)
           for (final term in kb.termsForToken(token))
-            if (_fits(term, specimen, unit, isStatus)) term.code: term,
+            if (_fits(term, label, specimen, unit, isStatus)) term.code: term,
       }.values.toList()..sort(_byRank);
       for (final term in terms) {
         if (byCode.length >= limit) break;
@@ -220,45 +236,64 @@ class MetricResolver {
   /// report section gave none.
   static Specimen specimenFromLabel(String label, Specimen specimen) {
     if (specimen != Specimen.unknown) return specimen;
-    final words = normalizeMetricLabel(label).split(' ').toSet();
-    if (words.intersection(_urineWords).isNotEmpty) return Specimen.urine;
-    if (words.intersection(_stoolWords).isNotEmpty) return Specimen.stool;
-    return specimen;
+    return Specimen.namedIn(label);
   }
 
-  static const _urineWords = {'urine', 'urinary', 'ur'};
-  static const _stoolWords = {'stool', 'faecal', 'fecal', 'faeces', 'feces'};
-
-  /// The label with specimen prefixes, regional spellings and filler words
-  /// removed, as in "S. Haemoglobin level" to "hemoglobin".
+  /// The label without the specimen printed on either side of it, with regional
+  /// spellings and filler words removed, as in "S. Haemoglobin level" and
+  /// "Haemoglobin, EDTA blood" to "hemoglobin".
   static String cleanLabel(String label, Specimen specimen) {
-    var text = normalizeMetricLabel(label)
-        .replaceAll('haemo', 'hemo')
-        .replaceAll('haema', 'hema')
-        .replaceAll('leuco', 'leuko')
-        .replaceAll('oe', 'e')
-        .replaceAll('ae', 'e');
-    final words = [
-      for (final word in text.split(' '))
-        if (word.isNotEmpty) _abbreviations[word] ?? word,
-    ];
     final bloodLike =
         specimen == Specimen.blood || specimen == Specimen.unknown;
-    while (bloodLike &&
-        words.length > 1 &&
-        _bloodPrefixes.contains(words.first)) {
+    final text = normalizeMetricLabel(
+      (bloodLike ? label.replaceFirst(_bloodAfterNameRegex, '') : label)
+          .toLowerCase()
+          .replaceAllMapped(
+            _dottedAcronymRegex,
+            (m) => m[0]!.replaceAll('.', ''),
+          ),
+    );
+    final words = [
+      for (final word
+          in text
+              .replaceAll('haemo', 'hemo')
+              .replaceAll('haema', 'hema')
+              .replaceAll('leuco', 'leuko')
+              .replaceAll('oe', 'e')
+              .replaceAll('ae', 'e')
+              .split(' '))
+        if (word.isNotEmpty) _abbreviations[word] ?? word,
+    ];
+    final (before, after) = bloodLike
+        ? (_bloodPrefixes, _bloodSuffixes)
+        : specimen == Specimen.urine
+        ? (_urineWords, _urineWords)
+        : (const <String>{}, const <String>{});
+    while (words.length > 1 && before.contains(words.first)) {
       words.removeAt(0);
     }
-    while (words.length > 1 && _trailingNoise.contains(words.last)) {
+    while (words.length > 1 &&
+        (_trailingNoise.contains(words.last) || after.contains(words.last))) {
       words.removeLast();
     }
-    text = words.join(' ');
-    return text;
+    return words.join(' ');
   }
+
+  /// Whether [label] names serum or plasma while [code] is measured in whole
+  /// blood. "Hemoglobin, Plasma" is free hemoglobin, another test than
+  /// "Hemoglobin".
+  static bool contradictsWholeBlood(String label, String code) =>
+      _wholeBloodCodes.contains(code) && Specimen.namesBloodFluid(label);
+
+  static final Set<String> _wholeBloodCodes = {
+    for (final definition in MetricCatalog.builtIn)
+      if (definition.panelName == 'Complete Blood Count') definition.loincCode,
+  };
 
   /// Similar names with their scores from the catalog and LOINC, best
   /// first. The profile's own tests are never candidates.
   List<(double, int, MatchCandidate)> _fuzzy(
+    String label,
     String cleaned,
     Specimen specimen,
     String? unit,
@@ -274,7 +309,9 @@ class MetricResolver {
     }
 
     for (final def in normalizer.definitions) {
-      if (isStatus || !MetricNormalizer.matchesSpecimen(def, specimen)) {
+      if (isStatus ||
+          !MetricNormalizer.matchesSpecimen(def, specimen) ||
+          contradictsWholeBlood(label, def.loincCode)) {
         continue;
       }
       final best = [
@@ -290,7 +327,7 @@ class MetricResolver {
           for (final term in kb.termsForToken(token)) term.code: term,
       };
       for (final term in terms.values) {
-        if (!_fits(term, specimen, unit, isStatus)) continue;
+        if (!_fits(term, label, specimen, unit, isStatus)) continue;
         consider(
           _termSimilarity(tokens, term, specimen),
           term.commonTestRank,
@@ -353,7 +390,14 @@ class MetricResolver {
       if (word.isNotEmpty && !_stopTokens.contains(word)) word,
   };
 
-  bool _fits(LoincTerm term, Specimen specimen, String? unit, bool isStatus) {
+  bool _fits(
+    LoincTerm term,
+    String label,
+    Specimen specimen,
+    String? unit,
+    bool isStatus,
+  ) {
+    if (_isWholeBlood(term) && Specimen.namesBloodFluid(label)) return false;
     final effective = MatchRule.ruleSpecimen(specimen);
     if (MatchRule.ruleSpecimen(term.specimen) != effective) return false;
     final kind = term.valueKind;
@@ -374,6 +418,9 @@ class MetricResolver {
               is Success<double>,
     );
   }
+
+  static bool _isWholeBlood(LoincTerm term) =>
+      term.system.startsWith('Bld') || term.system == 'RBC';
 
   MatchCandidate _fromDefinition(MetricDefinition def, MatchTier tier) =>
       MatchCandidate(

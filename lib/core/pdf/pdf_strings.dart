@@ -195,10 +195,13 @@ class VisitPdfStrings {
     required this.visitDateLabel,
     required this.coveringLabel,
     required this.sectionWhatChanged,
+    required this.sectionNewResults,
     required this.sectionBetweenVisits,
     required this.sectionQuestions,
     required this.sectionNotes,
     required this.colTest,
+    required this.colResult,
+    required this.colRange,
     required this.colPrevious,
     required this.colLatest,
     required this.colStatus,
@@ -207,6 +210,8 @@ class VisitPdfStrings {
     required this.colMin,
     required this.colMax,
     required this.colDays,
+    this.statusCritLow = 'Critical low',
+    this.statusCritHigh = 'Critical high',
     required this.statusLow,
     required this.statusHigh,
     required this.statusAbnormal,
@@ -226,10 +231,13 @@ class VisitPdfStrings {
       visitDateLabel = 'Visit date',
       coveringLabel = 'Covering',
       sectionWhatChanged = 'What changed',
+      sectionNewResults = 'New results outside range',
       sectionBetweenVisits = 'Between visits',
       sectionQuestions = 'Questions for my doctor',
       sectionNotes = 'My notes',
       colTest = 'Test',
+      colResult = 'Result',
+      colRange = 'Range',
       colPrevious = 'Previous',
       colLatest = 'Latest',
       colStatus = 'Status',
@@ -238,6 +246,8 @@ class VisitPdfStrings {
       colMin = 'Min',
       colMax = 'Max',
       colDays = 'Days',
+      statusCritLow = 'Critical low',
+      statusCritHigh = 'Critical high',
       statusLow = 'Low',
       statusHigh = 'High',
       statusAbnormal = 'Abnormal',
@@ -254,10 +264,13 @@ class VisitPdfStrings {
   final String visitDateLabel;
   final String coveringLabel;
   final String sectionWhatChanged;
+  final String sectionNewResults;
   final String sectionBetweenVisits;
   final String sectionQuestions;
   final String sectionNotes;
   final String colTest;
+  final String colResult;
+  final String colRange;
   final String colPrevious;
   final String colLatest;
   final String colStatus;
@@ -266,6 +279,8 @@ class VisitPdfStrings {
   final String colMin;
   final String colMax;
   final String colDays;
+  final String statusCritLow;
+  final String statusCritHigh;
   final String statusLow;
   final String statusHigh;
   final String statusAbnormal;

@@ -20,14 +20,13 @@ class DraftToFhirMapper {
     required ParsedReportDraft draft,
     required String patientId,
     required String reportId,
+    required DateTime reportDate,
     String? attachmentSha256,
-    DateTime? fallbackDate,
   }) {
-    final effectiveDate = (draft.reportDate ?? fallbackDate ?? DateTime.now())
-        .toUtc();
-    final provenance = SourceProvenance(
+    final effectiveDate = reportDate.toUtc();
+    const provenance = SourceProvenance(
       sourceType: RecordSourceType.labPdf,
-      sourceName: draft.vendorName,
+      sourceName: SourceProvenance.labPdfSourceName,
     );
 
     final observations = <FhirObservation>[];

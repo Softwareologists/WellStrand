@@ -21,17 +21,30 @@ void main() {
     await fx.close();
   });
 
-  Widget buildSection() => PhrProviderScope(
+  Widget buildSection({
+    String reportId = 'r1',
+    Size? size,
+    double textScale = 1.0,
+  }) => PhrProviderScope(
     overrides: [
       labTestKnowledgePortProvider.overrideWith((ref) async => fx.knowledge),
       factsDocumentBuilderPortProvider.overrideWith((ref) async => fx.builder),
     ],
-    child: const MaterialApp(
+    child: MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: ReportExplanationSection(profileId: 'p1', reportId: 'r1'),
+      home: MediaQuery(
+        data: MediaQueryData(
+          size: size ?? const Size(412, 915),
+          textScaler: TextScaler.linear(textScale),
+        ),
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: ReportExplanationSection(
+              profileId: 'p1',
+              reportId: reportId,
+            ),
+          ),
         ),
       ),
     ),
@@ -55,7 +68,6 @@ void main() {
         ),
       ],
     );
-    final facts = await fx.reportFacts('r1');
 
     await tester.pumpWidget(buildSection());
     await tester.pumpAndSettle();
@@ -63,17 +75,14 @@ void main() {
     expect(find.byKey(const ValueKey('explain_report_button')), findsNothing);
     expect(find.byIcon(Icons.auto_awesome_outlined), findsNothing);
     expect(find.text('Report summary'), findsOneWidget);
-
-    final narrative = generateReportExplanation(facts);
-    expect(find.text(narrative.summary), findsOneWidget);
-    for (final h in narrative.highlights) {
-      expect(find.text(h), findsOneWidget);
-    }
+    expect(find.textContaining('hemoglobin'), findsWidgets);
+    expect(find.textContaining('11.2 g/dL'), findsOneWidget);
+    expect(find.textContaining('below range'), findsWidgets);
     expect(find.text(explanationDisclaimer), findsOneWidget);
   });
 
   testWidgets(
-    'report summary progressively discloses highlights when more than two exist',
+    'report summary progressively discloses highlights and resets expansion on report switch',
     (tester) async {
       await fx.report(
         'r1',
@@ -108,17 +117,44 @@ void main() {
           ),
         ],
       );
-      final facts = await fx.reportFacts('r1');
-      final narrative = generateReportExplanation(facts);
-      expect(narrative.highlights.length, greaterThan(2));
+      await fx.report(
+        'r2',
+        DateTime(2026, 12, 1),
+        (id) => [
+          fx.labObservation(
+            'Hemoglobin',
+            DateTime(2026, 12, 1),
+            10.2,
+            'g/dL',
+            low: 12,
+            high: 16,
+            reportId: id,
+          ),
+          fx.labObservation(
+            'ALT',
+            DateTime(2026, 12, 1),
+            90,
+            'U/L',
+            low: 7,
+            high: 55,
+            reportId: id,
+          ),
+          fx.labObservation(
+            'TSH',
+            DateTime(2026, 12, 1),
+            7.2,
+            'uIU/mL',
+            low: 0.4,
+            high: 4.0,
+            reportId: id,
+          ),
+        ],
+      );
 
-      await tester.pumpWidget(buildSection());
+      await tester.pumpWidget(buildSection(reportId: 'r1'));
       await tester.pumpAndSettle();
 
-      expect(find.text(narrative.highlights[0]), findsOneWidget);
-      expect(find.text(narrative.highlights[1]), findsOneWidget);
-      expect(find.text(narrative.highlights[2]), findsNothing);
-
+      expect(find.textContaining('TSH'), findsNothing);
       final toggle = find.byKey(
         const ValueKey('report_summary_toggle_highlights'),
       );
@@ -126,14 +162,14 @@ void main() {
       await tester.tap(toggle);
       await tester.pumpAndSettle();
 
-      for (final h in narrative.highlights) {
-        expect(find.text(h), findsOneWidget);
-      }
+      expect(find.textContaining('TSH'), findsOneWidget);
       expect(find.text('Show fewer'), findsOneWidget);
 
-      await tester.tap(toggle);
+      await tester.pumpWidget(buildSection(reportId: 'r2'));
       await tester.pumpAndSettle();
-      expect(find.text(narrative.highlights[2]), findsNothing);
+
+      expect(find.textContaining('TSH'), findsNothing);
+      expect(find.text('Show fewer'), findsNothing);
     },
   );
 
@@ -155,13 +191,10 @@ void main() {
         ),
       ],
     );
-    final facts = await fx.reportFacts('r1');
-    final narrative = generateReportExplanation(facts);
 
     await tester.pumpWidget(buildSection());
     await tester.pumpAndSettle();
 
-    expect(find.text(narrative.summary), findsOneWidget);
     expect(find.text('All in range'), findsOneWidget);
     expect(find.text('No results were outside range.'), findsNothing);
     expect(
@@ -169,4 +202,45 @@ void main() {
       findsNothing,
     );
   });
+
+  testWidgets(
+    'signal pills fit cleanly without overflow at 320px width and 1.5x text scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await fx.report(
+        'r1',
+        DateTime(2026, 11, 12),
+        (id) => [
+          fx.labObservation(
+            'Hemoglobin A1c',
+            DateTime(2026, 11, 12),
+            5.55,
+            '%',
+            low: 4.0,
+            high: 5.6,
+            reportId: id,
+          ),
+          fx.labObservation(
+            'Custom Marker',
+            DateTime(2026, 11, 12),
+            12,
+            'U/L',
+            reportId: id,
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        buildSection(size: const Size(320, 900), textScale: 1.5),
+      );
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('missing range'), findsOneWidget);
+    },
+  );
 }

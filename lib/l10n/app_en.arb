@@ -520,7 +520,7 @@
   "recordsDateRangeLast6Months": "Last 6 months",
   "recordsDateRangeLastYear": "Last year",
   "recordsDateRangeCustom": "Custom date range...",
-  "recordsSearchHint": "Search tests, aliases (FBS, A1c), labs...",
+  "recordsSearchHint": "Search tests or aliases (FBS, A1c)...",
   "recordsClearSearchTooltip": "Clear search",
   "recordsFlaggedOnly": "Flagged only",
   "recordsAllSources": "All sources",
@@ -550,7 +550,7 @@
   },
   "recordsEmptyBody": "Import a lab report PDF to organize test results and track changes over time.",
   "recordsNoMatchesTitle": "No matching records",
-  "recordsNoMatchesBody": "Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.",
+  "recordsNoMatchesBody": "Try another metric name, alias (like FBS or A1c), or clear your filters.",
   "recordsClearFilters": "Clear filters",
   "recordsNormalCount": "{count} Normal",
   "@recordsNormalCount": {
@@ -702,7 +702,6 @@
   "recordsEditReportTitle": "Edit report",
   "recordsReportUpdated": "Report updated",
   "recordsEditReportTitleLabel": "Report title *",
-  "recordsEditReportSourceLabel": "Lab or source",
   "recordsEditReportDateLabel": "Report date",
   "recordsEditResultsHeader": "Results ({count})",
   "@recordsEditResultsHeader": {
@@ -1001,7 +1000,15 @@
       }
     }
   },
-  "parsingResetVendorTooltip": "Reset vendor",
+  "parsingFormatTitle": "Lab format {number}",
+  "@parsingFormatTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "parsingResetVendorTooltip": "Reset lab format",
   "parsingColumnsLabel": "{delimiter} ({count} cols)",
   "@parsingColumnsLabel": {
     "placeholders": {
@@ -1026,38 +1033,38 @@
   },
   "parsingRemovePageLayoutTooltip": "Remove page layout",
   "parsingRemovePageLayoutTitle": "Remove Page Layout",
-  "parsingRemovePageLayoutBody": "Remove layout #{hash} from {vendor}?",
+  "parsingRemovePageLayoutBody": "Remove layout #{hash} from {format}?",
   "@parsingRemovePageLayoutBody": {
     "placeholders": {
       "hash": {
         "type": "String"
       },
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
   },
-  "parsingRemovedPageLayout": "Removed page layout from {vendor}.",
+  "parsingRemovedPageLayout": "Removed page layout from {format}.",
   "@parsingRemovedPageLayout": {
     "placeholders": {
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
   },
-  "parsingResetVendorTitle": "Reset Vendor Templates",
-  "parsingResetVendorBody": "Remove all learned page layouts for {vendor}? Future reports will use full parsing until re-confirmed.",
+  "parsingResetVendorTitle": "Reset Lab Format",
+  "parsingResetVendorBody": "Remove all learned page layouts for {format}? Future reports will use full parsing until re-confirmed.",
   "@parsingResetVendorBody": {
     "placeholders": {
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
   },
-  "parsingRemovedVendor": "Removed templates for {vendor}.",
+  "parsingRemovedVendor": "Removed page layouts for {format}.",
   "@parsingRemovedVendor": {
     "placeholders": {
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
@@ -1210,8 +1217,7 @@
   "importAccuracyDisclaimer": "Automated extraction can make mistakes — check every value against your original report before saving.",
   "importReportDetailsTitle": "Report Details",
   "importReportTitleRequiredLabel": "Report Title *",
-  "importVendorNameLabel": "Lab / Source Name",
-  "importReportDateOptional": "Report Date (Optional)",
+  "importReportDateRequiredLabel": "Report Date *",
   "importClearReportDateTooltip": "Clear report date",
   "importConfirmAndSave": "Confirm & Save",
   "backupPassphraseTooShort": "Choose a backup passphrase of at least 8 characters.",
@@ -1965,8 +1971,6 @@
       }
     }
   },
-  "nlgVisitSummaryAlsoHomeVital": "A home vital also shifted noticeably.",
-  "nlgVisitQuietNoLabs": "No lab changes in this period.",
   "visitPrepEditQuestionTooltip": "Edit question",
   "visitPrepQuestionKindLabChange": "Lab change",
   "visitPrepQuestionKindFollowUp": "Follow-up",
@@ -2030,7 +2034,7 @@
       "fallback": { "type": "String" }
     }
   },
-  "nlgAreaLabel": "{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}",
+  "nlgAreaLabel": "{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} labResults{lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}",
   "@nlgAreaLabel": {
     "placeholders": {
       "areaKey": { "type": "String" },
@@ -2086,11 +2090,12 @@
       "noteCount": { "type": "int" }
     }
   },
-  "nlgReportNonActionableWithImprovedSummary": "No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
+  "nlgReportNonActionableWithImprovedSummary": "No results needed action; {noteCount, plural, =1{a non-urgent note is} other{non-urgent notes are}} listed below. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}{unknownCount, plural, =0{} =1{ 1 result lacked a range.} other{ {unknownCount} results lacked ranges.}}",
   "@nlgReportNonActionableWithImprovedSummary": {
     "placeholders": {
       "noteCount": { "type": "int" },
-      "improvedCount": { "type": "int" }
+      "improvedCount": { "type": "int" },
+      "unknownCount": { "type": "int" }
     }
   },
   "nlgReportUnknownWithImprovedNoNormal": "Reference ranges were missing, so range status could not be checked. {improvedCount, plural, =1{A previously out-of-range result returned to normal.} other{Previously out-of-range results returned to normal.}}",
@@ -2267,10 +2272,11 @@
       "value": { "type": "String" }
     }
   },
-  "nlgReportImprovedBulletMulti": "{items} returned to normal.",
+  "nlgReportImprovedBulletMulti": "{items}{moreCount, plural, =0{} other{, and {moreCount} more}} returned to normal.",
   "@nlgReportImprovedBulletMulti": {
     "placeholders": {
-      "items": { "type": "String" }
+      "items": { "type": "String" },
+      "moreCount": { "type": "int" }
     }
   },
   "nlgReportNotableShiftBulletSolo": "{variant, select, span{{subject} stayed in range, shifting from {span}{rangeClause}.} other{{subject} stayed in range at {value}{rangeClause}.}}",
@@ -2303,7 +2309,7 @@
       "rawWindow": { "type": "String" }
     }
   },
-  "nlgAroundMetricLabel": "{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}",
+  "nlgAroundMetricLabel": "{metricKind, select, sleep{sleep} bloodPressure{blood pressure} steps{steps} restingHeartRate{resting heart rate} heartRate{heart rate} oxygenSaturation{oxygen saturation} respiratoryRate{respiratory rate} bloodGlucose{blood glucose} exercise{exercise} weight{weight} cycleDay{cycle day} other{{rawLabel}}}",
   "@nlgAroundMetricLabel": {
     "placeholders": {
       "metricKind": { "type": "String" },
@@ -2365,31 +2371,32 @@
     }
   },
   "nlgVisitHba1cOnlySummary": "Your HbA1c and home glucose averages differ — review at this visit.",
-  "nlgVisitTrendsOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} other{Your results stayed in range}}, though {names} shifted — worth watching.",
+  "nlgVisitTrendsOnlySummary": "{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} retestedLater{An out-of-range lab result was retested after this period} unranged{Some lab results have no range to compare with} other{Your results stayed in range}}, though {names} shifted — worth watching.",
   "@nlgVisitTrendsOnlySummary": {
     "placeholders": {
-      "nonActionable": { "type": "String" },
+      "labState": { "type": "String" },
       "names": { "type": "String" }
     }
   },
-  "nlgVisitHomesOnlySummary": "{nonActionable, select, yes{Your labs needed no follow-up} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
+  "nlgVisitHomesOnlySummary": "{labState, select, nonUrgent{Your labs needed no follow-up} outsideNotDue{An out-of-range lab result needs no retest yet} retestedLater{An out-of-range lab result was retested after this period} unranged{Some lab results have no range to compare with} none{No lab results in this period} other{Your labs stayed in range}}, while {names} shifted — worth talking about.",
   "@nlgVisitHomesOnlySummary": {
     "placeholders": {
-      "nonActionable": { "type": "String" },
+      "labState": { "type": "String" },
       "names": { "type": "String" }
     }
   },
-  "nlgVisitQuietSummary": "{nonActionable, select, yes{Your labs needed no follow-up since your last visit.} other{Your lab results stayed steady since your last visit.}}",
+  "nlgVisitQuietSummary": "{labState, select, nonUrgent{Your labs needed no follow-up since your last visit.} outsideNotDue{An out-of-range lab result needs no retest yet.} retestedLater{An out-of-range lab result was retested after this period.} unranged{Some lab results have no range to compare with.} none{No lab changes in this period.} other{Your lab results stayed steady since your last visit.}}",
   "@nlgVisitQuietSummary": {
     "placeholders": {
-      "nonActionable": { "type": "String" }
+      "labState": { "type": "String" }
     }
   },
-  "nlgVisitSingleCriticalQual": "{subject} tested {value} and was flagged critical — do I need urgent follow-up?",
+  "nlgVisitSingleCriticalQual": "{subject} tested {value} and {number, select, many{were} other{was}} flagged critical — do I need urgent follow-up?",
   "@nlgVisitSingleCriticalQual": {
     "placeholders": {
       "subject": { "type": "String" },
-      "value": { "type": "String" }
+      "value": { "type": "String" },
+      "number": { "type": "String" }
     }
   },
   "nlgVisitSingleCriticalUrine": "{base} and flagged critical{prevClause} — do I need urgent follow-up?",
@@ -2480,7 +2487,7 @@
       "number": { "type": "String" }
     }
   },
-  "nlgVisitSingleUnretestedNumeric": "{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}",
+  "nlgVisitSingleUnretestedNumeric": "{slot, select, s0{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric} ({value})?} s0Compact{Should we recheck my {side, select, high{high} low{low} other{abnormal}} {metric}?} otherCompact{Could we repeat {subject}?} other{Could we repeat {subject}, which {number, select, many{were} other{was}} {side, select, high{high at {value}} low{low at {value}} other{outside range at {value}}}?}}",
   "@nlgVisitSingleUnretestedNumeric": {
     "placeholders": {
       "slot": { "type": "String" },
@@ -2558,7 +2565,7 @@
       "body": { "type": "String" }
     }
   },
-  "nlgVisitBetweenVisitsQuestion": "{variant, select, compact{Between visits, how do {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}",
+  "nlgVisitBetweenVisitsQuestion": "{variant, select, compact{Between visits, how {count, plural, =1{does} other{do}} {items} look?} other{{capItems} between visits — {count, plural, =1{does that} other{do those}} look on track?}}",
   "@nlgVisitBetweenVisitsQuestion": {
     "placeholders": {
       "variant": { "type": "String" },
@@ -2810,7 +2817,10 @@
       }
     }
   },
+  "visitPdfSectionNewResults": "New results outside range",
   "visitPdfColTest": "Test",
+  "visitPdfColResult": "Result",
+  "visitPdfColRange": "Range",
   "visitPdfColPrevious": "Previous",
   "visitPdfColLatest": "Latest",
   "visitPdfColAverage": "Average",
@@ -2818,6 +2828,8 @@
   "visitPdfColMax": "Max",
   "visitPdfColDays": "Days",
   "visitPdfStatusNoRange": "No range",
+  "visitPdfStatusCritHigh": "Critical high",
+  "visitPdfStatusCritLow": "Critical low",
   "visitPdfGapText": "No {metric} readings since {date}",
   "@visitPdfGapText": {
     "placeholders": {
@@ -2921,6 +2933,7 @@
   "failurePdfRetentionUnavailable": "PDF retention settings unavailable.",
   "failureImportActiveProfileRequired": "Active profile is required before saving.",
   "failureImportReportTitleRequired": "Please enter a report title before saving.",
+  "failureImportReportDateRequired": "Pick a report date to save.",
   "failureImportAtLeastOneResult": "Add at least one test result before saving.",
   "failureImportTestNameRequired": "Every test result must have a name.",
   "failureImportNoPdfForPreview": "No PDF loaded for preview.",

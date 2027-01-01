@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Builds the unsigned F-Droid APK: no ML Kit, PDFium and SQLCipher compiled
-# from source. The F-Droid recipe and the release workflow both run this script.
+# from source, and the bundled models fetched by checksum. The F-Droid recipe
+# and the release workflow both run this script.
 #
 # Usage: tool/fdroid/build.sh <flutter-sdk-dir>
 #
@@ -153,6 +154,11 @@ build_pdfium() {
   touch "$out/.ready"
 }
 
+fetch_models() {
+  log 'Fetching the bundled models'
+  bash tool/fetch_ml_bundle.sh
+}
+
 build_apk() {
   log 'Building the APK'
   "$flutter" build apk --release --obfuscate --split-debug-info=build/app/outputs/symbols
@@ -163,4 +169,5 @@ mkdir -p "$native_dir"
 build_sqlcipher
 build_pdfium
 prepare_source
+fetch_models
 build_apk

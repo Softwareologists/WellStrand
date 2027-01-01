@@ -10,6 +10,7 @@ class NormalizedPdfBlock {
     required this.top,
     required this.right,
     required this.bottom,
+    this.label,
   });
 
   final String text;
@@ -17,6 +18,7 @@ class NormalizedPdfBlock {
   final double top;
   final double right;
   final double bottom;
+  final WordLabel? label;
 
   double get midY => (top + bottom) / 2;
 }
@@ -69,13 +71,42 @@ class SpatialPageTextFormatter {
         .toList();
   }
 
-  static List<List<NormalizedPdfBlock>> groupBlocksIntoRows(
-    IngestedPdfPage page, {
-    double yTolerance = 4.0,
-    bool groupByMidY = false,
+  static List<List<NormalizedPdfBlock>> rowsByMidY(
+    List<NormalizedPdfBlock> blocks, {
+    double yTolerance = 4.5,
   }) {
-    if (page.blocks.isEmpty) return const [];
+    final sorted = blocks.toList()
+      ..sort((a, b) {
+        final diff = (a.midY - b.midY).abs();
+        if (diff > yTolerance) return a.midY.compareTo(b.midY);
+        return a.left.compareTo(b.left);
+      });
 
+    final rows = <List<NormalizedPdfBlock>>[];
+    for (final block in sorted) {
+      if (rows.isEmpty) {
+        rows.add([block]);
+        continue;
+      }
+      final currentRow = rows.last;
+      final rowMidY =
+          currentRow.fold<double>(0, (sum, b) => sum + b.midY) /
+          currentRow.length;
+      if ((block.midY - rowMidY).abs() <= yTolerance) {
+        currentRow.add(block);
+      } else {
+        rows.add([block]);
+      }
+    }
+    for (final row in rows) {
+      row.sort((a, b) => a.left.compareTo(b.left));
+    }
+    return rows;
+  }
+
+  /// The blocks of [page] in their own order, measured from the top of the page
+  /// whichever way the PDF measures them.
+  static List<NormalizedPdfBlock> topDownBlocks(IngestedPdfPage page) {
     var bottomUpCount = 0;
     var topDownCount = 0;
     for (final block in page.blocks) {
@@ -88,56 +119,40 @@ class SpatialPageTextFormatter {
     }
     final useBottomUp = bottomUpCount > topDownCount;
 
-    final normalized = <NormalizedPdfBlock>[];
+    final blocks = <NormalizedPdfBlock>[];
     for (final block in page.blocks) {
-      final cleaned = block.text.replaceAll(_controlCharsRegex, '').trim();
-      if (cleaned.isEmpty) continue;
       final rawTop = useBottomUp
           ? (page.height > 0 ? page.height - block.top : -block.top)
           : block.top;
       final rawBottom = useBottomUp
           ? (page.height > 0 ? page.height - block.bottom : -block.bottom)
           : block.bottom;
-      normalized.add(
+      blocks.add(
         NormalizedPdfBlock(
-          text: cleaned,
+          text: block.text.replaceAll(_controlCharsRegex, '').trim(),
           left: min(block.left, block.right),
           top: min(rawTop, rawBottom),
           right: max(block.left, block.right),
           bottom: max(rawTop, rawBottom),
+          label: block.label,
         ),
       );
     }
+    return blocks;
+  }
+
+  static List<List<NormalizedPdfBlock>> groupBlocksIntoRows(
+    IngestedPdfPage page, {
+    double yTolerance = 4.0,
+    bool groupByMidY = false,
+  }) {
+    final normalized = [
+      for (final block in topDownBlocks(page))
+        if (block.text.isNotEmpty) block,
+    ];
     if (normalized.isEmpty) return const [];
 
-    if (groupByMidY) {
-      normalized.sort((a, b) {
-        final diff = (a.midY - b.midY).abs();
-        if (diff > yTolerance) return a.midY.compareTo(b.midY);
-        return a.left.compareTo(b.left);
-      });
-
-      final rows = <List<NormalizedPdfBlock>>[];
-      for (final block in normalized) {
-        if (rows.isEmpty) {
-          rows.add([block]);
-          continue;
-        }
-        final currentRow = rows.last;
-        final rowMidY =
-            currentRow.fold<double>(0, (sum, b) => sum + b.midY) /
-            currentRow.length;
-        if ((block.midY - rowMidY).abs() <= yTolerance) {
-          currentRow.add(block);
-        } else {
-          rows.add([block]);
-        }
-      }
-      for (final row in rows) {
-        row.sort((a, b) => a.left.compareTo(b.left));
-      }
-      return rows;
-    }
+    if (groupByMidY) return rowsByMidY(normalized, yTolerance: yTolerance);
 
     normalized.sort((a, b) => a.top.compareTo(b.top));
     final rows = <List<NormalizedPdfBlock>>[];

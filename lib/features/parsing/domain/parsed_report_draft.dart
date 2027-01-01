@@ -83,6 +83,7 @@ class ExtractedObservationDraft extends Equatable {
       (textValue != null && textValue!.trim().isNotEmpty);
 
   ExtractedObservationDraft copyWith({
+    String? id,
     String? rawLabel,
     String? canonicalCode,
     bool clearCanonicalCode = false,
@@ -117,7 +118,7 @@ class ExtractedObservationDraft extends Equatable {
     bool? refAmbiguous,
   }) {
     return ExtractedObservationDraft(
-      id: id,
+      id: id ?? this.id,
       rawLabel: rawLabel ?? this.rawLabel,
       canonicalCode: clearCanonicalCode
           ? null
@@ -183,7 +184,6 @@ class ExtractedObservationDraft extends Equatable {
 class ParsedReportDraft extends Equatable {
   const ParsedReportDraft({
     required this.reportTitle,
-    required this.vendorName,
     required this.observations,
     required this.strategyUsed,
     required this.overallConfidence,
@@ -192,7 +192,6 @@ class ParsedReportDraft extends Equatable {
   });
 
   final String reportTitle;
-  final String vendorName;
   final DateTime? reportDate;
   final List<ExtractedObservationDraft> observations;
   final ExtractionStrategy strategyUsed;
@@ -201,7 +200,6 @@ class ParsedReportDraft extends Equatable {
 
   ParsedReportDraft copyWith({
     String? reportTitle,
-    String? vendorName,
     DateTime? reportDate,
     bool clearReportDate = false,
     List<ExtractedObservationDraft>? observations,
@@ -211,7 +209,6 @@ class ParsedReportDraft extends Equatable {
   }) {
     return ParsedReportDraft(
       reportTitle: reportTitle ?? this.reportTitle,
-      vendorName: vendorName ?? this.vendorName,
       reportDate: clearReportDate ? null : (reportDate ?? this.reportDate),
       observations: observations ?? this.observations,
       strategyUsed: strategyUsed ?? this.strategyUsed,
@@ -223,7 +220,6 @@ class ParsedReportDraft extends Equatable {
   @override
   List<Object?> get props => [
     reportTitle,
-    vendorName,
     reportDate,
     observations,
     strategyUsed,

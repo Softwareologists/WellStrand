@@ -527,8 +527,10 @@ class _ExpandedObservationMetadata extends StatelessWidget {
             const SizedBox(height: 6),
           _MetaRow(
             label: context.l10n.recordsMetaSource,
-            value:
-                '${recordSourceTypeLabel(detail.report.provenance.sourceType)} · ${detail.report.provenance.sourceName}',
+            value: {
+              recordSourceTypeLabel(detail.report.provenance.sourceType),
+              detail.report.provenance.sourceName,
+            }.join(' · '),
           ),
         ],
       ),

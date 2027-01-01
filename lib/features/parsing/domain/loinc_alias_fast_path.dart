@@ -1,4 +1,5 @@
 import 'package:phr/core/normalization/loinc_int8_index.dart';
+import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 
@@ -64,6 +65,7 @@ abstract final class LoincAliasFastPath {
     'total rbc': '789-8',
     'hematocrit': '4544-3',
     'hematocrit pcv': '4544-3',
+    'hematocrit hct': '4544-3',
     'pcv': '4544-3',
     'hct': '4544-3',
     'packed cell volume': '4544-3',
@@ -179,19 +181,31 @@ abstract final class LoincAliasFastPath {
     'estimated glomerular filtration rate': '33914-3',
     'sodium': '2951-2',
     'sodium serum': '2951-2',
+    'sodium na': '2951-2',
     'potassium': '2823-3',
     'potassium serum': '2823-3',
+    'potassium k': '2823-3',
     'chloride': '2075-0',
     'chloride serum': '2075-0',
     'calcium': '17861-6',
     'calcium serum': '17861-6',
+    'calcium total': '17861-6',
+    'total calcium': '17861-6',
+    'carbon dioxide total': '2028-9',
+    'total co2': '2028-9',
+    'co2': '2028-9',
+    'magnesium': '19123-9',
+    'inr': '6301-6',
+    'pt inr': '6301-6',
+    'prothrombin time inr': '6301-6',
+    'troponin i': '10839-9',
     'phosphorus inorganic': '2777-1',
     'tsh': '3016-3',
     'tsh ultrasensitive': '3016-3',
     'thyroid stimulating hormone': '3016-3',
-    'total thyroxine t4': '3024-7',
-    'thyroxine t4': '3024-7',
-    't4': '3024-7',
+    'total thyroxine t4': '3026-2',
+    'thyroxine t4': '3026-2',
+    't4': '3026-2',
     'total triiodothyronine t3': '3053-6',
     'triiodothyronine t3': '3053-6',
     't3': '3053-6',
@@ -246,7 +260,25 @@ abstract final class LoincAliasFastPath {
     String? unit,
     Specimen specimen = Specimen.unknown,
   }) {
-    final key = cleanKey(label);
+    final code =
+        _resolveKey(label, cleanKey(label), unit, specimen) ??
+        _resolveKey(
+          label,
+          cleanKey(MetricResolver.cleanLabel(label, specimen)),
+          unit,
+          specimen,
+        );
+    return code == null || MetricResolver.contradictsWholeBlood(label, code)
+        ? null
+        : code;
+  }
+
+  static String? _resolveKey(
+    String label,
+    String key,
+    String? unit,
+    Specimen specimen,
+  ) {
     if (key.isEmpty) return null;
     final normU = LoincInt8Index.normalizeUnitToken(unit ?? '');
 
@@ -273,7 +305,8 @@ abstract final class LoincAliasFastPath {
       }
     }
 
-    if (specimen != Specimen.urine) {
+    final isPressure = normU.startsWith('mm[hg') || normU == 'kpa';
+    if (specimen != Specimen.urine && !isPressure) {
       final direct = _bloodCoreAliases[key];
       if (direct != null) return direct;
       final nqKey = cleanKey(LoincInt8Index.normalizeClinicalQuery(label));

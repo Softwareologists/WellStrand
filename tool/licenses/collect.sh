@@ -2,7 +2,8 @@
 # Regenerates assets/licenses/ from upstream licence files: the native
 # libraries that build hooks compile or download, and the Android libraries
 # that Gradle resolves. Flutter lists the Dart packages and the engine itself.
-# Run it again whenever sqlite3, pdfium_dart, or an Android dependency changes.
+# Run it again whenever sqlite3, pdfium_dart, flutter_onnxruntime, or an Android
+# dependency changes.
 #
 # Usage: tool/licenses/collect.sh <gradle-dependency-report>
 #   The report comes from, in android/:
@@ -34,12 +35,16 @@ openssl_version=$(gh_file simolus3/sqlite3.dart tool/openssl_version "$sqlite3_t
 
 cp "$out/medlineplus.txt" "$work/medlineplus.txt"
 cp "$out/archivo.txt" "$work/archivo.txt"
+cp "$out/bge-micro-v2.txt" "$work/bge-micro-v2.txt"
 rm -rf "$out"
 mkdir -p "$out"
 cp "$work/medlineplus.txt" "$out/medlineplus.txt"
 cp "$work/archivo.txt" "$out/archivo.txt"
+cp "$work/bge-micro-v2.txt" "$out/bge-micro-v2.txt"
 gh_file sqlcipher/sqlcipher LICENSE.md "v$sqlcipher_version" > "$out/sqlcipher.txt"
 gh_file openssl/openssl LICENSE.txt "openssl-$openssl_version" > "$out/openssl.txt"
+onnxruntime_version=$(sed -nE 's/.*com\.microsoft\.onnxruntime:onnxruntime-android:([0-9.]+).*/\1/p' "$report" | head -1)
+gh_file microsoft/onnxruntime LICENSE "v$onnxruntime_version" > "$out/onnxruntime.txt"
 
 gh release download "$pdfium_release" --repo bblanchon/pdfium-binaries \
   --pattern pdfium-android-arm64.tgz --dir "$work"
@@ -53,15 +58,16 @@ for f in "$work"/licenses/*; do
   fi
 done
 
-python3 -I - "$report" "$gradle_cache" "$out" "$sqlcipher_version" "$openssl_version" "$pdfium_release" <<'EOF'
+python3 -I - "$report" "$gradle_cache" "$out" "$sqlcipher_version" "$openssl_version" "$pdfium_release" "$onnxruntime_version" <<'EOF'
 import glob, gzip, json, os, re, subprocess, sys
 
-report, cache, out, sqlcipher_version, openssl_version, pdfium_release = sys.argv[1:]
+report, cache, out, sqlcipher_version, openssl_version, pdfium_release, onnxruntime_version = sys.argv[1:]
 
 ml_kit_groups = ('com.google.mlkit', 'com.google.android.gms', 'com.google.android.odml')
 ml_kit_apache = ('com.google.firebase', 'com.google.android.datatransport',
                  'com.getkeepsafe.relinker', 'javax.inject')
-listed_apart = {'org.checkerframework:checker-qual',
+listed_apart = {'com.microsoft.onnxruntime:onnxruntime-android',
+                'org.checkerframework:checker-qual',
                 'androidx.health.connect:connect-client-external-protobuf'}
 
 artifacts = set()
@@ -147,6 +153,8 @@ index = [
      'file': n}
     for n in pdfium_parts
 ] + [
+    {'package': 'ONNX Runtime', 'title': f'ONNX Runtime {onnxruntime_version}', 'file': 'onnxruntime.txt'},
+    {'package': 'bge-micro-v2', 'title': 'bge-micro-v2, the base of the bundled test name model', 'file': 'bge-micro-v2.txt'},
     {'package': 'Android libraries', 'file': 'android.txt'},
     {'package': 'Android libraries', 'file': 'android_protobuf.txt'},
     {'package': 'Android libraries', 'file': 'android_checker_qual.txt'},

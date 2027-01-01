@@ -1,5 +1,40 @@
 import 'package:equatable/equatable.dart';
 
+/// What a printed word is for, in the order of the layout model's outputs.
+enum WordRole {
+  testName,
+  value,
+  textValue,
+  unit,
+  refRange,
+  refRangeContinuation,
+  refCondition,
+  flag,
+  section,
+  method,
+  previousValue,
+  columnHeader,
+  interpretationTable,
+  reportDate,
+  reportTitle,
+  labName,
+  patientMeta,
+  header,
+  footer,
+  noise,
+}
+
+/// The layout model's reading of one word, with a confidence from 0 to 1.
+class WordLabel extends Equatable {
+  const WordLabel(this.role, this.confidence);
+
+  final WordRole role;
+  final double confidence;
+
+  @override
+  List<Object?> get props => [role, confidence];
+}
+
 class PdfTextBlock extends Equatable {
   const PdfTextBlock({
     required this.text,
@@ -7,6 +42,7 @@ class PdfTextBlock extends Equatable {
     required this.top,
     required this.right,
     required this.bottom,
+    this.label,
   });
 
   final String text;
@@ -14,9 +50,19 @@ class PdfTextBlock extends Equatable {
   final double top;
   final double right;
   final double bottom;
+  final WordLabel? label;
+
+  PdfTextBlock withLabel(WordLabel? label) => PdfTextBlock(
+    text: text,
+    left: left,
+    top: top,
+    right: right,
+    bottom: bottom,
+    label: label,
+  );
 
   @override
-  List<Object?> get props => [text, left, top, right, bottom];
+  List<Object?> get props => [text, left, top, right, bottom, label];
 }
 
 class IngestedPdfPage extends Equatable {
@@ -36,13 +82,16 @@ class IngestedPdfPage extends Equatable {
   final List<PdfTextBlock> blocks;
   final bool isLikelyScanned;
 
-  IngestedPdfPage copyWith({bool? isLikelyScanned}) {
+  IngestedPdfPage copyWith({
+    List<PdfTextBlock>? blocks,
+    bool? isLikelyScanned,
+  }) {
     return IngestedPdfPage(
       pageNumber: pageNumber,
       width: width,
       height: height,
       fullText: fullText,
-      blocks: blocks,
+      blocks: blocks ?? this.blocks,
       isLikelyScanned: isLikelyScanned ?? this.isLikelyScanned,
     );
   }

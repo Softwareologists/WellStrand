@@ -19,6 +19,8 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/data/drift_pending_import_store.dart';
 import 'package:phr/features/import/domain/pending_import_store.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/data/drift_layout_template_repository.dart';
+import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/visit_prep/data/drift_visit_prep_repository.dart';
 import 'package:phr/features/visit_prep/domain/visit_prep_models.dart';
@@ -81,6 +83,7 @@ void main() {
       'ALTER TABLE observations_index DROP COLUMN panel_name;',
     );
     await v2.customStatement('DROP TABLE metric_match_rules;');
+    await _addVendorNameColumn(v2);
     await v2.customStatement('PRAGMA user_version = 2;');
     await v2.close();
 
@@ -127,6 +130,7 @@ void main() {
         "INSERT INTO metric_match_rules VALUES ('rule-1', 'hemoglobin total', "
         "'blood', '718-7', 'Hemoglobin', 'accept', 'fuzzy', 0);",
       );
+      await _addVendorNameColumn(v4);
       await v4.customStatement('PRAGMA user_version = 4;');
       await v4.close();
 
@@ -175,6 +179,7 @@ void main() {
       ),
     );
     await v5.customStatement('DROP TABLE visit_preps;');
+    await _addVendorNameColumn(v5);
     await v5.customStatement('PRAGMA user_version = 5;');
     await v5.close();
 
@@ -248,6 +253,7 @@ void main() {
       ),
     );
     await v6.customStatement('DROP TABLE pending_imports;');
+    await _addVendorNameColumn(v6);
     await v6.customStatement('PRAGMA user_version = 6;');
     await v6.close();
 
@@ -304,7 +310,6 @@ void main() {
       draftState: const PendingImportDraftState(
         draft: ParsedReportDraft(
           reportTitle: 'CBC Report',
-          vendorName: 'City Lab',
           observations: [],
           strategyUsed: ExtractionStrategy.heuristic,
           overallConfidence: 0.9,
@@ -328,4 +333,94 @@ void main() {
       isNull,
     );
   });
+
+  test('drops stored lab names and keeps learned layouts when a version 7 database upgrades', () async {
+    final tempDir = await Directory.systemTemp.createTemp('phr_v8_mig_');
+    addTearDown(() => tempDir.delete(recursive: true));
+    final file = File(p.join(tempDir.path, 'mig.db'));
+    Future<AppDatabase> open() async => AppDatabase(
+      await openEncryptedExecutor(
+        file: file,
+        passphrase: 'v8-migration-key',
+        runInBackground: false,
+      ),
+    );
+    final payloadCodec = CompressedPayloadCodec(HostZstdCompressionCodec());
+    final page = LearnedPageTemplate(
+      pageLayoutHash: 'aaaabbbbccccddddeeeeffff00001111',
+      delimiter: TemplateDelimiter.pipe,
+      expectedColumnCount: 2,
+      headerColumns: const ['test', 'result'],
+      columnBuckets: const [1, 5],
+      columnMapping: const TemplateColumnMapping(
+        labelColumn: 0,
+        valueColumn: 1,
+      ),
+      confirmedCount: 1,
+      updatedAt: DateTime.utc(2026, 4, 1),
+    );
+
+    final v7 = await open();
+    await DriftLayoutTemplateRepository(
+      db: v7,
+      payloadCodec: payloadCodec,
+    ).upsertVendorPageTemplates(
+      vendorSignature: 'city lab',
+      pageTemplates: [page],
+    );
+    await v7.customStatement(
+      'INSERT INTO profiles (id, display_name, fhir_payload, created_at, '
+      "updated_at) VALUES ('p1', 'Aarav', x'00', 1, 1);",
+    );
+    for (final (id, type, name) in [
+      ('pdf', 'lab_pdf', 'DIAGNOSTIC REPORT'),
+      ('phone', 'health_connect', 'Omron Connect'),
+    ]) {
+      await v7.customStatement(
+        'INSERT INTO reports (id, profile_id, title, report_date, source_type, '
+        'source_name, fhir_payload, created_at, updated_at) '
+        "VALUES ('$id', 'p1', 'CBC', 1, '$type', '$name', x'00', 1, 1);",
+      );
+      await v7.customStatement(
+        'INSERT INTO observations_index (id, profile_id, canonical_code, '
+        'display_name, effective_date, source_type, source_name, '
+        'fhir_payload, created_at) '
+        "VALUES ('$id', 'p1', '718-7', 'Hb', 1, '$type', '$name', x'00', 1);",
+      );
+    }
+    await _addVendorNameColumn(v7);
+    await v7.customStatement('PRAGMA user_version = 7;');
+    await v7.close();
+
+    final v8 = await open();
+    addTearDown(v8.close);
+
+    final layouts =
+        (await DriftLayoutTemplateRepository(
+                  db: v8,
+                  payloadCodec: payloadCodec,
+                ).listAllVendors()
+                as Success<List<VendorLayoutTemplates>>)
+            .value;
+    expect(layouts.single.pageTemplates.keys, [page.pageLayoutHash]);
+    expect(
+      {
+        for (final row in await v8.select(v8.reports).get())
+          row.id: row.sourceName,
+      },
+      {'pdf': 'Lab PDF', 'phone': 'Omron Connect'},
+    );
+    expect(
+      {
+        for (final row in await v8.select(v8.observationsIndex).get())
+          row.id: row.sourceName,
+      },
+      {'pdf': 'Lab PDF', 'phone': 'Omron Connect'},
+    );
+  });
 }
+
+/// Restores the lab name column that databases before version 8 had.
+Future<void> _addVendorNameColumn(AppDatabase db) => db.customStatement(
+  "ALTER TABLE layout_templates ADD COLUMN vendor_name TEXT NOT NULL DEFAULT '';",
+);
