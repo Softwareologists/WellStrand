@@ -16,6 +16,8 @@ import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 
+import '../../support/in_memory_layout_templates.dart';
+
 void main() {
   const sampleDoc = IngestedPdfDocument(
     fileName: 'lab.pdf',
@@ -171,7 +173,7 @@ void main() {
   test(
     'a page whose rows no longer fit the learned layout goes to the fallback',
     () async {
-      final templates = _InMemoryTemplates();
+      final templates = InMemoryLayoutTemplates();
       const fingerprinter = LayoutFingerprinter();
       const header = 'Zenith Clinical Labs\nTest | Result | Unit | Reference\n';
       await _learnHemoglobinLayout(templates, header);
@@ -201,7 +203,7 @@ void main() {
   test('both extractors read an ambiguous date by the document, then the country, then today', () async {
     const header = 'Zenith Clinical Labs\nTest | Result | Unit | Reference\n';
     const row = 'Hemoglobin | 14.2 | g/dL | 12.0 - 15.5';
-    final templates = _InMemoryTemplates();
+    final templates = InMemoryLayoutTemplates();
     await _learnHemoglobinLayout(templates, header);
 
     Future<List<DateTime?>> datesOf(
@@ -504,35 +506,6 @@ IngestedPdfDocument _textDocument(List<String> pages) => IngestedPdfDocument(
       ),
   ],
 );
-
-class _InMemoryTemplates extends Fake implements LayoutTemplateRepository {
-  VendorLayoutTemplates? _stored;
-
-  @override
-  Future<Result<VendorLayoutTemplates?>> findByVendorSignature(
-    String vendorSignature,
-  ) async => Success(_stored);
-
-  @override
-  Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
-    required String vendorSignature,
-    required String vendorName,
-    required List<LearnedPageTemplate> pageTemplates,
-    Map<String, LearnedLabelRule> labelRules = const {},
-    DateTime? updatedAt,
-  }) async => Success(
-    _stored = VendorLayoutTemplates(
-      id: 'vendor',
-      vendorKey: vendorSignature,
-      vendorSignature: vendorSignature,
-      vendorName: vendorName,
-      pageTemplates: {for (final t in pageTemplates) t.pageLayoutHash: t},
-      labelRules: labelRules,
-      confirmedCount: 1,
-      updatedAt: DateTime(2026),
-    ),
-  );
-}
 
 class _FakeExtractor implements ReportExtractor {
   _FakeExtractor({

@@ -2,6 +2,7 @@ import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 
@@ -104,10 +105,17 @@ class ParsingPipeline {
 
         if (fallbackResult is Success<ParsedReportDraft>) {
           final fallbackDraft = fallbackResult.value;
-          final mergedObservations = _mergeObservations(
-            matchedDraft.observations,
-            fallbackDraft.observations,
-          );
+          final mergedObservations =
+              HeuristicReportExtractor.deduplicateSummaryPages(
+                _mergeObservations(
+                  matchedDraft.observations,
+                  fallbackDraft.observations,
+                ),
+                pageTexts: {
+                  for (final page in document.pages)
+                    page.pageNumber: page.fullText,
+                },
+              );
           final avgConfidence =
               mergedObservations.fold<double>(
                 0,
@@ -225,28 +233,7 @@ class ParsingPipeline {
       } else {
         final uniqueId = 'merged-obs-${obs.sourcePage}-${i + 1}';
         seenIds.add(uniqueId);
-        result.add(
-          ExtractedObservationDraft(
-            id: uniqueId,
-            rawLabel: obs.rawLabel,
-            canonicalCode: obs.canonicalCode,
-            canonicalName: obs.canonicalName,
-            numericValue: obs.numericValue,
-            textValue: obs.textValue,
-            unit: obs.unit,
-            refLow: obs.refLow,
-            refHigh: obs.refHigh,
-            rawReferenceText: obs.rawReferenceText,
-            confidence: obs.confidence,
-            sourcePage: obs.sourcePage,
-            sourceSnippet: obs.sourceSnippet,
-            needsReview: obs.needsReview,
-            reviewReasons: obs.reviewReasons,
-            colAligned: obs.colAligned,
-            refIsMultiline: obs.refIsMultiline,
-            refAmbiguous: obs.refAmbiguous,
-          ),
-        );
+        result.add(obs.copyWith(id: uniqueId));
       }
     }
     return result;

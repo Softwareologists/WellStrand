@@ -4,7 +4,13 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/section_annotator.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
+import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
+import 'package:phr/features/parsing/domain/layout_template_learner.dart';
+import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
+
+import '../../support/in_memory_layout_templates.dart';
 
 void main() {
   test('a wrapped test name is not read as a section heading', () async {
@@ -271,6 +277,100 @@ void main() {
       ]);
     },
   );
+
+  group('a second report from the same lab', () {
+    IngestedPdfPage detailPage(int number, Map<String, String> values) => _page(
+      [
+        _line(20, {40: 'Zenith Clinical Labs'}),
+        _line(40, {
+          40: 'Test',
+          200: 'Previous',
+          260: 'Result',
+          330: 'Unit',
+          400: 'Range',
+        }),
+        for (final (i, MapEntry(key: name, value: value))
+            in values.entries.indexed) ...[
+          _line(60 + 30.0 * i, {
+            40: name,
+            200: '7.1',
+            260: value,
+            330: 'mg/dL',
+            400: '0.2 - 1.',
+            432: '2',
+          }),
+          if (name == 'Bilirubin Total') _line(69 + 30.0 * i, {40: '(Serum)'}),
+        ],
+      ],
+      number: number,
+    );
+    final pages = [
+      _page([
+        _line(40, {40: 'Bilirubin Total', 300: '0.9', 400: 'mg/dL'}),
+        _line(60, {40: 'Creatinine', 300: '0.8', 400: 'mg/dL'}),
+        _line(80, {40: 'Magnesium', 300: '1.1', 400: 'mg/dL'}),
+      ]),
+      detailPage(2, {'Bilirubin Total': '0.9', 'Creatinine': '0.8'}),
+      detailPage(3, {'Magnesium': '1.1', 'Urea': '0.7'}),
+    ];
+
+    Future<List<ExtractedObservationDraft>> readAgain({
+      required ParsedReportDraft confirmed,
+    }) async {
+      final templates = InMemoryLayoutTemplates();
+      const fingerprinter = LayoutFingerprinter();
+      await LayoutTemplateLearner(
+        fingerprinter: fingerprinter,
+        repository: templates,
+      ).learnFromConfirmedDraft(
+        document: _document(pages),
+        confirmedDraft: confirmed,
+      );
+      final result = await ParsingPipeline(
+        extractors: [
+          LearnedTemplateExtractor(
+            fingerprinter: fingerprinter,
+            repository: templates,
+            normalizer: MetricNormalizer(),
+          ),
+          HeuristicReportExtractor(MetricNormalizer()),
+        ],
+      ).extract(_document(pages));
+      return (result as Success<ParsedReportDraft>).value.observations;
+    }
+
+    test('gives the same rows through the saved layout', () async {
+      final first = await _readDraft(pages);
+
+      final again = await readAgain(confirmed: first);
+
+      expect(first.observations.map(_describe), [
+        'Bilirubin Total (Serum) | 0.9 | mg/dL | 0.2-1.2',
+        'Creatinine | 0.8 | mg/dL | 0.2-1.2',
+        'Magnesium | 1.1 | mg/dL | 0.2-1.2',
+        'Urea | 0.7 | mg/dL | 0.2-1.2',
+      ]);
+      expect(again.map(_describe), first.observations.map(_describe));
+    });
+
+    test('takes the results from the column the user confirmed', () async {
+      final first = await _readDraft(pages);
+
+      final again = await readAgain(
+        confirmed: first.copyWith(
+          observations: [
+            for (final row in first.observations)
+              row.copyWith(numericValue: 7.1),
+          ],
+        ),
+      );
+
+      expect(
+        again.where((row) => row.sourcePage > 1).map((row) => row.numericValue),
+        everyElement(7.1),
+      );
+    });
+  });
 }
 
 const _pageHeight = 842.0;

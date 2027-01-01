@@ -2,12 +2,11 @@ import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/reference_range_reader.dart';
 
-import 'dart:math';
-
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/numeric_date_order.dart';
@@ -19,6 +18,12 @@ import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 import 'package:phr/core/normalization/reference_range_tiers.dart';
 
+/// Reads the pages whose layout was saved from an earlier report.
+///
+/// The saved layout decides which pages match and carries the test codes and
+/// units confirmed for that lab. The rows of a page with word positions come
+/// from the page structure, as on a first import, unless the saved columns
+/// name other values as the results.
 class LearnedTemplateExtractor implements PartialPageExtractor {
   const LearnedTemplateExtractor({
     required this.fingerprinter,
@@ -146,6 +151,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
           today: today,
         );
 
+    Map<int, List<ExtractedObservationDraft>>? structureRows;
     final matchedObservations = <ExtractedObservationDraft>[];
     final remainingPageNumbers = <int>[];
     final warnings = <String>[];
@@ -288,7 +294,18 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         continue;
       }
 
-      matchedObservations.addAll(pageObservations);
+      if (page.blocks.isEmpty) {
+        matchedObservations.addAll(pageObservations);
+      } else {
+        structureRows ??= await _structureRowsOf(document, patient);
+        matchedObservations.addAll(
+          _withStructure(
+            pageObservations,
+            structureRows[page.pageNumber] ?? const [],
+            vendorTemplates.labelRules,
+          ),
+        );
+      }
       if (matchedPageTopLines.isEmpty) {
         matchedPageTopLines.addAll(lines.take(25));
       }
@@ -329,6 +346,80 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       ),
     );
   }
+
+  Future<Map<int, List<ExtractedObservationDraft>>> _structureRowsOf(
+    IngestedPdfDocument document,
+    PatientDemographics? patient,
+  ) async {
+    final result = await HeuristicReportExtractor(
+      normalizer,
+      clock: clock,
+      defaultDateOrder: defaultDateOrder,
+    ).extract(document, patient: patient);
+    final rows = <int, List<ExtractedObservationDraft>>{};
+    if (result is Success<ParsedReportDraft>) {
+      for (final row in result.value.observations) {
+        (rows[row.sourcePage] ??= []).add(row);
+      }
+    }
+    return rows;
+  }
+
+  /// The [structure] rows of a page with the codes and units confirmed for
+  /// them, or the rows read by the saved columns when most of those name
+  /// another value as the result of the same test.
+  static List<ExtractedObservationDraft> _withStructure(
+    List<ExtractedObservationDraft> saved,
+    List<ExtractedObservationDraft> structure,
+    Map<String, LearnedLabelRule> labelRules,
+  ) {
+    if (structure.isEmpty) return saved;
+    var agreeing = 0;
+    var differing = 0;
+    final rows = <ExtractedObservationDraft>[];
+    for (final row in structure) {
+      final label = LayoutFingerprinter.normalizeLabel(row.rawLabel);
+      final sameTest = [
+        for (final other in saved)
+          if (label.startsWith(
+            LayoutFingerprinter.normalizeLabel(other.rawLabel),
+          ))
+            other,
+      ];
+      if (sameTest.isNotEmpty) {
+        sameTest.any(
+              (other) =>
+                  other.numericValue == row.numericValue &&
+                  other.textValue == row.textValue,
+            )
+            ? agreeing++
+            : differing++;
+      }
+      final rule =
+          labelRules[label] ??
+          [
+            for (final other in sameTest)
+              labelRules[LayoutFingerprinter.normalizeLabel(other.rawLabel)],
+          ].nonNulls.firstOrNull;
+      final code = rule?.canonicalCode ?? row.canonicalCode;
+      final unit = row.unit ?? rule?.defaultUnit;
+      rows.add(
+        row.copyWith(
+          canonicalCode: code,
+          canonicalName: rule?.canonicalName,
+          unit: unit,
+          confidence: _confidenceOf(
+            hasCode: code != null,
+            hasUnit: unit != null || row.textValue != null,
+          ),
+        ),
+      );
+    }
+    return differing > agreeing ? saved : rows;
+  }
+
+  static double _confidenceOf({required bool hasCode, required bool hasUnit}) =>
+      (92 + (hasCode ? 3 : 0) + (hasUnit ? 2 : 0)) / 100;
 
   static ExtractedObservationDraft _withSpecimen(
     ExtractedObservationDraft parsed,
@@ -627,11 +718,6 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         ? UnitNormalizer.canonicalize(rawUnit)
         : rule?.defaultUnit;
 
-    var confidence = 0.92;
-    if (canonicalCode != null) confidence += 0.03;
-    if (normalizedUnit != null || textValue != null) confidence += 0.02;
-    confidence = min(0.97, double.parse(confidence.toStringAsFixed(2)));
-
     return ExtractedObservationDraft(
       id: 'tpl-obs-$pageNumber-$index',
       rawLabel: label,
@@ -643,7 +729,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       refLow: refLow,
       refHigh: refHigh,
       rawReferenceText: rawReferenceText,
-      confidence: confidence,
+      confidence: _confidenceOf(
+        hasCode: canonicalCode != null,
+        hasUnit: normalizedUnit != null || textValue != null,
+      ),
       sourcePage: pageNumber,
       sourceSnippet: sourceSnippet,
       printedFlag: printedFlag,

@@ -83,6 +83,7 @@ class ExtractedObservationDraft extends Equatable {
       (textValue != null && textValue!.trim().isNotEmpty);
 
   ExtractedObservationDraft copyWith({
+    String? id,
     String? rawLabel,
     String? canonicalCode,
     bool clearCanonicalCode = false,
@@ -117,7 +118,7 @@ class ExtractedObservationDraft extends Equatable {
     bool? refAmbiguous,
   }) {
     return ExtractedObservationDraft(
-      id: id,
+      id: id ?? this.id,
       rawLabel: rawLabel ?? this.rawLabel,
       canonicalCode: clearCanonicalCode
           ? null
