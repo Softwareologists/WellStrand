@@ -10,7 +10,6 @@ import 'package:phr/core/normalization/loinc_knowledge_base.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
-import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/import_review_models.dart';
@@ -60,8 +59,6 @@ class ReportImportWorkflowService {
   final Future<HybridLoincService?> Function()? hybridLoincService;
 
   static const double _hybridAutoMatchMargin = 1.5;
-
-  static const specimenUnclearReason = 'Specimen unclear';
 
   static const rememberedRangeReason = 'Range from your earlier entry';
 
@@ -246,7 +243,13 @@ class ReportImportWorkflowService {
       draft: rawDraft,
       reason: rememberedRangeReason,
     );
-    final sectioned = _applySections(withRanges, document, kb);
+    final sectioned = applySections(
+      withRanges,
+      document,
+      normalizer: metricNormalizer,
+      knowledgeBase: kb,
+      summaryPages: _summaryHeadingPages(document),
+    );
     final matched = await _applyMatching(sectioned, kb, mlBundle: mlBundle);
     var audited = _auditDraftUnits(matched.draft);
     if (mlBundle != null) {
@@ -280,76 +283,6 @@ class ReportImportWorkflowService {
         : audited.copyWith(
             warnings: [...leadingWarnings, ...extractorWarnings],
           );
-  }
-
-  /// Gives every row the specimen of its printed section and re-resolves rows
-  /// whose catalog metric belongs to another specimen. In a report that mixes
-  /// specimens, a row outside any section whose name LOINC knows for several
-  /// specimens is flagged for review.
-  ParsedReportDraft _applySections(
-    ParsedReportDraft draft,
-    IngestedPdfDocument document,
-    LoincKnowledgeBase? knowledgeBase,
-  ) {
-    const classifier = SectionClassifier();
-    final annotated = annotateSections(
-      draft,
-      document,
-      classifier: classifier,
-      skipCarryPages: _summaryHeadingPages(document),
-    );
-    final rows = [
-      for (final obs in annotated.observations)
-        obs.copyWith(
-          specimen:
-              classifier.classify(obs.sectionHeading)?.specimen ?? obs.specimen,
-        ),
-    ];
-    final mixesSpecimens = rows.any(
-      (obs) =>
-          obs.specimen != Specimen.blood && obs.specimen != Specimen.unknown,
-    );
-    final kb = mixesSpecimens ? knowledgeBase : null;
-
-    final updated = <ExtractedObservationDraft>[];
-    for (final obs in rows) {
-      var row = obs;
-      final code = obs.canonicalCode;
-      final current = code == null
-          ? null
-          : metricNormalizer.definitionForCode(code);
-      final needsResolve =
-          code == null ||
-          (current != null &&
-              !MetricNormalizer.matchesSpecimen(current, obs.specimen));
-      if (needsResolve) {
-        final resolved = metricNormalizer.resolveMetric(
-          obs.rawLabel,
-          specimen: obs.specimen,
-        );
-        row = resolved == null
-            ? row.copyWith(clearCanonicalCode: true, clearCanonicalName: true)
-            : row.copyWith(
-                canonicalCode: resolved.loincCode,
-                canonicalName: resolved.canonicalName,
-              );
-      }
-      if (kb != null &&
-          row.specimen == Specimen.unknown &&
-          !row.reviewReasons.contains(specimenUnclearReason)) {
-        final specimens = {
-          for (final term in kb.exactMatches(row.rawLabel)) term.specimen,
-        }.where((s) => s != Specimen.other && s != Specimen.unknown);
-        if (specimens.length >= 2) {
-          row = row.copyWith(
-            needsReview: true,
-            reviewReasons: [...row.reviewReasons, specimenUnclearReason],
-          );
-        }
-      }
-      updated.add(row);
-    }
-    return annotated.copyWith(observations: updated);
   }
 
   /// Runs deterministic matching and (when active) the hybrid ML LOINC

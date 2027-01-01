@@ -6,12 +6,14 @@ import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/import/domain/section_annotator.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 
-/// Headless evaluator over the app's ParsingPipeline + MetricResolver.
+/// Headless evaluator over the app's ParsingPipeline, section step and
+/// MetricResolver.
 ///
 /// Supports either:
 ///   --benchmark-corpus tool/benchmark/corpus/real_digital_lab_reports.json
@@ -181,7 +183,13 @@ Future<void> main(List<String> args) async {
       continue;
     }
 
-    final draft = (result as Success<ParsedReportDraft>).value;
+    final extracted = (result as Success<ParsedReportDraft>).value;
+    final draft = applySections(
+      extracted,
+      doc,
+      normalizer: normalizer,
+      knowledgeBase: kb,
+    );
     final serializedObs = <Map<String, dynamic>>[];
     for (final obs in draft.observations) {
       final outcome = resolver.resolve(

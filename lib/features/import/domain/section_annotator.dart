@@ -1,7 +1,12 @@
+import 'package:phr/core/normalization/loinc_knowledge_base.dart';
+import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/normalization/section_classifier.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
+
+const specimenUnclearReason = 'Specimen unclear';
 
 /// Sets the printed section heading on every row that lacks one.
 ///
@@ -93,6 +98,75 @@ ParsedReportDraft annotateSections(
     changed = true;
   }
   return changed ? draft.copyWith(observations: updated) : draft;
+}
+
+/// Gives every row the specimen of its printed section and re-resolves rows
+/// whose catalog metric belongs to another specimen. In a report that mixes
+/// specimens, a row outside any section whose name LOINC knows for several
+/// specimens is flagged for review.
+ParsedReportDraft applySections(
+  ParsedReportDraft draft,
+  IngestedPdfDocument document, {
+  required MetricNormalizer normalizer,
+  LoincKnowledgeBase? knowledgeBase,
+  Set<int> summaryPages = const {},
+}) {
+  const classifier = SectionClassifier();
+  final annotated = annotateSections(
+    draft,
+    document,
+    classifier: classifier,
+    skipCarryPages: summaryPages,
+  );
+  final rows = [
+    for (final obs in annotated.observations)
+      obs.copyWith(
+        specimen:
+            classifier.classify(obs.sectionHeading)?.specimen ?? obs.specimen,
+      ),
+  ];
+  final mixesSpecimens = rows.any(
+    (obs) => obs.specimen != Specimen.blood && obs.specimen != Specimen.unknown,
+  );
+  final kb = mixesSpecimens ? knowledgeBase : null;
+
+  final updated = <ExtractedObservationDraft>[];
+  for (final obs in rows) {
+    var row = obs;
+    final code = obs.canonicalCode;
+    final current = code == null ? null : normalizer.definitionForCode(code);
+    final needsResolve =
+        code == null ||
+        (current != null &&
+            !MetricNormalizer.matchesSpecimen(current, obs.specimen));
+    if (needsResolve) {
+      final resolved = normalizer.resolveMetric(
+        obs.rawLabel,
+        specimen: obs.specimen,
+      );
+      row = resolved == null
+          ? row.copyWith(clearCanonicalCode: true, clearCanonicalName: true)
+          : row.copyWith(
+              canonicalCode: resolved.loincCode,
+              canonicalName: resolved.canonicalName,
+            );
+    }
+    if (kb != null &&
+        row.specimen == Specimen.unknown &&
+        !row.reviewReasons.contains(specimenUnclearReason)) {
+      final specimens = {
+        for (final term in kb.exactMatches(row.rawLabel)) term.specimen,
+      }.where((s) => s != Specimen.other && s != Specimen.unknown);
+      if (specimens.length >= 2) {
+        row = row.copyWith(
+          needsReview: true,
+          reviewReasons: [...row.reviewReasons, specimenUnclearReason],
+        );
+      }
+    }
+    updated.add(row);
+  }
+  return annotated.copyWith(observations: updated);
 }
 
 int _indexOfLine(List<String> lines, String target, int start) {
