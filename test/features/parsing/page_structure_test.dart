@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/section_annotator.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
@@ -389,6 +390,296 @@ void main() {
     expect(rows.map(_describe), ['Ferritin | 61.0 | ng/mL | 30.0-400.0']);
   });
 
+  test('limits printed in a Low and a High column are never results', () async {
+    const rows = {
+      'Sodium': ('141', '135', '145', 'mmol/L'),
+      'Potassium': ('', '3.5', '5.1', 'mmol/L'),
+      'Calcium': ('9.4', '8.6', '10.2', 'mg/dL'),
+    };
+    final pages = [
+      _page([
+        _line(40, {
+          40: 'Test',
+          160: 'Low',
+          210: 'High',
+          270: 'Result',
+          340: 'Unit',
+        }),
+        for (final (i, MapEntry(key: name, value: row)) in rows.entries.indexed)
+          _line(60 + 20.0 * i, {
+            40: name,
+            160: row.$2,
+            210: row.$3,
+            270: row.$1,
+            340: row.$4,
+          }),
+      ]),
+      _page([
+        _line(40, {40: 'Test', 160: 'Result', 270: 'Reference Range'}),
+        _line(52, {270: 'Lower Limit', 340: 'Upper Limit'}),
+        for (final (i, MapEntry(key: name, value: row)) in rows.entries.indexed)
+          _line(70 + 20.0 * i, {
+            40: name,
+            160: row.$1,
+            200: row.$4,
+            270: row.$2,
+            340: row.$3,
+          }),
+      ], number: 2),
+    ];
+
+    for (final page in pages) {
+      expect((await _read([page])).map(_describe), [
+        'Sodium | 141.0 | mmol/L | 135.0-145.0',
+        'Calcium | 9.4 | mg/dL | 8.6-10.2',
+      ]);
+    }
+  });
+
+  test('an abnormal band is never read as the normal range', () async {
+    final besideRange = await _read([
+      _page([
+        _line(40, {
+          40: 'Test',
+          160: 'Result',
+          200: 'Units',
+          260: 'Reference Range',
+          340: 'Borderline',
+          410: 'High',
+        }),
+        _line(60, {
+          40: 'Cholesterol',
+          160: '210',
+          200: 'mg/dL',
+          260: '<200',
+          340: '200-239',
+          410: '>239',
+        }),
+      ]),
+    ]);
+    final unreadable = await _read([
+      _page([
+        _line(40, {
+          40: 'Test',
+          200: 'Result',
+          260: 'Units',
+          310: 'Optimal',
+          370: 'Borderline',
+          430: 'High Risk',
+        }),
+        _line(60, {
+          40: 'HDL Cholesterol',
+          200: '44',
+          260: 'mg/dL',
+          310: 'M >=40',
+          370: '35-39',
+          430: '<35',
+        }),
+        _line(80, {
+          40: 'LDL Cholesterol',
+          200: '110',
+          260: 'mg/dL',
+          310: 'See note',
+          370: '100-159',
+          430: '>159',
+        }),
+      ]),
+    ]);
+
+    expect(besideRange.map(_describe), [
+      'Cholesterol | 210.0 | mg/dL | null-200.0',
+    ]);
+    expect(unreadable.map(_describe), [
+      'HDL Cholesterol | 44.0 | mg/dL | 40.0-null',
+      'LDL Cholesterol | 110.0 | mg/dL | null-null',
+    ]);
+  });
+
+  test('bands belong to the nearest row that prints none', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {
+          40: 'Test Name',
+          160: 'Optimal',
+          220: 'Borderline',
+          280: 'High Risk',
+        }),
+        _line(60, {160: '<300', 220: '300-400', 280: '>400', 302: 'ng/mL'}),
+        _line(70, {40: 'Ferritin', 222: '310'}),
+        _line(90, {160: '<100', 220: '100-125', 280: '>125', 302: 'mg/dL'}),
+        _line(100, {40: 'Glucose', 162: '85'}),
+      ]),
+      _page([
+        _line(40, {
+          40: 'Test Name',
+          160: 'Optimal',
+          220: 'Borderline',
+          280: 'High Risk',
+        }),
+        _line(60, {40: 'Ferritin', 222: '310'}),
+        _line(72, {160: '<300', 220: '300-400', 280: '>400'}),
+        _line(84, {40: 'INR'}),
+        _line(100, {40: 'hs-CRP', 162: '<0.3'}),
+        _line(112, {160: '<1.0', 220: '1.0-3.0', 280: '>3.0', 302: 'mg/L'}),
+      ], number: 2),
+    ]);
+
+    expect(rows.map(_describe), [
+      'Ferritin | 310.0 | ng/mL | null-300.0',
+      'Glucose | 85.0 | mg/dL | null-100.0',
+      'Ferritin | 310.0 | null | null-300.0',
+      'hs-CRP | 0.3 | mg/L | null-1.0',
+    ]);
+  });
+
+  test('a row with two different ranges asks which one applies', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {
+          40: 'Test',
+          160: 'Result',
+          210: 'Units',
+          270: 'Luteal Range',
+          350: 'Postmenopausal Range',
+        }),
+        _line(60, {
+          40: 'Progesterone',
+          160: '4.2',
+          210: 'ng/mL',
+          270: '1.8 - 23.9',
+          350: '0.1 - 0.9',
+        }),
+        _line(80, {
+          40: 'Ferritin',
+          160: '61',
+          210: 'ng/mL',
+          270: '30 - 400',
+          350: '30 - 400',
+        }),
+      ]),
+    ]);
+
+    expect(rows.map((row) => row.needsReview), [true, false]);
+  });
+
+  test('a digit in a test name is not its result', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Test', 200: 'Result', 330: 'Range'}),
+        _line(60, {40: 'HIV 1 Antibody', 200: 'Negative', 330: 'Negative'}),
+        _line(80, {40: 'HSV 2 IgG', 200: 'Positive', 330: 'Negative'}),
+        _line(100, {
+          40: 'Influenza Type 1',
+          200: 'Not Detected',
+          330: 'Not Detected',
+        }),
+      ]),
+    ]);
+
+    expect(rows.map((row) => (row.rawLabel, row.textValue)), [
+      ('HIV 1 Antibody', 'Negative'),
+      ('HSV 2 IgG', 'Positive'),
+      ('Influenza Type 1', 'Not Detected'),
+    ]);
+  });
+
+  test('marks printed beside a result do not change it or its range', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {
+          40: 'Test',
+          160: 'Result',
+          190: 'Flag',
+          214: 'Units',
+          270: 'Range',
+          330: 'Lab',
+        }),
+        _line(60, {
+          40: 'Sodium',
+          160: '141',
+          186: '-',
+          214: 'mmol/L',
+          270: '135 - 145',
+          311: '01',
+        }),
+        [
+          ..._line(80, {
+            40: 'Glucose',
+            160: '185',
+            186: 'H',
+            214: 'mg/dL',
+            270: '70 - 99',
+            303: '01',
+          }),
+          ..._line(80, {160.4: '185'}),
+        ],
+      ]),
+      _page([
+        _line(40, {40: 'Ferritin', 176: '61', 218: '58', 260: 'ng/mL'}),
+        _line(60, {
+          40: 'Estimated Average Glucose Level',
+          170: '117',
+          218: '110',
+          260: 'mg/dL',
+        }),
+        _line(80, {40: 'Calcium', 170: '9.4', 218: '9.1', 260: 'mg/dL'}),
+      ], number: 2),
+    ]);
+
+    expect(rows.map(_describe), [
+      'Sodium | 141.0 | mmol/L | 135.0-145.0',
+      'Glucose | 185.0 | mg/dL | 70.0-99.0',
+      'Ferritin | 61.0 | ng/mL | null-null',
+      'Estimated Average Glucose Level | 117.0 | mg/dL | null-null',
+      'Calcium | 9.4 | mg/dL | null-null',
+    ]);
+  });
+
+  test('a range printed around its row does not go to the row above', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Test', 200: 'Result', 260: 'Units', 330: 'Range'}),
+        _line(60, {40: 'Calcium', 200: '9.4', 260: 'mg/dL', 330: '8.6 - 10.2'}),
+        _line(80, {40: 'Insulin', 200: '4.2', 260: 'uIU/mL'}),
+        _line(100, {330: 'Male: 30 - 400'}),
+        _line(110, {40: 'Ferritin', 200: '61', 260: 'ng/mL'}),
+        _line(120, {330: 'Female: 13 - 150'}),
+        _line(140, {40: 'Sodium', 200: '141', 260: 'mmol/L', 330: '135 - 145'}),
+      ]),
+    ], patient: const PatientDemographics(sex: PatientSex.male, ageYears: 40));
+
+    expect(rows.map(_describe), [
+      'Calcium | 9.4 | mg/dL | 8.6-10.2',
+      'Insulin | 4.2 | uIU/mL | null-null',
+      'Ferritin | 61.0 | ng/mL | 30.0-400.0',
+      'Sodium | 141.0 | mmol/L | 135.0-145.0',
+    ]);
+  });
+
+  test('a row that looks like a note or a header is still read', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Weight', 180: '72', 200: 'kg'}),
+        _line(80, {180: 'Test', 300: 'Result', 350: 'Units', 410: 'Range'}),
+        _line(94, {180: 'Ferritin', 300: '61', 350: 'ng/mL', 410: '30 - 400'}),
+        _line(108, {180: 'Sickling Test', 300: 'Normal', 410: 'Normal'}),
+        _line(122, {
+          180: 'Calcium',
+          300: '9.4',
+          350: 'mg/dL',
+          410: '8.6 - 10.2',
+        }),
+      ]),
+    ]);
+
+    expect(rows.map(_describe), [
+      'Weight | 72.0 | kg | null-null',
+      'Ferritin | 61.0 | ng/mL | 30.0-400.0',
+      'Sickling Test | Normal | null | null-null',
+      'Calcium | 9.4 | mg/dL | 8.6-10.2',
+    ]);
+  });
+
   test(
     'a heading the app does not know ends the section and specimen above it',
     () async {
@@ -406,13 +697,39 @@ void main() {
             400: '0 - 100',
           }),
         ]),
+        _page([
+          _line(40, {40: 'URINE ROUTINE'}),
+          _line(60, {40: 'Test', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+          _line(76, {40: 'pH', 260: '6.1', 330: 'pH', 400: '5.0 - 8.0'}),
+          _line(92, {40: 'MICROSCOPY'}),
+          _line(108, {40: 'Pus Cells', 260: '3', 330: '/hpf', 400: '0 - 5'}),
+          _line(142, {40: 'SPECIAL CHEMISTRY'}),
+          _line(162, {
+            40: 'Creatinine',
+            260: '0.9',
+            330: 'mg/dL',
+            400: '0.6 - 1.2',
+          }),
+          _line(178, {40: 'Glucose', 260: '90', 330: 'mg/dL', 400: '70 - 99'}),
+        ], number: 2),
       ]);
 
       expect(rows.map((row) => row.sectionHeading), [
         'Urinalysis',
         'ALLERGY PROFILE',
+        'Urinalysis',
+        'Urinalysis',
+        'SPECIAL CHEMISTRY',
+        'SPECIAL CHEMISTRY',
       ]);
-      expect(rows.map((row) => row.specimen.name), ['urine', 'unknown']);
+      expect(rows.map((row) => row.specimen.name), [
+        'urine',
+        'unknown',
+        'urine',
+        'urine',
+        'unknown',
+        'unknown',
+      ]);
     },
   );
 
@@ -596,15 +913,19 @@ IngestedPdfDocument _document(List<IngestedPdfPage> pages) =>
       pages: pages,
     );
 
-Future<ParsedReportDraft> _readDraft(List<IngestedPdfPage> pages) async {
+Future<ParsedReportDraft> _readDraft(
+  List<IngestedPdfPage> pages, {
+  PatientDemographics? patient,
+}) async {
   final result = await HeuristicReportExtractor(MetricNormalizer())
-      .extract(_document(pages));
+      .extract(_document(pages), patient: patient);
   return (result as Success<ParsedReportDraft>).value;
 }
 
 Future<List<ExtractedObservationDraft>> _read(
-  List<IngestedPdfPage> pages,
-) async => (await _readDraft(pages)).observations;
+  List<IngestedPdfPage> pages, {
+  PatientDemographics? patient,
+}) async => (await _readDraft(pages, patient: patient)).observations;
 
 String _describe(ExtractedObservationDraft row) => [
   row.rawLabel,

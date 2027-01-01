@@ -13,6 +13,9 @@ enum LineKind {
 
   /// Starts the name of the result below it.
   namePrefix,
+
+  /// Prints part of the range of the result below it.
+  rangePrefix,
   other,
 }
 
@@ -86,6 +89,15 @@ class PageLine {
           cell.text,
     ].join(' ');
   }
+
+  /// Whether this line prints different ranges without saying in the same cells
+  /// whom or what each is for.
+  bool get hasSeveralRanges =>
+      {
+        for (final cell in withRole(ColumnRole.range))
+          if (!_wordRegex.hasMatch(cell.text)) cell.text.replaceAll(' ', ''),
+      }.length >
+      1;
 
   String textOf(ColumnRole role) =>
       withRole(role).map((cell) => cell.text).join(' ');

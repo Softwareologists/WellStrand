@@ -191,8 +191,36 @@ class HeuristicReportExtractor implements ReportExtractor {
       kinds: [for (final line in structure) line.kind],
     );
     final observations = <ExtractedObservationDraft>[];
-    bool isNextRow(List<NormalizedPdfBlock> blocks) =>
-        structure[visualLines.indexOf(blocks)].kind == LineKind.result;
+    bool isNextRow(List<NormalizedPdfBlock> blocks) => const {
+      LineKind.result,
+      LineKind.rangePrefix,
+    }.contains(structure[visualLines.indexOf(blocks)].kind);
+    ({List<RefClause> clauses, int consumed}) rangeAround(
+      int row,
+      int lastLine,
+    ) {
+      var first = row;
+      while (first > 0 && structure[first - 1].kind == LineKind.rangePrefix) {
+        first--;
+      }
+      final block = MultiLineRangeParser.collectBelowRowRefBlock(
+        [
+          visualLines[lastLine],
+          ...visualLines.sublist(first, row),
+          ...visualLines.sublist(lastLine + 1),
+        ],
+        0,
+        refColXRange: structure[row].rangeColumn,
+        lineHeight: lineHeight,
+        isNextAnalyte: (blocks) =>
+            !visualLines.sublist(first, row).contains(blocks) &&
+            isNextRow(blocks),
+      );
+      return (
+        clauses: block.clauses,
+        consumed: max(0, block.consumed - (row - first)),
+      );
+    }
 
     var i = 0;
     while (i < visualLines.length) {
@@ -243,13 +271,7 @@ class HeuristicReportExtractor implements ReportExtractor {
       var refIsMultiline = false;
       final refCol = line.rangeColumn;
       if (row.rawRef == null) {
-        final blockRef = MultiLineRangeParser.collectBelowRowRefBlock(
-          visualLines,
-          i + consumed,
-          refColXRange: refCol,
-          lineHeight: lineHeight,
-          isNextAnalyte: isNextRow,
-        );
+        final blockRef = rangeAround(i, i + consumed);
         if (blockRef.clauses.isNotEmpty) {
           refIsMultiline = true;
           final picked = ReferenceRangeReader.readClauses(
@@ -267,13 +289,7 @@ class HeuristicReportExtractor implements ReportExtractor {
         }
       } else {
         final blockRef = refCol != null
-            ? MultiLineRangeParser.collectBelowRowRefBlock(
-                visualLines,
-                i + consumed,
-                refColXRange: refCol,
-                lineHeight: lineHeight,
-                isNextAnalyte: isNextRow,
-              )
+            ? rangeAround(i, i + consumed)
             : (clauses: const <RefClause>[], consumed: 0);
         if (blockRef.clauses.isNotEmpty) {
           refIsMultiline = true;
@@ -312,6 +328,7 @@ class HeuristicReportExtractor implements ReportExtractor {
             refAmbiguous = picked.isAmbiguous;
           }
         }
+        refAmbiguous |= line.hasSeveralRanges;
       }
 
       final section = tracked.lineSections[i];

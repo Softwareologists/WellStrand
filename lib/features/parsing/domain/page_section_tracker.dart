@@ -190,11 +190,18 @@ class PageSectionTracker {
         }
       }
       final section = switch (kinds?[i]) {
-        LineKind.continuation || LineKind.namePrefix => null,
+        LineKind.continuation ||
+        LineKind.namePrefix ||
+        LineKind.rangePrefix => null,
         LineKind.result
             when _classifier.specimenOfHeading(s) == Specimen.blood =>
           null,
-        LineKind.heading when _classifier.isUnknownSection(s) => s,
+        LineKind.heading
+            when _classifier.isUnknownSection(
+              s,
+              isAfterSection: currentSection != null,
+            ) =>
+          s,
         _ => matchClinicalSection(s),
       };
       if (section != null) {

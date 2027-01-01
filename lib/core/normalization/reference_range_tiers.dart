@@ -53,6 +53,10 @@ abstract final class ReferenceRangeTiers {
   static bool isLabel(String text) =>
       _tierLabelRegex.matchAsPrefix(text.trim())?.end == text.trim().length;
 
+  /// Whether [text] is the title of a tier that is normal, such as "Optimal".
+  static bool isFavourableLabel(String text) =>
+      isLabel(text) && _favourableRegex.hasMatch(text.trim());
+
   /// The normal range of a block that starts with a tier label, or null when
   /// [text] is any other kind of reference. Adjacent favourable tiers together
   /// form the range. When only abnormal tiers are printed, the range is the

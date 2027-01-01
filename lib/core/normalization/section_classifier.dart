@@ -243,12 +243,13 @@ class SectionClassifier {
   bool isHeading(String line) =>
       headingLabel(line) != null || _headingEndRegex.hasMatch(line.trim());
 
-  /// Whether [line] is the heading of a section that the app has no entry for,
-  /// such as "ALLERGY PROFILE". A heading of general words only, such as
+  /// Whether the heading [line] starts a section that the app has no entry for,
+  /// such as "ALLERGY PROFILE", or any other words when it [isAfterSection] and
+  /// so must end that one. A heading of general words only, such as
   /// "Microscopic Examination", is a part of the section above it.
-  bool isUnknownSection(String line) =>
+  bool isUnknownSection(String line, {bool isAfterSection = false}) =>
       headingLabel(line) == null &&
-      _headingEndRegex.hasMatch(line.trim()) &&
+      (isAfterSection || _headingEndRegex.hasMatch(line.trim())) &&
       normalizeMetricLabel(line)
           .split(' ')
           .any((word) => !_headingWords.contains(word));
@@ -310,6 +311,17 @@ class SectionClassifier {
     'functions',
     'microscopy',
     'microscopic',
+    'macroscopic',
+    'sediment',
+    'deposit',
+    'deposits',
+    'cells',
+    'casts',
+    'crystals',
+    'others',
+    'parameters',
+    'indices',
+    'differential',
     'physical',
     'chemical',
     'biochemical',
