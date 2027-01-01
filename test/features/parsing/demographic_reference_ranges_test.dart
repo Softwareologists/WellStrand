@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
+
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -21,7 +23,7 @@ import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 import 'package:phr/features/profiles/domain/profile_models.dart';
@@ -141,7 +143,7 @@ void main() {
     );
 
     test('resolves Male/Female without substring tie bug', () {
-      final malePick = MultiLineRangeParser.parseInlineReference(
+      final malePick = ReferenceRangeReader.read(
         'Male: 13.0-17.0 / Female: 12.0-15.5',
         patient: maleAdult,
         asOf: asOf,
@@ -151,7 +153,7 @@ void main() {
       expect(malePick.isAmbiguous, isFalse);
       expect(malePick.rawText, contains('Male'));
 
-      final femalePick = MultiLineRangeParser.parseInlineReference(
+      final femalePick = ReferenceRangeReader.read(
         'Male: 13.0-17.0 / Female: 12.0-15.5',
         patient: femaleAdult,
         asOf: asOf,
@@ -161,7 +163,7 @@ void main() {
       expect(femalePick.isAmbiguous, isFalse);
       expect(femalePick.rawText, contains('Female'));
 
-      final menWomen = MultiLineRangeParser.parseInlineReference(
+      final menWomen = ReferenceRangeReader.read(
         'Men: 65-175 Women: 50-170',
         patient: femaleAdult,
         asOf: asOf,
@@ -172,7 +174,7 @@ void main() {
     });
 
     test('resolves shorthand M:/F: and leaves unisex unflagged', () {
-      final shortPick = MultiLineRangeParser.parseInlineReference(
+      final shortPick = ReferenceRangeReader.read(
         'M: 13.0-17.0 / F: 12.0-15.5',
         patient: femaleAdult,
         asOf: asOf,
@@ -181,7 +183,7 @@ void main() {
       expect(shortPick.high, 15.5);
       expect(shortPick.isAmbiguous, isFalse);
 
-      final unisex = MultiLineRangeParser.parseInlineReference(
+      final unisex = ReferenceRangeReader.read(
         'M/F: 10.0-20.0',
         patient: femaleAdult,
         asOf: asOf,
@@ -192,22 +194,20 @@ void main() {
     });
 
     test('flags missing sex as ambiguous when ranges differ', () {
-      final picked = MultiLineRangeParser.parseInlineReference(
+      final picked = ReferenceRangeReader.read(
         'Male: 13.0-17.0 Female: 12.0-15.5',
       );
       expect(picked.isAmbiguous, isTrue);
     });
 
     test('strips bounded age prefixes before parsing lab ranges and preserves lab units', () {
-      final ageOnly = MultiLineRangeParser.parseSingleRangeExpr(
-        '18-60 yrs: 13.0 - 17.0',
-      );
-      expect(ageOnly.ok, isTrue);
+      final ageOnly = ReferenceRangeReader.expression('18-60 yrs: 13.0 - 17.0');
+      expect(ageOnly.isReference, isTrue);
       expect(ageOnly.low, 13.0);
       expect(ageOnly.high, 17.0);
 
-      final labUnit = MultiLineRangeParser.parseSingleRangeExpr('18-60 U/L');
-      expect(labUnit.ok, isTrue);
+      final labUnit = ReferenceRangeReader.expression('18-60 U/L');
+      expect(labUnit.isReference, isTrue);
       expect(labUnit.low, 18.0);
       expect(labUnit.high, 60.0);
 
@@ -218,7 +218,7 @@ void main() {
         const RefClause(text: '18-60 yrs: 13.0-17.0'),
       ];
 
-      final pickNewborn = MultiLineRangeParser.parseReferenceClauses(
+      final pickNewborn = ReferenceRangeReader.readClauses(
         clauses,
         patient: newborn,
         asOf: asOf,
@@ -227,7 +227,7 @@ void main() {
       expect(pickNewborn.high, 24.0);
       expect(pickNewborn.isAmbiguous, isFalse);
 
-      final pickInfant = MultiLineRangeParser.parseReferenceClauses(
+      final pickInfant = ReferenceRangeReader.readClauses(
         clauses,
         patient: infant,
         asOf: asOf,
@@ -236,7 +236,7 @@ void main() {
       expect(pickInfant.high, 14.0);
       expect(pickInfant.isAmbiguous, isFalse);
 
-      final pickChild = MultiLineRangeParser.parseReferenceClauses(
+      final pickChild = ReferenceRangeReader.readClauses(
         clauses,
         patient: child,
         asOf: asOf,
@@ -245,7 +245,7 @@ void main() {
       expect(pickChild.high, 15.5);
       expect(pickChild.isAmbiguous, isFalse);
 
-      final pickAdult = MultiLineRangeParser.parseReferenceClauses(
+      final pickAdult = ReferenceRangeReader.readClauses(
         clauses,
         patient: maleAdult,
         asOf: asOf,
@@ -254,7 +254,7 @@ void main() {
       expect(pickAdult.high, 17.0);
       expect(pickAdult.isAmbiguous, isFalse);
 
-      final pickNoAge = MultiLineRangeParser.parseReferenceClauses(
+      final pickNoAge = ReferenceRangeReader.readClauses(
         clauses,
         patient: const PatientDemographics(sex: PatientSex.male),
         asOf: asOf,
@@ -263,7 +263,7 @@ void main() {
     });
 
     test('splits inline age-prefixed pairs and handles life stages', () {
-      final inlineAge = MultiLineRangeParser.parseInlineReference(
+      final inlineAge = ReferenceRangeReader.read(
         '<50 yrs: 10-20 / >=50 yrs: 15-30',
         patient: maleAdult,
         asOf: asOf,
@@ -284,7 +284,7 @@ void main() {
         birthDate: DateTime.utc(1950, 1, 1),
       );
       expect(
-        MultiLineRangeParser.parseReferenceClauses(
+        ReferenceRangeReader.readClauses(
           lifeStages,
           patient: elder,
           asOf: asOf,
@@ -292,7 +292,7 @@ void main() {
         12.0,
       );
       expect(
-        MultiLineRangeParser.parseReferenceClauses(
+        ReferenceRangeReader.readClauses(
           lifeStages,
           patient: maleAdult,
           asOf: asOf,
@@ -390,7 +390,7 @@ void main() {
         sex: PatientSex.female,
         birthDate: DateTime.utc(1975, 1, 1),
       );
-      final picked = MultiLineRangeParser.parseReferenceClauses(
+      final picked = ReferenceRangeReader.readClauses(
         block.clauses,
         patient: olderFemale,
         asOf: asOf,
@@ -407,7 +407,7 @@ void main() {
         const RefClause(text: '1st Trimester: 15.0-30.0'),
         const RefClause(text: '2nd Trimester: 20.0-40.0'),
       ];
-      final femalePick = MultiLineRangeParser.parseReferenceClauses(
+      final femalePick = ReferenceRangeReader.readClauses(
         pregClauses,
         patient: femaleAdult,
         asOf: asOf,
@@ -416,7 +416,7 @@ void main() {
       expect(femalePick.high, 20.0);
       expect(femalePick.isAmbiguous, isTrue);
 
-      final malePick = MultiLineRangeParser.parseReferenceClauses(
+      final malePick = ReferenceRangeReader.readClauses(
         pregClauses,
         patient: maleAdult,
         asOf: asOf,
@@ -431,7 +431,7 @@ void main() {
         const RefClause(text: 'Postmenopausal: 20.0-100.0'),
       ];
       expect(
-        MultiLineRangeParser.parseReferenceClauses(
+        ReferenceRangeReader.readClauses(
           cycleClauses,
           patient: femaleAdult,
           asOf: asOf,
@@ -441,14 +441,14 @@ void main() {
     });
 
     test('flags single incompatible clause and all-incompatible fallback as ambiguous', () {
-      final singleMismatch = MultiLineRangeParser.parseInlineReference(
+      final singleMismatch = ReferenceRangeReader.read(
         'Male: 13.0-17.0',
         patient: femaleAdult,
         asOf: asOf,
       );
       expect(singleMismatch.isAmbiguous, isTrue);
 
-      final allMismatch = MultiLineRangeParser.parseReferenceClauses(
+      final allMismatch = ReferenceRangeReader.readClauses(
         const [RefClause(text: 'Newborn: 14.0-24.0')],
         patient: maleAdult,
         asOf: asOf,
@@ -471,7 +471,7 @@ void main() {
           context: 'Guidance For Known Diabetics',
         ),
       ];
-      final picked = MultiLineRangeParser.parseReferenceClauses(
+      final picked = ReferenceRangeReader.readClauses(
         hba1c,
         patient: femaleAdult,
         asOf: asOf,
@@ -532,9 +532,7 @@ void main() {
     }
 
     test('a flag printed before a range is not a tier', () {
-      final picked = MultiLineRangeParser.parseInlineReference(
-        'High 3.5 - 5.1',
-      );
+      final picked = ReferenceRangeReader.read('High 3.5 - 5.1');
       expect((picked.low, picked.high), (3.5, 5.1));
     });
 
@@ -767,7 +765,7 @@ void main() {
       expect(noPatientObs.needsReview, isTrue);
       expect(
         noPatientObs.reviewReasons,
-        contains(MultiLineRangeParser.confirmRangeReason),
+        contains(ReferenceRangeReader.confirmRangeReason),
       );
     });
 

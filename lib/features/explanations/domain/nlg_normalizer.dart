@@ -1,4 +1,5 @@
 import 'package:phr/core/normalization/clinical_metadata.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/status_vocabulary.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
@@ -274,7 +275,7 @@ NlgChangeDirection _directionFromDelta(double delta) {
 }
 
 ParsedRange parseReferenceRange(String rangeText) {
-  final r = UnitParser.parseReferenceRangeRaw(rangeText);
+  final r = ReferenceRangeReader.limits(rangeText);
   return ParsedRange(
     kind: r.kind,
     low: r.low,

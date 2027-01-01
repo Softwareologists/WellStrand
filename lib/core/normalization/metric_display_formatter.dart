@@ -1,3 +1,4 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:equatable/equatable.dart';
 import 'package:phr/core/fhir/fhir_record_repository.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
@@ -404,7 +405,7 @@ class MetricDisplayFormatter {
       if (highUnit != null && highUnit.isNotEmpty) return highUnit;
       final rawText = primary.text?.trim();
       if (rawText != null && rawText.isNotEmpty) {
-        final extracted = UnitParser.extractRangeUnit(rawText);
+        final extracted = ReferenceRangeReader.limits(rawText).unitResult;
         if (extracted.status == RangeUnitStatus.known &&
             extracted.unit.isNotEmpty) {
           return extracted.unit;

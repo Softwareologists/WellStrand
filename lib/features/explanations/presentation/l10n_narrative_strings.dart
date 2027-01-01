@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:phr/core/l10n/l10n.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';

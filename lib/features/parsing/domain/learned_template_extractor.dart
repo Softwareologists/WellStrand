@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
+
 import 'dart:math';
 
 import 'package:phr/core/errors/app_failure.dart';
@@ -6,15 +8,14 @@ import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
-import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/page_section_tracker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
-import 'package:phr/features/parsing/domain/tiered_range_parser.dart';
+import 'package:phr/core/normalization/reference_range_tiers.dart';
 
 class LearnedTemplateExtractor implements PartialPageExtractor {
   const LearnedTemplateExtractor({
@@ -339,7 +340,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     if (parsed.refLow != null ||
         parsed.refHigh != null ||
         parsed.rawReferenceText != null) {
-      final tiers = TieredRangeParser.parseWithLinesBelow(
+      final tiers = ReferenceRangeTiers.readWithLinesBelow(
         parsed.rawReferenceText ?? '',
         lines,
         rowIndex,
@@ -374,7 +375,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     ExtractedObservationDraft parsed,
     PickedRange range,
   ) {
-    const reason = MultiLineRangeParser.confirmRangeReason;
+    const reason = ReferenceRangeReader.confirmRangeReason;
     return parsed.copyWith(
       refLow: range.low,
       clearRefLow: range.low == null,
@@ -481,7 +482,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         mapping.referenceColumn! < cells.length) {
       final candidateRef = cells[mapping.referenceColumn!].trim();
       if (candidateRef.isNotEmpty && candidateRef != '-') {
-        final picked = MultiLineRangeParser.parseInlineReference(
+        final picked = ReferenceRangeReader.read(
           candidateRef,
           patient: patient,
           asOf: asOf,
@@ -513,7 +514,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       needsReview: refAmbiguous,
       refAmbiguous: refAmbiguous,
       reviewReasons: refAmbiguous
-          ? const [MultiLineRangeParser.confirmRangeReason]
+          ? const [ReferenceRangeReader.confirmRangeReason]
           : const [],
     );
   }
@@ -583,7 +584,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       labelRules: labelRules,
       printedFlag: printedFlag,
     );
-    final tiers = TieredRangeParser.parse(rawRefText ?? '');
+    final tiers = ReferenceRangeTiers.read(rawRefText ?? '');
     return tiers == null ? observation : _withRange(observation, tiers);
   }
 

@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
+
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -29,7 +31,7 @@ import 'package:phr/features/parsing/domain/loinc_alias_fast_path.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
 
@@ -814,13 +816,9 @@ class ReportImportWorkflowService {
         resolvedHigh == null &&
         !hasUnclearRange &&
         normalizedRefText != null) {
-      final parsedRange = ReportTextUtils.parseReferenceRange(
-        normalizedRefText,
-      );
-      if (parsedRange != null) {
-        resolvedLow = parsedRange.low;
-        resolvedHigh = parsedRange.high;
-      }
+      final parsedRange = ReferenceRangeReader.expression(normalizedRefText);
+      resolvedLow = parsedRange.low;
+      resolvedHigh = parsedRange.high;
     }
 
     final trimmedText = textValue?.trim();

@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/patient_demographics.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/data/parsing_providers.dart';
@@ -12,7 +13,6 @@ import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 

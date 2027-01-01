@@ -5,6 +5,7 @@ import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/health_sync/health_data_type_registry.dart';
 import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/utils/result.dart';
@@ -872,7 +873,7 @@ class FactsDocumentBuilder {
         UnitParser.canonicalize(shownUnit);
     return isSameUnit
         ? rangeText
-        : UnitParser.withRangeUnit(rangeText, sourceUnit);
+        : ReferenceRangeReader.withUnit(rangeText, sourceUnit);
   }
 
   ResultChange _change(

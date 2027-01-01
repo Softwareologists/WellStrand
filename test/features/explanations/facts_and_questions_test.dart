@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
@@ -1633,10 +1635,7 @@ void main() {
     test(
       'opposite-status value past a panic limit is critical on its real side',
       () {
-        expect(
-          UnitParser.parseReferenceRangeRaw('10-5 mg/dL').kind,
-          RangeKind.none,
-        );
+        expect(ReferenceRangeReader.limits('10-5 mg/dL').kind, RangeKind.none);
         final glucoseCrit = classifyResultTriageDetail(
           const TriageInput(
             status: 'low',

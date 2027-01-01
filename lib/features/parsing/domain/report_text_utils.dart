@@ -1,8 +1,8 @@
+import 'package:phr/core/normalization/patient_demographics.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/status_vocabulary.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
-import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/numeric_date_order.dart';
-import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
 class ReportTextUtils {
   const ReportTextUtils._();
@@ -107,18 +107,6 @@ class ReportTextUtils {
     r'^(?:H|L|HH|LL|HIGH|LOW)\s+',
     caseSensitive: false,
   );
-  static final RegExp _rangeBetweenRegex = RegExp(
-    r'(-?\d+(?:\.\d+)?)\s*(?:-|–|—|\bto\b)\s*(-?\d+(?:\.\d+)?)',
-    caseSensitive: false,
-  );
-  static final RegExp _rangeUpperRegex = RegExp(
-    r'(?:<\s*or\s*=|<=|<|≤|\bup\s*to\b|\bupto\b|\bbelow\b|\bless\s+than\b)\s*(-?\d+(?:[.,]\d+)?)',
-    caseSensitive: false,
-  );
-  static final RegExp _rangeLowerRegex = RegExp(
-    r'(?:>\s*or\s*=|>=|>|≥|\babove\b|\bgreater\s+than\b|\bmore\s+than\b)\s*(-?\d+(?:[.,]\d+)?)',
-    caseSensitive: false,
-  );
   static final RegExp _trailingBracketRangeRegex = RegExp(
     r'[\(\[]([^\)\]]+)[\)\]]\s*$',
   );
@@ -132,8 +120,8 @@ class ReportTextUtils {
   );
   static final RegExp _rangeLineRegex = RegExp(
     r'^(?:([A-Za-z][A-Za-z .]{0,24}?)\s*:\s*)?'
-    r'((?:<=|<|>=|>|≤|≥)\s*-?\d+(?:\.\d+)?|'
-    r'-?\d+(?:\.\d+)?\s*(?:-|–|—|\bto\b)\s*-?\d+(?:\.\d+)?)'
+    r'((?:<=|<|>=|>|≤|≥)\s*-?\d+(?:[.,]\d+)*|'
+    r'-?\d+(?:[.,]\d+)*\s*(?:-|–|—|\bto\b)\s*-?\d+(?:[.,]\d+)*)'
     r'(?:\s+(\S.*))?$',
     caseSensitive: false,
   );
@@ -201,26 +189,6 @@ class ReportTextUtils {
     caseSensitive: false,
   );
 
-  static double? parseFlexibleNumber(String raw) {
-    var s = raw.trim().replaceAll(' ', '');
-    if (s.isEmpty) return null;
-    if (s.contains(',') && s.contains('.')) {
-      s = s.replaceAll(',', '');
-    } else if (s.contains(',')) {
-      final parts = s.split(',');
-      if (parts.length == 2 &&
-          parts[1].length == 3 &&
-          RegExp(r'^[+-]?\d+$').hasMatch(parts[0])) {
-        s = parts.join();
-      } else if (parts.length == 2 && parts[1].length <= 2) {
-        s = s.replaceAll(',', '.');
-      } else {
-        s = s.replaceAll(',', '');
-      }
-    }
-    return double.tryParse(s);
-  }
-
   static bool looksLikeUnit(String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty ||
@@ -250,37 +218,6 @@ class ReportTextUtils {
     });
   }
 
-  static ({double? low, double? high})? parseReferenceRange(String raw) {
-    final cleaned = raw.trim();
-    if (cleaned.isEmpty) return null;
-
-    final cappedHigh = MultiLineRangeParser.upperBoundOfCappedSpan(cleaned);
-    if (cappedHigh != null) return (low: null, high: cappedHigh);
-
-    final between = _rangeBetweenRegex.firstMatch(cleaned);
-    if (between != null) {
-      final low = double.tryParse(between.group(1)!);
-      final high = double.tryParse(between.group(2)!);
-      if (low != null && high != null && low <= high) {
-        return (low: low, high: high);
-      }
-    }
-
-    final upper = _rangeUpperRegex.firstMatch(cleaned);
-    final lower = _rangeLowerRegex.firstMatch(cleaned);
-    if (upper != null && lower == null) {
-      return (low: null, high: parseFlexibleNumber(upper.group(1)!));
-    }
-    if (lower != null && upper == null) {
-      return (low: parseFlexibleNumber(lower.group(1)!), high: null);
-    }
-    // Combined cutoffs like "≥5.0 <5.0" encode undesirable vs. desirable upper bound.
-    if (upper != null && lower != null) {
-      return (low: null, high: parseFlexibleNumber(upper.group(1)!));
-    }
-    return null;
-  }
-
   static ({
     String remaining,
     double? refLow,
@@ -300,8 +237,8 @@ class ReportTextUtils {
     }
     final inner = bracketRange.group(1)!.trim();
     final cleanedInner = inner.replaceFirst(_refPrefixRegex, '').trim();
-    final parsedRange = parseReferenceRange(cleanedInner);
-    if (parsedRange == null) {
+    final parsedRange = ReferenceRangeReader.expression(cleanedInner);
+    if (!parsedRange.hasLimits) {
       return (
         remaining: working,
         refLow: null,
@@ -336,7 +273,7 @@ class ReportTextUtils {
   /// "Bio. Ref. Interval. :" followed by "Adults: 136-145 mmol/l", or a bare "98 - 107".
   /// [consumed] counts the lines that belong to the range, so they are not read as results.
   /// When multiple group lines are present (e.g. "Male : 65 - 175" and "Female : 50 - 170"),
-  /// delegates to [MultiLineRangeParser.parseReferenceClauses] using [patient] and [asOf].
+  /// delegates to [ReferenceRangeReader.readClauses] using [patient] and [asOf].
   static ({
     int consumed,
     double? low,
@@ -391,9 +328,9 @@ class ReportTextUtils {
       if (!hasHeading && rangeLines.length < 2) return null;
       final clauses = [
         for (final match in rangeLines)
-          ...MultiLineRangeParser.splitInlineText(match.group(0)!.trim()),
+          ...ReferenceRangeReader.splitInline(match.group(0)!.trim()),
       ];
-      final picked = MultiLineRangeParser.parseReferenceClauses(
+      final picked = ReferenceRangeReader.readClauses(
         clauses,
         patient: patient,
         asOf: asOf,
@@ -417,8 +354,8 @@ class ReportTextUtils {
         isAmbiguous: picked.isAmbiguous,
       );
     }
-    final range = parseReferenceRange(rangeLines.first.group(2)!);
-    if (range == null) return null;
+    final range = ReferenceRangeReader.expression(rangeLines.first.group(2)!);
+    if (!range.hasLimits) return null;
     return (
       consumed: consumed,
       low: range.low,

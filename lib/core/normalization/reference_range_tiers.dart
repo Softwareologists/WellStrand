@@ -1,13 +1,7 @@
 import 'dart:math';
 
-import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
-
-typedef PickedRange = ({
-  double? low,
-  double? high,
-  String? rawText,
-  bool isAmbiguous,
-});
+import 'package:phr/core/normalization/reference_range_groups.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 
 enum _TierKind { favourable, belowNormal, aboveNormal }
 
@@ -21,7 +15,7 @@ typedef _Tier = ({
 
 /// Reads reference blocks made of labelled tiers, such as
 /// "Deficiency: < 20 Insufficiency: 20 - 30 Sufficiency: 30 - 100".
-abstract final class TieredRangeParser {
+abstract final class ReferenceRangeTiers {
   static const _label =
       r'(?:near(?:\s+or\s+above)?\s+optimal|above\s+optimal|very\s+high|'
       r'very\s+low|borderline(?:\s+(?:high|low))?|high|low|average|moderate|'
@@ -56,12 +50,12 @@ abstract final class TieredRangeParser {
   /// [text] is any other kind of reference. Adjacent favourable tiers together
   /// form the range. When only abnormal tiers are printed, the range is the
   /// gap between them, and a block that leaves no gap has no range.
-  static PickedRange? parse(String text) {
+  static PickedRange? read(String text) {
     final block = text.trim().replaceAll(RegExp(r'\s+'), ' ');
     final labels = _tierLabelRegex.allMatches(block).toList();
     if (labels.isEmpty ||
         labels.first.start != 0 ||
-        MultiLineRangeParser.mentionsPatientGroup(block)) {
+        RangePatientGroup.isNamedIn(block)) {
       return null;
     }
 
@@ -91,7 +85,7 @@ abstract final class TieredRangeParser {
       tiers.single.high != null &&
       !block.contains(':');
 
-  static PickedRange? parseClauses(List<RefClause> clauses) {
+  static PickedRange? readClauses(List<RefClause> clauses) {
     final pieces = <String>[];
     for (final clause in clauses) {
       final context = clause.context.trim();
@@ -108,13 +102,13 @@ abstract final class TieredRangeParser {
             : clause.text,
       );
     }
-    return parse(pieces.join(' '));
+    return read(pieces.join(' '));
   }
 
   /// The range of the tiers that start in [firstTier], the reference printed on
   /// the row at [rowIndex], and continue on the lines under it. [consumed]
   /// counts those lines.
-  static ({PickedRange range, int consumed})? parseWithLinesBelow(
+  static ({PickedRange range, int consumed})? readWithLinesBelow(
     String firstTier,
     List<String> lines,
     int rowIndex,
@@ -124,7 +118,7 @@ abstract final class TieredRangeParser {
     final end = min(lines.length, rowIndex + 1 + _maxLinesBelow);
     for (var i = rowIndex + 1; i < end; i++) {
       block = '$block ${lines[i].trim()}';
-      final range = parse(block);
+      final range = read(block);
       if (range != null) best = (range: range, consumed: i - rowIndex);
     }
     return best;
@@ -139,10 +133,10 @@ abstract final class TieredRangeParser {
         numbers.length > 2) {
       return null;
     }
-    final range = MultiLineRangeParser.parseSingleRangeExpr(
+    final range = ReferenceRangeReader.expression(
       withoutUnits.replaceFirst(RegExp(r'^\s*[:\-–]'), ''),
     );
-    if (!range.ok || (range.low == null && range.high == null)) return null;
+    if (!range.hasLimits) return null;
     return (
       kind: _favourableRegex.hasMatch(label)
           ? _TierKind.favourable

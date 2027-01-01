@@ -1,16 +1,11 @@
 import 'package:phr/core/normalization/clinical_metadata.dart';
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 
 export 'package:phr/core/normalization/clinical_metadata.dart'
     show ClinicalConversion, ClinicalPolarity, CriticalBounds;
 export 'package:phr/core/normalization/unit_parser.dart'
-    show
-        BoundKind,
-        NumericBound,
-        RangeKind,
-        RangeUnitResult,
-        RangeUnitStatus,
-        RawParsedRange;
+    show BoundKind, NumericBound;
 
 enum TriageTier { critical, actionable, nonActionableSide, normal, unknown }
 
@@ -96,7 +91,7 @@ CriticalSide? compareValueToRange(
   final boundKind = bound.boundKind;
   final rng = rangeText.trim();
   if (v == null || rng.isEmpty) return null;
-  final parsed = UnitParser.parseReferenceRangeRaw(rng);
+  final parsed = ReferenceRangeReader.limits(rng);
   if (parsed.kind == RangeKind.none) return null;
   if (parsed.unitResult.status == RangeUnitStatus.unknown) return null;
   if (parsed.unitResult.status == RangeUnitStatus.known &&
@@ -164,7 +159,7 @@ bool? isValueInRange(
   final boundKind = bound.boundKind;
   final rng = rangeText.trim();
   if (v == null || rng.isEmpty) return null;
-  final parsed = UnitParser.parseReferenceRangeRaw(rng);
+  final parsed = ReferenceRangeReader.limits(rng);
   if (parsed.kind == RangeKind.none) return null;
   if (parsed.unitResult.status == RangeUnitStatus.unknown) return null;
   if (parsed.unitResult.status == RangeUnitStatus.known &&
@@ -344,7 +339,7 @@ TriageDetail classifyResultTriageDetail(TriageInput item) {
     if (inRng == null &&
         polarity == ClinicalPolarity.lowOnly &&
         (boundKind == BoundKind.gt || boundKind == BoundKind.gte)) {
-      final parsed = UnitParser.parseReferenceRangeRaw(rangeText);
+      final parsed = ReferenceRangeReader.limits(rangeText);
       if (parsed.kind == RangeKind.pair && parsed.low != null) {
         final conv = _convertValueToRangeUnit(
           rawValue,
@@ -361,7 +356,7 @@ TriageDetail classifyResultTriageDetail(TriageInput item) {
     if (inRng == null &&
         polarity == ClinicalPolarity.highOnly &&
         (boundKind == BoundKind.lt || boundKind == BoundKind.lte)) {
-      final parsed = UnitParser.parseReferenceRangeRaw(rangeText);
+      final parsed = ReferenceRangeReader.limits(rangeText);
       if (parsed.kind == RangeKind.pair &&
           parsed.low != null &&
           parsed.low! <= 0 &&

@@ -1,3 +1,4 @@
+import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 
@@ -97,7 +98,7 @@ void main() {
         boundKind: BoundKind.gte,
       ));
 
-      final pairNoSpace = UnitParser.parseReferenceRangeRaw('70-99mg/dL');
+      final pairNoSpace = ReferenceRangeReader.limits('70-99mg/dL');
       expect(pairNoSpace.kind, RangeKind.pair);
       expect(pairNoSpace.low, 70);
       expect(pairNoSpace.high, 99);
@@ -106,7 +107,7 @@ void main() {
         unit: 'mg/dL',
       ));
 
-      final upperNoSpace = UnitParser.parseReferenceRangeRaw('<200mg/dL');
+      final upperNoSpace = ReferenceRangeReader.limits('<200mg/dL');
       expect(upperNoSpace.kind, RangeKind.upper);
       expect(upperNoSpace.high, 200);
       expect(upperNoSpace.inclusive, isFalse);
@@ -115,19 +116,22 @@ void main() {
         unit: 'mg/dL',
       ));
 
-      expect(UnitParser.extractRangeUnit('4.0-11.0 K/mcL'), (
+      expect(ReferenceRangeReader.limits('4.0-11.0 K/mcL').unitResult, (
         status: RangeUnitStatus.known,
         unit: '10*3/uL',
       ));
       expect(
-        UnitParser.extractRangeUnit('4.0-11.0 bogus/xyz').status,
+        ReferenceRangeReader.limits('4.0-11.0 bogus/xyz').unitResult.status,
         RangeUnitStatus.unknown,
       );
       expect(
-        UnitParser.extractRangeUnit('70-99 normal').status,
+        ReferenceRangeReader.limits('70-99 normal').unitResult.status,
         RangeUnitStatus.none,
       );
-      expect(UnitParser.extractRangeUnit('70-99').status, RangeUnitStatus.none);
+      expect(
+        ReferenceRangeReader.limits('70-99').unitResult.status,
+        RangeUnitStatus.none,
+      );
     });
   });
 
@@ -184,9 +188,9 @@ void main() {
     final censored = UnitParser.parseValueWithOptionalUnit('>2000 pg/mL')!;
     expect((censored.value, censored.unit), (2000, 'pg/mL'));
 
-    final pair = UnitParser.parseReferenceRangeRaw('150000 - 450000 /uL');
+    final pair = ReferenceRangeReader.limits('150000 - 450000 /uL');
     expect((pair.low, pair.high), (150000, 450000));
     expect(pair.unitResult.unit, '/uL');
-    expect(UnitParser.parseReferenceRangeRaw('<= 1500 pg/mL').high, 1500);
+    expect(ReferenceRangeReader.limits('<= 1500 pg/mL').high, 1500);
   });
 }
