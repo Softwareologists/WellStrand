@@ -399,7 +399,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
           labelRules[label] ??
           [
             for (final other in sameTest)
-              labelRules[LayoutFingerprinter.normalizeLabel(other.rawLabel)],
+              if (_isSameLine(other, row))
+                labelRules[LayoutFingerprinter.normalizeLabel(other.rawLabel)],
           ].nonNulls.firstOrNull;
       final code = rule?.canonicalCode ?? row.canonicalCode;
       final unit = row.unit ?? rule?.defaultUnit;
@@ -416,6 +417,16 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       );
     }
     return differing > agreeing ? saved : rows;
+  }
+
+  /// Whether both rows were read from one printed line, where the name of [row]
+  /// may go on below it.
+  static bool _isSameLine(
+    ExtractedObservationDraft saved,
+    ExtractedObservationDraft row,
+  ) {
+    String words(String? line) => (line ?? '').replaceAll(RegExp(r'\s+'), '');
+    return words(saved.sourceSnippet) == words(row.sourceSnippet);
   }
 
   static double _confidenceOf({required bool hasCode, required bool hasUnit}) =>

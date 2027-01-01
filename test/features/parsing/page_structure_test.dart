@@ -472,7 +472,7 @@ void main() {
       ],
       number: number,
     );
-    final pages = [
+    final reportPages = [
       _page([
         _line(40, {40: 'Bilirubin Total', 300: '0.9', 400: 'mg/dL'}),
         _line(60, {40: 'Creatinine', 300: '0.8', 400: 'mg/dL'}),
@@ -484,6 +484,8 @@ void main() {
 
     Future<List<ExtractedObservationDraft>> readAgain({
       required ParsedReportDraft confirmed,
+      List<IngestedPdfPage>? confirmedPages,
+      List<IngestedPdfPage>? pages,
     }) async {
       final templates = InMemoryLayoutTemplates();
       const fingerprinter = LayoutFingerprinter();
@@ -491,7 +493,7 @@ void main() {
         fingerprinter: fingerprinter,
         repository: templates,
       ).learnFromConfirmedDraft(
-        document: _document(pages),
+        document: _document(confirmedPages ?? reportPages),
         confirmedDraft: confirmed,
       );
       final result = await ParsingPipeline(
@@ -503,12 +505,12 @@ void main() {
           ),
           HeuristicReportExtractor(MetricNormalizer()),
         ],
-      ).extract(_document(pages));
+      ).extract(_document(pages ?? reportPages));
       return (result as Success<ParsedReportDraft>).value.observations;
     }
 
     test('gives the same rows through the saved layout', () async {
-      final first = await _readDraft(pages);
+      final first = await _readDraft(reportPages);
 
       final again = await readAgain(confirmed: first);
 
@@ -521,8 +523,51 @@ void main() {
       expect(again.map(_describe), first.observations.map(_describe));
     });
 
+    test(
+      'does not give a longer test name the code of a shorter one',
+      () async {
+        IngestedPdfPage page(Map<String, String> values) => _page([
+          _line(20, {40: 'Zenith Clinical Labs'}),
+          _line(40, {40: 'Test', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+          for (final (i, MapEntry(key: name, value: value))
+              in values.entries.indexed)
+            _line(60 + 20.0 * i, {
+              40: name,
+              260: value,
+              330: 'mg/dL',
+              400: '0.2 - 150',
+            }),
+        ]);
+        final confirmed = [
+          page({'Hemoglobin': '14.1', 'Glucose': '90', 'Ferritin': '61'}),
+        ];
+        final first = await _readDraft(confirmed);
+
+        final again = await readAgain(
+          confirmed: first,
+          confirmedPages: confirmed,
+          pages: [
+            page({
+              'Hemoglobin': '14.3',
+              'Hemoglobin F': '0.8',
+              'Glucose 2 Hour': '130',
+              'Ferritin': '60',
+            }),
+          ],
+        );
+
+        expect(first.observations.first.canonicalCode, '718-7');
+        expect(again.map((row) => row.canonicalCode), [
+          '718-7',
+          null,
+          null,
+          null,
+        ]);
+      },
+    );
+
     test('takes the results from the column the user confirmed', () async {
-      final first = await _readDraft(pages);
+      final first = await _readDraft(reportPages);
 
       final again = await readAgain(
         confirmed: first.copyWith(
