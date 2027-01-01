@@ -201,7 +201,9 @@ abstract final class ReferenceRangeReader {
 
   static final RegExp _labelWordRegex = RegExp(
     r'\b(?:bio(?:logical)?|ref(?:erence)?|ranges?|intervals?|values?|impaired|'
-    r'fasting|(?:pre-?)?diabet(?:es|ic)|or|and|to|yrs?|years?)\b',
+    r'fasting|(?:pre-?)?diabet(?:es|ic)|extreme\s+risk|'
+    r'(?:good|fair|poor|unsatisfactory)\s+control|'
+    r'(?:mild|severe)\s+decrease|kidney\s+failure|or|and|to|yrs?|years?)\b',
     caseSensitive: false,
   );
 

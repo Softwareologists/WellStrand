@@ -11,7 +11,7 @@ class MultiLineRangeParser {
       'Confirm reference range for this profile';
 
   /// How far outside the reference column a block may be centred.
-  static const double refColumnPadding = 22.0;
+  static const double _refColumnPadding = 22.0;
 
   static final RegExp _refCueRegex = RegExp(
     r'^(?:bio\.?\s*)?ref(?:erence|\.)?\s*(?:range|interval)?\.?\s*[:\-]*\s*$',
@@ -89,10 +89,6 @@ class MultiLineRangeParser {
     return clauses;
   }
 
-  static final RegExp _numericDateRegex = RegExp(
-    r'\b\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\b',
-  );
-
   static bool _hasRangeOrTierSignal(String text) {
     final s = text.trim();
     if (s.isEmpty) return false;
@@ -116,14 +112,13 @@ class MultiLineRangeParser {
 
   /// Collects intact contiguous reference lines below [startIdx], supporting
   /// both same-column vertical blocks (Pattern 2) and full-width below-row
-  /// guideline blocks (Pattern 3) unless [sameColumnOnly] is set.
+  /// guideline blocks (Pattern 3).
   static ({List<RefClause> clauses, int consumed}) collectBelowRowRefBlock(
     List<List<NormalizedPdfBlock>> visualLines,
     int startIdx, {
     ({double left, double right})? refColXRange,
     double lineHeight = 12.0,
     bool Function(List<NormalizedPdfBlock>)? isNextAnalyte,
-    bool sameColumnOnly = false,
     int maxLines = 10,
   }) {
     if (startIdx + 1 >= visualLines.length) {
@@ -145,8 +140,8 @@ class MultiLineRangeParser {
       if (refColXRange == null || blocks.isEmpty) return false;
       for (final b in blocks) {
         final cx = (b.left + b.right) * 0.5;
-        if (cx < refColXRange.left - refColumnPadding ||
-            cx > refColXRange.right + refColumnPadding) {
+        if (cx < refColXRange.left - _refColumnPadding ||
+            cx > refColXRange.right + _refColumnPadding) {
           return false;
         }
       }
@@ -186,16 +181,10 @@ class MultiLineRangeParser {
       }
 
       if (isNextAnalyte != null && isNextAnalyte(blocks)) break;
-      if (sameColumnOnly &&
-          (!_hasRangeOrTierSignal(txt) || _numericDateRegex.hasMatch(txt))) {
-        break;
-      }
 
       if (mode == null) {
         if (inRefCol(blocks)) {
           mode = 'same_col';
-        } else if (sameColumnOnly) {
-          break;
         } else if (sawRefCue ||
             _hasRangeOrTierSignal(txt) ||
             _subheaderOnlyRegex.hasMatch(txt)) {

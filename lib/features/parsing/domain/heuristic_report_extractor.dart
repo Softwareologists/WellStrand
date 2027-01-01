@@ -273,7 +273,6 @@ class HeuristicReportExtractor implements ReportExtractor {
                 refColXRange: refCol,
                 lineHeight: lineHeight,
                 isNextAnalyte: isNextRow,
-                sameColumnOnly: !line.isUnderHeader,
               )
             : (clauses: const <RefClause>[], consumed: 0);
         if (blockRef.clauses.isNotEmpty) {
@@ -721,7 +720,7 @@ class HeuristicReportExtractor implements ReportExtractor {
 
     final label = cells.first;
     if (!_isValidLabel(label) ||
-        _interpTierLabelRegex.hasMatch(label) ||
+        ReferenceRangeReader.isLabel(label) ||
         _labelRangeComparatorRegex.hasMatch(label)) {
       return null;
     }
@@ -1022,10 +1021,6 @@ class HeuristicReportExtractor implements ReportExtractor {
   static final RegExp _countRangeRegex = RegExp(
     r'^(\d+\s*[-–—]\s*\d+)(?:\s+(/\s*[a-zA-Z]+))?$',
   );
-  static final RegExp _interpTierLabelRegex = RegExp(
-    r'^(?:pre-?diabetic|pre-?diabetes|diabetic|diabetes|non-?diabetic|normal|borderline|desirable|elevated|extreme\s+risk|very\s+high\s+risk|high\s+risk|low\s+risk|average\s+risk|moderate\s+risk|risk|deficiency|insufficiency|sufficiency|toxicity|optimal|near\s+optimal|borderline\s+high|very\s+high|good\s+control|fair\s+control|poor\s+control|unsatisfactory\s+control|mild\s+decrease|severe\s+decrease|kidney\s+failure|adults?|males?|females?)$',
-    caseSensitive: false,
-  );
   static final RegExp _labelRangeComparatorRegex = RegExp(
     r'[<>]=?\s*\d|[≤≥]\s*\d|^\d+(?:\.\d+)?\s*[-–—]\s*\d+',
   );
@@ -1041,7 +1036,7 @@ class HeuristicReportExtractor implements ReportExtractor {
   bool _isValidBlockLabel(String label) {
     final s = label.trim();
     if (!_isValidLabel(s)) return false;
-    if (_interpTierLabelRegex.hasMatch(s) ||
+    if (ReferenceRangeReader.isLabel(s) ||
         _labelRangeComparatorRegex.hasMatch(s) ||
         _riskTierHeadingLabelRegex.hasMatch(s) ||
         _interpTierPrefixWithNumRegex.hasMatch(s) ||
@@ -1225,8 +1220,6 @@ class HeuristicReportExtractor implements ReportExtractor {
     );
   }
 
-  /// Reads a row by the header's columns. A header without a reference column
-  /// would put printed ranges into its unit column, so it is not used.
   static final RegExp _rangeThenUnitRegex = RegExp(
     r'^(\d+(?:\.\d+)?\s*[-–—]\s*\d+(?:\.\d+)?)\s+(\S.*)$',
   );
