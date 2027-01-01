@@ -161,11 +161,18 @@ void main() {
     String unit, {
     required double low,
     required double high,
+    String? loinc,
   }) => fhirRepo.saveStandaloneObservation(
     FhirObservation(
       id: 'lab-${seq++}',
       patientId: profileId,
-      code: FhirCodeableConcept(text: name),
+      code: FhirCodeableConcept(
+        text: name,
+        coding: [
+          if (loinc != null)
+            FhirCoding(system: MetricNormalizer.loincSystem, code: loinc),
+        ],
+      ),
       effectiveDateTime: date,
       valueQuantity: FhirQuantity(value: value, unit: unit),
       referenceRange: [
@@ -502,7 +509,7 @@ void main() {
   });
 
   testWidgets(
-    'what changed lists out-of-range tests before normal ones, on screen and in the PDF',
+    'out-of-range changes come before normal ones, and the PDF lists new out-of-range results',
     (tester) async {
       await lab(
         'Glucose',
@@ -521,6 +528,17 @@ void main() {
         high: 100,
       );
       await seedLabs();
+      await lab('TSH', DateTime(2026, 2, 1), 9, 'uIU/mL', low: 0.4, high: 4);
+      await lab(
+        'Potassium',
+        DateTime(2026, 11, 20),
+        6.9,
+        'mmol/L',
+        low: 3.5,
+        high: 5.1,
+        loinc: '2823-3',
+      );
+      await lab('RDW', DateTime(2026, 11, 25), 15.1, '%', low: 11.6, high: 14);
       await start(tester);
 
       final glucose = tester.getTopLeft(find.textContaining('Glucose')).dy;
@@ -532,6 +550,28 @@ void main() {
       final text = pdfWords(share.exported.single);
       expect(text.indexOf('Hemoglobin'), isNonNegative);
       expect(text.indexOf('Hemoglobin'), lessThan(text.indexOf('Glucose')));
+
+      final newResults = text
+          .split('NEW RESULTS OUTSIDE RANGE')
+          .last
+          .split('QUESTIONS FOR MY DOCTOR')
+          .first;
+      expect(
+        newResults,
+        stringContainsInOrder([
+          'Potassium',
+          '6.9 mmol/L',
+          'Critical high',
+          'Ferritin',
+          '8 ng/mL',
+          '15 - 150',
+          'Low',
+          'RDW',
+          '15.1%',
+        ]),
+      );
+      expect(newResults, isNot(contains('TSH')));
+      expect(newResults, isNot(contains('Hemoglobin')));
     },
   );
 

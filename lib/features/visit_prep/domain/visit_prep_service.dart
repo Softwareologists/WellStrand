@@ -6,6 +6,8 @@ import 'package:phr/core/utils/formatters.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/explanations/domain/cause_registry.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_normalizer.dart';
+import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/explanations/domain/nlg_strings.dart';
 import 'package:phr/features/explanations/domain/question_templates.dart';
 import 'package:phr/features/insights/domain/health_insight_models.dart';
@@ -129,6 +131,7 @@ class VisitPrepService {
       period: TimeRange(start: visit.periodStart, end: visit.periodEnd),
       generatedAt: now,
       changes: facts.changes,
+      newOutOfRange: _newOutOfRange(facts),
       betweenVisits: facts.betweenVisits,
       gaps: facts.gaps,
       questions: [
@@ -139,6 +142,24 @@ class VisitPrepService {
     ),
     strings: strings,
   );
+}
+
+/// Critical results first, then by [DeviationRank], as in the visit summary.
+List<UnretestedResult> _newOutOfRange(VisitFacts facts) {
+  final results = [
+    for (final result in facts.unretested)
+      if (result.isNewInPeriod)
+        (result: result, observation: normalizeUnretested(result)),
+  ];
+  bool isCritical(NormalizedObservation o) => o.severity == Severity.critical;
+  return [
+    for (final r in results)
+      if (isCritical(r.observation)) r.result,
+    for (final rank in DeviationRank.values)
+      for (final r in results)
+        if (!isCritical(r.observation) && r.observation.deviation == rank)
+          r.result,
+  ];
 }
 
 String visitPdfFileName(String profileName, DateTime visitDate) {

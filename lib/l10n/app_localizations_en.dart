@@ -4275,7 +4275,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get visitPdfSectionNewResults => 'New results outside range';
+
+  @override
   String get visitPdfColTest => 'Test';
+
+  @override
+  String get visitPdfColResult => 'Result';
+
+  @override
+  String get visitPdfColRange => 'Range';
 
   @override
   String get visitPdfColPrevious => 'Previous';

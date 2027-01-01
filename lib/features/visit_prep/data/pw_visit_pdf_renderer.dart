@@ -41,6 +41,10 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
               ..._section(strings.sectionWhatChanged, [
                 _changesTable(data, strings),
               ]),
+            if (data.newOutOfRange.isNotEmpty)
+              ..._section(strings.sectionNewResults, [
+                _newResultsTable(data, strings),
+              ]),
             if (data.betweenVisits.isNotEmpty || data.gaps.isNotEmpty)
               ..._section(strings.sectionBetweenVisits, [
                 if (data.betweenVisits.isNotEmpty) _betweenTable(data, strings),
@@ -193,15 +197,53 @@ class PwVisitPdfRenderer implements VisitPdfRenderer {
             PdfStyle.cell(
               '${PdfStyle.humanizeUnits(c.latest.valueWithUnit)} (${formatFactDate(c.latest.date, locale: strings.locale)})',
             ),
-            PdfStyle.cell(switch (c.latest.status) {
-              ResultStatus.criticalLow => strings.statusCritLow,
-              ResultStatus.low => strings.statusLow,
-              ResultStatus.criticalHigh => strings.statusCritHigh,
-              ResultStatus.high => strings.statusHigh,
-              ResultStatus.abnormal => strings.statusAbnormal,
-              ResultStatus.normal => strings.statusNormal,
-              ResultStatus.unknown => strings.statusNoRange,
-            }),
+            PdfStyle.cell(_statusText(c.latest.status, strings)),
+          ],
+        ),
+    ],
+  );
+
+  String _statusText(ResultStatus status, VisitPdfStrings strings) =>
+      switch (status) {
+        ResultStatus.criticalLow => strings.statusCritLow,
+        ResultStatus.low => strings.statusLow,
+        ResultStatus.criticalHigh => strings.statusCritHigh,
+        ResultStatus.high => strings.statusHigh,
+        ResultStatus.abnormal => strings.statusAbnormal,
+        ResultStatus.normal => strings.statusNormal,
+        ResultStatus.unknown => strings.statusNoRange,
+      };
+
+  pw.Widget _newResultsTable(
+    VisitPdfData data,
+    VisitPdfStrings strings,
+  ) => pw.Table(
+    border: pw.TableBorder.all(color: PdfStyle.border, width: 0.5),
+    columnWidths: {
+      0: const pw.FlexColumnWidth(2),
+      1: const pw.FlexColumnWidth(2),
+      2: const pw.FlexColumnWidth(2),
+      3: const pw.FlexColumnWidth(1),
+    },
+    children: [
+      pw.TableRow(
+        decoration: const pw.BoxDecoration(color: PdfStyle.surfaceAlt),
+        children: [
+          PdfStyle.headerCell(strings.colTest),
+          PdfStyle.headerCell(strings.colResult),
+          PdfStyle.headerCell(strings.colRange),
+          PdfStyle.headerCell(strings.colStatus),
+        ],
+      ),
+      for (final r in data.newOutOfRange)
+        pw.TableRow(
+          children: [
+            PdfStyle.cell(r.test, bold: true),
+            PdfStyle.cell(
+              '${PdfStyle.humanizeUnits(r.latest.valueWithUnit)} (${formatFactDate(r.latest.date, locale: strings.locale)})',
+            ),
+            PdfStyle.cell(PdfStyle.humanizeUnits(r.latest.range)),
+            PdfStyle.cell(_statusText(r.latest.status, strings)),
           ],
         ),
     ],

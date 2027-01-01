@@ -5411,11 +5411,29 @@ abstract class AppLocalizations {
   /// **'Covering: {start} - {end}'**
   String visitPdfCoveringLine(String start, String end);
 
+  /// No description provided for @visitPdfSectionNewResults.
+  ///
+  /// In en, this message translates to:
+  /// **'New results outside range'**
+  String get visitPdfSectionNewResults;
+
   /// No description provided for @visitPdfColTest.
   ///
   /// In en, this message translates to:
   /// **'Test'**
   String get visitPdfColTest;
+
+  /// No description provided for @visitPdfColResult.
+  ///
+  /// In en, this message translates to:
+  /// **'Result'**
+  String get visitPdfColResult;
+
+  /// No description provided for @visitPdfColRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Range'**
+  String get visitPdfColRange;
 
   /// No description provided for @visitPdfColPrevious.
   ///

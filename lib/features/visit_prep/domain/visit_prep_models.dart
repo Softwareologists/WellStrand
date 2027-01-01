@@ -182,6 +182,7 @@ class VisitPdfData {
     required this.period,
     required this.generatedAt,
     this.changes = const [],
+    this.newOutOfRange = const [],
     this.betweenVisits = const [],
     this.gaps = const [],
     this.questions = const [],
@@ -193,6 +194,9 @@ class VisitPdfData {
   final TimeRange period;
   final DateTime generatedAt;
   final List<VisitTestChange> changes;
+
+  /// Out-of-range results in the period of tests that have no earlier result.
+  final List<UnretestedResult> newOutOfRange;
   final List<BetweenVisitFact> betweenVisits;
   final List<TrackingGapFact> gaps;
   final List<String> questions;

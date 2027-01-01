@@ -2811,7 +2811,10 @@
       }
     }
   },
+  "visitPdfSectionNewResults": "New results outside range",
   "visitPdfColTest": "Test",
+  "visitPdfColResult": "Result",
+  "visitPdfColRange": "Range",
   "visitPdfColPrevious": "Previous",
   "visitPdfColLatest": "Latest",
   "visitPdfColAverage": "Average",
