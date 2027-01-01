@@ -598,13 +598,37 @@ class PageStructureReader {
     double space,
   ) {
     var header = const <_Cell>[];
-    return [
+    final cellLines = [
       for (final line in lines)
         if (_headerCellsOf(line, space) case final cells when _isHeader(cells))
           header = cells
         else
           _cellsOf(line, space, header),
     ];
+    for (var i = 1; i < cellLines.length; i++) {
+      _joinNegation(cellLines[i - 1], cellLines[i]);
+    }
+    return cellLines;
+  }
+
+  static final RegExp _negationRegex = RegExp(
+    r'^(?:not|non-?)$',
+    caseSensitive: false,
+  );
+
+  /// Completes a "Not" or "Non" in [cells] with the word printed under it in
+  /// [below], as in "Not / Detected". Alone, the second word would say the opposite.
+  static void _joinNegation(List<_Cell> cells, List<_Cell> below) {
+    for (final cell in cells.skip(1)) {
+      if (!_negationRegex.hasMatch(cell.text)) continue;
+      final rest = below
+          .where((other) => (other.left - cell.left).abs() < 0.6 * cell.height)
+          .firstOrNull;
+      if (rest == null || rest.top - cell.bottom > cell.height) continue;
+      cell.text = '${cell.text} ${rest.text}';
+      cell.content = _contentOf(cell.text, isFirst: false);
+      if (below.length > 1) below.remove(rest);
+    }
   }
 
   static List<_Cell> _cellsOf(
@@ -889,6 +913,24 @@ class PageStructureReader {
     return (max(0, gap) + 0.1 * offset) / cell.height;
   }
 
+  /// Whether a status such as "Not Detected" is the expected value: no header
+  /// says otherwise, it follows the result on its line and its column prints
+  /// ranges.
+  static bool _isExpectedValue(_Cell cell, List<_Cell> tableCells) =>
+      (cell.headerRole ?? ColumnRole.range) == ColumnRole.range &&
+      !ReportTextUtils.isCountRange(cell.text) &&
+      tableCells.any(
+        (other) => other.content == _Content.range && other.alignsWith(cell),
+      ) &&
+      tableCells.any(
+        (other) =>
+            !other.isFirst &&
+            (other.content == _Content.number ||
+                other.content == _Content.status) &&
+            other.right <= cell.left &&
+            other.isOnLineOf(cell),
+      );
+
   /// Whether a limit such as "<5.0" is a range or a value: it is the range when
   /// a number stands before it or when its column prints ranges, and the value
   /// when its column prints numbers.
@@ -912,6 +954,9 @@ class PageStructureReader {
     if (cell.isRowNumber) return ColumnRole.other;
     final votes = <ColumnRole, int>{};
     var voters = 0;
+    if (cell.content == _Content.status && _isExpectedValue(cell, tableCells)) {
+      return ColumnRole.range;
+    }
     for (final other in tableCells) {
       final role = other.headerRole;
       if (role == null ||

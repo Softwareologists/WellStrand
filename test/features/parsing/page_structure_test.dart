@@ -211,6 +211,67 @@ void main() {
     ]);
   });
 
+  test('a negative result printed on two lines keeps its negation', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Test', 260: 'Result', 400: 'Range'}),
+        _line(60, {40: 'Ketones', 260: 'Negative', 400: 'Negative'}),
+        _line(90, {40: 'Surface Antigen', 260: 'Not'}),
+        _line(99, {40: '(HBsAg)', 260: 'Detected'}),
+        _line(120, {40: 'Viral Load', 260: 'Not'}),
+        _line(129, {260: 'Detected'}),
+        _line(150, {40: 'Nitrite', 260: 'Negative', 400: 'Negative'}),
+      ]),
+    ]);
+
+    expect(
+      {for (final row in rows) row.rawLabel: row.textValue},
+      {
+        'Ketones': 'Negative',
+        'Surface Antigen (HBsAg)': 'Not Detected',
+        'Viral Load': 'Not Detected',
+        'Nitrite': 'Negative',
+      },
+    );
+  });
+
+  test(
+    'a word among the ranges of a table without headers is the expected result',
+    () async {
+      final rows = await _read([
+        _page([
+          _line(60, {
+            40: 'Ketones',
+            200: 'Dipstick',
+            300: '4.0',
+            420: 'Absent',
+          }),
+          _line(80, {
+            40: 'Specific Gravity',
+            200: 'Dipstick',
+            300: '1.015',
+            420: '1.005 - 1.030',
+          }),
+          _line(100, {
+            40: 'Yeast',
+            200: 'Microscopy',
+            300: 'Seen',
+            420: 'NOT DETECTED',
+          }),
+        ]),
+      ]);
+
+      expect(
+        {for (final row in rows) row.rawLabel: row.rawReferenceText},
+        {
+          'Ketones': 'Absent',
+          'Specific Gravity': '1.005 - 1.030',
+          'Yeast': 'NOT DETECTED',
+        },
+      );
+    },
+  );
+
   test('a page with one result is read', () async {
     final rows = await _read([
       _page([
