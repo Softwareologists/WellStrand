@@ -837,37 +837,28 @@ leaf_value=-1.0 2.0
     },
   );
 
-  test(
-    'AssetMlBundleLoader falls back to LOINC TSV and prefers .ort over .onnx',
-    () async {
-      const prefix = 'assets/ml';
-      const tsvPath = 'assets/loinc/loinc_lab_subset.tsv.gz';
-      final tsv = [
-        '#LOINC\t2.83',
-        'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\tLONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK',
-        '100-1\tMystery test\tBld\tQn\tCHEM\tMystery\tMystery [Mass/volume] in Blood\tMystery\tmg/dL\t10',
-      ].join('\n');
-      final tsvGz = Uint8List.fromList(gzip.encode(utf8.encode(tsv)));
-      final vecs = Uint8List.fromList(
-        Int8List.fromList([100, 100]).buffer.asUint8List(),
-      );
-      final scales = Uint8List(2);
-      ByteData.sublistView(scales).setUint16(0, 0x2000, Endian.little);
-      final tokJson = jsonEncode({
-        'normalizer': {'lowercase': true},
-        'model': {
-          'unk_token': '[UNK]',
-          'continuing_subword_prefix': '##',
-          'vocab': {
-            '[PAD]': 0,
-            '[UNK]': 1,
-            '[CLS]': 2,
-            '[SEP]': 3,
-            'mystery': 4,
-          },
-        },
-      });
-      const lgbmModel = '''
+  test('AssetMlBundleLoader falls back to LOINC TSV and prefers .ort over .onnx', () async {
+    const prefix = 'assets/ml';
+    const tsvPath = 'assets/loinc/loinc_lab_subset.tsv.gz';
+    const recordCount = 20000;
+    final tsv = [
+      '#LOINC\t2.83',
+      'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\tLONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\tCOMMON_TEST_RANK',
+      for (var i = 1; i <= recordCount; i++)
+        '$i-1\tMystery test\tBld\tQn\tCHEM\tMystery\tMystery [Mass/volume] in Blood\tMystery\tmg/dL\t10',
+    ].join('\n');
+    final tsvGz = Uint8List.fromList(gzip.encode(utf8.encode(tsv)));
+    final vecs = Uint8List(2 * recordCount);
+    final scales = Uint8List(2 * recordCount);
+    final tokJson = jsonEncode({
+      'normalizer': {'lowercase': true},
+      'model': {
+        'unk_token': '[UNK]',
+        'continuing_subword_prefix': '##',
+        'vocab': {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3, 'mystery': 4},
+      },
+    });
+    const lgbmModel = '''
 tree
 Tree=0
 split_feature=0
@@ -877,67 +868,64 @@ left_child=-1
 right_child=-2
 leaf_value=-1.0 2.0
 ''';
-      final gateCal = jsonEncode({
-        'platt_a': 1.0,
-        'platt_b': 0.0,
-        'threshold': 0.8,
-      });
+    final gateCal = jsonEncode({
+      'platt_a': 1.0,
+      'platt_b': 0.0,
+      'threshold': 0.8,
+    });
 
-      final tsvOnlyBundle = _FakeAssetBundle({
-        '$prefix/loinc_tokenizer.json': _stringAsset(tokJson),
-        '$prefix/loinc_ranker.txt': _stringAsset(lgbmModel),
-        '$prefix/accept_gate.txt': _stringAsset(lgbmModel),
-        '$prefix/accept_gate_cal.json': _stringAsset(gateCal),
-        '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
-        '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
-        tsvPath: ByteData.sublistView(tsvGz),
-        '$prefix/tier1_calibration.json': _stringAsset(
-          '{"role_temperature": 0.6}',
-        ),
-      });
+    final tsvOnlyBundle = _FakeAssetBundle({
+      '$prefix/loinc_tokenizer.json': _stringAsset(tokJson),
+      '$prefix/loinc_ranker.txt': _stringAsset(lgbmModel),
+      '$prefix/accept_gate.txt': _stringAsset(lgbmModel),
+      '$prefix/accept_gate_cal.json': _stringAsset(gateCal),
+      '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
+      '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
+      tsvPath: ByteData.sublistView(tsvGz),
+      '$prefix/tier1_calibration.json': _stringAsset(
+        '{"role_temperature": 0.6}',
+      ),
+    });
 
-      final ortRuntime = _FakeOnnxRuntime();
-      final loadedOrt = await AssetMlBundleLoader(
-        runtime: ortRuntime,
-        normalizer: MetricNormalizer(),
-        assetPrefix: prefix,
-        loincTsvAssetPath: tsvPath,
-      ).tryLoad(bundle: tsvOnlyBundle);
-      expect(loadedOrt, isNotNull);
-      expect(loadedOrt!.loincService.index.records.single.code, '100-1');
-      expect(
-        ortRuntime.requestedAssets,
-        containsAll([
-          '$prefix/loinc_encoder_int8.ort',
-          '$prefix/tier1_tagger_int8.ort',
-        ]),
-      );
-      expect(
-        ortRuntime.requestedAssets.any((a) => a.endsWith('.onnx')),
-        isFalse,
-      );
-      await loadedOrt.dispose();
+    final ortRuntime = _FakeOnnxRuntime();
+    final loadedOrt = await AssetMlBundleLoader(
+      runtime: ortRuntime,
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+      loincTsvAssetPath: tsvPath,
+    ).tryLoad(bundle: tsvOnlyBundle);
+    expect(loadedOrt, isNotNull);
+    expect(loadedOrt!.loincService.index.records, hasLength(recordCount));
+    expect(loadedOrt.pageLabeler?.knownUnits, {'mg/dl'});
+    expect(
+      ortRuntime.requestedAssets,
+      containsAll([
+        '$prefix/loinc_encoder_int8.ort',
+        '$prefix/tier1_tagger_int8.ort',
+      ]),
+    );
+    expect(ortRuntime.requestedAssets.any((a) => a.endsWith('.onnx')), isFalse);
+    await loadedOrt.dispose();
 
-      final onnxFallbackRuntime = _FakeOnnxRuntime(failOrt: true);
-      final loadedOnnx = await AssetMlBundleLoader(
-        runtime: onnxFallbackRuntime,
-        normalizer: MetricNormalizer(),
-        assetPrefix: prefix,
-        loincTsvAssetPath: tsvPath,
-      ).tryLoad(bundle: tsvOnlyBundle);
-      expect(loadedOnnx, isNotNull);
-      expect(
-        onnxFallbackRuntime.requestedAssets,
-        containsAll([
-          '$prefix/loinc_encoder_int8.ort',
-          '$prefix/loinc_encoder_int8.onnx',
-          '$prefix/tier1_tagger_int8.ort',
-          '$prefix/tier1_tagger_int8.onnx',
-        ]),
-      );
-      await loadedOnnx!.dispose();
-    },
-  );
+    final onnxFallbackRuntime = _FakeOnnxRuntime(failOrt: true);
+    final loadedOnnx = await AssetMlBundleLoader(
+      runtime: onnxFallbackRuntime,
+      normalizer: MetricNormalizer(),
+      assetPrefix: prefix,
+      loincTsvAssetPath: tsvPath,
+    ).tryLoad(bundle: tsvOnlyBundle);
+    expect(loadedOnnx, isNotNull);
+    expect(
+      onnxFallbackRuntime.requestedAssets,
+      containsAll([
+        '$prefix/loinc_encoder_int8.ort',
+        '$prefix/loinc_encoder_int8.onnx',
+        '$prefix/tier1_tagger_int8.ort',
+        '$prefix/tier1_tagger_int8.onnx',
+      ]),
+    );
+    await loadedOnnx!.dispose();
+  });
 
   test('LoincAliasFastPath.isCountUnit distinguishes counts from scaled physical units', () {
     expect(LoincAliasFastPath.isCountUnit('X 10³ / µL'), isTrue);

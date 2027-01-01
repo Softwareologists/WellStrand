@@ -22,6 +22,7 @@ typedef _ParsedMlArtifacts = ({
   LgbmTreeEvaluator ranker,
   LgbmTreeEvaluator acceptGate,
   Map<String, List<String>> aliasMap,
+  Set<String> knownUnits,
 });
 
 _ParsedMlArtifacts _parseMlArtifacts({
@@ -53,12 +54,18 @@ _ParsedMlArtifacts _parseMlArtifacts({
     calibrationJson: gateCalJson,
   );
   final aliasMap = _parseAliasMap(aliasesJson);
+  final knownUnits = {
+    for (final record in index.records)
+      for (final unit in record.exampleUnits)
+        PageLabelFeatures.normalizedUnit(unit),
+  };
   return (
     index: index,
     tokenizer: tokenizer,
     ranker: ranker,
     acceptGate: acceptGate,
     aliasMap: aliasMap,
+    knownUnits: knownUnits,
   );
 }
 
@@ -254,11 +261,7 @@ class AssetMlBundleLoader {
           : PageLabeler(
               session: tier1.session,
               roleTemperature: tier1.roleTemperature,
-              knownUnits: {
-                for (final record in parsed.index.records)
-                  for (final unit in record.exampleUnits)
-                    PageLabelFeatures.normalizedUnit(unit),
-              },
+              knownUnits: parsed.knownUnits,
             ),
     );
   }
