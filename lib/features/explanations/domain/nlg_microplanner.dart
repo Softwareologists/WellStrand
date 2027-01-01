@@ -195,6 +195,27 @@ int _visitClusterSortCompare(ObservationCluster a, ObservationCluster b) {
   return na.compareTo(nb);
 }
 
+/// Moves the non-critical groups furthest out of range first and keeps the
+/// given order otherwise. A group counts as its most deviating member.
+List<ObservationCluster> _byDeviation(List<ObservationCluster> clusters) {
+  DeviationRank rankOf(ObservationCluster cluster) =>
+      cluster.severity == Severity.critical
+      ? DeviationRank.values.first
+      : DeviationRank.values.firstWhere(
+          (rank) => cluster.allObservations.any((o) => o.deviation == rank),
+          orElse: () => DeviationRank.values.last,
+        );
+  return [
+    for (final isCritical in const [true, false])
+      for (final rank in DeviationRank.values)
+        ...clusters.where(
+          (c) =>
+              (c.severity == Severity.critical) == isCritical &&
+              rankOf(c) == rank,
+        ),
+  ];
+}
+
 List<ObservationCluster> clusterBySeverityAndCause(
   List<NormalizedObservation> observations, {
   required Severity severity,
@@ -329,8 +350,7 @@ List<ObservationCluster> clusterBySeverityAndCause(
     );
   }
 
-  clusters.sort(_clusterSortCompare);
-  return clusters;
+  return _byDeviation(clusters..sort(_clusterSortCompare));
 }
 
 bool _shouldSplitOppositeDirections(ObservationCluster cluster) {
@@ -375,7 +395,7 @@ List<ObservationCluster> _splitOppositeDirectionClusters(
       result.add(c);
     }
   }
-  return result;
+  return _byDeviation(result);
 }
 
 String _obsIdentity(NormalizedObservation obs) => obs.canonicalCode.isNotEmpty
@@ -589,6 +609,7 @@ HomeChangeSummaryKind _resolveHomeChangeSummaryKind(
 (List<SummaryArea>, List<SummaryArea>, bool) _sliceVisitSummaryAreas(
   List<SummaryArea> shiftAreas,
   List<SummaryArea> unretAreas, {
+  required List<CauseId> causeOrder,
   Map<CauseId, List<NormalizedObservation>>? unretObsByCause,
 }) {
   final hasExtra =
@@ -619,9 +640,9 @@ HomeChangeSummaryKind _resolveHomeChangeSummaryKind(
     }
     final keptCombined =
         [...flatShifts.take(nShift), ...flatUnrets.take(nUnret)]..sort(
-          (a, b) => causeRegistry[a.causeId]!.priority.compareTo(
-            causeRegistry[b.causeId]!.priority,
-          ),
+          (a, b) => causeOrder
+              .indexOf(a.causeId)
+              .compareTo(causeOrder.indexOf(b.causeId)),
         );
     final dropped =
         nShift < flatShifts.length ||
@@ -798,7 +819,12 @@ ReportMicroPlan planReportClusters(
   var improved = const <NormalizedObservation>[];
   if (contentPlan.improvedToNormal.isNotEmpty &&
       usedSlots < maxReportHighlights) {
-    improved = contentPlan.improvedToNormal.take(3).toList();
+    improved = [
+      for (final rank in DeviationRank.values)
+        ...contentPlan.improvedToNormal.where(
+          (o) => o.previousDeviation == rank,
+        ),
+    ];
     usedSlots++;
   }
 
@@ -912,8 +938,9 @@ VisitMicroPlan planVisitClusters(
 
   final critAll = [...critClusters, ...unretCritClusters]
     ..sort(_visitClusterSortCompare);
-  final nonCritAll = [...outClusters, ...unretOutClusters]
-    ..sort(_visitClusterSortCompare);
+  final nonCritAll = _byDeviation(
+    [...outClusters, ...unretOutClusters]..sort(_visitClusterSortCompare),
+  );
 
   final critAreasAll = _aggregateSummaryAreas(critAll);
   final hasExtraCrit = critAreasAll.length > maxSummaryCriticalAreas;
@@ -963,6 +990,7 @@ VisitMicroPlan planVisitClusters(
   final (shiftAreas, unretAreas, hasExtraAreas) = _sliceVisitSummaryAreas(
     shiftAreasDedup,
     unretAreasDedup,
+    causeOrder: [for (final c in nonCritAll) c.causeId],
     unretObsByCause: unretGrouped,
   );
 

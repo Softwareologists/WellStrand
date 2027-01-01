@@ -2819,6 +2819,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'uricAcid': 'uric acid',
       'metabolicMarkers': 'metabolic tests',
       'otherClinical': 'other lab results',
+      'labResults': 'lab results',
       'hemoglobin': 'hemoglobin',
       'whiteBloodCells': 'white blood cells',
       'platelets': 'platelets',
@@ -3399,8 +3400,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String nlgReportImprovedBulletMulti(String items) {
-    return '$items returned to normal.';
+  String nlgReportImprovedBulletMulti(String items, int moreCount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      moreCount,
+      locale: localeName,
+      other: ', and $moreCount more',
+      zero: '',
+    );
+    return '$items$_temp0 returned to normal.';
   }
 
   @override

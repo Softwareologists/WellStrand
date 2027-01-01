@@ -123,6 +123,11 @@ void main() {
         defaultSystem: UnitSystem.conventional,
       ),
     );
+    expect([1.015, 1.0, 5.5506].map(formatter.formatNumber), [
+      '1.015',
+      '1',
+      '5.55',
+    ]);
     expect(convFormatted.displayUnit, equals('mg/dL'));
     expect(convFormatted.formattedValue, equals('110'));
     expect(convFormatted.wasConverted, isTrue);

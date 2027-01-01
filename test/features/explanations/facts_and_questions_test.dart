@@ -1249,6 +1249,78 @@ void main() {
           en.visitQuietSummary(labState: VisitLabState.none),
           'No lab changes in this period.',
         );
+        ReportFacts potassium(double from, double to) => ReportFacts(
+          title: 'Panel',
+          date: end,
+          results: [
+            ReportResultFact(
+              test: 'Potassium',
+              canonicalCode: '2823-3',
+              previous: ResultPoint(
+                valueText: '$from',
+                value: from,
+                unit: 'mmol/L',
+                date: start,
+                status: from < 4 ? ResultStatus.low : ResultStatus.high,
+              ),
+              current: ResultPoint(
+                valueText: '$to',
+                value: to,
+                unit: 'mmol/L',
+                range: '3.5-5.1',
+                date: end,
+                status: ResultStatus.high,
+              ),
+              change: ResultChange(
+                direction: ChangeDirection.up,
+                amount: (to - from).toStringAsFixed(1),
+              ),
+            ),
+          ],
+        );
+        const otherLabs = [
+          SummaryArea(
+            causeId: CauseId.otherClinical,
+            key: SummaryAreaKey.otherClinical,
+          ),
+        ];
+        const repeatedOtherLabs = [
+          SummaryArea(
+            causeId: CauseId.otherClinical,
+            key: SummaryAreaKey.otherClinical,
+            isOtherPrefix: true,
+          ),
+        ];
+        for (final NarrativeStrings strings in [en, arb]) {
+          String bullet(double from, double to) => generateReportStructured(
+            potassium(from, to),
+            strings: strings,
+          ).highlights.first;
+          expect(bullet(3.1, 5.5), contains('rose above range'));
+          expect(bullet(5.3, 5.6), contains('rose further above range'));
+
+          expect(
+            strings.visitShiftsAndUnretestedSummary(
+              otherLabs,
+              repeatedOtherLabs,
+              false,
+            ),
+            'Other lab results shifted outside range; '
+            'earlier lab results still need follow-up.',
+          );
+          expect(
+            strings.visitShiftsAndUnretestedSummary(
+              otherLabs,
+              repeatedOtherLabs,
+              true,
+            ),
+            'Other lab results, and other areas need review at this visit.',
+          );
+          expect(
+            strings.visitUnretestedOnlySummary(otherLabs, false),
+            startsWith('Earlier lab results were outside range'),
+          );
+        }
         const weight = [
           NlgHomeMetricChange(
             metric: 'Weight',

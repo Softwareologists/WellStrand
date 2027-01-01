@@ -103,7 +103,10 @@ class MetricDisplayFormatter {
     if (value == value.roundToDouble()) {
       return value.toInt().toString();
     }
-    return value.toStringAsFixed(2).replaceFirst(RegExp(r'\.?0+$'), '');
+    final hasThreeDecimals = RegExp(r'\.\d{3}$').hasMatch('$value');
+    return value
+        .toStringAsFixed(hasThreeDecimals ? 3 : 2)
+        .replaceFirst(RegExp(r'\.?0+$'), '');
   }
 
   FormattedMetricReading formatIndexedObservation(

@@ -869,6 +869,49 @@ Direction? _assessPreviousOutOfRangeSide(
   );
 }
 
+const _minorIndexCodes = {'788-0', '21000-5', '32623-1', '785-6', '786-4'};
+
+final _minorIndexNameRe = RegExp(
+  r'\bratio\b|distribution width|\b(?:rdw|pdw|mpv|mchc?|aip)\b|p-?lcr'
+  r'|large cell|mean platelet volume|mean corpuscular h|plateletcrit'
+  r'|atherogenic',
+);
+
+DeviationRank _resolveDeviation({
+  required String code,
+  required String nameLower,
+  required double? value,
+  required String unit,
+  required String rangeText,
+  required String rangeUnit,
+}) {
+  if (_minorIndexCodes.contains(code) ||
+      _minorIndexNameRe.hasMatch(nameLower)) {
+    return DeviationRank.minorIndex;
+  }
+  if (value == null) return DeviationRank.outside;
+  final range = parseReferenceRange(rangeText);
+  final limitUnit = range.unit.isNotEmpty ? range.unit : rangeUnit;
+  var comparable = value;
+  if (unit != limitUnit) {
+    final converted = ClinicalMetadataRegistry.convertValue(
+      value: value,
+      fromUnit: unit,
+      toUnit: limitUnit,
+      code: code,
+      name: nameLower,
+    );
+    if (!converted.compatible) return DeviationRank.outside;
+    comparable = converted.value;
+  }
+  final low = range.low;
+  final high = range.high;
+  return (low != null && low > 0 && comparable <= low / 2) ||
+          (high != null && high > 0 && comparable >= high * 2)
+      ? DeviationRank.farOutside
+      : DeviationRank.outside;
+}
+
 NonActionableReason _resolveNonActionableReason(
   Severity severity,
   String canonicalCode,
@@ -1166,6 +1209,8 @@ NormalizedObservation normalizeObservation({
       ? resolveQualitativeGrade(value)
       : QualitativeGradeKind.none;
 
+  final previousRange = previous?.range.trim() ?? '';
+
   return NormalizedObservation(
     name: trimmedName,
     canonicalCode: trimmedCode,
@@ -1198,6 +1243,22 @@ NormalizedObservation normalizeObservation({
     parsedRange: parsedRange,
     polarity: polarity,
     trajectory: trajectory,
+    deviation: _resolveDeviation(
+      code: trimmedCode,
+      nameLower: nameLower,
+      value: numericValue,
+      unit: unit,
+      rangeText: rangeText,
+      rangeUnit: unit,
+    ),
+    previousDeviation: _resolveDeviation(
+      code: trimmedCode,
+      nameLower: nameLower,
+      value: prevBound.value,
+      unit: prevUnit,
+      rangeText: previousRange.isEmpty ? rangeText : previousRange,
+      rangeUnit: previousRange.isEmpty ? unit : prevUnit,
+    ),
     urineAnalyteKind: urineKind,
     qualitativeGrade: qualGrade,
   );

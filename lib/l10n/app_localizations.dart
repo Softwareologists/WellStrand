@@ -4442,7 +4442,7 @@ abstract class AppLocalizations {
   /// No description provided for @nlgAreaLabel.
   ///
   /// In en, this message translates to:
-  /// **'{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}'**
+  /// **'{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} labResults{lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}'**
   String nlgAreaLabel(String areaKey, String custom);
 
   /// No description provided for @nlgAreaOtherPrefix.
@@ -4713,8 +4713,8 @@ abstract class AppLocalizations {
   /// No description provided for @nlgReportImprovedBulletMulti.
   ///
   /// In en, this message translates to:
-  /// **'{items} returned to normal.'**
-  String nlgReportImprovedBulletMulti(String items);
+  /// **'{items}{moreCount, plural, =0{} other{, and {moreCount} more}} returned to normal.'**
+  String nlgReportImprovedBulletMulti(String items, int moreCount);
 
   /// No description provided for @nlgReportNotableShiftBulletSolo.
   ///

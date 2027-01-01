@@ -1,3 +1,5 @@
+import 'dart:ui' show Locale;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
 import 'package:phr/core/fhir/fhir_types.dart';
@@ -7,6 +9,10 @@ import 'package:phr/core/normalization/unit_preferences.dart';
 import 'package:phr/core/pdf/pdf_styles.dart';
 import 'package:phr/features/explanations/domain/facts_document.dart';
 import 'package:phr/features/explanations/domain/nlg_pipeline.dart';
+import 'package:phr/features/explanations/domain/nlg_strings.dart';
+import 'package:phr/features/explanations/domain/question_templates.dart';
+import 'package:phr/features/explanations/presentation/l10n_narrative_strings.dart';
+import 'package:phr/l10n/app_localizations.dart';
 
 import 'explanations_fixture.dart';
 
@@ -234,6 +240,108 @@ void main() {
       );
       expect(await visit(start, end), contains('Urgent review needed for'));
     });
+  });
+
+  test('a severe vitamin D result is named before minor results', () async {
+    Future<void> save(
+      String reportId,
+      DateTime day,
+      List<(String, String, double, String, double, double)> rows,
+    ) => fx.report(
+      reportId,
+      day,
+      (id) => [
+        for (final (name, loinc, value, unit, low, high) in rows)
+          fx.labObservation(
+            name,
+            day,
+            value,
+            unit,
+            low: low,
+            high: high,
+            loinc: loinc,
+            reportId: id,
+          ),
+      ],
+    );
+    final june = DateTime(2026, 6, 14);
+    final december = DateTime(2026, 12, 14);
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    final layers = <NarrativeStrings>[
+      const EnglishNarrativeStrings(),
+      L10nNarrativeStrings(l10n),
+    ];
+    void expectVitaminDFirst(String text) {
+      expect(text.toLowerCase(), contains('vitamin'));
+      expect(
+        text.toLowerCase().indexOf('vitamin'),
+        lessThan(
+          text.toLowerCase().indexOf(
+            RegExp('blood cell|rdw|electrolyte|calcium|thyroid|tsh'),
+          ),
+        ),
+        reason: text,
+      );
+    }
+
+    await save('june', june, [
+      ('RDW', '788-0', 29.5, '%', 11.5, 14.5),
+      ('MCV', '787-2', 103, 'fL', 80, 100),
+      ('Calcium', '17861-6', 10.6, 'mg/dL', 8.5, 10.4),
+      ('TSH', '3016-3', 4.6, 'uIU/mL', 0.4, 4.2),
+      ('Vitamin D', '1989-3', 6, 'ng/mL', 30, 100),
+    ]);
+    final visit = await fx.visit(june, june);
+    for (final strings in layers) {
+      final report = generateReportStructured(
+        await fx.reportFacts('june'),
+        strings: strings,
+      );
+      expectVitaminDFirst(report.summary);
+      expectVitaminDFirst(report.highlights.join(' '));
+
+      final prep = buildVisitNarrative(visit, today: june, strings: strings);
+      expectVitaminDFirst(prep.summary);
+      expectVitaminDFirst(prep.questions.map((q) => q.text).join(' '));
+    }
+
+    await save('december', december, [
+      ('RDW', '788-0', 13, '%', 11.5, 14.5),
+      ('MCV', '787-2', 90, 'fL', 80, 100),
+      ('Calcium', '17861-6', 9.3, 'mg/dL', 8.5, 10.4),
+      ('TSH', '3016-3', 2, 'uIU/mL', 0.4, 4.2),
+      ('Vitamin D', '1989-3', 45, 'ng/mL', 30, 100),
+    ]);
+    for (final strings in layers) {
+      final report = generateReportStructured(
+        await fx.reportFacts('december'),
+        strings: strings,
+      );
+      expect(
+        report.highlights.single,
+        allOf(
+          startsWith('Vitamin D (45 ng/mL), '),
+          endsWith(', and 2 more returned to normal.'),
+          isNot(contains('red cell')),
+        ),
+      );
+      expect(report.improvedCount, 5);
+    }
+
+    final march = DateTime(2027, 3, 14);
+    await save('march', march, [
+      ('MCV', '787-2', 103, 'fL', 80, 100),
+      ('Calcium', '17861-6', 10.6, 'mg/dL', 8.5, 10.4),
+      ('TSH', '3016-3', 4.6, 'uIU/mL', 0.4, 4.2),
+      ('Vitamin D', '1989-3', 6, 'ng/mL', 30, 100),
+      ('Ferritin', '2276-4', 14, 'ng/mL', 15, 150),
+    ]);
+    final shortened = buildVisitNarrative(
+      await fx.visit(march, march),
+      today: march,
+    );
+    expect(shortened.summary, startsWith('Vitamin levels, '));
+    expect(shortened.summary, contains('other areas'));
   });
 
   test('a report names every non-urgent note and unranged result', () async {

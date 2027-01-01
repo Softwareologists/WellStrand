@@ -5,6 +5,17 @@ enum Severity { critical, outside, nonActionable, normal, unknown }
 
 enum Direction { high, low, abnormal, normal }
 
+/// How much attention an out-of-range result needs next to the others, most
+/// first.
+enum DeviationRank {
+  /// At most half the lower limit or at least twice the upper limit.
+  farOutside,
+  outside,
+
+  /// An index such as RDW or a ratio, which only refines another result.
+  minorIndex,
+}
+
 enum NlgChangeDirection { up, down, same, newAbnormal, improvedToNormal }
 
 enum TrendDirection { up, down, none }
@@ -483,6 +494,8 @@ class NormalizedObservation {
     this.trajectory = TrajectoryKind.none,
     this.urineAnalyteKind = UrineAnalyteKind.none,
     this.qualitativeGrade = QualitativeGradeKind.none,
+    this.deviation = DeviationRank.outside,
+    this.previousDeviation = DeviationRank.outside,
   });
 
   final String name;
@@ -518,6 +531,8 @@ class NormalizedObservation {
   final TrajectoryKind trajectory;
   final UrineAnalyteKind urineAnalyteKind;
   final QualitativeGradeKind qualitativeGrade;
+  final DeviationRank deviation;
+  final DeviationRank previousDeviation;
 }
 
 class ReportContentPlan {

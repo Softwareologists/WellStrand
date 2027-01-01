@@ -2028,7 +2028,7 @@
       "fallback": { "type": "String" }
     }
   },
-  "nlgAreaLabel": "{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}",
+  "nlgAreaLabel": "{areaKey, select, cardiacMarkers{heart markers} renalFiltration{kidney function} electrolyteFluid{electrolyte levels} hematologicCells{blood cell levels} glycemicControl{blood sugar} hepaticFunction{liver tests} lipidMetabolism{cholesterol levels} thyroidRegulation{thyroid tests} urinaryFindings{urine test results} coagulation{clotting tests} inflammationMarkers{inflammation tests} ironStudies{iron levels} vitaminsNutrients{vitamin levels} pancreaticEnzymes{pancreas enzymes} uricAcid{uric acid} metabolicMarkers{metabolic tests} otherClinical{other lab results} labResults{lab results} hemoglobin{hemoglobin} whiteBloodCells{white blood cells} platelets{platelets} triglycerides{triglycerides} lipidLevels{cholesterol and triglycerides} lipidLevelsCompact{blood lipids} cholesterol{cholesterol levels} hba1c{HbA1c} bloodGlucose{blood glucose} other{{custom}}}",
   "@nlgAreaLabel": {
     "placeholders": {
       "areaKey": { "type": "String" },
@@ -2266,10 +2266,11 @@
       "value": { "type": "String" }
     }
   },
-  "nlgReportImprovedBulletMulti": "{items} returned to normal.",
+  "nlgReportImprovedBulletMulti": "{items}{moreCount, plural, =0{} other{, and {moreCount} more}} returned to normal.",
   "@nlgReportImprovedBulletMulti": {
     "placeholders": {
-      "items": { "type": "String" }
+      "items": { "type": "String" },
+      "moreCount": { "type": "int" }
     }
   },
   "nlgReportNotableShiftBulletSolo": "{variant, select, span{{subject} stayed in range, shifting from {span}{rangeClause}.} other{{subject} stayed in range at {value}{rangeClause}.}}",

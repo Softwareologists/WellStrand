@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/explanations/domain/nlg_schema.dart';
@@ -99,7 +101,9 @@ class L10nNarrativeStrings implements NarrativeStrings {
             for (final n in area.analyteNames) inSentenceMetricName(n),
           ])
         : _l10n.nlgAreaLabel(area.key.name, '');
-    return area.isOtherPrefix ? _l10n.nlgAreaOtherPrefix(base) : base;
+    return area.isOtherPrefix && area.key != SummaryAreaKey.otherClinical
+        ? _l10n.nlgAreaOtherPrefix(base)
+        : base;
   }
 
   @override
@@ -120,6 +124,18 @@ class L10nNarrativeStrings implements NarrativeStrings {
       ];
     }
     return [for (final a in areas) summaryAreaLabel(a)];
+  }
+
+  /// Labels that follow the word "earlier", which "other" cannot follow.
+  List<String> _earlierAreaLabels(List<SummaryArea> areas) {
+    final labels = _areaLabels(areas);
+    return [
+      if (areas.first.key == SummaryAreaKey.otherClinical)
+        _l10n.nlgAreaLabel('labResults', '')
+      else
+        labels.first,
+      ...labels.skip(1),
+    ];
   }
 
   @override
@@ -446,10 +462,10 @@ class L10nNarrativeStrings implements NarrativeStrings {
         obs.previousValue != null &&
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       variant = obs.direction == Direction.high
-          ? (obs.previousWasOutOfRange
+          ? (obs.trajectory == TrajectoryKind.worsening
                 ? 'worseningHighFurther'
                 : 'worseningHigh')
-          : (obs.previousWasOutOfRange
+          : (obs.trajectory == TrajectoryKind.worsening
                 ? 'worseningLowFurther'
                 : 'worseningLow');
     } else if (obs.trajectory == TrajectoryKind.partialImprovement &&
@@ -535,7 +551,10 @@ class L10nNarrativeStrings implements NarrativeStrings {
     }
     final items = EnglishNarrativeStrings(locale: locale)
         .reportImprovedMultiItems(improved);
-    return _l10n.nlgReportImprovedBulletMulti(items);
+    return _l10n.nlgReportImprovedBulletMulti(
+      items,
+      max(0, improved.length - maxNamedImproved),
+    );
   }
 
   @override
@@ -691,7 +710,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
       homeChangeSummaryKind: homeChangeSummaryKind,
     );
     if (hasExtra) {
-      final labels = _areaLabels([...shiftAreas, ...unretAreas]);
+      final labels = _areaLabels([...shiftAreas, ...unretAreas]).toSet();
       return _l10n.nlgVisitShiftsAndUnretestedSummary(
         'yes',
         capitalizeFirst(labels.join(', ')),
@@ -706,7 +725,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
     return _l10n.nlgVisitShiftsAndUnretestedSummary(
       'no',
       capitalizeFirst(listItems(_areaLabels(shiftAreas))),
-      listItems(_areaLabels(unretAreas)),
+      listItems(_earlierAreaLabels(unretAreas)),
       uPlural ? 'many' : 'singular',
       extraTail,
     );
@@ -741,7 +760,7 @@ class L10nNarrativeStrings implements NarrativeStrings {
     bool hasSalientHomeChange = false,
     HomeChangeSummaryKind homeChangeSummaryKind = HomeChangeSummaryKind.none,
   }) {
-    final labels = _areaLabels(unretAreas);
+    final labels = _earlierAreaLabels(unretAreas);
     final extraTail = _visitExtraSignalTail(
       hasHba1cDiscordance: hasHba1cDiscordance,
       hasSalientHomeChange: hasSalientHomeChange,

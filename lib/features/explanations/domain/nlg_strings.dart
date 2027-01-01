@@ -624,6 +624,9 @@ abstract interface class NarrativeStrings {
 int _wordCount(String text) =>
     text.trim().isEmpty ? 0 : text.trim().split(RegExp(r'\s+')).length;
 
+/// How many recovered results a report names before it counts the rest.
+const maxNamedImproved = 3;
+
 class EnglishNarrativeStrings implements NarrativeStrings {
   const EnglishNarrativeStrings({this.locale = 'en_US'});
 
@@ -650,7 +653,9 @@ class EnglishNarrativeStrings implements NarrativeStrings {
             for (final n in area.analyteNames) inSentenceMetricName(n),
           ])
         : _summaryAreaLabels[area.key]!.$1;
-    return area.isOtherPrefix ? 'other $base' : base;
+    return area.isOtherPrefix && area.key != SummaryAreaKey.otherClinical
+        ? 'other $base'
+        : base;
   }
 
   @override
@@ -673,6 +678,18 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       ];
     }
     return [for (final a in areas) summaryAreaLabel(a)];
+  }
+
+  /// Labels that follow the word "earlier", which "other" cannot follow.
+  List<String> _earlierAreaLabels(List<SummaryArea> areas) {
+    final labels = _areaLabels(areas);
+    return [
+      if (areas.first.key == SummaryAreaKey.otherClinical)
+        'lab results'
+      else
+        labels.first,
+      ...labels.skip(1),
+    ];
   }
 
   @override
@@ -1019,7 +1036,9 @@ class EnglishNarrativeStrings implements NarrativeStrings {
         (obs.direction == Direction.high || obs.direction == Direction.low)) {
       final verb = obs.direction == Direction.high ? 'rose' : 'fell';
       final side = obs.direction == Direction.high ? 'above' : 'below';
-      final qualifier = obs.previousWasOutOfRange ? 'further ' : '';
+      final qualifier = obs.trajectory == TrajectoryKind.worsening
+          ? 'further '
+          : '';
       return '$subject $verb $qualifier$side range ${_prevPairText(obs)}$rng.';
     }
     if (obs.trajectory == TrajectoryKind.partialImprovement &&
@@ -1379,12 +1398,16 @@ class EnglishNarrativeStrings implements NarrativeStrings {
     return '$prefix: ${reportOverflowItems(overflow, maxWords: maxWords)}.';
   }
 
+  /// The first [maxNamedImproved] results by name. The caller adds how many
+  /// more there are.
   String reportImprovedMultiItems(List<NormalizedObservation> improved) {
     final parts = [
-      for (final o in improved)
+      for (final o in improved.take(maxNamedImproved))
         '${stripInnerParens(_shortAcronymGlossByCode[o.canonicalCode] ?? inSentenceMetricName(o.name))} (${formatValueUnit(o.value, o.unit, locale: locale)})',
     ];
-    return capitalizeFirst(listItems(parts));
+    return capitalizeFirst(
+      improved.length > maxNamedImproved ? parts.join(', ') : listItems(parts),
+    );
   }
 
   @override
@@ -1411,7 +1434,9 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       }
       return '$subject (${formatValueUnit(o.value, o.unit, locale: locale)}) returned to normal.';
     }
-    return '${reportImprovedMultiItems(improved)} returned to normal.';
+    final more = improved.length - maxNamedImproved;
+    final moreText = more > 0 ? ', and $more more' : '';
+    return '${reportImprovedMultiItems(improved)}$moreText returned to normal.';
   }
 
   @override
@@ -1556,11 +1581,11 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       homeChangeSummaryKind: homeChangeSummaryKind,
     );
     if (hasExtra) {
-      final labels = _areaLabels([...shiftAreas, ...unretAreas]);
+      final labels = _areaLabels([...shiftAreas, ...unretAreas]).toSet();
       return '${capitalizeFirst(labels.join(', '))}, and other areas need review at this visit$extra.';
     }
     final sText = capitalizeFirst(listItems(_areaLabels(shiftAreas)));
-    final uText = listItems(_areaLabels(unretAreas));
+    final uText = listItems(_earlierAreaLabels(unretAreas));
     final uPlural =
         unretAreas.length > 1 || summaryAreaNumber(unretAreas.first) == _p;
     final needVerb = uPlural ? 'need' : 'needs';
@@ -1601,10 +1626,10 @@ class EnglishNarrativeStrings implements NarrativeStrings {
       homeChangeSummaryKind: homeChangeSummaryKind,
     );
     if (hasExtra) {
-      final labels = _areaLabels(unretAreas);
+      final labels = _earlierAreaLabels(unretAreas);
       return "Earlier ${labels.join(', ')}, and other areas were outside range and haven't been rechecked$extra.";
     }
-    final uText = listItems(_areaLabels(unretAreas));
+    final uText = listItems(_earlierAreaLabels(unretAreas));
     final uPlural =
         unretAreas.length > 1 || summaryAreaNumber(unretAreas.first) == _p;
     final beV = uPlural ? 'were' : 'was';
