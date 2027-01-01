@@ -1,5 +1,32 @@
 # Changelog
 
+## [2.5.0](https://github.com/Softwareologists/WellStrand/compare/v2.4.0...v2.5.0) (2027-01-01)
+
+
+### Features
+
+* allow editing imported reports and fix micro unit parsing ([#85](https://github.com/Softwareologists/WellStrand/issues/85)) ([bd1b05e](https://github.com/Softwareologists/WellStrand/commit/bd1b05e7e669b94fffbe5ca9b284715fd34b41e6))
+* deterministic 4-stage Reiter & Dale NLG pipeline (Python blueprint + pure Dart port) ([#88](https://github.com/Softwareologists/WellStrand/issues/88)) ([2f1fafb](https://github.com/Softwareologists/WellStrand/commit/2f1fafb5a1dcd8a371321d4fd90631cba46fc1ad))
+* **explanations,normalization:** centralize clinical metadata, typed NLG pipeline, l10n parity, and E2E test consolidation ([#90](https://github.com/Softwareologists/WellStrand/issues/90)) ([55f6eed](https://github.com/Softwareologists/WellStrand/commit/55f6eed148fe25e79385cc5c88f398f237eef505))
+* **ml:** add local narrative D2T bake-off pipeline and clinical safety rules ([#87](https://github.com/Softwareologists/WellStrand/issues/87)) ([49f6a08](https://github.com/Softwareologists/WellStrand/commit/49f6a084081d8e00ad8def60ed50fadbd336b941))
+
+
+### Bug Fixes
+
+* **health-sync,trends:** make health backfill configurable from earliest report and improve overlay chart ([#86](https://github.com/Softwareologists/WellStrand/issues/86)) ([675f1cf](https://github.com/Softwareologists/WellStrand/commit/675f1cf3d66444f458b213ae3fed53c000a45dde))
+* **import:** preserve scroll position when returning from check page ([#83](https://github.com/Softwareologists/WellStrand/issues/83)) ([033a25a](https://github.com/Softwareologists/WellStrand/commit/033a25a28ca710e5dddaff0e18a881b5ccb95cb2))
+
+
+### Performance Improvements
+
+* reduce Android app size (A1-A4 optimizations) ([#82](https://github.com/Softwareologists/WellStrand/issues/82)) ([b564b1b](https://github.com/Softwareologists/WellStrand/commit/b564b1bbf6962dc7ab57b1e447bf20b4664da4cd))
+
+
+### Documentation
+
+* add Android version code 17 release notes ([#91](https://github.com/Softwareologists/WellStrand/issues/91)) ([f2f90c9](https://github.com/Softwareologists/WellStrand/commit/f2f90c9d558a2db7c9dbdb51e2414482ba07ce00))
+* add Apache 2.0 NOTICE file and GitHub templates ([#89](https://github.com/Softwareologists/WellStrand/issues/89)) ([ee1f57e](https://github.com/Softwareologists/WellStrand/commit/ee1f57e3daf7ad64c37eb110f32e6dd0e4761f59))
+
 ## [2.4.0](https://github.com/Softwareologists/WellStrand/compare/v2.3.0...v2.4.0) (2026-12-29)
 
 
