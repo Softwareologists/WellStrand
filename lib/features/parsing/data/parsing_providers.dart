@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phr/core/fhir/fhir_providers.dart';
@@ -13,14 +14,29 @@ import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 
 final ocrEngineProvider = Provider<OcrEngine>((ref) => createOcrEngine());
 
+final parsingClockProvider = Provider<DateTime Function()>(
+  (ref) => DateTime.now,
+);
+
+final deviceNumericDateOrderProvider = Provider<NumericDateOrder>(
+  (ref) => NumericDateOrder.forCountryCode(
+    PlatformDispatcher.instance.locale.countryCode,
+  ),
+);
+
 final heuristicReportExtractorProvider = Provider<HeuristicReportExtractor>(
-  (ref) => HeuristicReportExtractor(ref.watch(metricNormalizerProvider)),
+  (ref) => HeuristicReportExtractor(
+    ref.watch(metricNormalizerProvider),
+    clock: ref.watch(parsingClockProvider),
+    defaultDateOrder: ref.watch(deviceNumericDateOrderProvider),
+  ),
 );
 
 final layoutTemplateRepositoryProvider = Provider<LayoutTemplateRepository>(
@@ -46,6 +62,8 @@ final learnedTemplateExtractorProvider = Provider<LearnedTemplateExtractor>(
     fingerprinter: ref.watch(layoutFingerprinterProvider),
     repository: ref.watch(layoutTemplateRepositoryProvider),
     normalizer: ref.watch(metricNormalizerProvider),
+    clock: ref.watch(parsingClockProvider),
+    defaultDateOrder: ref.watch(deviceNumericDateOrderProvider),
   ),
 );
 

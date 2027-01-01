@@ -1,13 +1,16 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/data/parsing_providers.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
@@ -171,33 +174,7 @@ void main() {
       final templates = _InMemoryTemplates();
       const fingerprinter = LayoutFingerprinter();
       const header = 'Zenith Clinical Labs\nTest | Result | Unit | Reference\n';
-      await LayoutTemplateLearner(
-        fingerprinter: fingerprinter,
-        repository: templates,
-      ).learnFromConfirmedDraft(
-        document: _textDocument([
-          '${header}Hemoglobin | 14.0 | g/dL | 12.0 - 15.5',
-        ]),
-        confirmedDraft: const ParsedReportDraft(
-          reportTitle: 'CBC',
-          vendorName: 'Zenith Clinical Labs',
-          strategyUsed: ExtractionStrategy.heuristic,
-          overallConfidence: 0.94,
-          observations: [
-            ExtractedObservationDraft(
-              id: 'z1',
-              rawLabel: 'Hemoglobin',
-              canonicalCode: '718-7',
-              numericValue: 14,
-              unit: 'g/dL',
-              refLow: 12,
-              refHigh: 15.5,
-              confidence: 0.94,
-              sourcePage: 1,
-            ),
-          ],
-        ),
-      );
+      await _learnHemoglobinLayout(templates, header);
 
       final result =
           await LearnedTemplateExtractor(
@@ -220,6 +197,81 @@ void main() {
       );
     },
   );
+
+  test('both extractors read an ambiguous date by the document, then the country, then today', () async {
+    const header = 'Zenith Clinical Labs\nTest | Result | Unit | Reference\n';
+    const row = 'Hemoglobin | 14.2 | g/dL | 12.0 - 15.5';
+    final templates = _InMemoryTemplates();
+    await _learnHemoglobinLayout(templates, header);
+
+    Future<List<DateTime?>> datesOf(
+      String dateLine, {
+      String? country,
+      DateTime? today,
+      String lastPage = '',
+    }) async {
+      final document = _textDocument([
+        'Zenith Clinical Labs\n$dateLine\n'
+            'Test | Result | Unit | Reference\n$row\n$row',
+        if (lastPage.isNotEmpty) lastPage,
+      ]);
+      final container = ProviderContainer(
+        overrides: [
+          layoutTemplateRepositoryProvider.overrideWithValue(templates),
+          deviceNumericDateOrderProvider.overrideWithValue(
+            NumericDateOrder.forCountryCode(country),
+          ),
+          parsingClockProvider.overrideWithValue(
+            () => today ?? DateTime(2026, 12, 31),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+      final learned =
+          (await container
+                      .read(learnedTemplateExtractorProvider)
+                      .extractPartial(document)
+                  as Success<PartialExtractionResult>)
+              .value;
+      final heuristic =
+          (await container
+                      .read(heuristicReportExtractorProvider)
+                      .extract(document)
+                  as Success<ParsedReportDraft>)
+              .value;
+      return [learned.matchedDraft!.reportDate, heuristic.reportDate];
+    }
+
+    final eleventhDecember = DateTime.utc(2026, 12, 11);
+    final twelfthNovember = DateTime.utc(2026, 11, 12);
+    const ambiguous = 'Reported: 11/12/2026';
+
+    expect(await datesOf(ambiguous), everyElement(eleventhDecember));
+    expect(
+      await datesOf(ambiguous, country: 'US'),
+      everyElement(twelfthNovember),
+    );
+    expect(
+      await datesOf(
+        ambiguous,
+        country: 'US',
+        lastPage: 'Printed on 25/12/2026',
+      ),
+      everyElement(eleventhDecember),
+    );
+    expect(
+      await datesOf(ambiguous, lastPage: 'Printed on 12/25/2026'),
+      everyElement(twelfthNovember),
+    );
+    expect(
+      await datesOf(ambiguous, today: DateTime(2026, 11, 20)),
+      everyElement(twelfthNovember),
+    );
+    expect(
+      await datesOf(ambiguous, today: DateTime(2026, 12, 11, 9)),
+      everyElement(eleventhDecember),
+    );
+  });
 
   test(
     'returns ParsingFailure when no extractor yields any observations',
@@ -269,6 +321,39 @@ void main() {
       expect(draft.observations, isNotEmpty);
       expect(draft.warnings, isEmpty);
     },
+  );
+}
+
+Future<void> _learnHemoglobinLayout(
+  LayoutTemplateRepository templates,
+  String header,
+) async {
+  await LayoutTemplateLearner(
+    fingerprinter: const LayoutFingerprinter(),
+    repository: templates,
+  ).learnFromConfirmedDraft(
+    document: _textDocument([
+      '${header}Hemoglobin | 14.6 | g/dL | 12.0 - 15.5',
+    ]),
+    confirmedDraft: const ParsedReportDraft(
+      reportTitle: 'CBC',
+      vendorName: 'Zenith Clinical Labs',
+      strategyUsed: ExtractionStrategy.heuristic,
+      overallConfidence: 0.94,
+      observations: [
+        ExtractedObservationDraft(
+          id: 'z1',
+          rawLabel: 'Hemoglobin',
+          canonicalCode: '718-7',
+          numericValue: 14,
+          unit: 'g/dL',
+          refLow: 12,
+          refHigh: 15.5,
+          confidence: 0.94,
+          sourcePage: 1,
+        ),
+      ],
+    ),
   );
 }
 

@@ -106,10 +106,13 @@ class PdfImportState extends Equatable {
 
   bool get canStartManualEntry => document != null && pdfBytes != null;
 
+  bool get isMissingReportDate => draft != null && draft!.reportDate == null;
+
   bool get canSave =>
       stage == PdfImportStage.reviewing &&
       draft != null &&
       draft!.reportTitle.trim().isNotEmpty &&
+      !isMissingReportDate &&
       activeObservationCount > 0;
 
   PdfImportState copyWith({

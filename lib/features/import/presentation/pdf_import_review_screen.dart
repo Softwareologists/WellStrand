@@ -752,7 +752,7 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                                       draft.reportDate!,
                                       locale: context.l10n.localeName,
                                     )
-                                  : context.l10n.importReportDateOptional,
+                                  : context.l10n.importReportDateRequiredLabel,
                               overflow: TextOverflow.ellipsis,
                               style: theme.textTheme.bodyMedium?.copyWith(
                                 color: draft.reportDate != null
@@ -805,21 +805,37 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
             horizontal: layout.pageHorizontalPadding,
             vertical: 12,
           ),
-          child: Row(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _confirmDiscard,
-                  child: Text(context.l10n.commonCancel),
+              if (state.isMissingReportDate) ...[
+                Text(
+                  context.l10n.failureImportReportDateRequired,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                flex: 2,
-                child: FilledButton(
-                  onPressed: state.canSave ? _saveAndClose : null,
-                  child: Text(context.l10n.importConfirmAndSave),
-                ),
+                const SizedBox(height: 8),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _confirmDiscard,
+                      child: Text(context.l10n.commonCancel),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton(
+                      onPressed: state.canSave ? _saveAndClose : null,
+                      child: Text(context.l10n.importConfirmAndSave),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

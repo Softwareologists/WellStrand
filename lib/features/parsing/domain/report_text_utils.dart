@@ -1,6 +1,7 @@
 import 'package:phr/core/normalization/status_vocabulary.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 
 class ReportTextUtils {
@@ -157,6 +158,10 @@ class ReportTextUtils {
   static final RegExp _dateHintRegex = RegExp(
     r'\b(date|reported|collected|sample|issued)\b',
     caseSensitive: false,
+  );
+
+  static final RegExp _numericDateRegex = RegExp(
+    r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b',
   );
 
   static String normalizeLookupLabel(String raw) =>
@@ -433,7 +438,34 @@ class ReportTextUtils {
     return stemFromFileName(fileName);
   }
 
-  static DateTime? extractReportDate(List<String> lines) {
+  /// The order that the unambiguous numeric dates in [documentLines] use, such
+  /// as day first for "25/12/2026". Returns [fallback] when there are none or
+  /// they disagree.
+  static NumericDateOrder numericDateOrderOf(
+    Iterable<String> documentLines, {
+    required NumericDateOrder fallback,
+  }) {
+    final orders = <NumericDateOrder>{};
+    for (final line in documentLines) {
+      for (final match in _numericDateRegex.allMatches(line)) {
+        final (:dayFirst, :monthFirst) = _numericDateReadings(match);
+        if (dayFirst != null && monthFirst == null) {
+          orders.add(NumericDateOrder.dayFirst);
+        } else if (monthFirst != null && dayFirst == null) {
+          orders.add(NumericDateOrder.monthFirst);
+        }
+      }
+    }
+    return orders.length == 1 ? orders.single : fallback;
+  }
+
+  /// The first date in the top [lines] of a report, with numeric dates read in
+  /// [dateOrder] unless only the other order gives a date up to [today].
+  static DateTime? extractReportDate(
+    List<String> lines, {
+    required NumericDateOrder dateOrder,
+    required DateTime today,
+  }) {
     final prioritized = <String>[];
     final fallback = <String>[];
 
@@ -446,13 +478,33 @@ class ReportTextUtils {
     }
 
     for (final line in [...prioritized, ...fallback]) {
-      final parsed = parseDateFromText(line);
+      final parsed = _parseDateFromText(
+        line,
+        dateOrder: dateOrder,
+        today: today,
+      );
       if (parsed != null) return parsed;
     }
     return null;
   }
 
-  static DateTime? parseDateFromText(String text) {
+  static ({DateTime? dayFirst, DateTime? monthFirst}) _numericDateReadings(
+    RegExpMatch match,
+  ) {
+    final a = int.parse(match.group(1)!);
+    final b = int.parse(match.group(2)!);
+    final year = int.parse(match.group(3)!);
+    return (
+      dayFirst: safeUtcDate(year, b, a),
+      monthFirst: safeUtcDate(year, a, b),
+    );
+  }
+
+  static DateTime? _parseDateFromText(
+    String text, {
+    required NumericDateOrder dateOrder,
+    required DateTime today,
+  }) {
     final iso = RegExp(r'\b(\d{4})-(\d{1,2})-(\d{1,2})\b').firstMatch(text);
     if (iso != null) {
       return safeUtcDate(
@@ -462,14 +514,17 @@ class ReportTextUtils {
       );
     }
 
-    final slash = RegExp(r'\b(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})\b')
-        .firstMatch(text);
-    if (slash != null) {
-      final a = int.parse(slash.group(1)!);
-      final b = int.parse(slash.group(2)!);
-      final year = int.parse(slash.group(3)!);
-      if (a > 12) return safeUtcDate(year, b, a);
-      return safeUtcDate(year, a, b);
+    final numeric = _numericDateRegex.firstMatch(text);
+    if (numeric != null) {
+      final (:dayFirst, :monthFirst) = _numericDateReadings(numeric);
+      final (preferred, other) = dateOrder == NumericDateOrder.dayFirst
+          ? (dayFirst, monthFirst)
+          : (monthFirst, dayFirst);
+      if (preferred == null || other == null) return preferred ?? other;
+      final lastDay = DateTime.utc(today.year, today.month, today.day);
+      return preferred.isAfter(lastDay) && !other.isAfter(lastDay)
+          ? other
+          : preferred;
     }
 
     const months = {
@@ -487,8 +542,9 @@ class ReportTextUtils {
       'dec': 12,
     };
 
-    final dmy = RegExp(r'\b(\d{1,2})[\s\-]([A-Za-z]{3})[a-z]*[\s,\-]+(\d{4})\b')
-        .firstMatch(text);
+    final dmy = RegExp(
+      r'\b(\d{1,2})[\s\-/]([A-Za-z]{3})[a-z]*[\s,\-/]+(\d{4})\b',
+    ).firstMatch(text);
     if (dmy != null) {
       final month = months[dmy.group(2)!.toLowerCase()];
       if (month != null) {

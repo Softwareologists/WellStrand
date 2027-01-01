@@ -798,6 +798,10 @@ class ReportImportWorkflowService {
           : null,
       matchedCode: sameLabel ? existing.canonicalCode : null,
       matchedName: sameLabel ? existing.canonicalName : null,
+      refAmbiguous:
+          existing != null &&
+          existing.refAmbiguous &&
+          existing.rawReferenceText?.trim() == input.rawReferenceText?.trim(),
     );
     return sameLabel
         ? edited.copyWith(
@@ -849,6 +853,7 @@ class ReportImportWorkflowService {
     String? printedFlag,
     String? matchedCode,
     String? matchedName,
+    bool refAmbiguous = false,
   }) {
     final trimmedLabel = rawLabel.trim();
     final resolved = metricNormalizer.resolveMetric(
@@ -869,8 +874,11 @@ class ReportImportWorkflowService {
 
     var resolvedLow = refLow;
     var resolvedHigh = refHigh;
+    final hasUnclearRange =
+        refAmbiguous && resolvedLow == null && resolvedHigh == null;
     if (resolvedLow == null &&
         resolvedHigh == null &&
+        !hasUnclearRange &&
         normalizedRefText != null) {
       final parsedRange = ReportTextUtils.parseReferenceRange(
         normalizedRefText,
@@ -904,6 +912,7 @@ class ReportImportWorkflowService {
       sourcePage: sourcePage,
       sourceSnippet: sourceSnippet,
       needsReview: false,
+      refAmbiguous: hasUnclearRange,
       reviewReasons: const [],
       sectionHeading: sectionHeading,
       specimen: specimen,
@@ -960,6 +969,16 @@ class ReportImportWorkflowService {
       );
     }
 
+    final reportDate = reviewedDraft.reportDate;
+    if (reportDate == null) {
+      return const Failure(
+        ValidationFailure(
+          'Pick a report date to save.',
+          code: AppFailureCode.importReportDateRequired,
+        ),
+      );
+    }
+
     if (reviewedDraft.observations.isEmpty) {
       return const Failure(
         ValidationFailure(
@@ -1006,6 +1025,7 @@ class ReportImportWorkflowService {
           printedFlag: obs.printedFlag,
           matchedCode: obs.canonicalCode,
           matchedName: obs.canonicalName,
+          refAmbiguous: obs.refAmbiguous,
         ).copyWith(automaticMatch: obs.automaticMatch),
       );
     }
@@ -1028,6 +1048,7 @@ class ReportImportWorkflowService {
       draft: normalizedDraft,
       patientId: patientId,
       reportId: resolvedReportId,
+      reportDate: reportDate,
     );
 
     final committed = await pdfIngestionService.commitReportWithRetention(

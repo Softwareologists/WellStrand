@@ -7,6 +7,7 @@ import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
@@ -18,11 +19,15 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     required this.fingerprinter,
     required this.repository,
     required this.normalizer,
+    this.clock,
+    this.defaultDateOrder = NumericDateOrder.dayFirst,
   });
 
   final LayoutFingerprinter fingerprinter;
   final LayoutTemplateRepository repository;
   final MetricNormalizer normalizer;
+  final DateTime Function()? clock;
+  final NumericDateOrder defaultDateOrder;
 
   static final RegExp _numberWithOptionalUnitRegex = RegExp(
     r'^([+-]?\d+(?:\.\d+)?)(?:\s+([A-Za-z%/\^\*\d.\[\]]+))?$',
@@ -124,6 +129,18 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       );
     }
 
+    final today = clock?.call() ?? DateTime.now();
+    final dateOrder = ReportTextUtils.numericDateOrderOf(
+      document.pages.expand(SpatialPageTextFormatter.formatPageLines),
+      fallback: defaultDateOrder,
+    );
+    DateTime? extractDate(List<String> lines) =>
+        ReportTextUtils.extractReportDate(
+          lines,
+          dateOrder: dateOrder,
+          today: today,
+        );
+
     final matchedObservations = <ExtractedObservationDraft>[];
     final remainingPageNumbers = <int>[];
     final warnings = <String>[];
@@ -134,7 +151,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       if (page.pageNumber == 1) {
         final top = SpatialPageTextFormatter.formatPageLines(page).take(25);
         firstPageTopLines.addAll(top);
-        docReportDate = _extractReportDate(firstPageTopLines);
+        docReportDate = extractDate(firstPageTopLines);
         break;
       }
     }
@@ -145,7 +162,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
         firstPageTopLines.addAll(lines.take(25));
       }
       if (lines.isEmpty) continue;
-      final asOf = docReportDate ?? _extractReportDate(lines) ?? DateTime.now();
+      final asOf = docReportDate ?? extractDate(lines) ?? today;
 
       final fp = pageFingerprints[page.pageNumber];
       if (fp == null) {
@@ -279,7 +296,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     final topLines = firstPageTopLines.isNotEmpty
         ? firstPageTopLines
         : matchedPageTopLines;
-    final reportDate = _extractReportDate(topLines);
+    final reportDate = extractDate(topLines);
     final reportTitle = _extractReportTitle(topLines, document.fileName);
     final avgConfidence =
         matchedObservations.fold<double>(0, (sum, o) => sum + o.confidence) /
@@ -614,7 +631,4 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
 
   static String _extractReportTitle(List<String> lines, String fileName) =>
       ReportTextUtils.extractReportTitle(lines, fileName);
-
-  static DateTime? _extractReportDate(List<String> lines) =>
-      ReportTextUtils.extractReportDate(lines);
 }

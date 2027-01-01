@@ -378,6 +378,7 @@ void main() {
       pdfBytes: pdfBytes,
       document: firstDocument,
       reviewedDraft: first.copyWith(
+        reportDate: DateTime.utc(2026, 5, 10),
         observations: [first.observations.first, typedIron],
       ),
       retainPdf: false,
@@ -499,14 +500,38 @@ void main() {
     );
     expect(manualObs.canonicalCode, isNull);
 
+    final undatedDraft = emptyDraft.copyWith(
+      reportTitle: 'Manual Entry Panel',
+      vendorName: 'Local Clinic',
+      observations: [
+        manualObs,
+        const ExtractedObservationDraft(
+          id: 'unclear-range',
+          rawLabel: 'Unclear Range Marker',
+          numericValue: 42.5,
+          unit: 'U/L',
+          rawReferenceText: 'Low: < 40 Borderline: 40 - 59 High: >= 60',
+          refAmbiguous: true,
+          confidence: 1,
+          sourcePage: 1,
+        ),
+      ],
+    );
+    final undatedCommit = await workflow.commitReviewedImport(
+      patientId: 'p1',
+      pdfBytes: unstructuredPdf,
+      document: inspected.document,
+      reviewedDraft: undatedDraft,
+      retainPdf: false,
+    );
+    expect(undatedCommit, isA<Failure<CommittedReportImport>>());
+
     final validManualCommit = await workflow.commitReviewedImport(
       patientId: 'p1',
       pdfBytes: unstructuredPdf,
       document: inspected.document,
-      reviewedDraft: emptyDraft.copyWith(
-        reportTitle: 'Manual Entry Panel',
-        vendorName: 'Local Clinic',
-        observations: [manualObs],
+      reviewedDraft: undatedDraft.copyWith(
+        reportDate: DateTime.utc(2026, 10, 1),
       ),
       retainPdf: false,
       learnLayoutTemplate: true,
@@ -514,7 +539,15 @@ void main() {
     expect(validManualCommit, isA<Success<CommittedReportImport>>());
     final committed =
         (validManualCommit as Success<CommittedReportImport>).value;
-    expect(committed.observationCount, equals(1));
+    expect(committed.observationCount, equals(2));
+    final saved = (await fhirRepo.listObservationsForProfile(
+      'p1',
+    ) as Success<List<IndexedObservation>>).value;
+    final unclear = saved.firstWhere(
+      (o) => o.observation.code.text == 'Unclear Range Marker',
+    );
+    expect(unclear.observation.referenceRange.single.low, isNull);
+    expect(unclear.observation.referenceRange.single.high, isNull);
     expect(committed.templateLearned, isFalse);
     expect(committed.templateLearningWarning, isNotNull);
   });
@@ -576,6 +609,7 @@ void main() {
       ),
       patientId: 'p1',
       reportId: 'rep-no-unit',
+      reportDate: DateTime.utc(2026, 10, 1),
     );
     expect(mapped.observations.single.valueQuantity?.unit, equals(''));
   });

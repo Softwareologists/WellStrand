@@ -2892,11 +2892,11 @@ abstract class AppLocalizations {
   /// **'Lab / Source Name'**
   String get importVendorNameLabel;
 
-  /// No description provided for @importReportDateOptional.
+  /// No description provided for @importReportDateRequiredLabel.
   ///
   /// In en, this message translates to:
-  /// **'Report Date (Optional)'**
-  String get importReportDateOptional;
+  /// **'Report Date *'**
+  String get importReportDateRequiredLabel;
 
   /// No description provided for @importClearReportDateTooltip.
   ///
@@ -5794,6 +5794,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Please enter a report title before saving.'**
   String get failureImportReportTitleRequired;
+
+  /// No description provided for @failureImportReportDateRequired.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a report date to save.'**
+  String get failureImportReportDateRequired;
 
   /// No description provided for @failureImportAtLeastOneResult.
   ///

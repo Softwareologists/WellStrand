@@ -7,6 +7,7 @@ import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
+import 'package:phr/features/parsing/domain/numeric_date_order.dart';
 import 'package:phr/features/parsing/domain/page_section_tracker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
@@ -18,10 +19,15 @@ const scannedPagesIncompleteTextWarning =
     'One or more PDF pages appear scanned and may have incomplete text.';
 
 class HeuristicReportExtractor implements ReportExtractor {
-  const HeuristicReportExtractor(this._normalizer, {this.clock});
+  const HeuristicReportExtractor(
+    this._normalizer, {
+    this.clock,
+    this.defaultDateOrder = NumericDateOrder.dayFirst,
+  });
 
   final MetricNormalizer _normalizer;
   final DateTime Function()? clock;
+  final NumericDateOrder defaultDateOrder;
 
   @override
   String get extractorId => 'heuristic_baseline';
@@ -64,10 +70,18 @@ class HeuristicReportExtractor implements ReportExtractor {
 
     final plainLines = allPageLines.map((e) => e.line).toList();
     final vendorName = _extractVendorName(plainLines, document.fileName);
-    final reportDate = _extractReportDate(plainLines);
+    final today = clock?.call() ?? DateTime.now();
+    final reportDate = ReportTextUtils.extractReportDate(
+      plainLines,
+      dateOrder: ReportTextUtils.numericDateOrderOf(
+        plainLines,
+        fallback: defaultDateOrder,
+      ),
+      today: today,
+    );
     final reportTitle = _extractReportTitle(plainLines, document.fileName);
 
-    final asOf = reportDate ?? (clock?.call() ?? DateTime.now());
+    final asOf = reportDate ?? today;
     final filteredPages = PageSectionTracker.filterRepeatedBlocks(
       document.pages,
     );
@@ -1634,9 +1648,6 @@ class HeuristicReportExtractor implements ReportExtractor {
 
   String _extractReportTitle(List<String> lines, String fileName) =>
       ReportTextUtils.extractReportTitle(lines, fileName);
-
-  DateTime? _extractReportDate(List<String> lines) =>
-      ReportTextUtils.extractReportDate(lines);
 }
 
 class _ParsedBlockRow {

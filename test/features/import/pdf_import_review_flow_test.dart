@@ -654,13 +654,31 @@ void main() {
       await tester.tap(addResultBtn);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.widgetWithText(FilledButton, 'Confirm & Save'));
+      final save = find.widgetWithText(FilledButton, 'Confirm & Save');
+      expect(find.text('Report Date *'), findsOneWidget);
+      expect(find.text('Pick a report date to save.'), findsOneWidget);
+      expect(onPressedOf(tester, save), isNull);
+
+      final dateField = find.byIcon(Icons.calendar_today_outlined);
+      await tester.ensureVisible(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(dateField);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('OK'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Pick a report date to save.'), findsNothing);
+      await tester.tap(save);
       await tester.pumpAndSettle();
 
       final reports = (await fhirRepo.listReportsForProfile(
         priyaId,
       ) as Success<List<FhirDiagnosticReport>>).value;
-      expect(reports, hasLength(1));
+      final now = DateTime.now();
+      expect(
+        reports.single.effectiveDateTime,
+        DateTime.utc(now.year, now.month, now.day),
+      );
       expect(reports.single.observationIds, hasLength(1));
     },
   );

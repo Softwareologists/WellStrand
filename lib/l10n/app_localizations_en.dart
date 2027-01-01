@@ -1751,7 +1751,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importVendorNameLabel => 'Lab / Source Name';
 
   @override
-  String get importReportDateOptional => 'Report Date (Optional)';
+  String get importReportDateRequiredLabel => 'Report Date *';
 
   @override
   String get importClearReportDateTooltip => 'Clear report date';
@@ -4506,6 +4506,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get failureImportReportTitleRequired =>
       'Please enter a report title before saving.';
+
+  @override
+  String get failureImportReportDateRequired => 'Pick a report date to save.';
 
   @override
   String get failureImportAtLeastOneResult =>
