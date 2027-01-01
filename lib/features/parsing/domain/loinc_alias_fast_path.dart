@@ -1,4 +1,5 @@
 import 'package:phr/core/normalization/loinc_int8_index.dart';
+import 'package:phr/core/normalization/metric_resolver.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 
@@ -233,19 +234,10 @@ abstract final class LoincAliasFastPath {
   );
   static final RegExp _nonAlnumRegex = RegExp(r'[^a-z0-9]+');
 
-  /// A specimen printed after the test name. "Hemoglobin, plasma" keeps it,
-  /// because free hemoglobin in plasma is a different test.
-  static final RegExp _bloodSpecimenSuffixRegex = RegExp(
-    r'\s*,\s*(?:(?:naf|edta|fluoride)\s+)?'
-    r'(?:(?:whole\s+)?blood|(?<!^ha?emoglobin\b[^,]*,[a-z\s]*)(?:serum|plasma))'
-    r'(?:\s+edta)?$',
-  );
-
   static String cleanKey(String name) {
     var s = name
         .trim()
         .toLowerCase()
-        .replaceFirst(_bloodSpecimenSuffixRegex, '')
         .replaceAll('haemoglobin', 'hemoglobin')
         .replaceAll('haematocrit', 'hematocrit')
         .replaceAll('leucocyte', 'leukocyte')
@@ -268,7 +260,25 @@ abstract final class LoincAliasFastPath {
     String? unit,
     Specimen specimen = Specimen.unknown,
   }) {
-    final key = cleanKey(label);
+    final code =
+        _resolveKey(label, cleanKey(label), unit, specimen) ??
+        _resolveKey(
+          label,
+          cleanKey(MetricResolver.cleanLabel(label, specimen)),
+          unit,
+          specimen,
+        );
+    return code == null || MetricResolver.contradictsWholeBlood(label, code)
+        ? null
+        : code;
+  }
+
+  static String? _resolveKey(
+    String label,
+    String key,
+    String? unit,
+    Specimen specimen,
+  ) {
     if (key.isEmpty) return null;
     final normU = LoincInt8Index.normalizeUnitToken(unit ?? '');
 

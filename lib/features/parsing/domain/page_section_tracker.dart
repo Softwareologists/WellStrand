@@ -1,130 +1,11 @@
+import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 
 class PageSectionTracker {
   const PageSectionTracker._();
 
-  static final List<({RegExp pattern, String label})> _sectionPatterns = [
-    (
-      pattern: RegExp(
-        r'\b(?:complete\s+blood\s+count|cbc|complete\s+hemogram|haemogram|hemogram)\b',
-        caseSensitive: false,
-      ),
-      label: 'CBC',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:differential\s+(?:leucocyte|leukocyte|wbc)?\s*count|dlc)\b',
-        caseSensitive: false,
-      ),
-      label: 'CBC Differential',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:blood\s+counts?|absolute\s+(?:leucocyte|leukocyte|wbc)\s+count|rbc\s+(?:and|&)\s+platelet|erythrocyte\s+indices|haematology|hematology)\b',
-        caseSensitive: false,
-      ),
-      label: 'Hematology',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:urinalysis|urine\s+(?:routine|examination|analysis|microscopy|complete))\b',
-        caseSensitive: false,
-      ),
-      label: 'Urinalysis',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:lipid\s+(?:profile|panel|screen)|lipids?)\b',
-        caseSensitive: false,
-      ),
-      label: 'Lipid Profile',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:liver\s+function|hepatic\s+function|\blft\b)\b',
-        caseSensitive: false,
-      ),
-      label: 'Liver Function',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:kidney\s+function|renal\s+function|\bkft\b|\brft\b)\b',
-        caseSensitive: false,
-      ),
-      label: 'Renal Function',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:thyroid\s+(?:profile|function|panel)|\btft\b)\b',
-        caseSensitive: false,
-      ),
-      label: 'Thyroid Profile',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:diabetes|glyc[ae]mic|blood\s+sugar|glucose\s+(?:profile|panel)|hba1c)\b',
-        caseSensitive: false,
-      ),
-      label: 'Diabetes',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:iron\s+(?:profile|studies|panel|deficiency))\b',
-        caseSensitive: false,
-      ),
-      label: 'Iron Studies',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:vitamin\s+(?:profile|panel|studies)|vitamins?)\b',
-        caseSensitive: false,
-      ),
-      label: 'Vitamins',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:electrolytes?|electrolyte\s+panel)\b',
-        caseSensitive: false,
-      ),
-      label: 'Electrolytes',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:cardiac\s+(?:markers?|risk|profile|panel))\b',
-        caseSensitive: false,
-      ),
-      label: 'Cardiac',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:coagulation|clotting|pt\s*/\s*inr)\b',
-        caseSensitive: false,
-      ),
-      label: 'Coagulation',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:serology|immunology|autoimmune|infectious|viral\s+markers?)\b',
-        caseSensitive: false,
-      ),
-      label: 'Serology',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:stool\s+(?:routine|examination|analysis)|faecal|fecal)\b',
-        caseSensitive: false,
-      ),
-      label: 'Stool Analysis',
-    ),
-    (
-      pattern: RegExp(
-        r'\b(?:biochemistry|clinical\s+chemistry|basic\s+metabolic|comprehensive\s+metabolic|\bbmp\b|\bcmp\b|metabolic\s+panel)\b',
-        caseSensitive: false,
-      ),
-      label: 'Biochemistry',
-    ),
-  ];
+  static const _classifier = SectionClassifier();
 
   static final RegExp _tableHeaderTokensRegex = RegExp(
     r'\b(?:test\s*name|analyte|parameter|investigation|component|result|results|value|observed|unit|units|bio\.?\s*ref|reference|interval|range|technology|method|flag)\b',
@@ -222,28 +103,6 @@ class PageSectionTracker {
     }).toList();
   }
 
-  static Specimen inferSpecimenFromText(String text) {
-    final low = text.toLowerCase();
-    if (low.isEmpty) return Specimen.unknown;
-    if (_containsAny(low, const [
-      'urinalysis',
-      'urine',
-      '/hpf',
-      '/lpf',
-      'dipstick',
-      'midstream',
-    ])) {
-      return Specimen.urine;
-    }
-    if (_containsAny(low, const ['stool', 'faecal', 'fecal'])) {
-      return Specimen.stool;
-    }
-    if (_containsAny(low, const ['blood', 'serum', 'plasma', 'edta'])) {
-      return Specimen.blood;
-    }
-    return Specimen.unknown;
-  }
-
   static String? matchClinicalSection(String lineText) {
     final s = lineText.trim();
     if (s.isEmpty || s.length > 95) return null;
@@ -251,10 +110,7 @@ class PageSectionTracker {
     if (s.split(RegExp(r'\s+')).length > 12) return null;
     if (_measurementUnitRegex.hasMatch(s)) return null;
     if (_nonSectionPrefixRegex.hasMatch(s)) return null;
-    for (final entry in _sectionPatterns) {
-      if (entry.pattern.hasMatch(s)) return entry.label;
-    }
-    return null;
+    return _classifier.headingLabel(s);
   }
 
   static bool isTableHeaderLine(String lineText) {
@@ -300,15 +156,12 @@ class PageSectionTracker {
     return candidateLines == 0;
   }
 
-  /// Tracks clinical panel sections and specimen within one page only.
-  /// Intentionally resets on every page break to avoid cross-page section bleed.
-  static ({
-    List<String?> lineSections,
-    List<Specimen> lineSpecimens,
-    Specimen specimen,
-  })
+  /// The section and the specimen in force at each line of one page. Resets on
+  /// every page break, so a section never bleeds into the next page. A heading
+  /// without a specimen falls back to the sample type printed above all headings.
+  static ({List<String?> lineSections, List<Specimen> lineSpecimens})
   detectSectionsAndSpecimen(List<String> lines) {
-    var pageSpecimen = Specimen.unknown;
+    var sampleType = Specimen.unknown;
     var currentSpecimen = Specimen.unknown;
     String? currentSection;
     final lineSections = <String?>[];
@@ -318,49 +171,24 @@ class PageSectionTracker {
       final s = raw.trim();
       final sampleMatch = _sampleTypeRegex.firstMatch(s);
       if (sampleMatch != null) {
-        final inferred = inferSpecimenFromText(sampleMatch.group(1)!);
-        if (inferred != Specimen.unknown) {
-          currentSpecimen = inferred;
-          if (pageSpecimen == Specimen.unknown) pageSpecimen = inferred;
+        final printed = Specimen.printedIn(sampleMatch.group(1)!);
+        if (printed != Specimen.unknown) {
+          currentSpecimen = printed;
+          if (currentSection == null) sampleType = printed;
         }
       }
       final section = matchClinicalSection(s);
       if (section != null) {
         currentSection = section;
-        final inferred = _headingSpecimen(s, section);
-        if (inferred != Specimen.unknown) {
-          currentSpecimen = inferred;
-          if (pageSpecimen == Specimen.unknown) pageSpecimen = inferred;
-        } else if (currentSpecimen == Specimen.urine ||
-            currentSpecimen == Specimen.stool) {
-          currentSpecimen = Specimen.unknown;
-        }
+        final ofHeading = _classifier.specimenOfHeading(s);
+        currentSpecimen = ofHeading != Specimen.unknown
+            ? ofHeading
+            : sampleType;
       }
       lineSections.add(currentSection);
       lineSpecimens.add(currentSpecimen);
     }
 
-    return (
-      lineSections: lineSections,
-      lineSpecimens: lineSpecimens,
-      specimen: pageSpecimen,
-    );
-  }
-
-  /// The specimen a printed [heading] names, or the one its [section] implies.
-  /// A long line that mentions urine or stool among other tests names neither.
-  static Specimen _headingSpecimen(String heading, String section) {
-    final implied = inferSpecimenFromText(section);
-    if (implied != Specimen.unknown) return implied;
-    final printed = inferSpecimenFromText(heading);
-    final isShort = RegExp('[A-Za-z]+').allMatches(heading).length <= 3;
-    return printed == Specimen.blood || isShort ? printed : Specimen.unknown;
-  }
-
-  static bool _containsAny(String haystack, List<String> needles) {
-    for (final needle in needles) {
-      if (haystack.contains(needle)) return true;
-    }
-    return false;
+    return (lineSections: lineSections, lineSpecimens: lineSpecimens);
   }
 }

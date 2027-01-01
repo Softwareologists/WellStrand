@@ -663,6 +663,57 @@ void main() {
     });
   });
 
+  test('a test name that states its specimen wins over the heading, also from a learned layout', () async {
+    final pdfBytes = await _buildPagedLabPdf([
+      const [
+        'City Diagnostics',
+        'Reported : 20/Jan/2025 08:30AM',
+        'CBC, LIPID PROFILE, URINE ROUTINE',
+        'Test | Result | Unit | Reference Range',
+        'Glucose | 92 | mg/dL | 70 - 99',
+        'BIOCHEMISTRY',
+        'Creatinine | 1.0 | mg/dL | 0.6 - 1.2',
+        'Urine Creatinine | 95 | mg/dL | 20 - 320',
+        'Hemoglobin, Plasma | 3 | mg/dL | 0 - 5',
+        'URINE BIOCHEMISTRY',
+        'Chloride | 120 | mmol/L | 110 - 250',
+        'Serum Creatinine | 1.1 | mg/dL | 0.6 - 1.2',
+      ],
+    ]);
+
+    for (final strategy in [
+      ExtractionStrategy.heuristic,
+      ExtractionStrategy.learnedTemplate,
+    ]) {
+      final import = (await workflow.extractFromPdf(
+        file: PickedPdfFile(fileName: 'names.pdf', bytes: pdfBytes),
+      ) as Success<PreparedPdfImport>).value;
+      expect(import.initialDraft.strategyUsed, strategy);
+      expect(
+        [
+          for (final o in import.initialDraft.observations)
+            (o.rawLabel, o.specimen == Specimen.urine, o.canonicalCode),
+        ],
+        [
+          ('Glucose', false, '2345-7'),
+          ('Creatinine', false, '2160-0'),
+          ('Urine Creatinine', true, null),
+          ('Hemoglobin, Plasma', false, null),
+          ('Chloride', true, null),
+          ('Serum Creatinine', false, '2160-0'),
+        ],
+        reason: '$strategy',
+      );
+      await workflow.commitReviewedImport(
+        patientId: 'p1',
+        pdfBytes: import.pdfBytes,
+        document: import.document,
+        reviewedDraft: import.initialDraft,
+        retainPdf: false,
+      );
+    }
+  });
+
   test('a mixed blood and urine report keeps its date and raises a critical serum potassium, also from a learned layout', () async {
     final kb = LoincKnowledgeBase.parseTsv(
       '#LOINC\t2.83\n'

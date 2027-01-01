@@ -119,11 +119,16 @@ ParsedReportDraft applySections(
     skipCarryPages: summaryPages,
   );
   final rows = [
-    for (final obs in annotated.observations)
-      obs.copyWith(
-        specimen:
-            classifier.classify(obs.sectionHeading)?.specimen ?? obs.specimen,
-      ),
+    for (final (i, obs) in annotated.observations.indexed)
+      draft.observations[i].sectionHeading == null &&
+              obs.specimen == Specimen.unknown
+          ? obs.copyWith(
+              specimen: classifier.specimenOf(
+                obs.rawLabel,
+                heading: obs.sectionHeading,
+              ),
+            )
+          : obs,
   ];
   final mixesSpecimens = rows.any(
     (obs) => obs.specimen != Specimen.blood && obs.specimen != Specimen.unknown,

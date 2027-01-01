@@ -1,3 +1,5 @@
+import 'package:phr/core/normalization/section_classifier.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/reference_range_reader.dart';
 
 import 'dart:math';
@@ -233,7 +235,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
               asOf: asOf,
             );
             pageObservations.add(
-              below.observation.copyWith(specimen: lineSpecimens[i]),
+              _withSpecimen(below.observation, lineSpecimens[i]),
             );
             i += below.consumed;
           }
@@ -266,7 +268,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
             asOf: asOf,
           );
           pageObservations.add(
-            below.observation.copyWith(specimen: lineSpecimens[i]),
+            _withSpecimen(below.observation, lineSpecimens[i]),
           );
           i += below.consumed;
         }
@@ -327,6 +329,16 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       ),
     );
   }
+
+  static ExtractedObservationDraft _withSpecimen(
+    ExtractedObservationDraft parsed,
+    Specimen printed,
+  ) => parsed.copyWith(
+    specimen: const SectionClassifier().specimenOf(
+      parsed.rawLabel,
+      sampleType: printed,
+    ),
+  );
 
   /// Adds the range printed under the row at [rowIndex] when the row has none
   /// or prints only its first tier, and counts the lines it takes so they are not read as rows.

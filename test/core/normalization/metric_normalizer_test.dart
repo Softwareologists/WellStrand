@@ -643,7 +643,7 @@ void main() {
 
   test('UA after a serum word is uric acid, elsewhere urinalysis', () {
     expect(Specimen.namedIn('S. UA'), Specimen.unknown);
-    expect(Specimen.namedIn('Serum UA'), Specimen.unknown);
+    expect(Specimen.namedIn('Serum UA'), Specimen.blood);
     expect(Specimen.namedIn('Glucose, UA'), Specimen.urine);
   });
 

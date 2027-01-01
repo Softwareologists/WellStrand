@@ -5,8 +5,8 @@ import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/clinical_metadata.dart';
 import 'package:phr/core/normalization/match_rules.dart';
 import 'package:phr/core/normalization/metric_catalog.dart';
-import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/non_blood_loinc_codes.dart';
+import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/status_interpretation.dart';
 import 'package:phr/core/normalization/ucum_converter.dart';
@@ -213,13 +213,11 @@ class MetricNormalizer {
     final normUnit = unit != null
         ? UnitNormalizer.canonicalize(unit).toLowerCase().replaceAll(' ', '')
         : '';
-    final effectiveSpecimen =
-        specimen == Specimen.unknown &&
-            (normUnit == '/hpf' ||
-                normUnit == '/lpf' ||
-                cleanKey.startsWith('urine '))
+    final effectiveSpecimen = specimen != Specimen.unknown
+        ? specimen
+        : normUnit == '/hpf' || normUnit == '/lpf'
         ? Specimen.urine
-        : specimen;
+        : Specimen.namedIn(rawLabel);
 
     return resolveMetric(rawLabel, specimen: effectiveSpecimen) ??
         resolveMetric(cleanKey, specimen: effectiveSpecimen);
@@ -566,9 +564,9 @@ class MetricNormalizer {
       originalUnit: originalUnit,
       normalizationStatus: normalizationStatus,
       specimen: observation.specimen,
-      sectionPanel: const SectionClassifier()
-          .classify(observation.sectionHeading)
-          ?.panelName,
+      sectionPanel: const SectionClassifier().panelOf(
+        observation.sectionHeading,
+      ),
     );
   }
 

@@ -4,6 +4,7 @@ import 'dart:math';
 
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/core/utils/result.dart';
@@ -257,9 +258,7 @@ class HeuristicReportExtractor implements ReportExtractor {
             lnBlocks,
             colRanges,
             lineHeight,
-            i < tracked.lineSpecimens.length
-                ? tracked.lineSpecimens[i]
-                : tracked.specimen,
+            tracked.lineSpecimens[i],
           )) {
         consumed = 1;
       }
@@ -340,12 +339,8 @@ class HeuristicReportExtractor implements ReportExtractor {
         }
       }
 
-      final section = i < tracked.lineSections.length
-          ? tracked.lineSections[i]
-          : null;
-      final specimen = i < tracked.lineSpecimens.length
-          ? tracked.lineSpecimens[i]
-          : tracked.specimen;
+      final section = tracked.lineSections[i];
+      final specimen = tracked.lineSpecimens[i];
       observations.add(
         _buildObservation(
           index: indexOffset + observations.length + 1,
@@ -395,12 +390,8 @@ class HeuristicReportExtractor implements ReportExtractor {
       if (_isTableHeader(lines[i])) {
         methodBeforeValue = _methodBeforeValueOf(lines[i]) ?? methodBeforeValue;
       }
-      final section = i < tracked.lineSections.length
-          ? tracked.lineSections[i]
-          : null;
-      final specimen = i < tracked.lineSpecimens.length
-          ? tracked.lineSpecimens[i]
-          : tracked.specimen;
+      final section = tracked.lineSections[i];
+      final specimen = tracked.lineSpecimens[i];
       final parsed = _parseLine(
         lines[i],
         pageNumber: page.pageNumber,
@@ -997,6 +988,10 @@ class HeuristicReportExtractor implements ReportExtractor {
     bool refIsMultiline = false,
     bool refAmbiguous = false,
   }) {
+    specimen = const SectionClassifier().specimenOf(
+      label,
+      sampleType: specimen,
+    );
     final normalizedUnit = rawUnit != null && rawUnit.isNotEmpty
         ? UnitNormalizer.canonicalize(rawUnit)
         : null;
