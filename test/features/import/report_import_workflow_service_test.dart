@@ -60,6 +60,7 @@ import 'package:phr/features/parsing/domain/lgbm_tree_evaluator.dart';
 import 'package:phr/features/parsing/domain/loaded_ml_bundle.dart';
 import 'package:phr/features/parsing/domain/ocr_engine.dart';
 import 'package:phr/features/parsing/domain/onnx_runtime_port.dart';
+import 'package:phr/features/parsing/domain/page_labeler.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 import 'package:phr/features/parsing/domain/wordpiece_tokenizer.dart';
@@ -1424,6 +1425,117 @@ void main() {
     }
   });
 
+  group('a page the layout model labels', () {
+    final document = IngestedPdfDocument(
+      fileName: 'report.pdf',
+      sha256: 'layout-model',
+      sizeBytes: 1,
+      pages: [
+        IngestedPdfPage(
+          pageNumber: 1,
+          width: 600,
+          height: 842,
+          fullText: '',
+          isLikelyScanned: false,
+          blocks: [
+            for (final (row, cells) in const [
+              ['Test', 'Result', 'Range'],
+              ['Protein', 'Negative', 'Negative'],
+              ['Turbidity', 'Hazy', 'Clear'],
+              ['Crystals', 'Brickdust', 'Absent'],
+              ['pH', '6.5', '5.0-8.0'],
+            ].indexed)
+              for (final (column, text) in cells.indexed)
+                PdfTextBlock(
+                  text: text,
+                  left: 40.0 + 200 * column,
+                  top: 60.0 + 20 * row,
+                  right: 40.0 + 200 * column + 5 * text.length,
+                  bottom: 70.0 + 20 * row,
+                ),
+          ],
+        ),
+      ],
+    );
+
+    Future<List<String>> read(OnnxSessionPort? session) async {
+      final bundle = LoadedMlBundle(
+        loincService: HybridLoincService(
+          normalizer: normalizer,
+          encoderSession: _StubOnnxSession(Float32List(2)),
+          tokenizer: WordPieceTokenizer(
+            vocab: const {'[PAD]': 0, '[UNK]': 1, '[CLS]': 2, '[SEP]': 3},
+          ),
+          index: LoincInt8Index(
+            dim: 2,
+            vectorsInt8: Int8List(0),
+            scalesFloat32: Float32List(0),
+            records: const [],
+          ),
+        ),
+        acceptGate: const LgbmTreeEvaluator(trees: []),
+        pageLabeler: session == null
+            ? null
+            : PageLabeler(
+                session: session,
+                roleTemperature: 1,
+                knownUnits: const {},
+              ),
+      );
+      final service = ReportImportWorkflowService(
+        pdfIngestionService: workflow.pdfIngestionService,
+        parsingPipeline: workflow.parsingPipeline,
+        draftToFhirMapper: workflow.draftToFhirMapper,
+        layoutTemplateLearner: workflow.layoutTemplateLearner,
+        retentionSettingsRepository: workflow.retentionSettingsRepository,
+        metricNormalizer: normalizer,
+        mlBundle: () async => bundle,
+      );
+      final result = await service.runExtraction(
+        document: document,
+        pdfBytes: Uint8List(0),
+      );
+      final draft =
+          (result
+                  as Success<
+                    ({IngestedPdfDocument document, ParsedReportDraft draft})
+                  >)
+              .value
+              .draft;
+      return [
+        for (final row in draft.observations)
+          '${row.rawLabel}: ${row.textValue ?? row.numericValue}',
+      ];
+    }
+
+    test('gives the results whose words the app does not know', () async {
+      final rows = await read(
+        _StubLayoutSession(
+          (center) => switch (center) {
+            < 0.3 => WordRole.testName,
+            < 0.6 => WordRole.value,
+            _ => WordRole.refRange,
+          },
+        ),
+      );
+      expect(await read(null), isNot(contains('Crystals: Brickdust')));
+      expect(rows, contains('Crystals: Brickdust'));
+    });
+
+    test('keeps the results the model takes for an explanation', () async {
+      expect(
+        await read(_StubLayoutSession((_) => WordRole.interpretationTable)),
+        await read(null),
+      );
+    });
+
+    test('is read by position when the model fails', () async {
+      final rows = await read(_StubLayoutSession((_) => throw StateError('')));
+      expect(rows, contains('pH: 6.5'));
+      expect(rows, await read(null));
+    });
+  });
+
   test('abnormal summary page does not leak LIPID heading onto subsequent CBC page', () async {
     final session = _StubOnnxSession(Float32List.fromList([1.0, 0.0]));
     final tokenizer = WordPieceTokenizer(
@@ -1647,6 +1759,31 @@ void main() {
     );
     expect(session.batchSizes, isEmpty);
   });
+}
+
+/// Gives every word the role [roleAt] names for its horizontal centre, which
+/// runs from 0 to 1 across the page.
+class _StubLayoutSession implements OnnxSessionPort {
+  _StubLayoutSession(this.roleAt);
+
+  final WordRole Function(double center) roleAt;
+
+  @override
+  Future<Map<String, OnnxTensor>> run(Map<String, OnnxTensor> inputs) async {
+    final centers = inputs['coords']!.float32Data!;
+    final count = inputs['coords']!.shape[1];
+    final roles = WordRole.values.length;
+    final scores = Float32List(count * roles);
+    for (var i = 0; i < count; i++) {
+      scores[i * roles + roleAt(centers[i * 4]).index] = 9;
+    }
+    return {
+      'role_logits': OnnxTensor.float32(scores, [1, count, roles]),
+    };
+  }
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class _StubOnnxSession implements OnnxSessionPort {

@@ -25,6 +25,7 @@ class PageCell {
     required this.right,
     required this.bottom,
     this.role = ColumnRole.other,
+    this.isResultText = false,
   });
 
   final String text;
@@ -33,6 +34,9 @@ class PageCell {
   final double right;
   final double bottom;
   final ColumnRole role;
+
+  /// Whether the layout model takes the words of this cell for a result.
+  final bool isResultText;
 
   NormalizedPdfBlock toBlock() => NormalizedPdfBlock(
     text: text,

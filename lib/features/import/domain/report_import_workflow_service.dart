@@ -121,8 +121,18 @@ class ReportImportWorkflowService {
     final skipsScannedPages =
         effectiveDocument.hasScannedPages && !canReadScannedPages;
 
-    final extracted = await parsingPipeline.extract(
+    final (kb, bundle) = await (_loadKnowledgeBase(), _loadMlBundle()).wait;
+    final labelled = await bundle?.pageLabeler?.label(
       effectiveDocument,
+      skippedPages: {
+        for (final page in document.pages)
+          if (page.isLikelyScanned) page.pageNumber,
+      },
+    );
+    final readDocument = labelled ?? effectiveDocument;
+
+    final extracted = await parsingPipeline.extract(
+      readDocument,
       patient: patient,
     );
     if (extracted is Failure<ParsedReportDraft>) {
@@ -132,9 +142,8 @@ class ReportImportWorkflowService {
             : extracted.error,
       );
     }
-    final (kb, bundle) = await (_loadKnowledgeBase(), _loadMlBundle()).wait;
     var draft = await _finalizeDraft(
-      document: effectiveDocument,
+      document: readDocument,
       rawDraft: (extracted as Success<ParsedReportDraft>).value,
       kb: kb,
       skipsScannedPages: skipsScannedPages,

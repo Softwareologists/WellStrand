@@ -555,7 +555,9 @@ leaf_value=-1.0 2.0
       '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
       '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
       '$prefix/loinc_index_meta.json.gz': ByteData.sublistView(metaGz),
-      '$prefix/tier1_calibration.json': _stringAsset('{}'),
+      '$prefix/tier1_calibration.json': _stringAsset(
+        '{"role_temperature": 0.6}',
+      ),
     });
 
     final loader = AssetMlBundleLoader(
@@ -568,8 +570,8 @@ leaf_value=-1.0 2.0
     expect(loaded!.loincService.index.records, hasLength(1));
     expect(loaded.acceptGate.trees, hasLength(1));
     expect(loaded.acceptGate.acceptThreshold, closeTo(0.8, 1e-6));
-    expect(loaded.tier1Session, isNotNull);
-    expect(loaded.tier1CalibrationJson, '{}');
+    expect(loaded.pageLabeler?.roleTemperature, 0.6);
+    expect(loaded.pageLabeler?.knownUnits, {'mg/dl'});
     await loaded.dispose();
 
     final matches = await loaded.loincService.matchBatch(const [
@@ -605,8 +607,7 @@ leaf_value=-1.0 2.0
     );
     final withoutTier1 = await tier1FailLoader.tryLoad(bundle: fullBundle);
     expect(withoutTier1, isNotNull);
-    expect(withoutTier1!.tier1Session, isNull);
-    expect(withoutTier1.tier1CalibrationJson, isNull);
+    expect(withoutTier1!.pageLabeler, isNull);
     await withoutTier1.dispose();
   });
 
@@ -890,7 +891,9 @@ leaf_value=-1.0 2.0
         '$prefix/loinc_index_int8.bin': ByteData.sublistView(vecs),
         '$prefix/loinc_index_scales_f16.bin': ByteData.sublistView(scales),
         tsvPath: ByteData.sublistView(tsvGz),
-        '$prefix/tier1_calibration.json': _stringAsset('{}'),
+        '$prefix/tier1_calibration.json': _stringAsset(
+          '{"role_temperature": 0.6}',
+        ),
       });
 
       final ortRuntime = _FakeOnnxRuntime();

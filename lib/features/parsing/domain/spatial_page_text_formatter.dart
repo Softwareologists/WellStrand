@@ -10,6 +10,7 @@ class NormalizedPdfBlock {
     required this.top,
     required this.right,
     required this.bottom,
+    this.label,
   });
 
   final String text;
@@ -17,6 +18,7 @@ class NormalizedPdfBlock {
   final double top;
   final double right;
   final double bottom;
+  final WordLabel? label;
 
   double get midY => (top + bottom) / 2;
 }
@@ -102,13 +104,9 @@ class SpatialPageTextFormatter {
     return rows;
   }
 
-  static List<List<NormalizedPdfBlock>> groupBlocksIntoRows(
-    IngestedPdfPage page, {
-    double yTolerance = 4.0,
-    bool groupByMidY = false,
-  }) {
-    if (page.blocks.isEmpty) return const [];
-
+  /// The blocks of [page] in their own order, measured from the top of the page
+  /// whichever way the PDF measures them.
+  static List<NormalizedPdfBlock> topDownBlocks(IngestedPdfPage page) {
     var bottomUpCount = 0;
     var topDownCount = 0;
     for (final block in page.blocks) {
@@ -121,26 +119,37 @@ class SpatialPageTextFormatter {
     }
     final useBottomUp = bottomUpCount > topDownCount;
 
-    final normalized = <NormalizedPdfBlock>[];
+    final blocks = <NormalizedPdfBlock>[];
     for (final block in page.blocks) {
-      final cleaned = block.text.replaceAll(_controlCharsRegex, '').trim();
-      if (cleaned.isEmpty) continue;
       final rawTop = useBottomUp
           ? (page.height > 0 ? page.height - block.top : -block.top)
           : block.top;
       final rawBottom = useBottomUp
           ? (page.height > 0 ? page.height - block.bottom : -block.bottom)
           : block.bottom;
-      normalized.add(
+      blocks.add(
         NormalizedPdfBlock(
-          text: cleaned,
+          text: block.text.replaceAll(_controlCharsRegex, '').trim(),
           left: min(block.left, block.right),
           top: min(rawTop, rawBottom),
           right: max(block.left, block.right),
           bottom: max(rawTop, rawBottom),
+          label: block.label,
         ),
       );
     }
+    return blocks;
+  }
+
+  static List<List<NormalizedPdfBlock>> groupBlocksIntoRows(
+    IngestedPdfPage page, {
+    double yTolerance = 4.0,
+    bool groupByMidY = false,
+  }) {
+    final normalized = [
+      for (final block in topDownBlocks(page))
+        if (block.text.isNotEmpty) block,
+    ];
     if (normalized.isEmpty) return const [];
 
     if (groupByMidY) return rowsByMidY(normalized, yTolerance: yTolerance);

@@ -18,7 +18,7 @@ import 'package:phr/features/parsing/domain/parsing_pipeline.dart';
 /// Supports either:
 ///   --benchmark-corpus tool/benchmark/corpus/real_digital_lab_reports.json
 /// OR:
-///   --pages data/synthetic/pages.jsonl --gold data/synthetic/reports.jsonl
+///   [--labels <json>] --pages data/synthetic/pages.jsonl --gold data/synthetic/reports.jsonl
 ///
 /// Writes one JSON line per report to `--out` with extracted observations,
 /// LOINC top-1/top-3 candidates, confidence, latency, and peak RSS.
@@ -93,6 +93,11 @@ Future<void> main(List<String> args) async {
       exitCode = 64;
       return;
     }
+    final labelsPath = opts['labels'];
+    final labelsByPage = labelsPath == null
+        ? const <String, dynamic>{}
+        : jsonDecode(File(labelsPath).readAsStringSync())
+              as Map<String, dynamic>;
     final pagesByDoc = <String, List<IngestedPdfPage>>{};
     final lines = File(pagesPath).readAsLinesSync();
     for (final line in lines) {
@@ -100,14 +105,23 @@ Future<void> main(List<String> args) async {
       final rec = jsonDecode(line) as Map<String, dynamic>;
       final docId = rec['doc_id'] as String;
       final rawBoxes = (rec['boxes'] as List<dynamic>? ?? const []);
+      final labels =
+          labelsByPage['$docId:${rec['page_number']}'] as List<dynamic>?;
       final blocks = [
-        for (final b in rawBoxes)
+        for (final (i, b) in rawBoxes.indexed)
           PdfTextBlock(
             text: (b as Map<String, dynamic>)['text'] as String,
             left: (b['left'] as num).toDouble(),
             top: (b['top'] as num).toDouble(),
             right: (b['right'] as num).toDouble(),
             bottom: (b['bottom'] as num).toDouble(),
+            label: switch (labels?[i]) {
+              [final int role, final num confidence] => WordLabel(
+                WordRole.values[role],
+                confidence.toDouble(),
+              ),
+              _ => null,
+            },
           ),
       ];
       pagesByDoc

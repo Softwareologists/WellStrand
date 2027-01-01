@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:phr/core/normalization/reference_range_reader.dart';
 import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
+import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/page_structure.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
@@ -17,7 +18,8 @@ class _Cell {
       top = block.top,
       right = block.right,
       bottom = block.bottom,
-      height = max(4, block.bottom - block.top);
+      height = max(4, block.bottom - block.top),
+      _labels = [?block.label];
 
   String text;
   final double left;
@@ -33,7 +35,38 @@ class _Cell {
   ColumnRole? headerRole;
   ColumnRole role = ColumnRole.other;
 
+  final List<WordLabel> _labels;
+
   double get center => (left + right) / 2;
+
+  static const Map<WordRole, ColumnRole> _columnOf = {
+    WordRole.testName: ColumnRole.name,
+    WordRole.value: ColumnRole.value,
+    WordRole.textValue: ColumnRole.value,
+    WordRole.unit: ColumnRole.unit,
+    WordRole.refRange: ColumnRole.range,
+    WordRole.flag: ColumnRole.flag,
+    WordRole.method: ColumnRole.method,
+    WordRole.previousValue: ColumnRole.other,
+  };
+
+  /// Whether these words, unknown to the app, are a result for the layout model.
+  bool get isResultText =>
+      !isFirst &&
+      (content == _Content.text || content == _Content.status) &&
+      !PageStructureReader._negationRegex.hasMatch(text) &&
+      labelShareOf(ColumnRole.value) > 0.8;
+
+  /// How sure the layout model is, from 0 to 1, that this cell is a [column].
+  double labelShareOf(ColumnRole column) =>
+      _labels
+          .where((label) => _columnOf[label.role] == column)
+          .fold(0.0, (sum, label) => sum + label.confidence) /
+      max(1, _labels.length);
+
+  /// Whether the layout model gives this cell a part in a result.
+  bool get hasColumnLabel =>
+      _labels.any((label) => _columnOf.containsKey(label.role));
 
   bool alignsWith(_Cell other) {
     final tolerance = 0.6 * height;
@@ -50,6 +83,7 @@ class _Cell {
     top = min(top, block.top);
     right = max(right, block.right);
     bottom = max(bottom, block.bottom);
+    if (block.label case final label?) _labels.add(label);
   }
 }
 
@@ -135,6 +169,14 @@ class PageStructureReader {
       ColumnRole.flag: 0.2,
       ColumnRole.other: 0.6,
     },
+  };
+
+  /// The columns the layout model may decide on. The others follow from the
+  /// content itself, which the model reads less reliably.
+  static const Map<_Content, Set<ColumnRole>> _openRoles = {
+    _Content.number: {ColumnRole.value, ColumnRole.other},
+    _Content.status: {ColumnRole.value, ColumnRole.range, ColumnRole.other},
+    _Content.text: {ColumnRole.unit, ColumnRole.method},
   };
 
   static const Map<ColumnRole, Set<String>> _headerWords = {
@@ -287,6 +329,7 @@ class PageStructureReader {
                 right: cell.right,
                 bottom: cell.bottom,
                 role: cell.role,
+                isResultText: cell.isResultText,
               ),
           ],
           isUnderHeader: tableOfLine[i] > 0,
@@ -664,6 +707,10 @@ class PageStructureReader {
           : _contentOf(cell.text, isFirst: cell.isFirst);
     }
     for (final (i, cell) in cells.indexed) {
+      if (cell.isResultText &&
+          cells.first.labelShareOf(ColumnRole.name) > 0.8) {
+        cell.content = _Content.status;
+      }
       if (cell.content == _Content.range &&
           ReportTextUtils.isCountRange(cell.text) &&
           !cells.take(i).any(_isRange) &&
@@ -950,20 +997,25 @@ class PageStructureReader {
     return ranges > numbers ? ColumnRole.range : ColumnRole.value;
   }
 
+  /// The column of [cell], decided together by all cells in line with it that
+  /// hold the same kind of content: by that content, by the headers above them
+  /// and, where the content fits several columns, by the layout model.
   static ColumnRole _roleOf(_Cell cell, List<_Cell> tableCells) {
     if (cell.isRowNumber) return ColumnRole.other;
     final votes = <ColumnRole, int>{};
     var voters = 0;
+    final open = ReportTextUtils.isCountRange(cell.text)
+        ? const <ColumnRole>{}
+        : _openRoles[cell.content] ?? const {};
     if (cell.content == _Content.status && _isExpectedValue(cell, tableCells)) {
       return ColumnRole.range;
     }
+    final labelled = <_Cell>[];
     for (final other in tableCells) {
+      if (other.content != cell.content || !cell.alignsWith(other)) continue;
+      if (other.hasColumnLabel) labelled.add(other);
       final role = other.headerRole;
-      if (role == null ||
-          other.content != cell.content ||
-          !cell.alignsWith(other)) {
-        continue;
-      }
+      if (role == null) continue;
       votes[role] = (votes[role] ?? 0) + 1;
       voters++;
     }
@@ -977,7 +1029,11 @@ class PageStructureReader {
         in _prior[cell.content]!.entries) {
       if (role == ColumnRole.name && !cell.isFirst) continue;
       final share = voters == 0 ? 0.0 : (votes[role] ?? 0) / voters;
-      final score = prior * (0.05 + share);
+      final labelShare = labelled.isEmpty || !open.contains(role)
+          ? 0.0
+          : labelled.fold(0.0, (sum, other) => sum + other.labelShareOf(role)) /
+                labelled.length;
+      final score = prior * (0.05 + share + 0.5 * labelShare);
       if (score > bestScore) {
         best = role;
         bestScore = score;

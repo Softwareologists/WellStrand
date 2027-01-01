@@ -1245,7 +1245,7 @@ class HeuristicReportExtractor implements ReportExtractor {
       ?namePrefix,
       line.textOf(ColumnRole.name),
     ].join(' ').trim();
-    final valTxt = line.withRole(ColumnRole.value).first.text;
+    final value = line.withRole(ColumnRole.value).first;
     final units = line.withRole(ColumnRole.unit).map((cell) => cell.text);
     final unitTxt = units.firstWhere(
       _looksLikeUnit,
@@ -1255,7 +1255,16 @@ class HeuristicReportExtractor implements ReportExtractor {
     final flagTxt = line.textOf(ColumnRole.flag);
 
     if (!_isValidBlockLabel(nameTxt)) return null;
-    final parsedVal = _parseBlockValueToken(valTxt);
+    var parsedVal = _parseBlockValueToken(value.text);
+    if (!parsedVal.ok && value.isResultText) {
+      parsedVal = (
+        numVal: null,
+        textVal: _stripAbnormalFlag(value.text),
+        inlineUnit: null,
+        flag: parsedVal.flag,
+        ok: true,
+      );
+    }
     if (!parsedVal.ok) return null;
 
     var unit = parsedVal.inlineUnit;
