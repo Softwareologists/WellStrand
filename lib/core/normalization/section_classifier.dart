@@ -234,6 +234,25 @@ class SectionClassifier {
     return looksLikeHeading(line) ? _sectionOf(line)?.label : null;
   }
 
+  static final RegExp _headingEndRegex = RegExp(
+    r'\b(?:exam(?:ination)?|profile|panel|investigations?|studies)\s*:?$',
+    caseSensitive: false,
+  );
+
+  /// Whether [line] names a section, known to the app or not.
+  bool isHeading(String line) =>
+      headingLabel(line) != null || _headingEndRegex.hasMatch(line.trim());
+
+  /// Whether [line] is the heading of a section that the app has no entry for,
+  /// such as "ALLERGY PROFILE". A heading of general words only, such as
+  /// "Microscopic Examination", is a part of the section above it.
+  bool isUnknownSection(String line) =>
+      headingLabel(line) == null &&
+      _headingEndRegex.hasMatch(line.trim()) &&
+      normalizeMetricLabel(line)
+          .split(' ')
+          .any((word) => !_headingWords.contains(word));
+
   /// The app panel that the rows under [heading] belong to.
   String? panelOf(String? heading) =>
       heading == null ? null : _sectionOf(heading)?.panelName;
@@ -293,6 +312,7 @@ class SectionClassifier {
     'microscopic',
     'physical',
     'chemical',
+    'biochemical',
     'complete',
     'full',
     'and',

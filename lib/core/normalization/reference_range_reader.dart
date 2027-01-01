@@ -199,6 +199,24 @@ abstract final class ReferenceRangeReader {
     return parsed;
   }
 
+  static final RegExp _labelWordRegex = RegExp(
+    r'\b(?:bio(?:logical)?|ref(?:erence)?|ranges?|intervals?|values?|impaired|'
+    r'fasting|(?:pre-?)?diabet(?:es|ic)|or|and|to|yrs?|years?)\b',
+    caseSensitive: false,
+  );
+
+  /// Whether [text] only says who or what a range is for, as in "Adult Male:",
+  /// "Deficiency" or "Ref. Range:", so it cannot be the name of a test.
+  static bool isLabel(String text) {
+    final letters = RegExp('[A-Za-z]');
+    return letters.hasMatch(text) &&
+        !letters.hasMatch(
+          ReferenceRangeTiers.withoutLabels(
+            RangePatientGroup.withoutGroups(text),
+          ).replaceAll(_labelWordRegex, ' '),
+        );
+  }
+
   static RangeExpression expression(String text) {
     final clean =
         RangePatientGroup.withoutAges(

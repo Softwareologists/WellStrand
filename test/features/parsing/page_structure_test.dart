@@ -1,0 +1,325 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:phr/core/normalization/metric_normalizer.dart';
+import 'package:phr/core/utils/result.dart';
+import 'package:phr/features/import/domain/section_annotator.dart';
+import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
+import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
+
+void main() {
+  test('a wrapped test name is not read as a section heading', () async {
+    final pages = [
+      _page([
+        _line(40, {40: 'Test', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+        _line(60, {
+          40: 'GLYCATED HEMOGLOBIN',
+          260: '5.4',
+          330: '%',
+          400: '4.0 - 5.6',
+        }),
+        _line(69, {40: '(HBA1C)'}),
+        _line(90, {
+          40: 'PEROXIDASE ANTIBODIES,',
+          260: '12',
+          330: 'IU/mL',
+          400: '0 - 34',
+        }),
+        _line(99, {40: 'THYROID'}),
+        _line(120, {40: 'FERRITIN', 260: '61', 330: 'ng/mL', 400: '30 - 400'}),
+        _line(140, {
+          40: 'CALCIUM',
+          260: '9.4',
+          330: 'mg/dL',
+          400: '8.6 - 10.2',
+        }),
+      ]),
+    ];
+    final draft = annotateSections(await _readDraft(pages), _document(pages));
+
+    expect(draft.observations.map(_describe), [
+      'GLYCATED HEMOGLOBIN (HBA1C) | 5.4 | % | 4.0-5.6',
+      'PEROXIDASE ANTIBODIES, THYROID | 12.0 | IU/mL | 0.0-34.0',
+      'FERRITIN | 61.0 | ng/mL | 30.0-400.0',
+      'CALCIUM | 9.4 | mg/dL | 8.6-10.2',
+    ]);
+    expect(
+      draft.observations.map((row) => row.sectionHeading),
+      everyElement(isNull),
+    );
+  });
+
+  test(
+    'two tables printed side by side are read one after the other',
+    () async {
+      final rows = await _read([
+        _page([
+          _line(40, {
+            30: 'Test',
+            120: 'Result',
+            165: 'Unit',
+            210: 'Range',
+            320: 'Test',
+            410: 'Result',
+            455: 'Unit',
+            500: 'Range',
+          }),
+          _line(60, {
+            30: 'Sodium',
+            120: '141',
+            165: 'mmol/L',
+            210: '135 - 145',
+            320: 'Calcium',
+            410: '9.4',
+            455: 'mg/dL',
+            500: '8.6 - 10.2',
+          }),
+          _line(80, {
+            30: 'Potassium',
+            120: '4.3',
+            165: 'mmol/L',
+            210: '3.5 - 5.1',
+            320: 'Albumin',
+            410: '4.1',
+            455: 'g/dL',
+            500: '3.5 - 5.0',
+          }),
+        ]),
+      ]);
+
+      expect(rows.map(_describe), [
+        'Sodium | 141.0 | mmol/L | 135.0-145.0',
+        'Potassium | 4.3 | mmol/L | 3.5-5.1',
+        'Calcium | 9.4 | mg/dL | 8.6-10.2',
+        'Albumin | 4.1 | g/dL | 3.5-5.0',
+      ]);
+    },
+  );
+
+  test(
+    'a table without headers is read past its row numbers and with units last',
+    () async {
+      final rows = await _read([
+        _page([
+          _line(40, {
+            30: '1',
+            60: 'Sodium',
+            220: '135 - 145',
+            330: '141',
+            420: 'mmol/L',
+          }),
+          _line(60, {
+            30: '2',
+            60: 'Calcium',
+            220: '8.6 - 10.2',
+            330: '9.4',
+            420: 'mg/dL',
+          }),
+          _line(80, {
+            30: '3',
+            60: 'Albumin',
+            220: '3.5 - 5.0',
+            330: '4.1',
+            420: 'g/dL',
+          }),
+        ]),
+      ]);
+
+      expect(rows.map(_describe), [
+        'Sodium | 141.0 | mmol/L | 135.0-145.0',
+        'Calcium | 9.4 | mg/dL | 8.6-10.2',
+        'Albumin | 4.1 | g/dL | 3.5-5.0',
+      ]);
+    },
+  );
+
+  test(
+    'the previous result and an unfamiliar column are not read as the result',
+    () async {
+      final rows = await _read([
+        _page([
+          _line(40, {
+            30: 'Analyte',
+            170: 'Previous',
+            240: 'Station',
+            310: 'Result',
+            380: 'Unit',
+            450: 'Range',
+          }),
+          _line(60, {
+            30: 'Ferritin',
+            170: '88',
+            240: '12',
+            310: '61',
+            380: 'ng/mL',
+            450: '30 - 400',
+          }),
+          _line(80, {
+            30: 'Calcium',
+            170: '9.1',
+            240: '14',
+            310: '9.4',
+            380: 'mg/dL',
+            450: '8.6 - 10.2',
+          }),
+        ]),
+      ]);
+
+      expect(rows.map(_describe), [
+        'Ferritin | 61.0 | ng/mL | 30.0-400.0',
+        'Calcium | 9.4 | mg/dL | 8.6-10.2',
+      ]);
+    },
+  );
+
+  test('a page measured from the bottom gives the same rows', () async {
+    final lines = [
+      _line(40, {40: 'Analyte', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+      _line(60, {
+        40: 'Vitamin B12',
+        260: '412',
+        330: 'pg/mL',
+        400: '200 - 900',
+      }),
+      _line(70, {40: 'Level'}),
+      _line(90, {40: 'Ferritin', 260: '61', 330: 'ng/mL', 400: '30 - 400'}),
+    ];
+    final flipped = [
+      for (final line in lines)
+        [
+          for (final word in line)
+            PdfTextBlock(
+              text: word.text,
+              left: word.left,
+              top: _pageHeight - word.top,
+              right: word.right,
+              bottom: _pageHeight - word.bottom,
+            ),
+        ],
+    ];
+
+    final rows = await _read([_page(flipped)]);
+
+    expect(rows.map(_describe), [
+      'Vitamin B12 Level | 412.0 | pg/mL | 200.0-900.0',
+      'Ferritin | 61.0 | ng/mL | 30.0-400.0',
+    ]);
+  });
+
+  test('a page with one result is read', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Ferritin', 200: '61', 260: 'ng/mL', 330: '30 - 400'}),
+      ]),
+    ]);
+
+    expect(rows.map(_describe), ['Ferritin | 61.0 | ng/mL | 30.0-400.0']);
+  });
+
+  test(
+    'a heading the app does not know ends the section and specimen above it',
+    () async {
+      final rows = await _read([
+        _page([
+          _line(40, {40: 'URINE ROUTINE'}),
+          _line(60, {40: 'Test', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+          _line(80, {40: 'PHYSICAL EXAMINATION'}),
+          _line(100, {40: 'pH', 260: '6.1', 330: 'pH', 400: '5.0 - 8.0'}),
+          _line(110, {40: 'ALLERGY PROFILE'}),
+          _line(150, {
+            40: 'Total IgE',
+            260: '44',
+            330: 'IU/mL',
+            400: '0 - 100',
+          }),
+        ]),
+      ]);
+
+      expect(rows.map((row) => row.sectionHeading), [
+        'Urinalysis',
+        'ALLERGY PROFILE',
+      ]);
+      expect(rows.map((row) => row.specimen.name), ['urine', 'unknown']);
+    },
+  );
+
+  test(
+    'a unit and a limit that recur on every page are not taken for a footer',
+    () async {
+      final rows = await _read([
+        for (final (i, top) in [770.0, 780.0, 790.0].indexed)
+          _page([
+            _line(300, {
+              40: 'Ferritin',
+              260: '6$i',
+              330: 'ng/mL',
+              400: '30 - 400',
+            }),
+            _line(top, {
+              40: 'Calcium',
+              260: '9.$i',
+              330: 'mg/dL',
+              400: '8.6 - 10.2',
+            }),
+            _line(820, {40: 'Sample Diagnostics'}),
+          ], number: i + 1),
+      ]);
+
+      expect(rows.where((row) => row.rawLabel == 'Calcium').map(_describe), [
+        'Calcium | 9.0 | mg/dL | 8.6-10.2',
+        'Calcium | 9.1 | mg/dL | 8.6-10.2',
+        'Calcium | 9.2 | mg/dL | 8.6-10.2',
+      ]);
+    },
+  );
+}
+
+const _pageHeight = 842.0;
+
+IngestedPdfDocument _document(List<IngestedPdfPage> pages) =>
+    IngestedPdfDocument(
+      fileName: 'report.pdf',
+      sha256: 'report',
+      sizeBytes: 1,
+      pages: pages,
+    );
+
+Future<ParsedReportDraft> _readDraft(List<IngestedPdfPage> pages) async {
+  final result = await HeuristicReportExtractor(MetricNormalizer())
+      .extract(_document(pages));
+  return (result as Success<ParsedReportDraft>).value;
+}
+
+Future<List<ExtractedObservationDraft>> _read(
+  List<IngestedPdfPage> pages,
+) async => (await _readDraft(pages)).observations;
+
+String _describe(ExtractedObservationDraft row) => [
+  row.rawLabel,
+  row.numericValue ?? row.textValue,
+  row.unit,
+  '${row.refLow}-${row.refHigh}',
+].join(' | ');
+
+IngestedPdfPage _page(List<List<PdfTextBlock>> lines, {int number = 1}) =>
+    IngestedPdfPage(
+      pageNumber: number,
+      width: 595,
+      height: _pageHeight,
+      fullText: '',
+      blocks: [for (final line in lines) ...line],
+      isLikelyScanned: false,
+    );
+
+/// One printed line, each word a block of its own as in a real PDF. [cells]
+/// gives the text that starts at each horizontal position.
+List<PdfTextBlock> _line(double top, Map<double, String> cells) => [
+  for (final MapEntry(key: start, value: text) in cells.entries)
+    for (final match in RegExp(r'\S+').allMatches(text))
+      PdfTextBlock(
+        text: match.group(0)!,
+        left: start + match.start * 4.0,
+        top: top,
+        right: start + match.end * 4.0,
+        bottom: top + 8,
+      ),
+];

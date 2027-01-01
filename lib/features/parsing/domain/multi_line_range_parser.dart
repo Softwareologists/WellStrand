@@ -44,7 +44,8 @@ class MultiLineRangeParser {
   static bool isRefTableHeadingLine(String text) {
     final s = text.trim();
     return _refTableHeadingRegex.hasMatch(s) &&
-        !_tableHeaderLineRegex.hasMatch(s);
+        !_tableHeaderLineRegex.hasMatch(s) &&
+        !ReferenceRangeReader.expression(s).hasLimits;
   }
 
   static bool isStopCueLine(String text) {

@@ -1,6 +1,7 @@
 import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
+import 'package:phr/features/parsing/domain/page_structure.dart';
 
 class PageSectionTracker {
   const PageSectionTracker._();
@@ -43,8 +44,8 @@ class PageSectionTracker {
   static String _normKey(String text) =>
       text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
-  /// Strips repeated header/footer chrome and exact-digit ID/PIN/CIN/ULR
-  /// blocks on documents with 3 or more pages.
+  /// Strips the headers, footers and identifiers that documents of 3 or more
+  /// pages repeat at the same place.
   static List<IngestedPdfPage> filterRepeatedBlocks(
     List<IngestedPdfPage> pages,
   ) {
@@ -52,6 +53,7 @@ class PageSectionTracker {
     if (pageCount < 3) return pages;
 
     final distinctPagesByText = <String, Set<int>>{};
+    final placesByText = <String, List<PdfTextBlock>>{};
     for (final page in pages) {
       for (final block in page.blocks) {
         final key = _normKey(block.text);
@@ -59,6 +61,7 @@ class PageSectionTracker {
         distinctPagesByText
             .putIfAbsent(key, () => <int>{})
             .add(page.pageNumber);
+        (placesByText[key] ??= []).add(block);
       }
     }
 
@@ -87,9 +90,15 @@ class PageSectionTracker {
         final yNorm = rawTop / h;
         final inBand = yNorm < 0.14 || yNorm > 0.88;
         final hasDigits = _digitRegex.hasMatch(key);
-        if (inBand && frac >= 0.4) return false;
-        if (hasDigits && frac >= 0.5 && key.length >= 4) return false;
-        return true;
+        if (!(inBand && frac >= 0.4) &&
+            !(hasDigits && frac >= 0.5 && key.length >= 4)) {
+          return true;
+        }
+        final samePlace = placesByText[key]!.where(
+          (other) =>
+              (other.top - b.top).abs() < 3 && (other.left - b.left).abs() < 3,
+        );
+        return samePlace.length < 3;
       }).toList();
 
       return IngestedPdfPage(
@@ -159,15 +168,18 @@ class PageSectionTracker {
   /// The section and the specimen in force at each line of one page. Resets on
   /// every page break, so a section never bleeds into the next page. A heading
   /// without a specimen falls back to the sample type printed above all headings.
+  /// With [kinds], the kind of each line, test names are not read as headings,
+  /// except those such as "Fecal Fat" that show what the table reports on, and
+  /// a heading the app does not know still ends the section above it.
   static ({List<String?> lineSections, List<Specimen> lineSpecimens})
-  detectSectionsAndSpecimen(List<String> lines) {
+  detectSectionsAndSpecimen(List<String> lines, {List<LineKind>? kinds}) {
     var sampleType = Specimen.unknown;
     var currentSpecimen = Specimen.unknown;
     String? currentSection;
     final lineSections = <String?>[];
     final lineSpecimens = <Specimen>[];
 
-    for (final raw in lines) {
+    for (final (i, raw) in lines.indexed) {
       final s = raw.trim();
       final sampleMatch = _sampleTypeRegex.firstMatch(s);
       if (sampleMatch != null) {
@@ -177,7 +189,14 @@ class PageSectionTracker {
           if (currentSection == null) sampleType = printed;
         }
       }
-      final section = matchClinicalSection(s);
+      final section = switch (kinds?[i]) {
+        LineKind.continuation || LineKind.namePrefix => null,
+        LineKind.result
+            when _classifier.specimenOfHeading(s) == Specimen.blood =>
+          null,
+        LineKind.heading when _classifier.isUnknownSection(s) => s,
+        _ => matchClinicalSection(s),
+      };
       if (section != null) {
         currentSection = section;
         final ofHeading = _classifier.specimenOfHeading(s);

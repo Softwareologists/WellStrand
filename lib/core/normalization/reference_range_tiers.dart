@@ -46,6 +46,9 @@ abstract final class ReferenceRangeTiers {
   static final _numberRegex = RegExp(r'\d+(?:,\d{3})*(?:\.(\d+))?');
   static const _maxLinesBelow = 10;
 
+  static String withoutLabels(String text) =>
+      text.replaceAll(_tierLabelRegex, ' ');
+
   /// The normal range of a block that starts with a tier label, or null when
   /// [text] is any other kind of reference. Adjacent favourable tiers together
   /// form the range. When only abnormal tiers are printed, the range is the

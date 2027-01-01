@@ -174,6 +174,14 @@ class ReportTextUtils {
     return false;
   }
 
+  static final RegExp _methodNameRegex = RegExp(
+    r'^(?:calculated|derived|estimated|photometry|photometric|colorimetric|enzymatic|immunoturbidimetry|turbidimetric|eclia|clia|elisa|hplc|cmia|ise|microscopy|westergren|electrical\s+impedance|flow\s+cytometry|hexokinase|jaffe|biuret|uricase|god-pod|modified|fully\s+automated|automated)$',
+    caseSensitive: false,
+  );
+
+  /// Whether [text] is nothing but the way a test was measured.
+  static bool isMethodName(String text) => _methodNameRegex.hasMatch(text);
+
   static bool isValidLabel(String label) {
     if (label.length < 2 || label.length > 80) return false;
     if (!RegExp(r'[A-Za-z]').hasMatch(label)) return false;

@@ -334,6 +334,21 @@ class RangePatientGroup {
       _cyclePhaseRegex.hasMatch(text) ||
       _extractAgeBracket(text) != null;
 
+  static String withoutGroups(String text) => [
+    _maleWordRegex,
+    _femaleWordRegex,
+    _nonPregnantRegex,
+    _pregnantRegex,
+    _cyclePhaseRegex,
+    _newbornRegex,
+    _infantRegex,
+    _childRegex,
+    _adolescentRegex,
+    _elderlyRegex,
+    _adultRegex,
+    RegExp(r'\b[MF]\b'),
+  ].fold(withoutAges(text), (rest, group) => rest.replaceAll(group, ' '));
+
   static bool mentionsBothShortSexes(Iterable<String> texts) =>
       texts.any(_shortMaleRegex.hasMatch) &&
       texts.any(_shortFemaleRegex.hasMatch);

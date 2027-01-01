@@ -13,7 +13,8 @@ const specimenUnclearReason = 'Specimen unclear';
 /// Walks each page's formatted lines in order. A line that reads as a section
 /// heading starts a new section; the section in force at the end of a page
 /// carries over to the rows at the top of the next page. A row is placed by
-/// finding its source snippet among the page's lines.
+/// finding its source snippet among the page's lines. A line that holds the
+/// rest of a wrapped test name is not a heading.
 ParsedReportDraft annotateSections(
   ParsedReportDraft draft,
   IngestedPdfDocument document, {
@@ -27,6 +28,15 @@ ParsedReportDraft annotateSections(
     for (final obs in draft.observations)
       if (obs.sourceSnippet != null) _squash(obs.sourceSnippet!),
   };
+
+  final wrappedNames = {
+    for (final obs in draft.observations)
+      if (obs.sourceSnippet case final snippet?
+          when !_squash(snippet).contains(_squash(obs.rawLabel)))
+        _squash(obs.rawLabel),
+  };
+  bool isPartOfName(String line) =>
+      wrappedNames.any((name) => name.startsWith(line) || name.endsWith(line));
 
   final headingsByPage = <int, List<(int, String)>>{};
   final linesByPage = <int, List<String>>{};
@@ -50,7 +60,9 @@ ParsedReportDraft annotateSections(
     final headings = <(int, String)>[];
     for (var i = 0; i < lines.length; i++) {
       final line = lines[i];
-      if (snippets.contains(line) || !classifier.looksLikeHeading(line)) {
+      if (snippets.contains(line) ||
+          !classifier.looksLikeHeading(line) ||
+          isPartOfName(line)) {
         continue;
       }
       headings.add((i, line));
