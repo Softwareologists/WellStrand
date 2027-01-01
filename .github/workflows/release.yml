@@ -199,7 +199,7 @@ jobs:
           ANDROID_NDK_HOME: ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
           ORT_CACHE_HIT: ${{ steps.ort-cache.outputs.cache-hit }}
         run: |
-          python3 -m pip install --break-system-packages onnxruntime==1.28.0
+          python3 -m pip install --break-system-packages onnxruntime==1.28.0 onnx==1.24.0
           if [[ "$ORT_CACHE_HIT" == 'true' ]]; then
             bash tool/ort/build_minimal_ort.sh --convert-only --prune-onnx
           else
