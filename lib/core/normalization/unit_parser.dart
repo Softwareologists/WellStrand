@@ -150,8 +150,15 @@ abstract final class UnitParser {
   static final RegExp _iuAtomRegex = RegExp(r'^([fpnum]?)iu$');
   static final RegExp _uAtomRegex = RegExp(r'^([fpnum]?)u$');
 
+  static final RegExp _calculatedRegex = RegExp(
+    r'\s*\(calc(?:ulated)?\.?\)$',
+    caseSensitive: false,
+  );
+
   static ParsedUnitExpression? parse(String raw) {
-    final unwrapped = _stripOuterParens(raw.trim());
+    final unwrapped = _stripOuterParens(
+      raw.trim().replaceFirst(_calculatedRegex, ''),
+    );
     if (unwrapped.isEmpty) return null;
     if (_abnormalFlagRegex.hasMatch(unwrapped)) return null;
     if (_rejectedCharsRegex.hasMatch(unwrapped)) return null;
@@ -328,6 +335,7 @@ abstract final class UnitParser {
     final trimmed = raw.trim();
     if (trimmed.isEmpty || trimmed.length > 35) return false;
     if (_abnormalFlagRegex.hasMatch(trimmed)) return false;
+    if (trimmed.toUpperCase() == 'N/A') return false;
     return parse(trimmed)?.isRecognized ?? false;
   }
 

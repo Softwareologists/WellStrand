@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:phr/core/normalization/reference_range_reader.dart';
+import 'package:phr/core/normalization/reference_range_tiers.dart';
 import 'package:phr/core/normalization/section_classifier.dart';
 import 'package:phr/core/normalization/unit_parser.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
@@ -27,13 +28,17 @@ class _Cell {
   double right;
   double bottom;
   final double height;
-  final bool isFirst;
+  bool isFirst;
 
   /// A serial number or a test code printed before the name.
   bool isRowNumber = false;
   _Content content = _Content.text;
   ColumnRole? headerRole;
   ColumnRole role = ColumnRole.other;
+
+  /// The title of the band this range stands under, such as "Borderline", or
+  /// nothing when another range of the band already has it.
+  String? band;
 
   final List<WordLabel> _labels;
 
@@ -67,6 +72,9 @@ class _Cell {
   /// Whether the layout model gives this cell a part in a result.
   bool get hasColumnLabel =>
       _labels.any((label) => _columnOf.containsKey(label.role));
+
+  bool standsUnder(_Cell title) =>
+      left < title.right + 0.5 * height && right > title.left - 0.5 * height;
 
   bool alignsWith(_Cell other) {
     final tolerance = 0.6 * height;
@@ -262,7 +270,9 @@ class PageStructureReader {
       for (final cell in cells) {
         final role = _headerRoleOf(cell.text);
         if (role == ColumnRole.name) left ??= cell.left;
-        if (role == ColumnRole.value && left != null) {
+        if ((role == ColumnRole.value ||
+                ReferenceRangeTiers.isLabel(cell.text)) &&
+            left != null) {
           tables.add((line: i, left: left, right: cell.right));
           left = null;
         }
@@ -323,7 +333,7 @@ class PageStructureReader {
           cells: [
             for (final cell in cells)
               PageCell(
-                text: cell.text,
+                text: '${cell.band ?? ''} ${cell.text}'.trim(),
                 left: cell.left,
                 top: cell.top,
                 right: cell.right,
@@ -333,7 +343,9 @@ class PageStructureReader {
               ),
           ],
           isUnderHeader: tableOfLine[i] > 0,
-          rangeColumn: rangeColumns[tableOfLine[i]],
+          rangeColumn: cells.any((cell) => cell.band != null)
+              ? null
+              : rangeColumns[tableOfLine[i]],
         ),
     ];
   }
@@ -355,7 +367,8 @@ class PageStructureReader {
     ];
     bool isRow(List<_Cell> cells) =>
         !_isRangeLine(cells) &&
-        cells.where(_isRange).length < 3 &&
+        (cells.where(_isRange).length < 3 ||
+            cells.any((cell) => cell.band != null)) &&
         cells.every((cell) => cell.text.length < 80);
     final proven = [
       for (final (i, cells) in lines.indexed)
@@ -376,6 +389,12 @@ class PageStructureReader {
                                   cell.role == ColumnRole.range),
                 )),
     ];
+    for (final (i, cells) in lines.indexed) {
+      if (proven[i] && _startsInValueColumn(cells, values, proven)) {
+        proven[i] = false;
+        values[i] = null;
+      }
+    }
     final first = proven.indexOf(true);
     final last = proven.lastIndexOf(true);
     return [
@@ -393,6 +412,19 @@ class PageStructureReader {
                 ),
     ];
   }
+
+  /// Whether a line starts where the results of other rows are printed, as a
+  /// note about the result above it does.
+  static bool _startsInValueColumn(
+    List<_Cell> cells,
+    List<_Cell?> values,
+    List<bool> proven,
+  ) => values.indexed.any(
+    (other) =>
+        proven[other.$1] &&
+        other.$2!.left > cells.first.left - 0.6 * cells.first.height &&
+        other.$2!.left < cells.first.left + 0.6 * cells.first.height,
+  );
 
   /// Whether a line prints part of a range, such as "Adult Male:   5 - 100".
   static bool _isRangeLine(List<_Cell> cells) {
@@ -429,13 +461,46 @@ class PageStructureReader {
           lines[i].first.top - lines[i - 1].first.bottom,
     ]..sort();
     final usualGap = gaps.isEmpty ? 0.0 : gaps[gaps.length ~/ 2];
+    double bottomAbove(int line) =>
+        lines.take(line).lastWhere((cells) => cells.isNotEmpty).first.bottom;
     int? row;
     for (final (i, cells) in lines.indexed) {
+      if (cells.isEmpty) {
+        kinds[i] = LineKind.continuation;
+        continue;
+      }
       if (kinds[i] == LineKind.result) row = i;
       if (kinds[i] != LineKind.other) continue;
       final below = i + 1 < lines.length ? kinds[i + 1] : LineKind.other;
       if (row != null && _continuesUnit(lines[row], cells)) {
         kinds[i] = LineKind.continuation;
+        continue;
+      }
+      final gapBelow = below == LineKind.result
+          ? lines[i + 1].first.top - cells.first.bottom
+          : double.infinity;
+      final height = cells.first.height;
+      bool hangsOver(_Cell name) =>
+          usualGap > 0.8 * height &&
+          gapBelow < 0.5 * usualGap &&
+          i > 0 &&
+          (kinds[i - 1] == LineKind.result ||
+              kinds[i - 1] == LineKind.continuation ||
+              lines[i - 1].every((cell) => !_isText(cell))) &&
+          cells.first.top - bottomAbove(i) < usualGap + height &&
+          _sharesNameColumn(name, cells.first);
+      if (_isText(cells.first) &&
+          cells.length > 1 &&
+          cells.skip(1).every((cell) => _isRange(cell) || !_isNumeric(cell)) &&
+          cells.any(_isRange) &&
+          gapBelow < height &&
+          hangsOver(_nameCellOf(lines[i + 1])) &&
+          !_classifier.isHeading(cells.first.text)) {
+        kinds[i] = LineKind.namePrefix;
+        for (final cell in cells) {
+          cell.role = cell.isFirst ? ColumnRole.name : ColumnRole.other;
+        }
+        row = null;
         continue;
       }
       if (!cells.every(_isText) ||
@@ -447,7 +512,7 @@ class PageStructureReader {
       final text = cells.first.text;
       final isTight =
           row != null &&
-          cells.first.top - lines[i - 1].first.bottom <
+          cells.first.top - bottomAbove(i) <
               usualGap - 0.15 * cells.first.height;
       if (below == LineKind.columnHeader && cells.length == 1 && !isTight) {
         kinds[i] = LineKind.heading;
@@ -456,12 +521,7 @@ class PageStructureReader {
       }
       final gapAbove = row == null
           ? double.infinity
-          : cells.first.top - lines[i - 1].first.bottom;
-      final gapBelow = below == LineKind.result
-          ? lines[i + 1].first.top - cells.first.bottom
-          : double.infinity;
-      final height = cells.first.height;
-
+          : cells.first.top - bottomAbove(i);
       if (row != null &&
           gapAbove < height &&
           gapAbove < gapBelow + 0.3 * height &&
@@ -490,6 +550,7 @@ class PageStructureReader {
             text,
             names[i + 1]!,
             _unitOf(lines[i + 1]),
+            isTight: hangsOver(_nameCellOf(lines[i + 1])),
             hangsBelow:
                 _nameCellOf(lines[i + 1]).left > cells.first.left + height &&
                 (i + 2 == lines.length ||
@@ -542,18 +603,21 @@ class PageStructureReader {
       ReportTextUtils.isMethodName(text);
 
   /// Whether the name of the row below starts on [line]: the joined name is a
-  /// known test that neither part is, or that one row [hangsBelow] with an
-  /// unknown name, indented as only it is.
+  /// known test that neither part is, the line starts a row that is [isTight]
+  /// while other rows stand apart, or that one row [hangsBelow] with an unknown name,
+  /// indented as only it is.
   bool _startsName(
     String line,
     String name,
     String? unit, {
+    required bool isTight,
     required bool hangsBelow,
   }) {
     if (_unfinishedRegex.hasMatch(line)) return true;
     if (_isCapitals(line) != _isCapitals(name) || _classifier.isHeading(line)) {
       return false;
     }
+    if (isTight) return true;
     final code = testCodeOf?.call(name, unit);
     if (hangsBelow && code == null) return true;
     final joined = testCodeOf?.call('$line $name', unit);
@@ -561,6 +625,8 @@ class PageStructureReader {
         joined != code &&
         joined != testCodeOf?.call(line, unit);
   }
+
+  static bool _isNumeric(_Cell cell) => cell.content == _Content.number;
 
   static bool _isCapitals(String text) {
     final letters = RegExp('[A-Za-z]').allMatches(text).length;
@@ -651,8 +717,83 @@ class PageStructureReader {
     for (var i = 1; i < cellLines.length; i++) {
       _joinNegation(cellLines[i - 1], cellLines[i]);
     }
+    _readBands(cellLines);
     return cellLines;
   }
+
+  /// The cells of [cells] that name bands, such as "Optimal" and "High Risk",
+  /// when the line is a row of such titles.
+  static List<_Cell> _bandTitlesOf(List<_Cell> cells) {
+    final titles = [
+      for (final cell in cells)
+        if (ReferenceRangeTiers.isLabel(cell.text)) cell,
+    ];
+    return titles.length > 1 &&
+            (_isHeader(cells) || titles.first == cells.first)
+        ? titles
+        : const [];
+  }
+
+  /// Gives every range that stands in a column of its own for one band the
+  /// title of that column. Such ranges at the start of a line belong to the
+  /// result printed above them.
+  static void _readBands(List<List<_Cell>> lines) {
+    var titles = const <_Cell>[];
+    for (final (i, cells) in lines.indexed) {
+      final named = _bandTitlesOf(cells);
+      if (_isHeader(cells) || named.isNotEmpty) {
+        titles = [
+          for (final title in titles)
+            if (title.right < cells.first.left || title.left > cells.last.right)
+              title,
+          ...named,
+        ];
+        continue;
+      }
+      if (titles.isEmpty) continue;
+      final ranges = {
+        for (final cell in cells)
+          if (_isRange(cell)) cell: ?titles.where(cell.standsUnder).firstOrNull,
+      };
+      final bands = ranges.values.toSet();
+      if (bands.length < 2) continue;
+      for (final MapEntry(key: cell, value: title) in ranges.entries) {
+        cell.band = bands.remove(title) ? title.text : '';
+      }
+      cells.removeWhere(
+        (cell) =>
+            _notApplicableRegex.hasMatch(cell.text) &&
+            titles.any(cell.standsUnder),
+      );
+      final own = cells
+          .takeWhile((cell) => _isRange(cell) || _isUnitCell(cell))
+          .toList();
+      if (i == 0 || own.where((cell) => cell.band != null).length < 2) continue;
+      final above = lines[i - 1];
+      if (above.length < 2 ||
+          above.first.left > own.first.left ||
+          above.any(_isRange) ||
+          !above.skip(1).any(_isNumeric) ||
+          cells.first.top - above.first.bottom > 1.5 * cells.first.height) {
+        continue;
+      }
+      above.addAll(own);
+      cells.removeRange(0, own.length);
+      cells.firstOrNull?.isFirst = true;
+      if (above.any(_isUnitCell) || i + 1 == lines.length) continue;
+      if (lines[i + 1] case [final unit] when _isUnit(unit.text)) {
+        above.add(unit..isFirst = false);
+        lines[i + 1].clear();
+      }
+    }
+  }
+
+  static final RegExp _notApplicableRegex = RegExp(
+    r'^n/?a$',
+    caseSensitive: false,
+  );
+
+  static bool _isUnitCell(_Cell cell) => cell.content == _Content.unit;
 
   static final RegExp _negationRegex = RegExp(
     r'^(?:not|non-?)$',
@@ -749,7 +890,12 @@ class PageStructureReader {
         final cell = cells.last;
         final gap = block.left - cell.right;
         final role = _headerRoleOf(block.text);
-        if (gap < _wideSpace(space) * cell.height &&
+        final startsBand =
+            gap > 1.5 * space * cell.height &&
+            ReferenceRangeTiers.isLabel(cell.text) &&
+            ReferenceRangeTiers.isLabel(block.text);
+        if (!startsBand &&
+            gap < _wideSpace(space) * cell.height &&
             (role == null ||
                 _headerRoleOf(cell.text) == null ||
                 role == _headerRoleOf(cell.text))) {
@@ -825,6 +971,16 @@ class PageStructureReader {
       cell.add(block);
       return true;
     }
+    if (content == _Content.number &&
+        !cell.isFirst &&
+        _digitsRegex.hasMatch(block.text) &&
+        gap < 0.3 * space * height &&
+        (block.bottom - cell.bottom).abs() < 0.1 * height &&
+        (block.top - cell.top).abs() < 0.1 * height &&
+        _digitsRegex.hasMatch('$previous${block.text}')) {
+      cell.add(block, separator: '');
+      return true;
+    }
     if (gap >= _wideSpace(space) * height) return false;
 
     final isPlainSpace = gap < 1.3 * space * height;
@@ -854,9 +1010,15 @@ class PageStructureReader {
     return true;
   }
 
-  /// A column header names at least two kinds of columns, each in its own cell.
+  /// A column header names at least two kinds of columns, or the tests and the
+  /// bands of their ranges, each in its own cell.
   static bool _isHeader(List<_Cell> cells) {
     final roles = {for (final cell in cells) ?_headerRoleOf(cell.text)};
+    if (roles.contains(ColumnRole.name) &&
+        cells.where((cell) => ReferenceRangeTiers.isLabel(cell.text)).length >
+            1) {
+      roles.add(ColumnRole.range);
+    }
     return roles.length > 1 &&
         cells.every((cell) => cell.text.length <= 40) &&
         cells.every((cell) => !_digitsRegex.hasMatch(cell.text)) &&
@@ -886,7 +1048,12 @@ class PageStructureReader {
         for (final cell in cells) {
           cell.headerRole = _headerRoleOf(cell.text);
         }
-        if (cells.every((cell) => cell.headerRole != ColumnRole.value)) {
+        final bands = _bandTitlesOf(cells);
+        for (final title in bands) {
+          title.headerRole = ColumnRole.range;
+        }
+        if (bands.isEmpty &&
+            cells.every((cell) => cell.headerRole != ColumnRole.value)) {
           cells
                   .skip(1)
                   .where((cell) => cell.headerRole == null)
@@ -1002,6 +1169,7 @@ class PageStructureReader {
   /// and, where the content fits several columns, by the layout model.
   static ColumnRole _roleOf(_Cell cell, List<_Cell> tableCells) {
     if (cell.isRowNumber) return ColumnRole.other;
+    if (cell.band != null) return ColumnRole.range;
     final votes = <ColumnRole, int>{};
     var voters = 0;
     final open = ReportTextUtils.isCountRange(cell.text)

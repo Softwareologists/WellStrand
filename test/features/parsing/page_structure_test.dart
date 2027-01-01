@@ -272,6 +272,113 @@ void main() {
     },
   );
 
+  test('a range with a column for each band is read by its titles', () async {
+    final sameLine = await _read([
+      _page([
+        _line(40, {40: 'Test Name', 200: 'Result', 280: 'Reference Range'}),
+        _line(54, {280: 'Optimal', 340: 'Moderate', 400: 'High', 460: 'Units'}),
+        _line(80, {
+          40: 'Apolipoprotein B',
+          200: '96',
+          280: '<80',
+          340: '80-120',
+          400: '>120',
+          460: 'mg/dL (calc)',
+        }),
+        _line(100, {
+          40: 'HDL Cholesterol',
+          200: '52',
+          280: '>=45',
+          340: 'N/A',
+          400: '<45',
+          460: 'mg/dL',
+        }),
+      ]),
+    ]);
+    final lineBelow = await _read([
+      _page([
+        _line(40, {
+          40: 'Test Name',
+          160: 'Optimal',
+          220: 'Borderline',
+          280: 'High Risk',
+          350: 'Notes',
+        }),
+        _line(60, {40: 'Ferritin', 222: '310'}),
+        _line(72, {160: '<300', 220: '300-400', 280: '>400', 302: 'ng/mL'}),
+        _line(90, {40: 'Adiponectin', 282: '7.5'}),
+        _line(102, {160: '>13', 220: '9-13', 280: '<9', 302: 'ug/mL'}),
+      ]),
+    ]);
+
+    expect(sameLine.map(_describe), [
+      'Apolipoprotein B | 96.0 | mg/dL | null-80.0',
+      'HDL Cholesterol | 52.0 | mg/dL | 45.0-null',
+    ]);
+    expect(lineBelow.map(_describe), [
+      'Ferritin | 310.0 | ng/mL | null-300.0',
+      'Adiponectin | 7.5 | ug/mL | 13.0-null',
+    ]);
+  });
+
+  test('a name that starts above its row is joined to it', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Test', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+        _line(60, {40: 'Ferritin', 260: '61', 330: 'ng/mL', 400: '30 - 400'}),
+        _line(84, {40: 'Calcium', 260: '9.4', 330: 'mg/dL', 400: '8.6 - 10.2'}),
+        _line(108, {40: 'Mean Cell Haemoglobin', 400: '<320 Low'}),
+        _line(119, {
+          40: 'Concentration (MCHC)',
+          260: '326',
+          330: 'g/L',
+          400: '320 - 360',
+        }),
+        _line(143, {40: 'Sodium', 260: '141', 330: 'mmol/L', 400: '135 - 145'}),
+      ]),
+    ]);
+
+    expect(rows.map((row) => row.rawLabel), [
+      'Ferritin',
+      'Calcium',
+      'Mean Cell Haemoglobin Concentration (MCHC)',
+      'Sodium',
+    ]);
+  });
+
+  test('a note under a result is not read as another result', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Dopamine', 260: '86', 300: 'pmol/L', 360: '0 - 240'}),
+        _line(56, {260: 'Seated (15 min) less than 240 pmol/L'}),
+        _line(66, {260: 'Supine (30 min) up', 340: '240', 380: 'pmol/L'}),
+        _line(90, {
+          40: 'Epinephrine',
+          260: '93',
+          300: 'pmol/L',
+          360: '0 - 330',
+        }),
+      ]),
+    ]);
+
+    expect(rows.map((row) => row.rawLabel), ['Dopamine', 'Epinephrine']);
+  });
+
+  test('a number drawn in two pieces is one result', () async {
+    final rows = await _read([
+      _page([
+        _line(40, {40: 'Test', 260: 'Result', 330: 'Unit', 400: 'Range'}),
+        [
+          ..._line(60, {40: 'MCHC', 260: '3', 330: '%', 400: '31.5 - 34.5'}),
+          ..._line(60, {264.5: '5.7'}),
+        ],
+        _line(80, {40: 'Hematocrit', 260: '42', 330: '%', 400: '40 - 50'}),
+      ]),
+    ]);
+
+    expect(rows.map((row) => row.numericValue), [35.7, 42.0]);
+  });
+
   test('a page with one result is read', () async {
     final rows = await _read([
       _page([

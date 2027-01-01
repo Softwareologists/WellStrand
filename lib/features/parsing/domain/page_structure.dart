@@ -61,7 +61,8 @@ class PageLine {
   /// Whether column headers are printed above this line.
   final bool isUnderHeader;
 
-  /// Where the ranges of this line's table are printed.
+  /// Where the ranges of this line's table are printed, unless this line prints
+  /// all bands of its range.
   final ({double left, double right})? rangeColumn;
 
   Iterable<PageCell> withRole(ColumnRole role) =>

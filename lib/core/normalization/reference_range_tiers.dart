@@ -49,6 +49,10 @@ abstract final class ReferenceRangeTiers {
   static String withoutLabels(String text) =>
       text.replaceAll(_tierLabelRegex, ' ');
 
+  /// Whether [text] is the title of one tier, such as "High Risk".
+  static bool isLabel(String text) =>
+      _tierLabelRegex.matchAsPrefix(text.trim())?.end == text.trim().length;
+
   /// The normal range of a block that starts with a tier label, or null when
   /// [text] is any other kind of reference. Adjacent favourable tiers together
   /// form the range. When only abnormal tiers are printed, the range is the
