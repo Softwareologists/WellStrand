@@ -1,0 +1,41 @@
+# Local stand-in for the GitHub-hosted ubuntu-24.04 runner used by release.yml.
+# The hosted image ships the Android SDK/NDK, cmake and ninja preinstalled, so
+# the workflow takes its "preinstalled" path; the base act image does not.
+FROM ghcr.io/catthehacker/ubuntu:act-24.04
+
+ARG CMDLINE_TOOLS_BUILD=17093898
+ARG ANDROID_PLATFORM=android-37.2
+ARG ANDROID_NDK=28.2.13676358
+
+ENV ANDROID_HOME=/usr/local/lib/android/sdk \
+    ANDROID_SDK_ROOT=/usr/local/lib/android/sdk
+
+RUN apt-get update \
+ && apt-get install --yes --no-install-recommends \
+      cmake ninja-build unzip zip openjdk-17-jdk-headless \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN mkdir -p "$ANDROID_HOME/cmdline-tools" \
+ && curl -fsSL -o /tmp/cmdline-tools.zip \
+      "https://dl.google.com/android/repository/commandlinetools-linux-${CMDLINE_TOOLS_BUILD}_latest.zip" \
+ && unzip -q /tmp/cmdline-tools.zip -d /tmp \
+ && mv /tmp/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest" \
+ && rm /tmp/cmdline-tools.zip
+
+RUN (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null \
+ && "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" \
+      "platform-tools" \
+      "platforms;${ANDROID_PLATFORM}" \
+      "platforms;android-36" \
+      "platforms;android-35" \
+      "build-tools;36.0.0" \
+      "build-tools;35.0.0" \
+      "ndk;${ANDROID_NDK}" \
+ && test -f "$ANDROID_HOME/licenses/android-sdk-license" \
+ && test -d "$ANDROID_HOME/ndk/${ANDROID_NDK}" \
+ && test -d "$ANDROID_HOME/platforms/${ANDROID_PLATFORM}" \
+ && chmod -R a+rwX "$ANDROID_HOME"
+
+RUN apt-get update \
+ && apt-get install --yes --no-install-recommends clang lld llvm \
+ && rm -rf /var/lib/apt/lists/*

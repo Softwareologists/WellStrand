@@ -38,7 +38,7 @@ jobs:
   build:
     if: github.event_name != 'workflow_dispatch' || inputs.target == 'android' || inputs.target == 'all'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v7
         with:
@@ -196,6 +196,7 @@ jobs:
           key: ort-minimal-ubuntu24.04-${{ runner.arch }}-ndk${{ steps.toolchain.outputs.ndk }}-${{ hashFiles('tool/ml_bundle_manifest.json', 'tool/ort/build_minimal_ort.sh') }}
       - name: Prepare minimal ONNX Runtime and .ort models
         env:
+          ANDROID_HOME: ${{ steps.toolchain.outputs.android_home }}
           ANDROID_NDK_HOME: ${{ steps.toolchain.outputs.android_home }}/ndk/${{ steps.toolchain.outputs.ndk }}
           ORT_CACHE_HIT: ${{ steps.ort-cache.outputs.cache-hit }}
         run: |

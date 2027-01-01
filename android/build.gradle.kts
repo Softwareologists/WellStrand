@@ -28,9 +28,11 @@ if (minimalOrtAar.isFile) {
             }
         }
         configurations.configureEach {
-            resolutionStrategy.dependencySubstitution {
-                substitute(module("com.microsoft.onnxruntime:onnxruntime-android"))
-                    .using(module("local.ort:${minimalOrtAar.nameWithoutExtension}:1.0.0"))
+            resolutionStrategy.eachDependency {
+                if (requested.group == "com.microsoft.onnxruntime" && requested.name == "onnxruntime-android") {
+                    useTarget("local.ort:${minimalOrtAar.nameWithoutExtension}:1.0.0")
+                    artifactSelection { selectArtifact("aar", "aar", null) }
+                }
             }
         }
     }
