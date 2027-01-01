@@ -12,10 +12,6 @@ enum DeviationRank {
   /// At most half the lower limit or at least twice the upper limit.
   farOutside,
   outside,
-
-  /// An index such as RDW or the cholesterol to HDL ratio, which only refines
-  /// another result.
-  minorIndex,
 }
 
 enum NlgChangeDirection { up, down, same, newAbnormal, improvedToNormal }

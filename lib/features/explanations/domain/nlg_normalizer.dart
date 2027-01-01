@@ -870,22 +870,6 @@ Direction? _assessPreviousOutOfRangeSide(
   );
 }
 
-const _minorIndexCodes = {'788-0', '21000-5', '32623-1', '785-6', '786-4'};
-
-final _minorIndexNameRe = RegExp(
-  r'\bratio\b|distribution width|\b(?:rdw|pdw|mpv|mchc?|aip)\b|p-?lcr'
-  r'|large cell|mean platelet volume|mean corpuscular h|plateletcrit'
-  r'|atherogenic',
-);
-
-/// Ratios that the bundled MedlinePlus pages describe as a sign of disease in
-/// their own right: urine albumin or protein to creatinine, albumin to
-/// globulin, kappa to lambda, and INR.
-final _explainedRatioNameRe = RegExp(
-  r'(?:albumin|protein).*creat|\b[ua]?[ap]cr\b|albumin.*globulin'
-  r'|\ba\s*[/:]\s*g\b|kappa|normali[sz]ed ratio|\binr\b',
-);
-
 DeviationRank _resolveDeviation({
   required String code,
   required String nameLower,
@@ -894,11 +878,6 @@ DeviationRank _resolveDeviation({
   required String rangeText,
   required String rangeUnit,
 }) {
-  if (_minorIndexCodes.contains(code) ||
-      (_minorIndexNameRe.hasMatch(nameLower) &&
-          !_explainedRatioNameRe.hasMatch(nameLower))) {
-    return DeviationRank.minorIndex;
-  }
   if (value == null) return DeviationRank.outside;
   final range = parseReferenceRange(rangeText);
   final limitUnit = range.unit.isNotEmpty ? range.unit : rangeUnit;

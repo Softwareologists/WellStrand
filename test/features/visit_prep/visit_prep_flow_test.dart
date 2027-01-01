@@ -562,12 +562,12 @@ void main() {
           'Potassium',
           '6.9 mmol/L',
           'Critical high',
+          'RDW',
+          '15.1%',
           'Ferritin',
           '8 ng/mL',
           '15 - 150',
           'Low',
-          'RDW',
-          '15.1%',
         ]),
       );
       expect(newResults, isNot(contains('TSH')));
@@ -576,22 +576,13 @@ void main() {
   );
 
   testWidgets(
-    'the PDF lists ratios that MedlinePlus explains with the main results',
+    'the PDF orders indices and ratios by how far out of range they are',
     (tester) async {
       final date = DateTime(2026, 11, 25);
-      await lab('Cholesterol/HDL Ratio', date, 12, '', low: 0, high: 5);
-      await lab('BUN/Creatinine Ratio', date, 60, '', low: 10, high: 20);
       await lab('Ferritin', date, 12, 'ng/mL', low: 15, high: 150);
-      await lab('A/G Ratio', date, 0.9, '', low: 1.1, high: 2.5);
-      await lab('Kappa/Lambda Ratio', date, 1.8, '', low: 0.3, high: 1.7);
-      await lab(
-        'International Normalized Ratio',
-        date,
-        1.5,
-        '',
-        low: 0.8,
-        high: 1.2,
-      );
+      await lab('MCHC', date, 15, 'g/dL', low: 32, high: 36);
+      await lab('RDW', date, 30, '%', low: 11.6, high: 14);
+      await lab('Cholesterol/HDL Ratio', date, 12, '', low: 0, high: 5);
       await lab(
         'Albumin/Creatinine Ratio, Urine',
         date,
@@ -609,21 +600,17 @@ void main() {
           .last
           .split('QUESTIONS FOR MY DOCTOR')
           .first;
-      final names = [
-        'Albumin/Creatinine',
-        'Ferritin',
-        'A/G',
-        'Kappa/Lambda',
-        'Normalized',
+      final ferritin = text.indexOf('Ferritin');
+      expect(ferritin, isNonNegative);
+      for (final name in [
+        'MCHC',
+        'RDW',
         'Cholesterol/HDL',
-        'BUN/Creatinine',
-      ];
-      for (final name in names) {
+        'Albumin/Creatinine',
+      ]) {
         expect(text, contains(name));
+        expect(text.indexOf(name), lessThan(ferritin), reason: name);
       }
-      names.sort((a, b) => text.indexOf(a).compareTo(text.indexOf(b)));
-      expect(names.first, 'Albumin/Creatinine');
-      expect(names.skip(5), ['Cholesterol/HDL', 'BUN/Creatinine']);
     },
   );
 
