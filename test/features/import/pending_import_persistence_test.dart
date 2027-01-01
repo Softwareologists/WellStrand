@@ -128,7 +128,6 @@ PendingImportDraftState _fullDraftState() => PendingImportDraftState(
   },
   draft: ParsedReportDraft(
     reportTitle: 'Edited Metabolic Panel',
-    vendorName: 'Quest Lab',
     reportDate: DateTime.utc(2026, 11, 2),
     strategyUsed: ExtractionStrategy.learnedTemplate,
     overallConfidence: 0.875,
@@ -533,10 +532,6 @@ void main() {
         find.widgetWithText(TextFormField, 'Report Title *'),
         'Edited Annual Panel',
       );
-      await tester.enterText(
-        find.widgetWithText(TextFormField, 'Lab / Source Name'),
-        'Apollo Central',
-      );
 
       final keepPdfSwitch = find.byType(SwitchListTile);
       await tester.scrollUntilVisible(
@@ -610,15 +605,6 @@ void main() {
               ?.text,
           'Edited Annual Panel',
         );
-        expect(
-          tester
-              .widget<TextFormField>(
-                find.widgetWithText(TextFormField, 'Lab / Source Name'),
-              )
-              .controller
-              ?.text,
-          'Apollo Central',
-        );
         expect(find.byType(ObservationReviewCard), findsNWidgets(2));
 
         final keepPdfSwitch = find.byType(SwitchListTile);
@@ -648,7 +634,6 @@ void main() {
         ) as Success<List<FhirDiagnosticReport>>).value;
         expect(reports, hasLength(1));
         expect(reports.single.title, 'Edited Annual Panel');
-        expect(reports.single.provenance.sourceName, 'Apollo Central');
         expect(reports.single.attachmentSha256, isNull);
 
         await restartApp(tester);

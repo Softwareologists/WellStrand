@@ -245,7 +245,6 @@ Future<void> main(List<String> args) async {
         'strategy_used': draft.strategyUsed.wireValue,
         'overall_confidence': draft.overallConfidence,
         'report_title': draft.reportTitle,
-        'vendor_name': draft.vendorName,
         'report_date': draft.reportDate?.toIso8601String(),
         'latency_ms': sw.elapsedMicroseconds / 1000.0,
         'page_count': doc.pages.length,

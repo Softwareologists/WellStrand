@@ -136,13 +136,8 @@ class LayoutTemplateLearner {
       );
     }
 
-    final vendorName = confirmedDraft.vendorName.trim().isNotEmpty
-        ? confirmedDraft.vendorName.trim()
-        : 'Unknown Lab';
-
     return repository.upsertVendorPageTemplates(
       vendorSignature: vendorSignature,
-      vendorName: vendorName,
       pageTemplates: learnedPages,
       labelRules: labelRules,
       updatedAt: now,

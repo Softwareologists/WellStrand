@@ -79,7 +79,6 @@ class ObservationsIndex extends Table {
 
 class LayoutTemplates extends Table {
   TextColumn get id => text()();
-  TextColumn get vendorName => text()();
   TextColumn get layoutHash => text().unique()();
   BlobColumn get templatePayload => blob()();
   IntColumn get confirmedCount => integer().withDefault(const Constant(1))();

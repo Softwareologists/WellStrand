@@ -493,13 +493,13 @@ void main() {
                   as Success<List<VendorLayoutTemplates>>)
               .value;
       expect(learnedVendors, hasLength(1));
-      expect(learnedVendors.single.vendorName, equals('Metro Diagnostics Lab'));
 
       await tester.tap(find.text('Settings').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Learned Lab Formats'));
       await tester.pumpAndSettle();
-      expect(find.text('Metro Diagnostics Lab'), findsOneWidget);
+      expect(find.textContaining('Metro Diagnostics'), findsNothing);
+      expect(find.text('Lab format 1'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
 
@@ -1386,12 +1386,8 @@ void main() {
       await pumpFlaggedImport(tester, extractor: _StubLongReportExtractor());
 
       final titleField = find.widgetWithText(TextFormField, 'Report Title *');
-      final vendorField = find.widgetWithText(
-        TextFormField,
-        'Lab / Source Name',
-      );
       expect(titleField, findsOneWidget);
-      expect(vendorField, findsOneWidget);
+      expect(find.textContaining('Lab / Source'), findsNothing);
 
       await tester.tap(titleField);
       await tester.enterText(titleField, 'Full Panel Checkup');
@@ -1525,7 +1521,6 @@ class _StubLongReportExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Long Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
@@ -1563,7 +1558,6 @@ class _StubSuggestionExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
@@ -1621,7 +1615,6 @@ class _StubMatchAndCheckExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.6,
@@ -1661,7 +1654,6 @@ class _StubAutomaticExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
@@ -1712,7 +1704,6 @@ class _StubFlaggedExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: 'Apollo Checkup',
-        vendorName: 'Apollo Diagnostics',
         reportDate: DateTime.utc(2026, 10, 1),
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.68,

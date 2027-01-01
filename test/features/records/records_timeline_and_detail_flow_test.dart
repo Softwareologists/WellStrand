@@ -311,6 +311,9 @@ void main() {
       expect(find.text('SEPTEMBER 2026'), findsOneWidget);
       expect(find.text('PDF'), findsNothing);
       expect(find.text('Lab PDF'), findsNWidgets(3));
+      expect(find.textContaining('Diagnostics'), findsNothing);
+      expect(find.textContaining('PathLabs'), findsNothing);
+      expect(find.textContaining('Omron Connect'), findsOneWidget);
 
       await tester.enterText(
         find.byKey(const ValueKey('records_search_field')),

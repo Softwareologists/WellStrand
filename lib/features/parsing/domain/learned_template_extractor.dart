@@ -288,7 +288,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
           (pageCandidateRows >= 2 && matchRatio < 0.60)) {
         warnings.add(
           'Page ${page.pageNumber}: structural drift detected '
-          '($pageParsedRows/$pageCandidateRows rows matched template "${vendorTemplates.vendorName}").',
+          '($pageParsedRows/$pageCandidateRows rows matched the learned template).',
         );
         remainingPageNumbers.add(page.pageNumber);
         continue;
@@ -334,7 +334,6 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       PartialExtractionResult(
         matchedDraft: ParsedReportDraft(
           reportTitle: reportTitle,
-          vendorName: vendorTemplates.vendorName,
           reportDate: reportDate,
           observations: matchedObservations,
           strategyUsed: ExtractionStrategy.learnedTemplate,

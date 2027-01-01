@@ -24,9 +24,9 @@ class DraftToFhirMapper {
     String? attachmentSha256,
   }) {
     final effectiveDate = reportDate.toUtc();
-    final provenance = SourceProvenance(
+    const provenance = SourceProvenance(
       sourceType: RecordSourceType.labPdf,
-      sourceName: draft.vendorName,
+      sourceName: SourceProvenance.labPdfSourceName,
     );
 
     final observations = <FhirObservation>[];

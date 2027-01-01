@@ -36,7 +36,6 @@ class PdfImportReviewScreen extends ConsumerStatefulWidget {
 
 class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   final _titleController = TextEditingController();
-  final _vendorController = TextEditingController();
   // Holds route focus across pushed pages/sheets so popping back does not
   // refocus an off-screen metadata field and jump-scroll to the top.
   final _bodyFocusNode = FocusNode(skipTraversal: true);
@@ -80,7 +79,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
   void dispose() {
     _bodyFocusNode.dispose();
     _titleController.dispose();
-    _vendorController.dispose();
     super.dispose();
   }
 
@@ -123,9 +121,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
     _syncedDraftKey = key;
     if (_titleController.text != draft.reportTitle) {
       _titleController.text = draft.reportTitle;
-    }
-    if (_vendorController.text != draft.vendorName) {
-      _vendorController.text = draft.vendorName;
     }
   }
 
@@ -713,15 +708,6 @@ class _PdfImportReviewScreenState extends ConsumerState<PdfImportReviewScreen> {
                 labelText: context.l10n.importReportTitleRequiredLabel,
               ),
               onChanged: controller.updateReportTitle,
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _vendorController,
-              textCapitalization: TextCapitalization.words,
-              decoration: InputDecoration(
-                labelText: context.l10n.importVendorNameLabel,
-              ),
-              onChanged: controller.updateVendorName,
             ),
             const SizedBox(height: 12),
             Row(

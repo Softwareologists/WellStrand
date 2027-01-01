@@ -13,7 +13,7 @@ enum RecordSourceType {
   final String wireValue;
 
   String get displayLabel => switch (this) {
-    RecordSourceType.labPdf => 'Lab PDF',
+    RecordSourceType.labPdf => SourceProvenance.labPdfSourceName,
     RecordSourceType.vendorDevice => 'Device',
     RecordSourceType.healthConnect => 'Health Connect',
     RecordSourceType.healthKit => 'Apple Health',
@@ -47,12 +47,18 @@ enum RecordSourceType {
   }
 }
 
+/// Where a record came from. A lab PDF is never named after its lab: the name is
+/// often a logo that text reading cannot see, so a wrong one could be shown.
 class SourceProvenance extends Equatable {
   const SourceProvenance({
     required this.sourceType,
-    required this.sourceName,
+    required String sourceName,
     this.sourceRecordId,
-  });
+  }) : sourceName = sourceType == RecordSourceType.labPdf
+           ? labPdfSourceName
+           : sourceName;
+
+  static const String labPdfSourceName = 'Lab PDF';
 
   static const String sourceTypeSystem = 'urn:phr:source-type';
   static const String sourceRecordIdSystem = 'urn:phr:source-record-id';

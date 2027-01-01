@@ -877,7 +877,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get recordsDateRangeCustom => 'Custom date range...';
 
   @override
-  String get recordsSearchHint => 'Search tests, aliases (FBS, A1c), labs...';
+  String get recordsSearchHint => 'Search tests or aliases (FBS, A1c)...';
 
   @override
   String get recordsClearSearchTooltip => 'Clear search';
@@ -931,7 +931,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordsNoMatchesBody =>
-      'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.';
+      'Try another metric name, alias (like FBS or A1c), or clear your filters.';
 
   @override
   String get recordsClearFilters => 'Clear filters';
@@ -1127,9 +1127,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get recordsEditReportTitleLabel => 'Report title *';
-
-  @override
-  String get recordsEditReportSourceLabel => 'Lab or source';
 
   @override
   String get recordsEditReportDateLabel => 'Report date';
@@ -1466,7 +1463,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get parsingResetVendorTooltip => 'Reset vendor';
+  String parsingFormatTitle(int number) {
+    return 'Lab format $number';
+  }
+
+  @override
+  String get parsingResetVendorTooltip => 'Reset lab format';
 
   @override
   String parsingColumnsLabel(String delimiter, int count) {
@@ -1485,26 +1487,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parsingRemovePageLayoutTitle => 'Remove Page Layout';
 
   @override
-  String parsingRemovePageLayoutBody(String hash, String vendor) {
-    return 'Remove layout #$hash from $vendor?';
+  String parsingRemovePageLayoutBody(String hash, String format) {
+    return 'Remove layout #$hash from $format?';
   }
 
   @override
-  String parsingRemovedPageLayout(String vendor) {
-    return 'Removed page layout from $vendor.';
+  String parsingRemovedPageLayout(String format) {
+    return 'Removed page layout from $format.';
   }
 
   @override
-  String get parsingResetVendorTitle => 'Reset Vendor Templates';
+  String get parsingResetVendorTitle => 'Reset Lab Format';
 
   @override
-  String parsingResetVendorBody(String vendor) {
-    return 'Remove all learned page layouts for $vendor? Future reports will use full parsing until re-confirmed.';
+  String parsingResetVendorBody(String format) {
+    return 'Remove all learned page layouts for $format? Future reports will use full parsing until re-confirmed.';
   }
 
   @override
-  String parsingRemovedVendor(String vendor) {
-    return 'Removed templates for $vendor.';
+  String parsingRemovedVendor(String format) {
+    return 'Removed page layouts for $format.';
   }
 
   @override
@@ -1746,9 +1748,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importReportTitleRequiredLabel => 'Report Title *';
-
-  @override
-  String get importVendorNameLabel => 'Lab / Source Name';
 
   @override
   String get importReportDateRequiredLabel => 'Report Date *';

@@ -125,7 +125,6 @@ class ParsingPipeline {
           return Success(
             ParsedReportDraft(
               reportTitle: matchedDraft.reportTitle,
-              vendorName: matchedDraft.vendorName,
               reportDate: matchedDraft.reportDate ?? fallbackDraft.reportDate,
               observations: mergedObservations,
               strategyUsed: fallbackDraft.strategyUsed,

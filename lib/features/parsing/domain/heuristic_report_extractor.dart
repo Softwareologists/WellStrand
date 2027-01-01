@@ -76,7 +76,6 @@ class HeuristicReportExtractor implements ReportExtractor {
     }
 
     final plainLines = allPageLines.map((e) => e.line).toList();
-    final vendorName = _extractVendorName(plainLines, document.fileName);
     final today = clock?.call() ?? DateTime.now();
     final reportDate = ReportTextUtils.extractReportDate(
       plainLines,
@@ -122,7 +121,6 @@ class HeuristicReportExtractor implements ReportExtractor {
     return Success(
       ParsedReportDraft(
         reportTitle: reportTitle,
-        vendorName: vendorName,
         reportDate: reportDate,
         observations: deduped,
         strategyUsed: ExtractionStrategy.heuristic,
@@ -1367,37 +1365,6 @@ class HeuristicReportExtractor implements ReportExtractor {
   bool _isTableHeader(String line) => ReportTextUtils.isTableHeaderLine(line);
 
   bool _isValidLabel(String label) => ReportTextUtils.isValidLabel(label);
-
-  String _extractVendorName(List<String> lines, String fileName) {
-    final vendorHint = RegExp(
-      r'\b(lab|labs|laboratory|diagnostics|diagnostic|clinic|hospital|'
-      r'medical|pathology|health|quest|labcorp|synlab)\b',
-      caseSensitive: false,
-    );
-    for (final line in lines.take(8)) {
-      if (ReportTextUtils.metadataKeyRegex.hasMatch(line)) continue;
-      if (vendorHint.hasMatch(line)) {
-        return line
-            .replaceFirst(
-              RegExp(
-                r'\s+(laboratory\s+report|lab\s+report)$',
-                caseSensitive: false,
-              ),
-              '',
-            )
-            .trim();
-      }
-    }
-    for (final line in lines.take(4)) {
-      if (!ReportTextUtils.metadataKeyRegex.hasMatch(line) &&
-          !_isTableHeader(line) &&
-          line.length >= 3 &&
-          line.length <= 60) {
-        return line;
-      }
-    }
-    return ReportTextUtils.stemFromFileName(fileName);
-  }
 
   String _extractReportTitle(List<String> lines, String fileName) =>
       ReportTextUtils.extractReportTitle(lines, fileName);

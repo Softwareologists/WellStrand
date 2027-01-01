@@ -635,7 +635,15 @@ class _TimelineReportCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${report.provenance.sourceName} · ${formatShortDate(report.effectiveDateTime, locale: l10n.localeName)}',
+                    [
+                      if (report.provenance.sourceType !=
+                          RecordSourceType.labPdf)
+                        report.provenance.sourceName,
+                      formatShortDate(
+                        report.effectiveDateTime,
+                        locale: l10n.localeName,
+                      ),
+                    ].join(' · '),
                     style: theme.textTheme.bodySmall?.copyWith(
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),

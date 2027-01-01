@@ -2766,17 +2766,6 @@ class $LayoutTemplatesTable extends LayoutTemplates
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
-  static const VerificationMeta _vendorNameMeta = const VerificationMeta(
-    'vendorName',
-  );
-  @override
-  late final GeneratedColumn<String> vendorName = GeneratedColumn<String>(
-    'vendor_name',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-  );
   static const VerificationMeta _layoutHashMeta = const VerificationMeta(
     'layoutHash',
   );
@@ -2827,7 +2816,6 @@ class $LayoutTemplatesTable extends LayoutTemplates
   @override
   List<GeneratedColumn> get $columns => [
     id,
-    vendorName,
     layoutHash,
     templatePayload,
     confirmedCount,
@@ -2849,14 +2837,6 @@ class $LayoutTemplatesTable extends LayoutTemplates
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     } else if (isInserting) {
       context.missing(_idMeta);
-    }
-    if (data.containsKey('vendor_name')) {
-      context.handle(
-        _vendorNameMeta,
-        vendorName.isAcceptableOrUnknown(data['vendor_name']!, _vendorNameMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_vendorNameMeta);
     }
     if (data.containsKey('layout_hash')) {
       context.handle(
@@ -2907,10 +2887,6 @@ class $LayoutTemplatesTable extends LayoutTemplates
         DriftSqlType.string,
         data['${effectivePrefix}id'],
       )!,
-      vendorName: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}vendor_name'],
-      )!,
       layoutHash: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}layout_hash'],
@@ -2938,14 +2914,12 @@ class $LayoutTemplatesTable extends LayoutTemplates
 
 class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
   final String id;
-  final String vendorName;
   final String layoutHash;
   final Uint8List templatePayload;
   final int confirmedCount;
   final int updatedAt;
   const LayoutTemplate({
     required this.id,
-    required this.vendorName,
     required this.layoutHash,
     required this.templatePayload,
     required this.confirmedCount,
@@ -2955,7 +2929,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<String>(id);
-    map['vendor_name'] = Variable<String>(vendorName);
     map['layout_hash'] = Variable<String>(layoutHash);
     map['template_payload'] = Variable<Uint8List>(templatePayload);
     map['confirmed_count'] = Variable<int>(confirmedCount);
@@ -2966,7 +2939,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
   LayoutTemplatesCompanion toCompanion(bool nullToAbsent) {
     return LayoutTemplatesCompanion(
       id: Value(id),
-      vendorName: Value(vendorName),
       layoutHash: Value(layoutHash),
       templatePayload: Value(templatePayload),
       confirmedCount: Value(confirmedCount),
@@ -2981,7 +2953,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return LayoutTemplate(
       id: serializer.fromJson<String>(json['id']),
-      vendorName: serializer.fromJson<String>(json['vendorName']),
       layoutHash: serializer.fromJson<String>(json['layoutHash']),
       templatePayload: serializer.fromJson<Uint8List>(json['templatePayload']),
       confirmedCount: serializer.fromJson<int>(json['confirmedCount']),
@@ -2993,7 +2964,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<String>(id),
-      'vendorName': serializer.toJson<String>(vendorName),
       'layoutHash': serializer.toJson<String>(layoutHash),
       'templatePayload': serializer.toJson<Uint8List>(templatePayload),
       'confirmedCount': serializer.toJson<int>(confirmedCount),
@@ -3003,14 +2973,12 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
 
   LayoutTemplate copyWith({
     String? id,
-    String? vendorName,
     String? layoutHash,
     Uint8List? templatePayload,
     int? confirmedCount,
     int? updatedAt,
   }) => LayoutTemplate(
     id: id ?? this.id,
-    vendorName: vendorName ?? this.vendorName,
     layoutHash: layoutHash ?? this.layoutHash,
     templatePayload: templatePayload ?? this.templatePayload,
     confirmedCount: confirmedCount ?? this.confirmedCount,
@@ -3019,9 +2987,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
   LayoutTemplate copyWithCompanion(LayoutTemplatesCompanion data) {
     return LayoutTemplate(
       id: data.id.present ? data.id.value : this.id,
-      vendorName: data.vendorName.present
-          ? data.vendorName.value
-          : this.vendorName,
       layoutHash: data.layoutHash.present
           ? data.layoutHash.value
           : this.layoutHash,
@@ -3039,7 +3004,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
   String toString() {
     return (StringBuffer('LayoutTemplate(')
           ..write('id: $id, ')
-          ..write('vendorName: $vendorName, ')
           ..write('layoutHash: $layoutHash, ')
           ..write('templatePayload: $templatePayload, ')
           ..write('confirmedCount: $confirmedCount, ')
@@ -3051,7 +3015,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
   @override
   int get hashCode => Object.hash(
     id,
-    vendorName,
     layoutHash,
     $driftBlobEquality.hash(templatePayload),
     confirmedCount,
@@ -3062,7 +3025,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
       identical(this, other) ||
       (other is LayoutTemplate &&
           other.id == this.id &&
-          other.vendorName == this.vendorName &&
           other.layoutHash == this.layoutHash &&
           $driftBlobEquality.equals(
             other.templatePayload,
@@ -3074,7 +3036,6 @@ class LayoutTemplate extends DataClass implements Insertable<LayoutTemplate> {
 
 class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
   final Value<String> id;
-  final Value<String> vendorName;
   final Value<String> layoutHash;
   final Value<Uint8List> templatePayload;
   final Value<int> confirmedCount;
@@ -3082,7 +3043,6 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
   final Value<int> rowid;
   const LayoutTemplatesCompanion({
     this.id = const Value.absent(),
-    this.vendorName = const Value.absent(),
     this.layoutHash = const Value.absent(),
     this.templatePayload = const Value.absent(),
     this.confirmedCount = const Value.absent(),
@@ -3091,20 +3051,17 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
   });
   LayoutTemplatesCompanion.insert({
     required String id,
-    required String vendorName,
     required String layoutHash,
     required Uint8List templatePayload,
     this.confirmedCount = const Value.absent(),
     required int updatedAt,
     this.rowid = const Value.absent(),
   }) : id = Value(id),
-       vendorName = Value(vendorName),
        layoutHash = Value(layoutHash),
        templatePayload = Value(templatePayload),
        updatedAt = Value(updatedAt);
   static Insertable<LayoutTemplate> custom({
     Expression<String>? id,
-    Expression<String>? vendorName,
     Expression<String>? layoutHash,
     Expression<Uint8List>? templatePayload,
     Expression<int>? confirmedCount,
@@ -3113,7 +3070,6 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (vendorName != null) 'vendor_name': vendorName,
       if (layoutHash != null) 'layout_hash': layoutHash,
       if (templatePayload != null) 'template_payload': templatePayload,
       if (confirmedCount != null) 'confirmed_count': confirmedCount,
@@ -3124,7 +3080,6 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
 
   LayoutTemplatesCompanion copyWith({
     Value<String>? id,
-    Value<String>? vendorName,
     Value<String>? layoutHash,
     Value<Uint8List>? templatePayload,
     Value<int>? confirmedCount,
@@ -3133,7 +3088,6 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
   }) {
     return LayoutTemplatesCompanion(
       id: id ?? this.id,
-      vendorName: vendorName ?? this.vendorName,
       layoutHash: layoutHash ?? this.layoutHash,
       templatePayload: templatePayload ?? this.templatePayload,
       confirmedCount: confirmedCount ?? this.confirmedCount,
@@ -3147,9 +3101,6 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
     final map = <String, Expression>{};
     if (id.present) {
       map['id'] = Variable<String>(id.value);
-    }
-    if (vendorName.present) {
-      map['vendor_name'] = Variable<String>(vendorName.value);
     }
     if (layoutHash.present) {
       map['layout_hash'] = Variable<String>(layoutHash.value);
@@ -3173,7 +3124,6 @@ class LayoutTemplatesCompanion extends UpdateCompanion<LayoutTemplate> {
   String toString() {
     return (StringBuffer('LayoutTemplatesCompanion(')
           ..write('id: $id, ')
-          ..write('vendorName: $vendorName, ')
           ..write('layoutHash: $layoutHash, ')
           ..write('templatePayload: $templatePayload, ')
           ..write('confirmedCount: $confirmedCount, ')
@@ -7535,7 +7485,6 @@ typedef $$ObservationsIndexTableProcessedTableManager =
 typedef $$LayoutTemplatesTableCreateCompanionBuilder =
     LayoutTemplatesCompanion Function({
       required String id,
-      required String vendorName,
       required String layoutHash,
       required Uint8List templatePayload,
       Value<int> confirmedCount,
@@ -7545,7 +7494,6 @@ typedef $$LayoutTemplatesTableCreateCompanionBuilder =
 typedef $$LayoutTemplatesTableUpdateCompanionBuilder =
     LayoutTemplatesCompanion Function({
       Value<String> id,
-      Value<String> vendorName,
       Value<String> layoutHash,
       Value<Uint8List> templatePayload,
       Value<int> confirmedCount,
@@ -7564,11 +7512,6 @@ class $$LayoutTemplatesTableFilterComposer
   });
   ColumnFilters<String> get id => $composableBuilder(
     column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get vendorName => $composableBuilder(
-    column: $table.vendorName,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -7607,11 +7550,6 @@ class $$LayoutTemplatesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get vendorName => $composableBuilder(
-    column: $table.vendorName,
-    builder: (column) => ColumnOrderings(column),
-  );
-
   ColumnOrderings<String> get layoutHash => $composableBuilder(
     column: $table.layoutHash,
     builder: (column) => ColumnOrderings(column),
@@ -7644,11 +7582,6 @@ class $$LayoutTemplatesTableAnnotationComposer
   });
   GeneratedColumn<String> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumn<String> get vendorName => $composableBuilder(
-    column: $table.vendorName,
-    builder: (column) => column,
-  );
 
   GeneratedColumn<String> get layoutHash => $composableBuilder(
     column: $table.layoutHash,
@@ -7707,7 +7640,6 @@ class $$LayoutTemplatesTableTableManager
           updateCompanionCallback:
               ({
                 Value<String> id = const Value.absent(),
-                Value<String> vendorName = const Value.absent(),
                 Value<String> layoutHash = const Value.absent(),
                 Value<Uint8List> templatePayload = const Value.absent(),
                 Value<int> confirmedCount = const Value.absent(),
@@ -7715,7 +7647,6 @@ class $$LayoutTemplatesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => LayoutTemplatesCompanion(
                 id: id,
-                vendorName: vendorName,
                 layoutHash: layoutHash,
                 templatePayload: templatePayload,
                 confirmedCount: confirmedCount,
@@ -7725,7 +7656,6 @@ class $$LayoutTemplatesTableTableManager
           createCompanionCallback:
               ({
                 required String id,
-                required String vendorName,
                 required String layoutHash,
                 required Uint8List templatePayload,
                 Value<int> confirmedCount = const Value.absent(),
@@ -7733,7 +7663,6 @@ class $$LayoutTemplatesTableTableManager
                 Value<int> rowid = const Value.absent(),
               }) => LayoutTemplatesCompanion.insert(
                 id: id,
-                vendorName: vendorName,
                 layoutHash: layoutHash,
                 templatePayload: templatePayload,
                 confirmedCount: confirmedCount,

@@ -1501,7 +1501,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordsSearchHint.
   ///
   /// In en, this message translates to:
-  /// **'Search tests, aliases (FBS, A1c), labs...'**
+  /// **'Search tests or aliases (FBS, A1c)...'**
   String get recordsSearchHint;
 
   /// No description provided for @recordsClearSearchTooltip.
@@ -1597,7 +1597,7 @@ abstract class AppLocalizations {
   /// No description provided for @recordsNoMatchesBody.
   ///
   /// In en, this message translates to:
-  /// **'Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.'**
+  /// **'Try another metric name, alias (like FBS or A1c), or clear your filters.'**
   String get recordsNoMatchesBody;
 
   /// No description provided for @recordsClearFilters.
@@ -1859,12 +1859,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report title *'**
   String get recordsEditReportTitleLabel;
-
-  /// No description provided for @recordsEditReportSourceLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Lab or source'**
-  String get recordsEditReportSourceLabel;
 
   /// No description provided for @recordsEditReportDateLabel.
   ///
@@ -2394,10 +2388,16 @@ abstract class AppLocalizations {
   /// **'{layouts} • Confirmed {count}x'**
   String parsingConfirmedSummary(String layouts, int count);
 
+  /// No description provided for @parsingFormatTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Lab format {number}'**
+  String parsingFormatTitle(int number);
+
   /// No description provided for @parsingResetVendorTooltip.
   ///
   /// In en, this message translates to:
-  /// **'Reset vendor'**
+  /// **'Reset lab format'**
   String get parsingResetVendorTooltip;
 
   /// No description provided for @parsingColumnsLabel.
@@ -2427,32 +2427,32 @@ abstract class AppLocalizations {
   /// No description provided for @parsingRemovePageLayoutBody.
   ///
   /// In en, this message translates to:
-  /// **'Remove layout #{hash} from {vendor}?'**
-  String parsingRemovePageLayoutBody(String hash, String vendor);
+  /// **'Remove layout #{hash} from {format}?'**
+  String parsingRemovePageLayoutBody(String hash, String format);
 
   /// No description provided for @parsingRemovedPageLayout.
   ///
   /// In en, this message translates to:
-  /// **'Removed page layout from {vendor}.'**
-  String parsingRemovedPageLayout(String vendor);
+  /// **'Removed page layout from {format}.'**
+  String parsingRemovedPageLayout(String format);
 
   /// No description provided for @parsingResetVendorTitle.
   ///
   /// In en, this message translates to:
-  /// **'Reset Vendor Templates'**
+  /// **'Reset Lab Format'**
   String get parsingResetVendorTitle;
 
   /// No description provided for @parsingResetVendorBody.
   ///
   /// In en, this message translates to:
-  /// **'Remove all learned page layouts for {vendor}? Future reports will use full parsing until re-confirmed.'**
-  String parsingResetVendorBody(String vendor);
+  /// **'Remove all learned page layouts for {format}? Future reports will use full parsing until re-confirmed.'**
+  String parsingResetVendorBody(String format);
 
   /// No description provided for @parsingRemovedVendor.
   ///
   /// In en, this message translates to:
-  /// **'Removed templates for {vendor}.'**
-  String parsingRemovedVendor(String vendor);
+  /// **'Removed page layouts for {format}.'**
+  String parsingRemovedVendor(String format);
 
   /// No description provided for @parsingResetAllTitle.
   ///
@@ -2885,12 +2885,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Report Title *'**
   String get importReportTitleRequiredLabel;
-
-  /// No description provided for @importVendorNameLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'Lab / Source Name'**
-  String get importVendorNameLabel;
 
   /// No description provided for @importReportDateRequiredLabel.
   ///

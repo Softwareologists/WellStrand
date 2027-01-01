@@ -265,7 +265,6 @@ void main() {
 
     final reviewedDraft = prepared.initialDraft.copyWith(
       reportTitle: 'May Blood Sugar & CBC',
-      vendorName: 'Metro Diagnostics Lab',
       observations: [editedFirst, prepared.initialDraft.observations[1]],
     );
 
@@ -508,7 +507,6 @@ void main() {
 
     final undatedDraft = emptyDraft.copyWith(
       reportTitle: 'Manual Entry Panel',
-      vendorName: 'Local Clinic',
       observations: [
         manualObs,
         const ExtractedObservationDraft(
@@ -598,7 +596,6 @@ void main() {
     final mapped = mapper.map(
       draft: const ParsedReportDraft(
         reportTitle: 'Missing Unit Check',
-        vendorName: 'Regional Clinic',
         observations: [
           ExtractedObservationDraft(
             id: 'obs-no-unit',

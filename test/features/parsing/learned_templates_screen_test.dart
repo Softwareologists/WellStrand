@@ -68,7 +68,6 @@ void main() {
           .insert(
             LayoutTemplatesCompanion.insert(
               id: 'corrupt-vendor',
-              vendorName: 'Corrupt Labs',
               layoutHash: 'corrupt-vendor-key',
               templatePayload: Uint8List.fromList([1, 2, 3, 4]),
               updatedAt: 0,
@@ -81,7 +80,7 @@ void main() {
 
       expect(find.widgetWithText(FilledButton, 'Retry'), findsOneWidget);
       expect(find.byType(LoadingIndicator), findsNothing);
-      expect(find.text('Corrupt Labs'), findsNothing);
+      expect(find.textContaining('Lab format'), findsNothing);
     },
   );
 
@@ -139,19 +138,16 @@ void main() {
 
       await repository.upsertVendorPageTemplates(
         vendorSignature: 'quest diagnostics',
-        vendorName: 'Quest Diagnostics',
         pageTemplates: [questChem],
         updatedAt: DateTime.utc(2026, 4, 1),
       );
       await repository.upsertVendorPageTemplates(
         vendorSignature: 'quest diagnostics',
-        vendorName: 'Quest Diagnostics',
         pageTemplates: [questUrine],
         updatedAt: DateTime.utc(2026, 4, 1, 12),
       );
       await repository.upsertVendorPageTemplates(
         vendorSignature: 'labcorp',
-        vendorName: 'LabCorp',
         pageTemplates: [labCorpPage],
         updatedAt: DateTime.utc(2026, 4, 2),
       );
@@ -160,8 +156,8 @@ void main() {
       await tester.pumpWidget(buildTestApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Quest Diagnostics'), findsOneWidget);
-      expect(find.text('LabCorp'), findsOneWidget);
+      expect(find.text('Lab format 1'), findsOneWidget);
+      expect(find.text('Lab format 2'), findsOneWidget);
       expect(find.textContaining('2 page layouts'), findsOneWidget);
       expect(find.textContaining('1 page layout'), findsOneWidget);
       expect(find.text('test | result | unit | reference'), findsOneWidget);
@@ -169,38 +165,41 @@ void main() {
       expect(find.text('analyte | value | units'), findsOneWidget);
       expect(find.text('Reset All'), findsOneWidget);
 
-      // Remove 1 page layout ('parameter | result') from Quest Diagnostics.
-      await tester.tap(find.byTooltip('Remove page layout').last);
+      // Remove 1 page layout ('parameter | result') from the first format.
+      await tester.tap(find.byTooltip('Remove page layout').at(1));
       await tester.pumpAndSettle();
       expect(find.text('Remove Page Layout'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
       await tester.pumpAndSettle();
 
       expect(find.text('parameter | result'), findsNothing);
-      expect(find.text('Quest Diagnostics'), findsOneWidget);
       expect(find.text('test | result | unit | reference'), findsOneWidget);
       expect(find.textContaining('2 page layouts'), findsNothing);
 
-      // Reset LabCorp vendor via its Reset vendor button.
+      // The format learned second keeps its number after the first one changed.
       await tester.tap(
         find.descendant(
-          of: find.widgetWithText(ListTile, 'LabCorp'),
-          matching: find.byTooltip('Reset vendor'),
+          of: find.widgetWithText(ListTile, 'Lab format 2'),
+          matching: find.byTooltip('Reset lab format'),
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Reset Vendor Templates'), findsOneWidget);
+      expect(find.text('Reset Lab Format'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Reset'));
       await tester.pumpAndSettle();
 
-      expect(find.text('LabCorp'), findsNothing);
-      expect(find.text('Quest Diagnostics'), findsOneWidget);
+      expect(find.text('analyte | value | units'), findsNothing);
+      expect(find.text('test | result | unit | reference'), findsOneWidget);
+      expect(find.text('Lab format 2'), findsNothing);
       final afterVendorReset =
           (await repository.listAllVendors()
                   as Success<List<VendorLayoutTemplates>>)
               .value;
       expect(afterVendorReset, hasLength(1));
-      expect(afterVendorReset.single.vendorName, equals('Quest Diagnostics'));
+      expect(
+        afterVendorReset.single.vendorSignature,
+        equals('quest diagnostics'),
+      );
       expect(afterVendorReset.single.pageTemplates, hasLength(1));
 
       // Reset All via confirmation dialog.

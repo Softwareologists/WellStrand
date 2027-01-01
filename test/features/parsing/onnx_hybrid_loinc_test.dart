@@ -409,7 +409,6 @@ void main() {
 
     final draft = ParsedReportDraft(
       reportTitle: 'CBC',
-      vendorName: 'Lab',
       strategyUsed: ExtractionStrategy.heuristic,
       overallConfidence: 0.9,
       observations: [

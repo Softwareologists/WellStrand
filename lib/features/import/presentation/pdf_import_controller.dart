@@ -602,13 +602,6 @@ class PdfImportController extends Notifier<PdfImportState> {
     _enqueueUpdateDraft();
   }
 
-  void updateVendorName(String vendor) {
-    final current = state.draft;
-    if (current == null) return;
-    state = state.copyWith(draft: current.copyWith(vendorName: vendor));
-    _enqueueUpdateDraft();
-  }
-
   void updateReportDate(DateTime? date) {
     final current = state.draft;
     if (current == null) return;

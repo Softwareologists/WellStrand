@@ -177,6 +177,7 @@ void main() {
         find.byKey(const ValueKey('report_edit_title_field')),
         'Corrected Thyroid Panel',
       );
+      expect(find.byType(TextFormField), findsOneWidget);
       await tester.pumpAndSettle();
 
       await tester.tap(find.byKey(const ValueKey('edit_obs_obs-1')));

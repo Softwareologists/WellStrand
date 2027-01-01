@@ -706,7 +706,6 @@ class ReportImportWorkflowService {
   }) {
     return ParsedReportDraft(
       reportTitle: ReportTextUtils.stemFromFileName(document.fileName),
-      vendorName: '',
       observations: const [],
       strategyUsed: ExtractionStrategy.heuristic,
       overallConfidence: 1.0,
@@ -971,13 +970,8 @@ class ReportImportWorkflowService {
       );
     }
 
-    final vendor = reviewedDraft.vendorName.trim().isEmpty
-        ? 'Lab Report'
-        : reviewedDraft.vendorName.trim();
-
     final normalizedDraft = reviewedDraft.copyWith(
       reportTitle: title,
-      vendorName: vendor,
       observations: normalizedObservations,
     );
 
@@ -1004,7 +998,6 @@ class ReportImportWorkflowService {
     final savedReport = (committed as Success<FhirDiagnosticReport>).value;
 
     var templateLearned = false;
-    String? learnedVendorName;
     String? learningWarning;
 
     if (learnLayoutTemplate) {
@@ -1014,7 +1007,6 @@ class ReportImportWorkflowService {
       );
       if (learned is Success<VendorLayoutTemplates>) {
         templateLearned = true;
-        learnedVendorName = learned.value.vendorName;
       } else if (learned is Failure<VendorLayoutTemplates>) {
         learningWarning = learned.error.message;
       }
@@ -1026,7 +1018,6 @@ class ReportImportWorkflowService {
         observationCount: mapped.observations.length,
         retainedPdf: savedReport.attachmentSha256 != null,
         templateLearned: templateLearned,
-        learnedVendorName: learnedVendorName,
         templateLearningWarning: learningWarning,
       ),
     );

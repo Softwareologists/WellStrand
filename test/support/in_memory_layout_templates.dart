@@ -14,7 +14,6 @@ class InMemoryLayoutTemplates extends Fake implements LayoutTemplateRepository {
   @override
   Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
     required String vendorSignature,
-    required String vendorName,
     required List<LearnedPageTemplate> pageTemplates,
     Map<String, LearnedLabelRule> labelRules = const {},
     DateTime? updatedAt,
@@ -23,7 +22,6 @@ class InMemoryLayoutTemplates extends Fake implements LayoutTemplateRepository {
       id: 'vendor',
       vendorKey: vendorSignature,
       vendorSignature: vendorSignature,
-      vendorName: vendorName,
       pageTemplates: {for (final t in pageTemplates) t.pageLayoutHash: t},
       labelRules: labelRules,
       confirmedCount: 1,

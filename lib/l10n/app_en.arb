@@ -520,7 +520,7 @@
   "recordsDateRangeLast6Months": "Last 6 months",
   "recordsDateRangeLastYear": "Last year",
   "recordsDateRangeCustom": "Custom date range...",
-  "recordsSearchHint": "Search tests, aliases (FBS, A1c), labs...",
+  "recordsSearchHint": "Search tests or aliases (FBS, A1c)...",
   "recordsClearSearchTooltip": "Clear search",
   "recordsFlaggedOnly": "Flagged only",
   "recordsAllSources": "All sources",
@@ -550,7 +550,7 @@
   },
   "recordsEmptyBody": "Import a lab report PDF to organize test results and track changes over time.",
   "recordsNoMatchesTitle": "No matching records",
-  "recordsNoMatchesBody": "Try another metric name, alias (like FBS or A1c), vendor, or clear your filters.",
+  "recordsNoMatchesBody": "Try another metric name, alias (like FBS or A1c), or clear your filters.",
   "recordsClearFilters": "Clear filters",
   "recordsNormalCount": "{count} Normal",
   "@recordsNormalCount": {
@@ -702,7 +702,6 @@
   "recordsEditReportTitle": "Edit report",
   "recordsReportUpdated": "Report updated",
   "recordsEditReportTitleLabel": "Report title *",
-  "recordsEditReportSourceLabel": "Lab or source",
   "recordsEditReportDateLabel": "Report date",
   "recordsEditResultsHeader": "Results ({count})",
   "@recordsEditResultsHeader": {
@@ -1001,7 +1000,15 @@
       }
     }
   },
-  "parsingResetVendorTooltip": "Reset vendor",
+  "parsingFormatTitle": "Lab format {number}",
+  "@parsingFormatTitle": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "parsingResetVendorTooltip": "Reset lab format",
   "parsingColumnsLabel": "{delimiter} ({count} cols)",
   "@parsingColumnsLabel": {
     "placeholders": {
@@ -1026,38 +1033,38 @@
   },
   "parsingRemovePageLayoutTooltip": "Remove page layout",
   "parsingRemovePageLayoutTitle": "Remove Page Layout",
-  "parsingRemovePageLayoutBody": "Remove layout #{hash} from {vendor}?",
+  "parsingRemovePageLayoutBody": "Remove layout #{hash} from {format}?",
   "@parsingRemovePageLayoutBody": {
     "placeholders": {
       "hash": {
         "type": "String"
       },
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
   },
-  "parsingRemovedPageLayout": "Removed page layout from {vendor}.",
+  "parsingRemovedPageLayout": "Removed page layout from {format}.",
   "@parsingRemovedPageLayout": {
     "placeholders": {
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
   },
-  "parsingResetVendorTitle": "Reset Vendor Templates",
-  "parsingResetVendorBody": "Remove all learned page layouts for {vendor}? Future reports will use full parsing until re-confirmed.",
+  "parsingResetVendorTitle": "Reset Lab Format",
+  "parsingResetVendorBody": "Remove all learned page layouts for {format}? Future reports will use full parsing until re-confirmed.",
   "@parsingResetVendorBody": {
     "placeholders": {
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
   },
-  "parsingRemovedVendor": "Removed templates for {vendor}.",
+  "parsingRemovedVendor": "Removed page layouts for {format}.",
   "@parsingRemovedVendor": {
     "placeholders": {
-      "vendor": {
+      "format": {
         "type": "String"
       }
     }
@@ -1210,7 +1217,6 @@
   "importAccuracyDisclaimer": "Automated extraction can make mistakes — check every value against your original report before saving.",
   "importReportDetailsTitle": "Report Details",
   "importReportTitleRequiredLabel": "Report Title *",
-  "importVendorNameLabel": "Lab / Source Name",
   "importReportDateRequiredLabel": "Report Date *",
   "importClearReportDateTooltip": "Clear report date",
   "importConfirmAndSave": "Confirm & Save",

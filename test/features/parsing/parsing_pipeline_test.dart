@@ -43,7 +43,6 @@ void main() {
       outcome: const Success(
         ParsedReportDraft(
           reportTitle: 'CBC',
-          vendorName: 'Quest Diagnostics',
           observations: [
             ExtractedObservationDraft(
               id: 'o1',
@@ -93,7 +92,6 @@ void main() {
       outcome: const Success(
         ParsedReportDraft(
           reportTitle: 'Partial',
-          vendorName: 'Quest',
           observations: [
             ExtractedObservationDraft(
               id: 'o-low',
@@ -470,7 +468,6 @@ Future<void> _learnHemoglobinLayout(
     ]),
     confirmedDraft: const ParsedReportDraft(
       reportTitle: 'CBC',
-      vendorName: 'Zenith Clinical Labs',
       strategyUsed: ExtractionStrategy.heuristic,
       overallConfidence: 0.94,
       observations: [

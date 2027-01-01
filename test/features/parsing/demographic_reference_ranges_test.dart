@@ -732,7 +732,6 @@ void main() {
         VendorLayoutTemplates(
           id: 'tpl-1',
           vendorSignature: fp.vendorSignature,
-          vendorName: 'ACME LABS',
           vendorKey: 'acme_labs',
           pageTemplates: {fp.layoutHash: pageTemplate},
           labelRules: const {},
@@ -849,7 +848,6 @@ class _InMemoryTemplateRepo implements LayoutTemplateRepository {
   @override
   Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
     required String vendorSignature,
-    required String vendorName,
     required List<LearnedPageTemplate> pageTemplates,
     Map<String, LearnedLabelRule> labelRules = const {},
     DateTime? updatedAt,
@@ -858,7 +856,6 @@ class _InMemoryTemplateRepo implements LayoutTemplateRepository {
       id: 'vendor',
       vendorKey: vendorSignature,
       vendorSignature: vendorSignature,
-      vendorName: vendorName,
       pageTemplates: {for (final t in pageTemplates) t.pageLayoutHash: t},
       labelRules: labelRules,
       confirmedCount: 1,
@@ -926,7 +923,6 @@ class _RecordingExtractor implements ReportExtractor {
     return const Success(
       ParsedReportDraft(
         reportTitle: 'T',
-        vendorName: 'V',
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
         observations: [
@@ -985,7 +981,6 @@ class _RecordingWorkflow extends Fake implements ReportImportWorkflowService {
       ),
       draft: ParsedReportDraft(
         reportTitle: 'R',
-        vendorName: 'V',
         strategyUsed: ExtractionStrategy.heuristic,
         overallConfidence: 0.9,
         observations: [],
