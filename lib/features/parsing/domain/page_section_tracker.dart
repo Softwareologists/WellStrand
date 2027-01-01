@@ -327,8 +327,8 @@ class PageSectionTracker {
       final section = matchClinicalSection(s);
       if (section != null) {
         currentSection = section;
-        final inferred = inferSpecimenFromText(section);
-        if (inferred == Specimen.urine || inferred == Specimen.stool) {
+        final inferred = _headingSpecimen(s, section);
+        if (inferred != Specimen.unknown) {
           currentSpecimen = inferred;
           if (pageSpecimen == Specimen.unknown) pageSpecimen = inferred;
         } else if (currentSpecimen == Specimen.urine ||
@@ -345,6 +345,16 @@ class PageSectionTracker {
       lineSpecimens: lineSpecimens,
       specimen: pageSpecimen,
     );
+  }
+
+  /// The specimen a printed [heading] names, or the one its [section] implies.
+  /// A long line that mentions urine or stool among other tests names neither.
+  static Specimen _headingSpecimen(String heading, String section) {
+    final implied = inferSpecimenFromText(section);
+    if (implied != Specimen.unknown) return implied;
+    final printed = inferSpecimenFromText(heading);
+    final isShort = RegExp('[A-Za-z]+').allMatches(heading).length <= 3;
+    return printed == Specimen.blood || isShort ? printed : Specimen.unknown;
   }
 
   static bool _containsAny(String haystack, List<String> needles) {

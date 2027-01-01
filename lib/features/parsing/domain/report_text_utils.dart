@@ -192,8 +192,14 @@ class ReportTextUtils {
     if (isIgnoredNonDataLine('$label:')) return false;
     if (RegExp(r'^\d{1,2}[:/\-]\d{1,2}').hasMatch(label)) return false;
     if (flagTokenRegex.hasMatch(label)) return false;
+    if (_guidelineNoteRegex.hasMatch(label)) return false;
     return true;
   }
+
+  static final RegExp _guidelineNoteRegex = RegExp(
+    r'^as\s+per\b',
+    caseSensitive: false,
+  );
 
   static double? parseFlexibleNumber(String raw) {
     var s = raw.trim().replaceAll(' ', '');
@@ -247,6 +253,9 @@ class ReportTextUtils {
   static ({double? low, double? high})? parseReferenceRange(String raw) {
     final cleaned = raw.trim();
     if (cleaned.isEmpty) return null;
+
+    final cappedHigh = MultiLineRangeParser.upperBoundOfCappedSpan(cleaned);
+    if (cappedHigh != null) return (low: null, high: cappedHigh);
 
     final between = _rangeBetweenRegex.firstMatch(cleaned);
     if (between != null) {

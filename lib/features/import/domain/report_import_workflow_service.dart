@@ -410,7 +410,8 @@ class ReportImportWorkflowService {
                     outcome.candidate.tier == MatchTier.loinc));
         if (fastCode != null &&
             !hasExactStatusLoinc &&
-            mlService.index.codeToIndex.containsKey(fastCode)) {
+            (mlService.index.codeToIndex.containsKey(fastCode) ||
+                metricNormalizer.definitionForCode(fastCode) != null)) {
           final candidate = _matchCandidateForLoinc(
             fastCode,
             kb: kb,

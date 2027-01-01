@@ -233,10 +233,19 @@ abstract final class LoincAliasFastPath {
   );
   static final RegExp _nonAlnumRegex = RegExp(r'[^a-z0-9]+');
 
+  /// A specimen printed after the test name. "Hemoglobin, plasma" keeps it,
+  /// because free hemoglobin in plasma is a different test.
+  static final RegExp _bloodSpecimenSuffixRegex = RegExp(
+    r'\s*,\s*(?:(?:naf|edta|fluoride)\s+)?'
+    r'(?:(?:whole\s+)?blood|(?<!^ha?emoglobin\b[^,]*,[a-z\s]*)(?:serum|plasma))'
+    r'(?:\s+edta)?$',
+  );
+
   static String cleanKey(String name) {
     var s = name
         .trim()
         .toLowerCase()
+        .replaceFirst(_bloodSpecimenSuffixRegex, '')
         .replaceAll('haemoglobin', 'hemoglobin')
         .replaceAll('haematocrit', 'hematocrit')
         .replaceAll('leucocyte', 'leukocyte')

@@ -78,7 +78,9 @@ class HybridLoincService {
           unit: obs.unit,
           specimen: obs.specimen,
         );
-        if (fastCode != null && index.codeToIndex.containsKey(fastCode)) {
+        if (fastCode != null &&
+            (index.codeToIndex.containsKey(fastCode) ||
+                normalizer.definitionForCode(fastCode) != null)) {
           results[i] = HybridLoincMatchResult(
             top3Codes: [fastCode],
             tier: 'alias',

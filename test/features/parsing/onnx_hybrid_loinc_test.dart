@@ -230,6 +230,7 @@ void main() {
       encoderSession: fakeSession,
       tokenizer: tok,
       index: index,
+      enableAliasFastPath: true,
     );
 
     // Alias hit must skip ONNX encoder entirely.
@@ -243,9 +244,20 @@ void main() {
         sourcePage: 1,
         specimen: Specimen.blood,
       ),
+      ExtractedObservationDraft(
+        id: '1b',
+        rawLabel: 'EST. GLOMERULAR FILTRATION RATE (eGFR)',
+        numericValue: 96,
+        unit: 'mL/min/1.73m2',
+        confidence: 0.9,
+        sourcePage: 1,
+      ),
     ]);
-    expect(aliasOut.first.tier, 'alias');
-    expect(aliasOut.first.top3Codes, ['718-7']);
+    expect(aliasOut.map((m) => m.tier), everyElement('alias'));
+    expect(aliasOut.map((m) => m.top3Codes), [
+      ['718-7'],
+      ['33914-3'],
+    ]);
     expect(fakeSession.calls, 0);
 
     // Non-alias hit runs ONNX and prefers blood mg/dL over urine %.
@@ -962,6 +974,7 @@ leaf_value=-1.0 2.0
         '3026-2',
       );
       expect(LoincAliasFastPath.resolve(label: 'CO2', unit: 'mmHg'), isNull);
+      expect(LoincAliasFastPath.resolve(label: 'Hemoglobin, Plasma'), isNull);
     },
   );
 }

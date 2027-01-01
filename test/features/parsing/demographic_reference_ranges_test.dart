@@ -5,14 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:phr/core/errors/app_failure.dart';
 import 'package:phr/core/fhir/fhir_provenance.dart';
 import 'package:phr/core/fhir/fhir_resources.dart';
+import 'package:phr/core/fhir/fhir_types.dart';
 import 'package:phr/core/normalization/metric_normalizer.dart';
 import 'package:phr/core/utils/result.dart';
 import 'package:phr/features/import/domain/report_import_workflow_service.dart';
 import 'package:phr/features/import/presentation/pdf_import_controller.dart';
 import 'package:phr/features/ingestion/domain/pdf_document_models.dart';
 import 'package:phr/features/ingestion/domain/pdf_file_picker.dart';
+import 'package:phr/features/parsing/domain/draft_to_fhir_mapper.dart';
 import 'package:phr/features/parsing/domain/heuristic_report_extractor.dart';
 import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
+import 'package:phr/features/parsing/domain/layout_template_learner.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/learned_template_extractor.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
@@ -36,6 +39,60 @@ PdfTextBlock _block(
   right: right,
   bottom: bottom,
 );
+
+IngestedPdfPage _tieredPage() {
+  var top = 60.0;
+  final blocks = <PdfTextBlock>[
+    _block('Northside Diagnostics', 40, 20, 180, 30),
+    _block('Test Report Status', 40, 40, 130, 50),
+    _block('Results', 250, 40, 290, 50),
+    _block('Units', 505, 40, 530, 50),
+  ];
+  void row(String name, String value, String unit, List<String> tiers) {
+    blocks.addAll([
+      _block(name, 40, top, 160, top + 8),
+      _block(value, 250, top, 275, top + 8),
+      if (unit.isNotEmpty) _block(unit, 505, top, 530, top + 8),
+    ]);
+    for (final tier in tiers) {
+      blocks.add(_block(tier, 360, top, 360 + tier.length * 4.5, top + 8));
+      top += 10;
+    }
+    top += 6;
+  }
+
+  row('25 - HYDROXYVITAMIN D', '37.5', 'ng/mL', [
+    'Deficiency: < 18.0',
+    'Insufficiency: 18.0 - < 28.0',
+    'Sufficiency: 28.0 -90.0',
+    'Toxicity > 90.0',
+  ]);
+  row('HDL CHOLESTEROL', '47', 'mg/dL', ['Low: <42', 'High >/=65']);
+  row('CHOLESTEROL, TOTAL', '171', 'mg/dL', [
+    'Acceptable <180 Borderline 180-',
+    '210 Abnormal >/=211',
+  ]);
+  row('CHOL/HDL RATIO', '4.1', '', [
+    'Optimal < 3.8',
+    'Desirable 3.8 - 5.2',
+    'High Risk > 5.2',
+  ]);
+  row('CHOLESTEROL LDL', '118', 'mg/dL', [
+    'Optimal<110',
+    'Near Optimal 110-135',
+    'Borderline High 136-160',
+  ]);
+  row('BASOPHILS', '0', '%', ['<1-2']);
+  row('FOLATE', '9.2', 'ng/mL', ['Deficiency: < 4.0']);
+  return IngestedPdfPage(
+    pageNumber: 1,
+    width: 595,
+    height: 842,
+    fullText: '',
+    blocks: blocks,
+    isLikelyScanned: false,
+  );
+}
 
 void main() {
   final asOf = DateTime.utc(2026, 12, 28);
@@ -425,6 +482,117 @@ void main() {
     });
   });
 
+  group('Tiered reference ranges on a page without a reference header', () {
+    final page = _tieredPage();
+    final textPage = IngestedPdfPage(
+      pageNumber: 1,
+      width: 595,
+      height: 842,
+      fullText: SpatialPageTextFormatter.formatPageText(page),
+      blocks: const [],
+      isLikelyScanned: false,
+    );
+    IngestedPdfDocument documentOf(IngestedPdfPage page) => IngestedPdfDocument(
+      fileName: 'tiers.pdf',
+      sha256: 'tiers',
+      sizeBytes: 1,
+      pages: [page],
+    );
+    Map<String, (double?, double?, ObservationInterpretation?)> readingsOf(
+      ParsedReportDraft draft,
+    ) => {
+      for (final o in draft.observations)
+        o.rawLabel: (
+          o.refLow,
+          o.refHigh,
+          DraftToFhirMapper(normalizer).interpretDraft(o),
+        ),
+    };
+    const normal = ObservationInterpretation.normal;
+    const expected = {
+      '25 - HYDROXYVITAMIN D': (28.0, 90.0, normal),
+      'HDL CHOLESTEROL': (42.0, 65.0, normal),
+      'CHOLESTEROL, TOTAL': (null, 180.0, normal),
+      'CHOL/HDL RATIO': (null, 5.2, normal),
+      'CHOLESTEROL LDL': (null, 110.0, ObservationInterpretation.high),
+      'BASOPHILS': (null, 2.0, normal),
+      'FOLATE': (4.0, null, normal),
+    };
+
+    for (final (source, tieredPage) in [
+      ('positioned blocks', page),
+      ('plain text', textPage),
+    ]) {
+      test('every row gets its normal range from $source', () async {
+        final draft = (await HeuristicReportExtractor(
+          normalizer,
+        ).extract(documentOf(tieredPage)) as Success<ParsedReportDraft>).value;
+        expect(readingsOf(draft), expected);
+      });
+    }
+
+    test('a flag printed before a range is not a tier', () {
+      final picked = MultiLineRangeParser.parseInlineReference(
+        'High 3.5 - 5.1',
+      );
+      expect((picked.low, picked.high), (3.5, 5.1));
+    });
+
+    test('a learned layout reads tiers printed in brackets', () async {
+      final repository = _InMemoryTemplateRepo(null);
+      const fingerprinter = LayoutFingerprinter();
+      final document = documentOf(
+        const IngestedPdfPage(
+          pageNumber: 1,
+          width: 595,
+          height: 842,
+          fullText:
+              'Harbour Labs\n'
+              'Report Date: 2026-03-04\n'
+              'Hemoglobin: 14.4 g/dL (13.0 - 17.0)\n'
+              'HDL Cholesterol: 45 mg/dL (Low: <40 High: >60)\n',
+          blocks: [],
+          isLikelyScanned: false,
+        ),
+      );
+      final confirmed = (await HeuristicReportExtractor(
+        normalizer,
+      ).extract(document) as Success<ParsedReportDraft>).value;
+      await LayoutTemplateLearner(
+        fingerprinter: fingerprinter,
+        repository: repository,
+      ).learnFromConfirmedDraft(document: document, confirmedDraft: confirmed);
+      final draft = (await LearnedTemplateExtractor(
+        fingerprinter: fingerprinter,
+        repository: repository,
+        normalizer: normalizer,
+      ).extract(document) as Success<ParsedReportDraft>).value;
+      expect(readingsOf(draft)['HDL Cholesterol'], (40.0, 60.0, normal));
+      expect(readingsOf(draft), readingsOf(confirmed));
+    });
+
+    test('a learned layout reads the same ranges on the next import', () async {
+      final repository = _InMemoryTemplateRepo(null);
+      const fingerprinter = LayoutFingerprinter();
+      final document = documentOf(page);
+      final confirmed = (await HeuristicReportExtractor(
+        normalizer,
+      ).extract(document) as Success<ParsedReportDraft>).value;
+      final learned = await LayoutTemplateLearner(
+        fingerprinter: fingerprinter,
+        repository: repository,
+      ).learnFromConfirmedDraft(document: document, confirmedDraft: confirmed);
+      expect(learned, isA<Success<VendorLayoutTemplates>>());
+
+      final draft = (await LearnedTemplateExtractor(
+        fingerprinter: fingerprinter,
+        repository: repository,
+        normalizer: normalizer,
+      ).extract(document) as Success<ParsedReportDraft>).value;
+      expect(readingsOf(draft), expected);
+    });
+  });
+
   group('End-to-end demographic extraction wiring', () {
     test('HeuristicReportExtractor uses reportDate for age and resolves inline cells', () async {
       final extractor = HeuristicReportExtractor(normalizer, clock: () => asOf);
@@ -668,17 +836,17 @@ void main() {
 
 class _InMemoryTemplateRepo implements LayoutTemplateRepository {
   _InMemoryTemplateRepo(this.templates);
-  final VendorLayoutTemplates templates;
+  VendorLayoutTemplates? templates;
 
   @override
   Future<Result<VendorLayoutTemplates?>> findByVendorSignature(
     String vendorSignature,
   ) async =>
-      Success(templates.vendorSignature == vendorSignature ? templates : null);
+      Success(templates?.vendorSignature == vendorSignature ? templates : null);
 
   @override
   Future<Result<List<VendorLayoutTemplates>>> listAllVendors() async =>
-      Success([templates]);
+      Success([?templates]);
 
   @override
   Future<Result<VendorLayoutTemplates>> upsertVendorPageTemplates({
@@ -687,7 +855,18 @@ class _InMemoryTemplateRepo implements LayoutTemplateRepository {
     required List<LearnedPageTemplate> pageTemplates,
     Map<String, LearnedLabelRule> labelRules = const {},
     DateTime? updatedAt,
-  }) async => Success(templates);
+  }) async => Success(
+    templates = VendorLayoutTemplates(
+      id: 'vendor',
+      vendorKey: vendorSignature,
+      vendorSignature: vendorSignature,
+      vendorName: vendorName,
+      pageTemplates: {for (final t in pageTemplates) t.pageLayoutHash: t},
+      labelRules: labelRules,
+      confirmedCount: 1,
+      updatedAt: DateTime(2026),
+    ),
+  );
 
   @override
   Future<Result<void>> deletePageTemplate({

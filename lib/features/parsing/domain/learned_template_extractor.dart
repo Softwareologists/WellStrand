@@ -8,11 +8,13 @@ import 'package:phr/features/parsing/domain/layout_fingerprinter.dart';
 import 'package:phr/features/parsing/domain/layout_template_models.dart';
 import 'package:phr/features/parsing/domain/multi_line_range_parser.dart';
 import 'package:phr/features/parsing/domain/numeric_date_order.dart';
+import 'package:phr/features/parsing/domain/page_section_tracker.dart';
 import 'package:phr/features/parsing/domain/parsed_report_draft.dart';
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/report_extractor.dart';
 import 'package:phr/features/parsing/domain/report_text_utils.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
+import 'package:phr/features/parsing/domain/tiered_range_parser.dart';
 
 class LearnedTemplateExtractor implements PartialPageExtractor {
   const LearnedTemplateExtractor({
@@ -185,6 +187,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       }
 
       final pageObservations = <ExtractedObservationDraft>[];
+      final lineSpecimens = PageSectionTracker.detectSectionsAndSpecimen(lines)
+          .lineSpecimens;
       var pageCandidateRows = 0;
 
       var startIndex = 0;
@@ -227,8 +231,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
               patient: patient,
               asOf: asOf,
             );
+            pageObservations.add(
+              below.observation.copyWith(specimen: lineSpecimens[i]),
+            );
             i += below.consumed;
-            pageObservations.add(below.observation);
           }
           continue;
         }
@@ -258,8 +264,10 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
             patient: patient,
             asOf: asOf,
           );
+          pageObservations.add(
+            below.observation.copyWith(specimen: lineSpecimens[i]),
+          );
           i += below.consumed;
-          pageObservations.add(below.observation);
         }
       }
 
@@ -319,8 +327,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     );
   }
 
-  /// Adds the range printed under the row at [rowIndex] when the row has none,
-  /// and counts the lines it takes so they are not read as rows.
+  /// Adds the range printed under the row at [rowIndex] when the row has none
+  /// or prints only its first tier, and counts the lines it takes so they are not read as rows.
   static ({ExtractedObservationDraft observation, int consumed}) _rangeBelow(
     ExtractedObservationDraft parsed,
     List<String> lines,
@@ -331,7 +339,16 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     if (parsed.refLow != null ||
         parsed.refHigh != null ||
         parsed.rawReferenceText != null) {
-      return (observation: parsed, consumed: 0);
+      final tiers = TieredRangeParser.parseWithLinesBelow(
+        parsed.rawReferenceText ?? '',
+        lines,
+        rowIndex,
+      );
+      if (tiers == null) return (observation: parsed, consumed: 0);
+      return (
+        observation: _withRange(parsed, tiers.range),
+        consumed: tiers.consumed,
+      );
     }
     final below = ReportTextUtils.rangeBelowRow(
       lines,
@@ -343,20 +360,32 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
     return (
       observation: below.text == null
           ? parsed
-          : parsed.copyWith(
-              refLow: below.low,
-              refHigh: below.high,
-              rawReferenceText: below.text,
-              needsReview: parsed.needsReview || below.isAmbiguous,
-              refAmbiguous: below.isAmbiguous,
-              reviewReasons: below.isAmbiguous
-                  ? [
-                      ...parsed.reviewReasons,
-                      MultiLineRangeParser.confirmRangeReason,
-                    ]
-                  : parsed.reviewReasons,
-            ),
+          : _withRange(parsed, (
+              low: below.low,
+              high: below.high,
+              rawText: below.text,
+              isAmbiguous: below.isAmbiguous,
+            )),
       consumed: below.consumed,
+    );
+  }
+
+  static ExtractedObservationDraft _withRange(
+    ExtractedObservationDraft parsed,
+    PickedRange range,
+  ) {
+    const reason = MultiLineRangeParser.confirmRangeReason;
+    return parsed.copyWith(
+      refLow: range.low,
+      clearRefLow: range.low == null,
+      refHigh: range.high,
+      clearRefHigh: range.high == null,
+      rawReferenceText: range.rawText,
+      needsReview: parsed.needsReview || range.isAmbiguous,
+      refAmbiguous: range.isAmbiguous,
+      reviewReasons: range.isAmbiguous && !parsed.reviewReasons.contains(reason)
+          ? [...parsed.reviewReasons, reason]
+          : parsed.reviewReasons,
     );
   }
 
@@ -540,7 +569,7 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       return null;
     }
 
-    return _buildObservation(
+    final observation = _buildObservation(
       index: index,
       label: label,
       numericValue: numericValue,
@@ -554,6 +583,8 @@ class LearnedTemplateExtractor implements PartialPageExtractor {
       labelRules: labelRules,
       printedFlag: printedFlag,
     );
+    final tiers = TieredRangeParser.parse(rawRefText ?? '');
+    return tiers == null ? observation : _withRange(observation, tiers);
   }
 
   ExtractedObservationDraft _buildObservation({

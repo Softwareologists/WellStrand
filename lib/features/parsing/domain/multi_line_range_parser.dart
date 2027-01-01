@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:phr/features/parsing/domain/patient_demographics.dart';
 import 'package:phr/features/parsing/domain/spatial_page_text_formatter.dart';
+import 'package:phr/features/parsing/domain/tiered_range_parser.dart';
 
 class RefClause {
   const RefClause({
@@ -79,6 +80,9 @@ class MultiLineRangeParser {
 
   static const String confirmRangeReason =
       'Confirm reference range for this profile';
+
+  /// How far outside the reference column a block may be centred.
+  static const double refColumnPadding = 22.0;
 
   static const double _daysPerYear = 365.25;
   static const double _daysPerMonth = 30.4375;
@@ -198,6 +202,9 @@ class MultiLineRangeParser {
     caseSensitive: false,
   );
 
+  static final RegExp _cappedSpanRegex = RegExp(
+    r'(?:<\s*/?\s*=?|≤)\s*\d+(?:\.\d+)?\s*-\s*(\d+(?:\.\d+)?)',
+  );
   static final RegExp _betweenLtRegex = RegExp(
     r'([+-]?\d+(?:[.,]\d+)?)\s*(?:%|(?:[a-zA-Zµμ]+/[a-zA-Z0-9µμ.]+))?\s*(?:-|–|—|~|\bto\b)\s*(?:<\s*=|≤|<)\s*([+-]?\d+(?:[.,]\d+)?)\s*%?',
     caseSensitive: false,
@@ -482,6 +489,22 @@ class MultiLineRangeParser {
     );
   }
 
+  /// Whether [text] names a sex, an age group, pregnancy or a cycle phase.
+  static bool mentionsPatientGroup(String text) =>
+      _maleWordRegex.hasMatch(text) ||
+      _femaleWordRegex.hasMatch(text) ||
+      _shortMaleRegex.hasMatch(text) ||
+      _shortFemaleRegex.hasMatch(text) ||
+      _pregnantRegex.hasMatch(text) ||
+      _cyclePhaseRegex.hasMatch(text) ||
+      _extractAgeBracket(text) != null;
+
+  /// The upper bound of a range printed as "<1-2", which means up to 2.
+  static double? upperBoundOfCappedSpan(String text) {
+    final match = _cappedSpanRegex.firstMatch(text);
+    return match == null ? null : parseFlexibleNumber(match.group(1)!);
+  }
+
   static ({double? low, double? high, bool ok}) parseSingleRangeExpr(
     String text,
   ) {
@@ -491,6 +514,9 @@ class MultiLineRangeParser {
         .replaceAll('\u2013', '-')
         .replaceAll('\u2014', '-');
     final cleanNoAge = _stripAgeExpressions(clean);
+
+    final cappedHigh = upperBoundOfCappedSpan(cleanNoAge);
+    if (cappedHigh != null) return (low: null, high: cappedHigh, ok: true);
 
     final betweenLt = _betweenLtRegex.firstMatch(cleanNoAge);
     if (betweenLt != null) {
@@ -648,6 +674,10 @@ class MultiLineRangeParser {
     return clauses;
   }
 
+  static final RegExp _numericDateRegex = RegExp(
+    r'\b\d{1,4}[-/.]\d{1,2}[-/.]\d{2,4}\b',
+  );
+
   static bool _hasRangeOrTierSignal(String text) {
     final s = text.trim();
     if (s.isEmpty) return false;
@@ -671,13 +701,14 @@ class MultiLineRangeParser {
 
   /// Collects intact contiguous reference lines below [startIdx], supporting
   /// both same-column vertical blocks (Pattern 2) and full-width below-row
-  /// guideline blocks (Pattern 3).
+  /// guideline blocks (Pattern 3) unless [sameColumnOnly] is set.
   static ({List<RefClause> clauses, int consumed}) collectBelowRowRefBlock(
     List<List<NormalizedPdfBlock>> visualLines,
     int startIdx, {
     ({double left, double right})? refColXRange,
     double lineHeight = 12.0,
     bool Function(List<NormalizedPdfBlock>)? isNextAnalyte,
+    bool sameColumnOnly = false,
     int maxLines = 10,
   }) {
     if (startIdx + 1 >= visualLines.length) {
@@ -697,10 +728,10 @@ class MultiLineRangeParser {
 
     bool inRefCol(List<NormalizedPdfBlock> blocks) {
       if (refColXRange == null || blocks.isEmpty) return false;
-      const pad = 22.0;
       for (final b in blocks) {
         final cx = (b.left + b.right) * 0.5;
-        if (cx < refColXRange.left - pad || cx > refColXRange.right + pad) {
+        if (cx < refColXRange.left - refColumnPadding ||
+            cx > refColXRange.right + refColumnPadding) {
           return false;
         }
       }
@@ -740,10 +771,16 @@ class MultiLineRangeParser {
       }
 
       if (isNextAnalyte != null && isNextAnalyte(blocks)) break;
+      if (sameColumnOnly &&
+          (!_hasRangeOrTierSignal(txt) || _numericDateRegex.hasMatch(txt))) {
+        break;
+      }
 
       if (mode == null) {
         if (inRefCol(blocks)) {
           mode = 'same_col';
+        } else if (sameColumnOnly) {
+          break;
         } else if (sawRefCue ||
             _hasRangeOrTierSignal(txt) ||
             _subheaderOnlyRegex.hasMatch(txt)) {
@@ -1152,7 +1189,7 @@ class MultiLineRangeParser {
     final low = '${clause.context} ${clause.text}'.toLowerCase();
     var score = 0.0;
     for (final entry in _posKeywords) {
-      if (low.contains(entry.kw)) score += entry.weight;
+      if (RegExp('\\b${entry.kw}\\b').hasMatch(low)) score += entry.weight;
     }
     for (final entry in _negKeywords) {
       if (!low.contains(entry.kw)) continue;
@@ -1163,7 +1200,6 @@ class MultiLineRangeParser {
       if (entry.kw == 'low:' && low.contains('low risk')) continue;
       score += entry.weight;
     }
-    if (low.contains('insufficiency')) score -= 4.0;
     return score;
   }
 
@@ -1191,6 +1227,8 @@ class MultiLineRangeParser {
     if (clauses.length >= 2) {
       return parseReferenceClauses(clauses, patient: patient, asOf: asOf);
     }
+    final tiered = TieredRangeParser.parse(text);
+    if (tiered != null) return tiered;
     final parsed = parseSingleRangeExpr(clauses.first.text);
     if (!parsed.ok) {
       return (low: null, high: null, rawText: null, isAmbiguous: false);
@@ -1226,6 +1264,9 @@ class MultiLineRangeParser {
     PatientDemographics? patient,
     DateTime? asOf,
   }) {
+    final tiered = TieredRangeParser.parseClauses(clauses);
+    if (tiered != null) return tiered;
+
     final hasAnyShortMale = clauses.any(
       (c) => _shortMaleRegex.hasMatch('${c.context} ${c.text}'),
     );

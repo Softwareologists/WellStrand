@@ -9,7 +9,11 @@ import 'package:phr/core/l10n/l10n.dart';
 import 'package:phr/app/insight_slots.dart';
 import 'package:phr/core/brand.dart';
 import 'package:phr/core/normalization/metric_display_formatter.dart';
+import 'package:phr/core/normalization/specimen.dart';
 import 'package:phr/core/normalization/unit_preferences.dart';
+import 'package:phr/features/explanations/domain/facts_document.dart';
+import 'package:phr/features/explanations/domain/nlg_normalizer.dart';
+import 'package:phr/features/explanations/domain/nlg_schema.dart';
 import 'package:phr/features/insights/domain/health_insights_service.dart';
 import 'package:phr/features/insights/presentation/insights_controller.dart';
 import 'package:phr/features/records/domain/records_models.dart';
@@ -63,6 +67,7 @@ import 'package:path/path.dart' as p;
 import 'package:pdf/pdf.dart' as pw_pdf;
 import 'package:pdf/widgets.dart' as pw;
 
+import '../explanations/explanations_fixture.dart' show FakeKnowledge;
 import '../../support/host_sqlcipher.dart';
 import '../../support/host_zstd_codec.dart';
 import '../../support/test_pdf_engine.dart';
@@ -656,6 +661,83 @@ void main() {
       'Nil': 'custom:urine:protein',
       'Negative': 'custom:urine:bilirubin',
     });
+  });
+
+  test('a mixed blood and urine report keeps its date and raises a critical serum potassium, also from a learned layout', () async {
+    final kb = LoincKnowledgeBase.parseTsv(
+      '#LOINC\t2.83\n'
+      'LOINC_NUM\tCOMPONENT\tSYSTEM\tSCALE_TYP\tCLASS\tSHORTNAME\t'
+      'LONG_COMMON_NAME\tRELATEDNAMES2\tEXAMPLE_UCUM_UNITS\t'
+      'COMMON_TEST_RANK\n'
+      '2823-3\tPotassium\tSer/Plas\tQn\tCHEM\tPotassium SerPl-sCnc\t'
+      'Potassium [Moles/volume] in Serum or Plasma\tK\tmmol/L\t2\n'
+      '39789-3\tPotassium\tBldV\tQn\tCHEM\tPotassium BldV-sCnc\t'
+      'Potassium [Moles/volume] in Venous blood\tK\tmmol/L\t900\n'
+      '2828-2\tPotassium\tUrine\tQn\tCHEM\tPotassium Ur-sCnc\t'
+      'Potassium [Moles/volume] in Urine\tK\tmmol/L\t700\n',
+    );
+    final matching = withKnowledgeBase(kb);
+    final pdfBytes = await _buildPagedLabPdf([
+      const [
+        'City Diagnostics',
+        'Reported : 20/Jan/2025 08:30AM',
+        'ELECTROLYTES - SERUM',
+        'Test | Result | Unit | Reference Range',
+        'Potassium | 6.8 | mmol/L | 3.5 - 5.1',
+        'VITAMIN PROFILE WITH URINE IODINE',
+        'Magnesium | 2.1 | mg/dL | 1.7 - 2.4',
+        'URINE EXAMINATION',
+        'Protein | Nil',
+      ],
+    ]);
+
+    for (final strategy in [
+      ExtractionStrategy.heuristic,
+      ExtractionStrategy.learnedTemplate,
+    ]) {
+      final import = (await matching.extractFromPdf(
+        file: PickedPdfFile(fileName: 'mixed.pdf', bytes: pdfBytes),
+      ) as Success<PreparedPdfImport>).value;
+      expect(import.initialDraft.strategyUsed, strategy);
+      expect(import.initialDraft.reportDate, DateTime.utc(2025, 1, 20));
+      expect(
+        import.initialDraft.observations
+            .firstWhere((o) => o.rawLabel == 'Magnesium')
+            .specimen,
+        isNot(Specimen.urine),
+      );
+
+      final saved = (await matching.commitReviewedImport(
+        patientId: 'p1',
+        pdfBytes: import.pdfBytes,
+        document: import.document,
+        reviewedDraft: import.initialDraft,
+        retainPdf: false,
+      ) as Success<CommittedReportImport>).value;
+      const preferences = UnitPreferences(
+        defaultSystem: UnitSystem.conventional,
+      );
+      final formatter = MetricDisplayFormatter(normalizer);
+      final facts =
+          (await FactsDocumentBuilder(
+                    recordRepository: fhirRepo,
+                    insights: HealthInsightsService(
+                      recordRepository: fhirRepo,
+                      formatter: formatter,
+                      preferences: preferences,
+                    ),
+                    knowledge: FakeKnowledge(),
+                    formatter: formatter,
+                    preferences: preferences,
+                  ).forReport(profileId: 'p1', reportId: saved.report.id)
+                  as Success<ReportFacts>)
+              .value;
+      final potassium = normalizeReportResult(
+        facts.results.firstWhere((r) => r.test.startsWith('Potassium')),
+      );
+      expect(potassium.canonicalCode, '2823-3');
+      expect(potassium.severity, Severity.critical);
+    }
   });
 
   test(
@@ -1490,6 +1572,8 @@ void main() {
         'Test | Result | Unit | Reference Range',
         'PCV | 41.60 | % | 40 - 50',
         'NEUTROPHILS | 55 | % | 40 - 80',
+        'GLUCOSE, FASTING , NAF PLASMA | 88 | mg/dL | 70 - 99',
+        'EST. GLOMERULAR FILTRATION RATE (eGFR) | 96 | mL/min/1.73m2 | 90 - 120',
       ],
     );
     final res = (await wf.extractFromPdf(
@@ -1506,6 +1590,10 @@ void main() {
     expect(pcv.canonicalName, contains('Hematocrit'));
     expect(neut.canonicalCode, '770-8');
     expect(neut.canonicalName, contains('Neutrophils/Leukocytes'));
+    expect(
+      [for (final o in res.initialDraft.observations.skip(2)) o.canonicalCode],
+      ['2345-7', '33914-3'],
+    );
     expect(session.batchSizes, isEmpty);
   });
 }
