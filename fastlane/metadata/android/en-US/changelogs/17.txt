@@ -1,0 +1,5 @@
+• Edit imported lab reports after saving, and parse micro-unit (µ) values more reliably.
+• Read clearer plain-language explanations of your results from a new on-device narrative engine.
+• Improve test recognition and reference ranges with expanded clinical metadata, including non-blood tests.
+• Sync health data back to your earliest report, with an improved trends overlay chart.
+• Enjoy a smaller Android app and keep your scroll position when returning from the import check page.
